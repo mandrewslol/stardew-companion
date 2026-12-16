@@ -48,7 +48,7 @@ internal static class StoryRules
     public static string? CompletionId(string topic)
     {
         const string prefix = "questComplete_";
-        if (!topic.StartsWith(prefix, StringComparison.Ordinal)) return null;
+        if (topic == null || topic.Length > 512 + prefix.Length || !topic.StartsWith(prefix, StringComparison.Ordinal)) return null;
         string id = topic[prefix.Length..];
         return string.IsNullOrWhiteSpace(id) || id is "-1" or "0" || id.Contains("_memory_", StringComparison.Ordinal)
             ? null : id;
@@ -199,12 +199,15 @@ internal static class StoryRules
     public static string? QuestMail(string? letter)
     {
         const string command = "%item quest ";
-        if (string.IsNullOrWhiteSpace(letter)) return null;
+        if (letter == null || letter.Length > StoryCache.MaxText || string.IsNullOrWhiteSpace(letter)) return null;
         int pos = letter.IndexOf(command, StringComparison.Ordinal);
         if (pos < 0) return null;
         int start = pos + command.Length, end = letter.IndexOf("%%", start, StringComparison.Ordinal);
         if (end <= start) return null;
-        return letter[start..end].Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        var commandText = letter.AsSpan(start, end - start).TrimStart(' ');
+        int space = commandText.IndexOf(' ');
+        var id = space < 0 ? commandText : commandText[..space];
+        return id.Length is > 0 and <= 512 ? id.ToString() : null;
     }
 
     public static string MailLabel(string key)
@@ -253,12 +256,14 @@ internal static class StoryRules
 
     public static IEnumerable<(string Id, bool Host)> Next(string? field)
     {
-        if (string.IsNullOrWhiteSpace(field)) yield break;
-        foreach (string raw in field.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        if (field == null || field.Length > StoryCache.MaxKey || string.IsNullOrWhiteSpace(field)) yield break;
+        string[] entries = field.Split(' ', 129, StringSplitOptions.RemoveEmptyEntries);
+        if (entries.Length > 128) yield break;
+        foreach (string raw in entries)
         {
             bool host = raw.Length > 1 && raw[0] == 'h' && char.IsDigit(raw[1]);
             string id = host ? raw[1..] : raw;
-            if (id != "-1") yield return (id, host);
+            if (id != "-1" && StoryCache.ValidId(id)) yield return (id, host);
         }
     }
 

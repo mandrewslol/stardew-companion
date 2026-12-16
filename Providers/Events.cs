@@ -18,7 +18,7 @@ internal sealed partial class Scanner
         var festivalDates = Strings("Festivals/FestivalDates");
         var currentMaps = new Dictionary<string, GameLocation>(locations.Count, StringComparer.Ordinal);
         foreach (var location in locations)
-            if (!string.IsNullOrWhiteSpace(location.Name)) currentMaps.TryAdd(location.Name, location);
+            if (location != null && StoryCache.ValidId(location.Name)) currentMaps.TryAdd(location.Name, location);
         // GetLocationContextId and GetWeather may load a map or add net fields.
         // Follow the already loaded map and parent references only.
         (bool? Rain, bool? Green) Weather(string name)
@@ -96,7 +96,9 @@ internal sealed partial class Scanner
             }
             catch (Exception ex) { Error("event assets", ex); }
             if (!eventCache.TryGetValue(map, out var keys) || keys.Length == 0) { yield return 0; continue; }
-            var (rain, green) = Weather(map);
+            bool? rain = null, green = null;
+            try { (rain, green) = Weather(map); }
+            catch (Exception ex) { Error("event weather", ex); }
             var queue = new EventQueue();
             void ReadEntry(string key)
             {
@@ -125,8 +127,7 @@ internal sealed partial class Scanner
             }
             yield return 0;
         }
-        int i = 0;
-        foreach (var (id, variants) in routes)
+        void Publish(string id, List<Route> variants)
         {
             bool seen = p.eventsSeen.Contains(id);
             bool safe = true;
@@ -198,8 +199,7 @@ internal sealed partial class Scanner
                 Add("event:" + id, Subject.Events, title, body.ToString(), state, history, hidden: !safe, links: links,
                     source: pack, guideOnly: true, relationships: best.Relationships,
                     pack: pack, catalogue: scene?.Script != true);
-                if (++i % 25 == 0) yield return 0;
-                continue;
+                return;
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
@@ -229,6 +229,12 @@ internal sealed partial class Scanner
                 guideOnly: !task, relationships: best.Relationships,
                 uncertain: best.Uncertain, locked: best.Locked,
                 pack: pack, catalogue: scene?.Script != true);
+        }
+        int i = 0;
+        foreach (var (id, variants) in routes)
+        {
+            try { Publish(id, variants); }
+            catch (Exception ex) { Error("event page", ex); }
             if (++i % 25 == 0) yield return 0;
         }
         if (sve && !p.eventsSeen.Contains("908070"))
@@ -243,7 +249,7 @@ internal sealed partial class Scanner
                 links: ids.Append("908070").Select(x => "event:" + x).ToArray(), source: "SVE", guideOnly: true);
         }
         foreach (string id in p.eventsSeen.ToArray())
-            if (!routes.ContainsKey(id) && id != "-1" && !string.IsNullOrWhiteSpace(id))
+            if (StoryCache.ValidId(id) && id != "-1" && !routes.ContainsKey(id))
             {
                 var (label, source) = EventName(id, sve, rsv, age);
                 StorySources.Events.TryGetValue(id, out var archived);

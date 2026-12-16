@@ -11,8 +11,8 @@ internal sealed class Stock
     // formatted container list only until the next newly observed stack.
     private sealed class Counts
     {
-        public int Total;
-        public int Carried;
+        public long Total;
+        public long Carried;
         public string? OnlySite;
         public string? Sites;
         public string? Summary;
@@ -40,6 +40,7 @@ internal sealed class Stock
     public void Add(Lot lot)
     {
         if (lot.Number < 1) return;
+        if (lot.Quality < 0 || string.IsNullOrWhiteSpace(lot.Id)) { Complete = false; return; }
         if (counts.Count > 0) counts.Clear();
         void Put(string key)
         {
@@ -73,8 +74,10 @@ internal sealed class Stock
         }
         return counts[(id, quality)] = values;
     }
-    public int Count(string id, int quality = 0) => Totals(id, quality).Total;
-    public int Bag(string id, int quality = 0) => Totals(id, quality).Carried;
+    // Guide quantities are capped at int.MaxValue. Preserve exact totals for display.
+    public static int Cap(long count) => (int)Math.Clamp(count, 0, int.MaxValue);
+    public int Count(string id, int quality = 0) => Cap(Totals(id, quality).Total);
+    public int Bag(string id, int quality = 0) => Cap(Totals(id, quality).Carried);
     public string Locations(string id, int quality = 0)
     {
         var values = Totals(id, quality);
@@ -83,7 +86,7 @@ internal sealed class Stock
         if (values.OnlySite != null)
             return values.Sites = $"{values.OnlySite} ({values.Total - values.Carried})";
         var sites = Get(id, quality).Where(x => !x.Carried).GroupBy(x => x.Container)
-            .Select(g => (Site: g.Key, Total: g.Sum(l => l.Number))).OrderByDescending(x => x.Total).ToArray();
+            .Select(g => (Site: g.Key, Total: g.Sum(l => (long)l.Number))).OrderByDescending(x => x.Total).ToArray();
         string list = string.Join(", ", sites.Take(3).Select(x => $"{x.Site} ({x.Total})"));
         return values.Sites = sites.Length > 3 ? list + $" and {sites.Length - 3} more. See Storage for the full list" : list;
     }
@@ -94,7 +97,7 @@ internal sealed class Stock
         // the stable part, shared across guide, recipe and collection rows.
         if (values.Summary == null)
         {
-            int bag = values.Carried, stored = values.Total - bag;
+            long bag = values.Carried, stored = values.Total - bag;
             values.Summary = stored == 0 ? $"{bag} carried, 0 stored." :
                 $"{bag} carried, {stored} stored at {Locations(id, quality)}.";
         }

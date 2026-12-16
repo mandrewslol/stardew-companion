@@ -60,7 +60,7 @@ internal sealed partial class Scanner
                     "Choose an uncaught species in Fishing. Catch it with a rod or a crab pot as appropriate.");
                 break;
             case 27:
-                long catches = Game1.objectData.Where(pair => pair.Value.Type == "Fish" && !pair.Value.ExcludeFromFishingCollection)
+                long catches = Game1.objectData.Where(pair => pair.Value?.Type == "Fish" && !pair.Value.ExcludeFromFishingCollection)
                     .Sum(pair => p.fishCaught.TryGetValue(Rules.ObjectId(pair.Key), out var record) && record is { Length: > 0 }
                         ? (long)record[0] : 0L);
                 text += $"\nCollection catches • {catches}/100. Repeat catches of eligible species count.";
@@ -71,7 +71,7 @@ internal sealed partial class Scanner
                 links.AddRange(Pages.Where(x => x.Id.StartsWith("board:", StringComparison.Ordinal)).Select(x => x.Id));
                 break;
             case 31 or 32:
-                var crops = Game1.cropData.Values.Where(c => n == 31 ? c.CountForPolyculture : c.CountForMonoculture)
+                var crops = Game1.cropData.Values.Where(c => c != null && (n == 31 ? c.CountForPolyculture : c.CountForMonoculture))
                     .Select(c => c.HarvestItemId).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct()
                     .Select(id => (id, count: p.basicShipped.TryGetValue(id, out int sent) ? sent : 0))
                     .OrderByDescending(x => x.count).ToArray();

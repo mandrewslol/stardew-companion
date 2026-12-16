@@ -231,13 +231,13 @@ internal sealed partial class Scanner
                 string kind = build.buildingType.Value ?? "";
                 links.Add("build:" + kind);
                 if (pending.Contains(kind)) locked = "Construction is already underway.";
-                else if (!Game1.buildingData.TryGetValue(kind, out var plan) || plan.Builder != "Robin" ||
+                else if (!Game1.buildingData.TryGetValue(kind, out var plan) || plan?.Builder != "Robin" ||
                     !WorldCompletion.BuildConditionMet(kind, plan.BuildCondition, built, pending, p.eventsSeen.Contains))
                     uncertain = "Builder requirements unconfirmed.";
                 else
                 {
                     place = "ScienceHouse";
-                    if (plan.BuildCost >= 0 && !pending.Any() && p.daysUntilHouseUpgrade.Value < 0 &&
+                    if (plan.BuildCost >= 0 && pending.Count == 0 && p.daysUntilHouseUpgrade.Value < 0 &&
                         !Game1.IsThereABuildingUnderConstruction("Robin"))
                         BuilderTrip("quest:" + id, place, plan.BuildCost);
                     materials = plan.BuildMaterials?.Select(m => ForTask(m.ItemId, m.Amount)).ToArray();

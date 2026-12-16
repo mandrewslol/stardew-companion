@@ -26,15 +26,15 @@ internal sealed record SeasonWindow(int Wait, int Finish, string Label, bool Pre
             if (!possible) continue;
             if (offset == 0) return null;
             int wait = offset * 28 + 1 - day;
-            return new(wait, wait + duration, Names[start], preview);
+            return new(wait, (int)Math.Min(int.MaxValue, (long)wait + duration), Names[start], preview);
         }
         return new(112, 112, "No full outdoor window", false);
     }
 
     public static SeasonWindow? Dated(int season, int day, int? days)
     {
-        if (days is not > 0 || days <= 28 - day) return null;
-        int absolute = day - 1 + days.Value;
+        if (season is < 0 or > 3 || day is < 1 or > 28 || days is not > 0 || days <= 28 - day) return null;
+        long absolute = day - 1L + days.Value;
         return new(days.Value, days.Value, $"{Names[(season + absolute / 28) % 4]} {absolute % 28 + 1}", true);
     }
 

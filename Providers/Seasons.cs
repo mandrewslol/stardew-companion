@@ -87,7 +87,7 @@ internal sealed partial class Scanner
             {
                 tagItems["id_o_" + key] = key;
                 tagItems["id_(o)" + key] = key;
-                if (!string.IsNullOrEmpty(data.Name))
+                if (!string.IsNullOrEmpty(data?.Name))
                 {
                     string name = "item_" + ItemContextTagManager.SanitizeContextTag(data.Name);
                     if (!tagItems.TryAdd(name, key)) tagItems[name] = "";
@@ -104,9 +104,15 @@ internal sealed partial class Scanner
     private SeasonWindow? CropWindow(CropData crop)
     {
         if (cropWindows.TryGetValue(crop, out var result)) return result;
+        if (crop.Seasons is not { Count: > 0 } || CatalogInput.GrowthDays(crop.DaysInPhase) is not int days)
+            throw new FormatException("Incomplete crop window.");
         int mask = 0;
-        foreach (Season value in crop.Seasons) mask |= 1 << (int)value;
-        return cropWindows[crop] = SeasonWindow.FromMask(mask, seasonNumber, day, crop.DaysInPhase.Sum());
+        foreach (Season value in crop.Seasons)
+        {
+            if ((int)value is < 0 or > 3) throw new FormatException("Unknown crop season.");
+            mask |= 1 << (int)value;
+        }
+        return cropWindows[crop] = SeasonWindow.FromMask(mask, seasonNumber, day, days);
     }
 
     private SeasonWindow? SourceWindow(string id, bool fresh)
@@ -187,9 +193,9 @@ internal sealed partial class Scanner
             if (!cropSeeds.ContainsKey(id)) return new(Window: when);
         }
         if (cropSeeds.TryGetValue(id, out var seed) && Game1.cropData.TryGetValue(seed, out var crop) &&
-            crop.Seasons?.Count > 0 && crop.DaysInPhase?.Count > 0 && stock.Count(seed) > 0 &&
+            crop?.Seasons?.Count > 0 && CatalogInput.GrowthDays(crop.DaysInPhase) is int growth && stock.Count(seed) > 0 &&
             toolLevels.Keys.Any(k => k.EndsWith("Hoe", StringComparison.Ordinal)))
-            return new(Window: CropWindow(crop), Duration: crop.DaysInPhase.Sum());
+            return new(Window: CropWindow(crop), Duration: growth);
         // A catalogue listing, a shipment record or a season match alone
         // doesn't prove shop access, a learned recipe or an obtainable item.
         return SupplyRoute.Unknown;
@@ -201,7 +207,9 @@ internal sealed partial class Scanner
         // have supplied their routes and the complete stock snapshot is available.
         foreach (var crop in Game1.cropData.Values)
         {
-            if (string.IsNullOrEmpty(crop.HarvestItemId) || crop.Seasons == null || crop.DaysInPhase == null) continue;
+            if (string.IsNullOrEmpty(crop?.HarvestItemId) || crop.Seasons is not { Count: > 0 } ||
+                !CatalogInput.GrowthDays(crop.DaysInPhase).HasValue || crop.Seasons.Any(s => (int)s is < 0 or > 3))
+            { Partial = true; continue; }
             string id = Rules.ObjectId(crop.HarvestItemId);
             if (!harvests.TryGetValue(id, out var seeds)) harvests[id] = seeds = new();
             seeds.Add(crop);

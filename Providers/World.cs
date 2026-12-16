@@ -71,8 +71,9 @@ internal sealed partial class Scanner
             else
             {
                 var lots = stock.Get(id).ToArray();
+                if (lots.Length == 0) { stock.Complete = false; Partial = true; continue; }
                 rows = string.Join("\n", lots.GroupBy(x => (x.Label, x.Quality, x.Container))
-                    .Select(g => $"{g.Sum(x => x.Number)} {g.Key.Label} ({Rules.Quality(g.Key.Quality)})  -  {g.Key.Container}"));
+                    .Select(g => $"{g.Sum(x => (long)x.Number)} {g.Key.Label} ({Rules.Quality(g.Key.Quality)})  -  {g.Key.Container}"));
                 title = lots.Any(x => x.Label != lots[0].Label) ? Name(id) : lots[0].Label;
                 place = string.Join("|", lots.Select(x => x.Location).Where(x => x.Length > 0).Distinct());
             }
@@ -109,12 +110,14 @@ internal sealed partial class Scanner
         {
             if (item == null || item.Stack <= 0) continue;
             if (ExistingId(item) is not { } id) { stock.Complete = false; continue; }
+            int quality = item.Quality;
+            if (quality < 0) { stock.Complete = false; continue; }
             if (item is StardewValley.Tools.FishingRod)
             {
                 hasRod = true;
                 hasStandardRod |= id != "(T)TrainingRod";
             }
-            stock.Observe(item, new(id, item.Stack, item.Quality, item.Category, Variant(item, id), location, label, bag));
+            stock.Observe(item, new(id, item.Stack, quality, item.Category, Variant(item, id), location, label, bag));
             if (item is Tool t) toolLevels.TryAdd(id, t.UpgradeLevel);
         }
     }
@@ -217,7 +220,7 @@ internal sealed partial class Scanner
             {
                 if (ExistingId(obj) is not { } machineId || ExistingId(output) is not { } outputId) continue;
                 var product = (machineId, outputId);
-                readyOutputs[outputId] = readyOutputs.GetValueOrDefault(outputId) + output.Stack;
+                readyOutputs[outputId] = (int)Math.Min(int.MaxValue, (long)readyOutputs.GetValueOrDefault(outputId) + output.Stack);
                 if (!full && !Tracked($"output:{l.NameOrUniqueName}:{machineId}:{outputId}")) continue;
                 ready ??= new();
                 if (!ready.TryGetValue(product, out var points)) ready[product] = points = new();
@@ -226,7 +229,7 @@ internal sealed partial class Scanner
         }
         if (ready != null) foreach (var (name, tiles) in ready)
         {
-            int count = tiles.Sum(x => x.Count);
+            long count = tiles.Sum(x => (long)x.Count);
             string machine = Name(name.Machine), product = Name(name.Product);
             Add($"output:{l.NameOrUniqueName}:{name.Machine}:{name.Product}", Subject.Farm,
                 $"{machine} • {product} x{count}",

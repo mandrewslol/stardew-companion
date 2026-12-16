@@ -122,6 +122,11 @@ namespace StardewCompanion
                 check(frame.Shows("Defaults") && frame.Shows("Scroll task panel with mouse wheel"),
                     "F8 shows category defaults alongside wheel settings");
                 var defaults = TaskBoard.Categories.Where(session.Board.Enabled).ToArray();
+                Game1.uiViewport = (0, 0);
+                Press("None");
+                check(frame.Calls.Count == 0 && session.Writes == 0, "minimizing F8 rejects old buttons before a resize notification");
+                Game1.uiViewport = (1280, 720);
+                Render();
                 Press("None");
                 check(!TaskBoard.Categories.Any(session.Board.Enabled), "F8 can disable all categories");
                 Press("Defaults");

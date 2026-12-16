@@ -16,7 +16,8 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     private readonly Session s;
     private readonly SButton key;
     private readonly CompletionSelection? selection;
-    private readonly TextBox input = new(null, null, Game1.smallFont, Ink) { limitWidth = false, textLimit = 70 };
+    private const int SearchLimit = 70;
+    private readonly TextBox input = new(null, null, Game1.smallFont, Ink) { limitWidth = false, textLimit = SearchLimit };
     private readonly List<(Rectangle Box, Action Click)> buttons = new();
     private readonly Stack<(string Id, int Offset)> trail = new();
     private Index? lastBook;
@@ -45,6 +46,16 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     private bool Narrow => Inner < 840;
     private static SpriteFont Font => Game1.smallFont;
     private const int Row = 60;
+    private (int Width, int Height) viewport;
+    private bool Resized => viewport != (Game1.uiViewport.Width, Game1.uiViewport.Height);
+    internal static bool MenuFits => Game1.uiViewport.Width >= 320 && Game1.uiViewport.Height >= 320;
+    internal static void DrawResizeHint(SpriteBatch b)
+    {
+        if (Game1.uiViewport.Width < 120 || Game1.uiViewport.Height < 36) return;
+        Fill(b, new(0, 0, Game1.uiViewport.Width, 36), Paper);
+        b.DrawString(Font, Fit("Enlarge window or press Esc", Game1.uiViewport.Width - 16, .85f),
+            new(8, 5), Ink, 0, Vector2.Zero, .85f, SpriteEffects.None, 1f);
+    }
 
     public JournalMenu(Session session, SButton key, CompletionSelection? selection = null)
     {
@@ -64,6 +75,8 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     private void Resize()
     {
         buttons.Clear();
+        viewport = (Game1.uiViewport.Width, Game1.uiViewport.Height);
+        if (!MenuFits) { Dispose(); return; }
         width = Math.Min(Game1.uiViewport.Width - 8, 1280);
         height = Math.Min(Game1.uiViewport.Height - 8, 850);
         xPositionOnScreen = (Game1.uiViewport.Width - width) / 2;
@@ -82,6 +95,14 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         if (lastBook != s.Book) icons.Clear();
         wrapped = null;
         lastBook = s.Book;
+        // Some host input paths paste an entire string without applying textLimit.
+        if (input.Text == null) input.Text = "";
+        if (input.Text.Length > SearchLimit)
+        {
+            int end = SearchLimit;
+            if (char.IsHighSurrogate(input.Text[end - 1])) end--;
+            input.Text = input.Text[..end];
+        }
         lastQuery = input.Text;
         Subject? filter = subject == 0 ? null : (Subject)(subject - 1);
         results = (selection?.Filter(s.Book, s.Prefs, (View)view, filter, input.Text, s.Here) ??
@@ -115,9 +136,11 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     }
     public override void update(GameTime time)
     {
-        if (!CanInteract) return;
+        if (!CanInteract) { buttons.Clear(); Dispose(); return; }
         base.update(time);
         if (!s.Current) { exitThisMenu(); return; }
+        if (Resized) Resize();
+        if (!MenuFits) return;
         if (lastQuery != input.Text || lastBook != s.Book) Filter(lastQuery != input.Text);
     }
     private void Select(int index, bool read = true)
@@ -156,6 +179,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         if (!CanInteract || !s.Current) return;
         buttons.Clear();
         if (k == Keys.Escape) { Back(); return; }
+        if (!MenuFits) return;
         if (input.Selected) { if (k == Keys.Enter || k == Keys.Tab) input.Selected = false; return; }
         if (confirm || popup != 0) return;
         if (k.ToString() == key.ToString()) { exitThisMenu(); return; }
@@ -183,7 +207,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     {
         // Callbacks capture the page or popup option that was actually drawn.
         // A refresh, a changed query or a second click can invalidate them.
-        if (!CanInteract || !s.Current || buttons.Count == 0 || drawnRevision != s.Board.Revision ||
+        if (!CanInteract || !s.Current || Resized || buttons.Count == 0 || drawnRevision != s.Board.Revision ||
             lastBook != s.Book || lastQuery != input.Text) return;
         input.Selected = false;
         for (int i = buttons.Count - 1; i >= 0; i--)
@@ -319,6 +343,8 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     }
     public override void draw(SpriteBatch b)
     {
+        if (Resized) Resize();
+        if (!MenuFits) { DrawResizeHint(b); return; }
         if (lastQuery != input.Text || lastBook != s.Book) Filter(lastQuery != input.Text);
         drawnRevision = s.Board.Revision;
         if (!ReferenceEquals(measuredFont, Font))

@@ -35,6 +35,11 @@ internal static class JournalInteractionChecks
         }
         Draw();
         check(frame.Shows("First step") && !frame.Shows("Concealed"), "journal starts with a visible, spoiler-safe page");
+        Game1.uiViewport = (720, 410);
+        Click("Pin");
+        check(session.Writes == 0, "guide ignores stale coordinates before a resize notification");
+        Game1.uiViewport = (1280, 720);
+        Draw();
         menu.receiveKeyPress(Keys.Down);
         Click("Pin");
         check(session.Writes == 0, "keyboard navigation clears the previous page's callbacks");
@@ -76,6 +81,40 @@ internal static class JournalInteractionChecks
         var pin = frame.Labels.Single(row => row.Text == "Unpin");
         check(message.At.Y + 20 <= pin.At.Y && frame.Rectangles.All(r => r.X >= 0 && r.Y >= 0 && r.Right <= 360 && r.Bottom <= 320),
             "compact details keep the first step separate from the buttons");
+        menu.receiveKeyPress(Keys.Tab);
+        Game1.keyboardDispatcher.Subscriber!.Text = new string('A', 69) + "\U0001F41F" + new string('B', 4000);
+        Draw();
+        check(Game1.keyboardDispatcher.Subscriber.Text == new string('A', 69),
+            "a large paste is bounded before search and keeps a surrogate pair intact");
+        Game1.keyboardDispatcher.Subscriber.Text = "";
+        Game1.uiViewport = (0, 0);
+        Draw();
+        check(frame.Calls.Count == 0 && Game1.keyboardDispatcher.Subscriber == null,
+            "a minimized guide releases keyboard input and skips drawing");
+        var config = new CompanionConfig(session, SButton.F8);
+        foreach (var (w, h) in new[] { (1, 1), (250, 195), (320, 320), (321, 397), (411, 593), (903, 400), (1200, 720) })
+        {
+            Game1.uiViewport = (w, h);
+            Game1.activeClickableMenu = menu;
+            Draw();
+            var settingsFrame = new SpriteBatch();
+            Game1.activeClickableMenu = config;
+            config.draw(settingsFrame);
+            check(frame.Rectangles.Concat(settingsFrame.Rectangles).All(r => r.X >= 0 && r.Y >= 0 &&
+                r.Right <= w && r.Bottom <= h && r.Width > 0 && r.Height > 0) &&
+                (w < 320 || frame.Shows("First step") == (w >= 912) && settingsFrame.Shows("Done")),
+                $"config and guide resize safely at {w}x{h}");
+        }
+        Game1.activeClickableMenu = menu;
+        menu.receiveKeyPress(Keys.Tab);
+        Game1.activeClickableMenu = config;
+        menu.update(new GameTime());
+        check(Game1.keyboardDispatcher.Subscriber == null, "replacing the open guide releases its search focus");
+        var other = new StardewValley.Menus.TextBox(null, null, Game1.smallFont, Color.White) { Selected = true };
+        menu.update(new GameTime());
+        check(other.Selected, "a stale guide cannot release another menu's keyboard focus");
+        other.Selected = false;
+        Game1.activeClickableMenu = menu;
         menu.receiveKeyPress(Keys.Tab);
         session.Current = false;
         menu.update(new GameTime());

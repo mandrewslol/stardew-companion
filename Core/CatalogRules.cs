@@ -123,15 +123,15 @@ internal static class CatalogRules
             string id = Rules.ObjectId(words[i]);
             needs[id] = checked(needs.GetValueOrDefault(id) + quantity);
         }
-        var used = new Dictionary<string, int>();
+        var used = new Dictionary<string, long>();
         var result = new List<(string, int, int)>();
         foreach (var (id, count) in needs.OrderBy(kv => !kv.Key.StartsWith('-') ? 0 : kv.Key == "-777" ? 1 : 2))
         {
             int left = count;
             foreach (var items in stock.Get(id).GroupBy(l => l.Id))
             {
-                int reserved = used.GetValueOrDefault(items.Key);
-                int take = Math.Min(left, Math.Max(0, items.Sum(l => l.Number) - reserved));
+                long reserved = used.GetValueOrDefault(items.Key);
+                int take = (int)Math.Min(left, Math.Max(0, items.Sum(l => (long)l.Number) - reserved));
                 used[items.Key] = reserved + take;
                 left -= take;
                 if (left == 0) break;

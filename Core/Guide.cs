@@ -58,6 +58,12 @@ internal sealed class Preferences
     public int PanelRows { get; set; } = 4;
     public int ForecastDays { get; set; } = 7;
     public bool Collapsed { get; set; }
+    internal bool Valid()
+    {
+        static bool ValidIds(IEnumerable<string>? ids) => ids != null && !ids.Any(string.IsNullOrWhiteSpace);
+        return ValidIds(TaskIds) && ValidIds(Pins) && ValidIds(Dismissed) && ValidIds(Snoozed) &&
+            ValidIds(ShownChecks) && ValidIds(HiddenSubjects) && ValidIds(FocusedPeople);
+    }
     public void Pin(string id)
     {
         if (!Pins.Remove(id)) Pins.Add(id);

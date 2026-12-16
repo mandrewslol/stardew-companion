@@ -136,7 +136,7 @@ internal sealed partial class Scanner
             _ => "Pickled " + source
         };
         string[] sites = lots.Where(x => !x.Carried).Select(x => x.Container).Distinct().ToArray();
-        return new(Rules.ObjectId(item.Id), label, item.Count, lots.Where(x => x.Carried).Sum(x => x.Number),
-            lots.Where(x => !x.Carried).Sum(x => x.Number), string.Join(", ", sites), Sites: sites);
+        return new(Rules.ObjectId(item.Id), label, item.Count, Stock.Cap(lots.Where(x => x.Carried).Sum(x => (long)x.Number)),
+            Stock.Cap(lots.Where(x => !x.Carried).Sum(x => (long)x.Number)), string.Join(", ", sites), Sites: sites);
     }
 }

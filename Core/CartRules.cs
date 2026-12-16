@@ -46,8 +46,10 @@ internal static class CartRules
         int index = 0;
         void Rolled(string id, int price, string slot)
         {
-            int cost = Math.Max(100 * (1 + rng.Next(10)), price * (3 + rng.Next(3)));
-            Add(id, cost, rng.NextDouble() < .1f ? 5 : 1, slot);
+            long cost = Math.Max(100 * (1 + rng.Next(10)), (long)price * (3 + rng.Next(3)));
+            int count = rng.NextDouble() < .1f ? 5 : 1;
+            // Still consume all rolls if a patched price cannot be represented.
+            if (cost <= int.MaxValue) Add(id, (int)cost, count, slot);
         }
         foreach (var (item, _) in choices)
             Rolled(item.Key, item.Price, ++index == 1 ? "RandomObjects" : "RandomObjects" + index);
@@ -111,7 +113,10 @@ internal static class CartRules
     public static Page Alert(CartVisit visit, CartListing row, int day, int time, string name, string reason,
         Subject subject, string link, int wanted, int? gold, string? person = null, bool posted = false)
     {
-        int units = Math.Min(row.Units, wanted);
+        if (row.Price <= 0 || row.Units <= 0 || wanted <= 0)
+            return new($"cart:{day}:{row.Item}:{link}", subject, "Traveling Cart", "Verify price and stock at the cart.",
+                State.Check, GuideOnly: true, Uncertain: "Invalid price or stock.", CartFor: link);
+        int units = Math.Min(Math.Min(row.Units, wanted), int.MaxValue / row.Price);
         // Retain the one-item price for the Hidden explanation when even one
         // is out of reach. Otherwise never recommend exceeding the wallet.
         if (gold.HasValue) units = Math.Min(units, Math.Max(1, gold.Value / row.Price));

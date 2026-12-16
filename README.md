@@ -2,7 +2,7 @@
 
 An offline task panel and searchable field guide for existing Stardew Valley farms. You choose what to work on.
 
-**[Build the 1.0.3 Vortex ZIP](#rebuild-and-verify)** · [Verification record and hash](docs/STATUS.md) · [Coverage limits](docs/COVERAGE.md)
+**[Build the 1.0.4 Vortex ZIP](#rebuild-and-verify)** · [Verification record and hash](docs/STATUS.md) · [Coverage limits](docs/COVERAGE.md)
 
 Companion reads the loaded farm and keeps its own preferences beside the mod. It does not accept quests, move items or save the game. See the [save and compatibility audit](docs/SAFETY.md) before testing.
 
@@ -39,6 +39,8 @@ The panel waits until you can move. With the default categories, opening F8 or e
 | Guide spoilers | The guide has a separate reveal control. Choose Secrets only or all categories in settings, then confirm. To reveal a different single subject, select it in the guide while spoilers are hidden and use Secrets off. Showing guide spoilers keeps the Secrets task checkbox unchanged. Hide all clears both reveals. Leaving the save resets them. |
 
 Try `where are my beets?`, `who loves pumpkin?`, `how do I make pumpkin soup?`, `where can I catch tuna?` or `what can I do here today?`. Local shortcuts use visible records only. Start with All subjects and All statuses. The gift lookup covers recorded individual favorites. Other searches match words across visible pages.
+
+If the window is very small, enlarge it or decrease UI scale. The panel hides below 240 × 224 UI pixels. Companion menus need at least 320 × 320. The search box accepts up to 70 UTF-16 units.
 
 To rebind keys or set the starting position, close the game and create or edit `config.json` next to the mod DLL. The file is optional and read-only to Companion. The defaults are `{"OpenGuide":"F8","ToggleHud":"F9","HudX":24,"HudY":180}`. Use SMAPI button names. With Experience Bars installed, the original default position shifts to reduce overlap. Your dragged position takes precedence.
 
@@ -98,7 +100,7 @@ Active is the player's own task list. Guide pins are independent bookmarks. Dism
 
 ## Rebuild and verify
 
-Git tags `v0.7.0` through `v1.0.3` contain the source for each milestone. Keep the Vortex packages in the local `dist/` folder. To generate an installable ZIP from a checkout, run the following from the project root in PowerShell 7.
+Git tags `v0.7.0` through `v1.0.4` contain the source for each milestone. Keep the Vortex packages in the local `dist/` folder. To generate an installable ZIP from a checkout, run the following from the project root in PowerShell 7.
 
 ```powershell
 pwsh -NoProfile -File .\Build.ps1 -Package

@@ -2,19 +2,29 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **P22–P25 authorized.** In order, release 1.0.1 optimization, 1.0.2 bug fixes, 1.0.3 save safety and 1.0.4 stability. Keep Vortex ZIPs and snapshots local, push reviewed source and tags to private GitHub. Afterward gather grouping research only. The owner controls Vortex and T17. |
+| Mode | **Planning only.** P22–P25 end at 1.0.4. Only reference gathering for future grouping work remains authorized. No further development. The owner controls Vortex and T17. Future releases use patch increments. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.0.3 (`dist/StardewCompanion-1.0.3-6329863E.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `6329863E38CAE22C604595EB13704A21BFE0AFBBD76DC8483957184DD2847D9A` |
+| Release | Stardew Companion 1.0.4 (`dist/StardewCompanion-1.0.4-A2653973.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `A265397314876127AF89E12C90AE47834DB07856D12672D06998AF0837FEBAC3` |
 | Next action | See the [owner tests](TESTS.md#owner-testing) and [coverage](COMPLETION.md). Keep installation and game testing owner-controlled. |
 
-**Test 1.0.3 only** with a disposable copy and independent backup. Earlier candidates are historical. The owner reported slower loading in an older version. Capture a comparable live timing before attributing a change to these optimizations. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+**Test 1.0.4 only** with a disposable copy and independent backup. Earlier candidates are historical. The owner reported slower loading in an older version. Capture a comparable live timing before attributing a change to these optimizations. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
 
 ## P21 • Repository
 
 [mandrewslol/stardew-companion](https://github.com/mandrewslol/stardew-companion) is the private source repository. The default branch is `main`. The annotated tags above each historical source commit cover `v0.7.0`, `v0.8.0`, `v0.9.0` and `v1.0.0`. The import checked 120, 132, 134 and 147 files respectively against the reviewed source archives. Personal farm statistics were removed from the imported notes. All runtime source files match the corresponding snapshots.
 
 The original Vortex packages, source archives and `dist/RELEASES.md` remain local. The hashes below identify those Vortex packages. See [build instructions](../README.md#rebuild-and-verify) to create a fresh package. Verify remote refs with `git ls-remote origin` against `git show-ref --head --dereference`. No installation or live test was performed for P21.
+
+## 1.0.4 • Stability and recovery
+
+P25 isolates bad records, bounds story parsing and long ingredient lists, handles extreme counts and calendar dates, and backs off after repeated scan failures. Resizing clears stale clicks and drags. Both headless preview images matched the references. The lifecycle harness passed 80 assertions including 20 interrupted scans. The compiled audit reached 319 game methods or signatures and the independent review reached 293. The read-only replay passed and all 38 files compared equal to their pre-maintenance hashes.
+
+The story audit counted 130 quests, 83 orders and 22 scripted orders with definitions. It excluded seven standalone hooks. See [coverage](COVERAGE.md) for limitations. The separate optional .NET analyzer run still reports guidance on string comparisons, formatting, allocations, exception barriers, local random generators and initialization. Those diagnostics are separate from the standard build. No performance figures here measure startup in the game.
+
+The fresh Release build passed 1393 checks with zero warnings or errors. The preference isolation checks, compiled reader audits, installed game checks, all three expansion inputs and 64 event transitions passed. T16 verified both packaged files. T17 remains with the owner.
+
+[Source tag v1.0.4](https://github.com/mandrewslol/stardew-companion/tree/v1.0.4) · Local `StardewCompanion-1.0.4-A2653973.zip` · SHA-256 `A265397314876127AF89E12C90AE47834DB07856D12672D06998AF0837FEBAC3`
 
 ## 1.0.3 • Save safety and session isolation
 

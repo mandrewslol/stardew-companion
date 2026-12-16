@@ -123,6 +123,9 @@ bool DispatcherTest()
 }
 
 EventChecks.Run(Check);
+CatalogStability.Run(Check);
+StoryStabilityChecks.Run(Check);
+StabilityChecks.Run(Check);
 PerfectionChecks.Run(Check);
 AcquisitionGuideChecks.Run(Check);
 CompletionChecks.Run(Check);

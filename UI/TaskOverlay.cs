@@ -165,6 +165,12 @@ internal sealed class TaskOverlay
     {
         width = Game1.uiViewport.Width;
         height = Game1.uiViewport.Height;
+        if (!PanelLayout.Fits(width, height))
+        {
+            session.Drag.Cancel();
+            Hide();
+            return;
+        }
         if (session.Prefs.Collapsed) picking = false;
         var next = session.Drag.Layout(width, height, settings.HudX, settings.HudY, picking);
         // Moving the panel changes its origin but doesn't change how text wraps.

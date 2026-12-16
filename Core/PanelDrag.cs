@@ -48,6 +48,7 @@ internal sealed class PanelDrag
     // Its suppression remains in effect until the physical button comes up.
     public bool Update(int mouseX, int mouseY, int width, int height, bool down, bool suppressed)
     {
+        if (!PanelLayout.Fits(width, height)) { Cancel(); return false; }
         if (!down && !suppressed) return End(mouseX, mouseY, width, height);
         Move(mouseX, mouseY);
         return false;
@@ -56,6 +57,7 @@ internal sealed class PanelDrag
     public bool End(int mouseX, int mouseY, int width, int height)
     {
         if (!Dragging) return false;
+        if (!PanelLayout.Fits(width, height)) { Cancel(); return false; }
         Move(mouseX, mouseY);
         var frame = Layout(width, height, startX, startY, false).Frame;
         Dragging = false;

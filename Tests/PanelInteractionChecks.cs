@@ -307,6 +307,28 @@ namespace StardewCompanion
             Game1.uiViewport = (1024, 720);
             check(!overlay.Over(dot), "a viewport resize invalidates old hit areas before redraw");
             Game1.uiViewport = (1280, 720);
+            check(overlay.Grab(Center(panel.Grip)), "start capture before minimizing");
+            Game1.uiViewport = (0, 0);
+            check(!session.Drag.Update(0, 0, 0, 0, false, false) && !session.Drag.Dragging &&
+                session.Prefs.PanelX == null && session.Prefs.PanelY == null,
+                "release during minimization cannot persist a clamped panel position");
+            var minimized = new SpriteBatch();
+            overlay.Draw(minimized, settings, default);
+            check(minimized.Calls.Count == 0 && !overlay.Over(dot), "minimized panel has no display or click targets");
+            foreach (var (w, h) in new[] { (240, 224), (288, 240), (330, 313), (361, 314), (720, 360) })
+            {
+                Game1.uiViewport = (w, h);
+                var test = new TaskOverlay(new Session(Array.Empty<Page>()));
+                var screen = new SpriteBatch();
+                test.Draw(screen, settings, default);
+                test.Click(Center(PanelLayout.At(w, h, settings.HudX, settings.HudY, false).Gear));
+                test.Draw(screen, settings, default);
+                check(screen.Rectangles.Count > 0 && screen.Rectangles.All(r => r.X >= 0 && r.Y >= 0 &&
+                    r.Right <= w && r.Bottom <= h && r.Width > 0 && r.Height > 0),
+                    $"the compact HUD and category popup stay on screen at {w}x{h}");
+            }
+            Game1.uiViewport = (1280, 720);
+            Render();
             overlay.Hide();
             overlay.Click(dot);
             check(!overlay.Over(dot) && board.Active.Length == 0, "a hidden overlay cannot consume a stale click");

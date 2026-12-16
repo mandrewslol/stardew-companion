@@ -24,7 +24,8 @@ internal sealed class Session : IDisposable
     private volatile bool invalidated;
     private int traces;
     private bool published;
-    private uint lastScan;
+    private uint lastScan, failedAt, retryDelay;
+    private bool ticking;
     private (bool Daily, int Boards, int Offers, int Quests) lastBoards;
     private (int Day, int Time, string Map, int Scenes, int Mail, int Orders, int? Gold) lastProgress;
     private bool loggedFull;
@@ -56,9 +57,15 @@ internal sealed class Session : IDisposable
         try
         {
             var value = helper.Data.ReadJsonFile<Preferences>(path);
-            if (value is { Pins: not null, Dismissed: not null, TaskIds: not null, HiddenSubjects: not null,
-                Snoozed: not null, FocusedPeople: not null, ShownChecks: not null }) Prefs = value;
-            else if (value != null) readOnly = true;
+            if (value != null)
+            {
+                if (!value.Valid()) readOnly = true;
+                else
+                {
+                    Prefs = value;
+                    Prefs.TaskIds = Prefs.TaskIds.Distinct(StringComparer.Ordinal).ToList();
+                }
+            }
         }
         catch { readOnly = true; }
         Prefs.PanelRows = Math.Clamp(Prefs.PanelRows, 2, 6);
@@ -83,13 +90,19 @@ internal sealed class Session : IDisposable
         }
         Refresh();
     }
+    private void StopScan()
+    {
+        try { job.Dispose(); }
+        catch (Exception ex) { Partial = true; Warn("scan cleanup", ex); }
+    }
     public void Suspend()
     {
         Drag.Cancel();
         Overlay.Hide();
         published = false;
         Invalidate(false);
-        job.Dispose();
+        retryDelay = 0;
+        StopScan();
     }
     public void Dispose()
     {
@@ -146,7 +159,26 @@ internal sealed class Session : IDisposable
     }
     public void Tick(uint tick)
     {
+        if (ticking) return;
         if (!Current) { Suspend(); return; }
+        if (unchecked(tick - failedAt) < retryDelay) return;
+        ticking = true;
+        try { Advance(tick); }
+        catch (Exception ex)
+        {
+            StopScan();
+            failedAt = tick;
+            // Avoid retrying the same broken provider setup on every frame.
+            retryDelay = retryDelay == 0 ? 30u : Math.Min(600u, retryDelay * 2);
+            Partial = dirty = true;
+            published = false;
+            lastScan = 0;
+            Warn("guide", ex);
+        }
+        finally { ticking = false; }
+    }
+    private void Advance(uint tick)
+    {
         bool guide = Game1.activeClickableMenu is CompanionConfig or JournalMenu;
         if (full && !guide && checkedRevision != Board.Revision)
         {
@@ -160,7 +192,7 @@ internal sealed class Session : IDisposable
         if (modeChanged)
         {
             checkedRevision = -1;
-            job.Dispose();
+            StopScan();
             modeChanged = false;
         }
         if (!guide && !Prefs.PanelVisible && !job.Running) return;
@@ -168,7 +200,7 @@ internal sealed class Session : IDisposable
         {
             if (Prefs.CartAlerts && cart.Observe(tick))
             {
-                job.Dispose();
+                StopScan();
                 lastScan = 0;
                 dirty = true;
             }
@@ -184,14 +216,14 @@ internal sealed class Session : IDisposable
         {
             lastBoards = boards;
             lastProgress = progress;
-            job.Dispose();
+            StopScan();
             lastScan = 0;
             dirty = true;
         }
         if (invalidated)
         {
             invalidated = false;
-            job.Dispose();
+            StopScan();
             eventCache.Clear();
             storyCache.Clear();
             dirty = true;
@@ -205,33 +237,23 @@ internal sealed class Session : IDisposable
             published = false;
             job.Begin(Scan());
         }
-        try
+        if (job.Advance(traces == 0 ? 1.0 : 1.6))
         {
-            if (job.Advance(traces == 0 ? 1.0 : 1.6))
+            if (published) retryDelay = 0;
+            lastScan = published && !invalidated ? tick : 0;
+            if (published && (traces < 2 || indexed && !loggedFull))
             {
-                lastScan = published && !invalidated ? tick : 0;
-                if (published && (traces < 2 || indexed && !loggedFull))
-                {
-                    traces++;
-                    loggedFull |= indexed;
-                    log.Log($"Scan {traces} ({(indexed ? "guide" : "panel")}) published across {job.Slices} updates. " +
-                        $"Work {job.TotalMs:F1} ms, longest update {job.LongestMs:F1} ms, " +
-                        $"rows={pages.Length}, event assets={eventCache.Count}, partial={Partial}.", LogLevel.Trace);
-                }
+                traces++;
+                loggedFull |= indexed;
+                log.Log($"Scan {traces} ({(indexed ? "guide" : "panel")}) published across {job.Slices} updates. " +
+                    $"Work {job.TotalMs:F1} ms, longest update {job.LongestMs:F1} ms, " +
+                    $"rows={pages.Length}, event assets={eventCache.Count}, partial={Partial}.", LogLevel.Trace);
             }
-        }
-        catch (Exception e)
-        {
-            job.Dispose();
-            lastScan = tick;
-            Partial = true;
-            dirty = true;
-            published = false;
-            Warn("guide", e);
         }
     }
     private IEnumerable<int> Scan()
     {
+        if (!Current || invalidated) yield break;
         var scanner = new Scanner(helper, player, eventCache, Warn, Prefs, full, cart, storyCache);
         using (var steps = scanner.Run().GetEnumerator())
         {

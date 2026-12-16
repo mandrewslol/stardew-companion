@@ -14,6 +14,8 @@ internal readonly record struct Target(Hit Hit, int Slot = -1);
 internal readonly record struct PanelLayout(Box Frame, int Capacity, bool Folded)
 {
     public const int RowHeight = 55;
+    // Resizing and minimizing can briefly report a zero-sized viewport.
+    public static bool Fits(int width, int height) => width >= 240 && height >= 224;
     public static PanelLayout At(int width, int height, int x, int y, bool folded, int rows = 4, bool settings = false)
     {
         int capacity = Math.Clamp(rows, 2, Math.Clamp((height - 200) / RowHeight, 2, 6));

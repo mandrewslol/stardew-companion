@@ -68,13 +68,13 @@ internal sealed partial class Scanner
     private static string ReadName(string id)
     {
         string q = Rules.ObjectId(id);
-        if (q.StartsWith("(O)") && Game1.objectData.TryGetValue(q[3..], out var obj))
+        if (q.StartsWith("(O)") && Game1.objectData.TryGetValue(q[3..], out var obj) && obj != null)
             return Label(obj.DisplayName, obj.Name ?? id);
-        if (q.StartsWith("(BC)") && Game1.bigCraftableData.TryGetValue(q[4..], out var big))
+        if (q.StartsWith("(BC)") && Game1.bigCraftableData.TryGetValue(q[4..], out var big) && big != null)
             return Label(big.DisplayName, big.Name ?? id);
-        if (q.StartsWith("(T)") && Game1.toolData.TryGetValue(q[3..], out var tool))
+        if (q.StartsWith("(T)") && Game1.toolData.TryGetValue(q[3..], out var tool) && tool != null)
             return Label(tool.DisplayName, tool.Name ?? id);
-        if (q.StartsWith("(W)") && Game1.weaponData.TryGetValue(q[3..], out var weapon))
+        if (q.StartsWith("(W)") && Game1.weaponData.TryGetValue(q[3..], out var weapon) && weapon != null)
             return Label(weapon.DisplayName, weapon.Name ?? id);
         return id;
     }
@@ -116,9 +116,17 @@ internal sealed partial class Scanner
             if (location != null && visited.Add(location)) locations.Add(location);
         }
         Include(Game1.currentLocation);
-        foreach (var location in Game1.locations) Include(location);
+        try { foreach (var location in Game1.locations) Include(location); }
+        catch (Exception ex) { stock.Complete = false; Error("locations", ex); }
         for (int i = 0; i < locations.Count; i++)
-            foreach (var building in locations[i].buildings) Include(building.indoors.Value);
+        {
+            try
+            {
+                foreach (var building in locations[i].buildings) Include(building?.indoors?.Value);
+            }
+            catch (Exception ex) { stock.Complete = false; Error("interiors", ex); }
+            if (i % 32 == 31) yield return 0;
+        }
         IEnumerable<int> PanelUnlocks()
         {
             Milestones();
@@ -130,12 +138,22 @@ internal sealed partial class Scanner
             : new Func<IEnumerable<int>>[] { World, Journal, Bundles, PanelUnlocks, Collections, Recipes, TravelingCart, ApplySeasons, Routes };
         foreach (var provider in providers)
         {
-            using var work = provider().GetEnumerator();
-            while (true)
+            IEnumerator<int> work;
+            try { work = provider().GetEnumerator(); }
+            catch (Exception ex) { Error(provider.Method.Name, ex); continue; }
+            try
             {
-                try { if (!work.MoveNext()) break; }
-                catch (Exception ex) { Error(provider.Method.Name, ex); break; }
-                yield return 0;
+                while (true)
+                {
+                    try { if (!work.MoveNext()) break; }
+                    catch (Exception ex) { Error(provider.Method.Name, ex); break; }
+                    yield return 0;
+                }
+            }
+            finally
+            {
+                try { work.Dispose(); }
+                catch (Exception ex) { Error(provider.Method.Name, ex); }
             }
         }
     }

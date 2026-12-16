@@ -55,6 +55,12 @@ The optional local replay is independent of building. With owner authorization t
 
 Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use the normal build. Keep the production guard and session in this project. Interrupt on a reader step and again just before publication for saving, loading, overnight, world readiness, missing game or farmer, farm or farmer ID changes, player replacement and split-screen changes. A stale session must never persist or publish. Verify that a healthy resumed scan can publish and failed preferences stay untouched. The compiled read-path checks run against the real mod separately.
 
+## Stability regressions
+
+- [Lifecycle](../Tests/Lifecycle/Program.cs) covers damaged IDs, duplicate selections, nested ticks, setup and iterator failures, log deduplication, unsigned tick rollover and successful resumption.
+- [Large inputs](../Tests/StabilityChecks.cs), [catalogue](../Tests/CatalogStability.cs) and [story](../Tests/StoryStabilityChecks.cs) cover extreme dates, storage, carts, recipe expansion, truncated data, event syntax and bounded retention. Oversized event keys or quest rows can be skipped. The [syntax cache](../Core/StoryCache.cs) states the limits. A full cache still allows valid uncached records to be evaluated.
+- [Journal](../Tests/JournalInteractionChecks.cs), [settings](../Tests/ConfigInteractionChecks.cs) and [panel](../Tests/PanelInteractionChecks.cs) cover stale input, minimized windows, focus and resizing. Compare both test-font renders with the reference PNGs using the output stream option on [Preview.ps1](../Tests/Preview.ps1).
+
 ## T16
 
 **Vortex candidate inspection.** Use a fresh output folder inside the workspace. Verify the actual compiled assembly contains an entry point derived from SMAPI's mod base and that the manifest names the matching DLL. Check version and stable identity. Extract the ZIP to a separate workspace directory and inspect **every** entry.

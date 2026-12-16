@@ -42,17 +42,18 @@ internal sealed class CartStock
 
     private static bool Standard(ShopItemData sale)
     {
-        if (sale.Id != "RandomObjects" || sale.ItemId != "RANDOM_ITEMS (O) 2 789 @requirePrice @isRandomSale" ||
+        if (sale == null || sale.Id != "RandomObjects" || sale.ItemId != "RANDOM_ITEMS (O) 2 789 @requirePrice @isRandomSale" ||
             sale.PerItemCondition != "ITEM_HAS_EXPLICIT_OBJECT_CATEGORY Target, !ITEM_CATEGORY Target -999, !ITEM_OBJECT_TYPE Target Quest Minerals Arch" ||
             !string.IsNullOrEmpty(sale.Condition) || sale.MaxItems != 10 || sale.IsRecipe || sale.Quality > 0 ||
             sale.RandomItemId?.Count > 0 || sale.Price >= 0 || !sale.UseObjectDataPrice || sale.AvailableStock != 1 ||
             (int)sale.PriceModifierMode != 2 || (int)sale.AvailableStockLimit != 0 ||
             sale.PriceModifiers is not { Count: 2 } prices || sale.AvailableStockModifiers is not { Count: 1 } stock) return false;
-        return prices[0].RandomAmount?.SequenceEqual(Enumerable.Range(1, 10).Select(n => 100f * n)) == true &&
-            prices[1].RandomAmount?.SequenceEqual(new float[] { 3, 4, 5 }) == true &&
+        var stockRule = stock[0];
+        return stockRule != null && prices[0]?.RandomAmount?.SequenceEqual(Enumerable.Range(1, 10).Select(n => 100f * n)) == true &&
+            prices[1]?.RandomAmount?.SequenceEqual(new float[] { 3, 4, 5 }) == true &&
             prices.All(p => string.IsNullOrEmpty(p.Condition)) && (int)prices[0].Modification == 4 &&
-            (int)prices[1].Modification == 2 && stock[0].Condition == "RANDOM 0.1" && stock[0].Amount == 5 &&
-            (int)stock[0].Modification == 4;
+            (int)prices[1].Modification == 2 && stockRule.Condition == "RANDOM 0.1" && stockRule.Amount == 5 &&
+            (int)stockRule.Modification == 4;
     }
 
     public IEnumerable<CartListing> Read(IModHelper helper, Farmer farmer)
@@ -62,9 +63,9 @@ internal sealed class CartStock
         if (cache == null)
         {
             if (!DataLoader.Shops(Game1.content).TryGetValue("Traveler", out var shop) ||
-                shop.Items is not { Count: > 0 } items || shop.PriceModifiers?.Count > 0 ||
+                shop?.Items is not { Count: > 0 } items || shop.PriceModifiers?.Count > 0 ||
                 shop.Currency != 0 || shop.ApplyProfitMargins != false || !Standard(items[0])) yield break;
-            bool Sale(string id, int price, string condition) => items.Any(item => item.ItemId == id &&
+            bool Sale(string id, int price, string condition) => items.Any(item => item?.ItemId == id &&
                 item.Id == id && item.Price == price && item.Condition == condition && !item.IsRecipe &&
                 item.AvailableStock != 0 && (int)item.AvailableStockLimit == 0 && string.IsNullOrEmpty(item.TradeItemId));
             bool guarantee = Game1.netWorldState.Value.VisitsUntilY1Guarantee == 0 &&
@@ -75,8 +76,10 @@ internal sealed class CartStock
                 Sale("(O)433", 2500, "SEASON fall winter, SYNCED_RANDOM day cart_coffee_bean 0.25") &&
                 Utility.CreateRandom(Game1.hash.GetDeterministicHashCode("cart_coffee_bean"), Game1.uniqueIDForThisGame,
                     Game1.stats.DaysPlayed).NextDouble() < .25;
-            var data = Game1.objectData.Select(pair => new CartObject(pair.Key, pair.Value.Price, pair.Value.Category,
-                pair.Value.Type, pair.Value.ExcludeFromRandomSale));
+            // A missing definition still occupies a slot in the daily shuffle.
+            var data = Game1.objectData.Select(pair => pair.Value is { } item
+                ? new CartObject(pair.Key, item.Price, item.Category, item.Type, item.ExcludeFromRandomSale)
+                : new CartObject(pair.Key, 0, 0, null, true));
             cache = CartRules.Predict(data, Utility.CreateDaySaveRandom(), guarantee, rare, coffee, _ => null);
         }
         // Reading synced quantities directly avoids UpdateLocalStockWithSyncedQuanitities,
@@ -105,7 +108,7 @@ internal sealed partial class Scanner
         if (!prefs.CartAlerts || time >= 2600) yield break;
         var forest = locations.OfType<Forest>().FirstOrDefault(l => l.Name == "Forest");
         bool InFestival(string key) => DataLoader.PassiveFestivals(Game1.content).TryGetValue(key, out var f)
-            && f.Season == Game1.season && day >= f.StartDay && day <= f.EndDay;
+            && f != null && f.Season == Game1.season && day >= f.StartDay && day <= f.EndDay;
         var visit = CartRules.Visit(forest?.netTravelingMerchantDay.Value == true, InFestival("NightMarket"),
             InFestival("DesertFestival"), Has("ccVault") || JournalVisited("Desert"), time);
         if (visit == null) yield break;
@@ -121,18 +124,19 @@ internal sealed partial class Scanner
             .ToLookup(g => g.Item, StringComparer.Ordinal);
         var people = Pages.Where(g => g.Subject == Subject.People && g.Id.StartsWith("person:") && !g.Hidden &&
             g.Locked == "" && g.History == History.Incomplete && g.Id.Length > 7 && prefs.FocusedPeople.Contains(g.Id[7..]) &&
-            !prefs.Dismissed.Contains(g.Id)).ToDictionary(g => g.Id[7..], StringComparer.Ordinal);
+            !prefs.Dismissed.Contains(g.Id)).DistinctBy(g => g.Id).ToDictionary(g => g.Id[7..], StringComparer.Ordinal);
         foreach (var row in rows.DistinctBy(r => r.Item))
         {
+            if (row.Price <= 0 || row.Units <= 0 || !row.Item.StartsWith("(O)") || row.Item.Length <= 3) continue;
             string key = row.Item[3..];
-            if (!Game1.objectData.TryGetValue(key, out var obj) || obj.Type is "Furniture" or "Decor") continue;
+            if (!Game1.objectData.TryGetValue(key, out var obj) || obj == null || obj.Type is "Furniture" or "Decor") continue;
             int owned = stock.Count(row.Item);
             string? harvest = null;
             int days = 0;
-            if (Game1.cropData.TryGetValue(key, out var crop) && crop.DaysInPhase != null && crop.Seasons != null &&
+            if (Game1.cropData.TryGetValue(key, out var crop) && crop?.Seasons != null &&
                 !string.IsNullOrEmpty(crop.HarvestItemId) && owned == 0)
             {
-                days = crop.DaysInPhase.Sum();
+                days = CatalogInput.GrowthDays(crop.DaysInPhase) ?? 0;
                 if (CartRules.CanGrow(day, days, crop.Seasons.Contains(Game1.season),
                     crop.Seasons.Contains((Season)((seasonNumber + 1) % 4))))
                     harvest = Rules.ObjectId(crop.HarvestItemId);

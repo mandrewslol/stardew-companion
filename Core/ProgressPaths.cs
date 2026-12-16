@@ -3,20 +3,22 @@ namespace StardewCompanion;
 internal sealed record Requirement(string Id, string Label, int Quantity, int Bag, int Stored, string Where,
     int Quality = 0, string[]? Sites = null, bool Fresh = false)
 {
-    public int Collect => Math.Max(0, Math.Min(Stored, Quantity - Bag));
-    public int Missing => Math.Max(0, Quantity - Bag - Stored);
+    public int Collect => Stock.Cap(Math.Min(Stored, (long)Quantity - Bag));
+    public int Missing => Stock.Cap((long)Quantity - Bag - Stored);
     public string Action => Missing > 0 ? $"Find {Missing} {Label}" : Collect > 0 ?
         $"Retrieve {Collect} {Label}" : $"Deliver {Quantity} {Label}";
 }
 
 internal static class ProgressPaths
 {
-    public static int NextFloor(int deepest) => Math.Clamp((Math.Max(0, deepest) / 5 + 1) * 5, 5, 120);
+    public static int NextFloor(int deepest) => Math.Clamp((Math.Clamp(deepest, 0, 120) / 5 + 1) * 5, 5, 120);
 
     // Resolve through the public index, after session spoiler filtering. Never infer
     // the existence of a secret recipe or ingredient from a missing link.
     public static IEnumerable<string> Steps(Index index, Page goal, Preferences prefs)
     {
+        // Limit runaway expansion of highly branching or cyclic mod recipes.
+        int remaining = 512;
         var path = new HashSet<string> { goal.Id };
         if (goal.Id.StartsWith("board:") && goal.Title.StartsWith("Help wanted •") ||
             goal.Id.StartsWith("order:") && goal.Title.StartsWith("Board •"))
@@ -25,6 +27,7 @@ internal static class ProgressPaths
 
         IEnumerable<string> Gather(Requirement need, int depth)
         {
+            if (--remaining < 0) yield break;
             if (need.Missing > 0)
             {
                 yield return need.Fresh ? $"Collect {need.Missing} new {need.Label} after accepting." :
@@ -43,6 +46,7 @@ internal static class ProgressPaths
                                 $"Make {batches} batches of {product.Title}.";
                             foreach (var ingredient in product.Needs)
                             {
+                                if (remaining < 0) yield break;
                                 int total = (int)Math.Min(int.MaxValue, (long)ingredient.Quantity * batches);
                                 foreach (var step in Gather(ingredient with { Quantity = total }, depth + 1)) yield return step;
                             }
@@ -70,10 +74,12 @@ internal static class ProgressPaths
                 yield return $"Choose any {goal.Options} of the {needs.Length} remaining options below.";
             foreach (var need in needs)
             {
+                if (remaining < 0) break;
                 if (goal.Options > 0) yield return $"{need.Label} x{need.Quantity}";
                 foreach (var step in Gather(need, 0)) yield return step;
             }
         }
+        if (remaining < 0) yield return "Long ingredient list shortened. Check the remaining recipes in the guide.";
         foreach (string step in goal.Steps is { Length: > 0 } ? goal.Steps : goal.Body.Split('\n'))
             if (!string.IsNullOrWhiteSpace(step)) yield return step.Trim();
     }

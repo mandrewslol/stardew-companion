@@ -92,6 +92,8 @@ foreach (var change in transitions)
     Check(session.RouteReady && store.Writes == 0, "successful read-only refresh");
 }
 foreach (var damage in new Action<IModHelper>[] {
+    h => h.Value = new() { TaskIds = new() { null! } }, h => h.Value = new() { Snoozed = new() { " " } },
+    h => h.Value = new() { HiddenSubjects = new() { null! } }, h => h.Value = new() { Pins = new() { "" } },
     h => h.ReadFailure = true, h => h.Value = new() { TaskIds = null! },
     h => h.Value = new() { Pins = null! }, h => h.Value = new() { HiddenSubjects = null! },
     h => h.Value = new() { Snoozed = null! }, h => h.Value = new() { FocusedPeople = null! },
@@ -120,6 +122,44 @@ foreach (var damage in new Action<IModHelper>[] {
     session.Persist();
     Check(store.Writes == 1 && store.Path == "preferences/123-43.json", "fresh identity");
 }
+{
+    var store = Reset();
+    store.Value = new() { PanelRows = int.MaxValue, ForecastDays = int.MinValue, TaskIds = new() { "x", "x", "y" } };
+    using var session = new Session(store, new());
+    Check(session.Prefs.PanelRows == 6 && session.Prefs.ForecastDays == 1 &&
+        session.Prefs.TaskIds.SequenceEqual(new[] { "x", "y" }) && store.Writes == 0, "clamp settings without startup write");
+}
+foreach (bool duringSetup in new[] { false, true })
+{
+    var store = Reset();
+    var log = new IMonitor();
+    using var session = new Session(store, log);
+    var before = session.Book;
+    int failures = 0;
+    void Fail() { failures++; throw new InvalidDataException(); }
+    if (duringSetup) Scanner.Probe = Fail;
+    else Scanner.First = Fail;
+    uint tick = uint.MaxValue - 19;
+    for (int i = 0; i < 90; i++) session.Tick(unchecked(tick + (uint)i));
+    Check(failures == 2 && log.Warnings == 1 && session.Partial && !session.RouteReady &&
+        ReferenceEquals(before, session.Book), "bounded retry and log deduplication across tick wrap");
+    Scanner.Reset();
+    Scanner.First = () => session.Tick(900);
+    for (uint i = 90; i < 105; i++) session.Tick(unchecked(tick + i));
+    Check(!session.Partial && !ReferenceEquals(before, session.Book) && Scanner.Reads == 2 &&
+        store.Writes == 0, "recovery and reentrant tick");
+}
+{
+    var store = Reset();
+    using var session = new Session(store, new());
+    var before = session.Book;
+    Scanner.Release = () => throw new InvalidOperationException();
+    for (uint i = 1; i < 15; i++) session.Tick(i);
+    Check(session.Partial && ReferenceEquals(before, session.Book) && Scanner.Releases == 1, "iterator cleanup failure");
+    Scanner.Reset();
+    for (uint i = 35; i < 60; i++) session.Tick(i);
+    Check(!session.Partial && Scanner.Releases == 1 && store.Writes == 0, "resume after disposal failure");
+}
 Console.WriteLine($"Session lifecycle passed {assertions} assertions including {transitions.Length * 2} interrupted scans.");
 
 namespace StardewModdingAPI
@@ -131,7 +171,11 @@ namespace StardewModdingAPI
         public static bool IsMultiplayer => false;
     }
     internal enum LogLevel { Trace, Warn }
-    internal sealed class IMonitor { public void Log(string message, LogLevel level) { } }
+    internal sealed class IMonitor
+    {
+        public int Warnings;
+        public void Log(string message, LogLevel level) { if (level == LogLevel.Warn) Warnings++; }
+    }
     internal sealed class IModHelper
     {
         public IModHelper Data => this;
@@ -201,10 +245,10 @@ namespace StardewCompanion
     {
         public Scanner(IModHelper helper, Farmer player, Dictionary<string, string[]> cache, Action<string, Exception> warn,
             Preferences prefs, bool full, CartStock cart, StoryCache storyCache) { }
-        public static int? Wallet(Farmer player) => 100;
+        public static int? Wallet(Farmer player) { Probe?.Invoke(); return 100; }
         public static int Reads, Releases;
-        public static Action? First, Finish;
-        public static void Reset() { Reads = Releases = 0; First = Finish = null; }
+        public static Action? First, Finish, Probe, Release;
+        public static void Reset() { Reads = Releases = 0; First = Finish = Probe = Release = null; }
         public List<Page> Pages { get; } = new();
         public bool Partial => false;
         public IEnumerable<int> Run()
@@ -218,7 +262,7 @@ namespace StardewCompanion
                 Pages.Add(new("test", Subject.Journal, "Test", "Test"));
                 yield return 1;
             }
-            finally { Releases++; }
+            finally { Releases++; Release?.Invoke(); }
         }
         public TravelState Travel(string map)
         {

@@ -56,18 +56,27 @@ internal sealed partial class Scanner
         }
         yield return 0;
 
-        var quests = Strings("Quests");
+        // An unavailable optional asset must not abort unrelated history or
+        // the special-order catalogue. Report partial data through Scanner.
+        Dictionary<string, string> quests;
+        try { quests = Strings("Quests") ?? throw new InvalidOperationException("Missing quest definitions."); }
+        catch (Exception ex) { Error("quest definitions", ex); quests = new(StringComparer.Ordinal); }
         var previous = new Dictionary<string, List<(string Id, bool Host)>>(StringComparer.Ordinal);
         var mail = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (key, value) in DataLoader.Mail(Game1.content))
-            if (StoryRules.QuestMail(value) is { } quest && quests.ContainsKey(quest)) mail.TryAdd(quest, key);
+        Try("quest mail", () =>
+        {
+            foreach (var (key, value) in DataLoader.Mail(Game1.content))
+                if (StoryCache.ValidId(key) && StoryRules.QuestMail(value) is { } quest && quests.ContainsKey(quest))
+                    mail.TryAdd(quest, key);
+        });
         foreach (var (key, raw) in quests)
         {
+            if (!StoryCache.ValidId(key)) continue;
             foreach (var (id, host) in StoryRules.Next(storyCache.Quest(raw).ElementAtOrDefault(5)))
             {
                 if (!quests.ContainsKey(id) || id == key) continue;
                 if (!previous.TryGetValue(id, out var list)) previous[id] = list = new();
-                list.Add((key, host));
+                if (list.Count < 128 && !list.Contains((key, host))) list.Add((key, host));
             }
         }
         yield return 0;
@@ -86,6 +95,7 @@ internal sealed partial class Scanner
         bool stumpFixed = Game1.worldStateIDs.Contains("forestStumpFixed");
         foreach (string id in quests.Keys.Union(completed, StringComparer.Ordinal))
         {
+            if (!StoryCache.ValidId(id)) continue;
             Try("quest catalogue", () =>
             {
                 string pack = StoryRules.QuestPack(id);
@@ -196,7 +206,8 @@ internal sealed partial class Scanner
             .ToHashSet(StringComparer.Ordinal);
         foreach (var (key, data) in DataLoader.SpecialOrders(Game1.content))
         {
-            if (data == null) continue;
+            if (data == null || !StoryCache.ValidId(key) || data.RequiredTags?.Length > StoryCache.MaxKey ||
+                data.OrderType?.Length > 512 || data.Requester?.Length > 512) continue;
             Try("special order catalogue", () =>
             {
                 string type = data.OrderType ?? "";

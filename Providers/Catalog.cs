@@ -25,12 +25,7 @@ internal sealed partial class Scanner
         var counts = totals.GetValueOrDefault(group);
         totals[group] = (counts.done + (done ? 1 : 0), counts.total + 1);
     }
-    private static string Output(string[] fields, bool cooking)
-    {
-        string id = fields[2].Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
-        return id.StartsWith('(') ? id : !cooking && bool.TryParse(fields.ElementAtOrDefault(3), out var big) && big
-            ? "(BC)" + id : Rules.ObjectId(id);
-    }
+    private static string? Output(string[] fields, bool cooking) => CatalogInput.Output(fields, cooking);
     private static void Record<T>(Dictionary<string, List<T>> index, string item, T value)
     {
         if (string.IsNullOrWhiteSpace(item) || item.Contains(' ')) return;
@@ -57,10 +52,10 @@ internal sealed partial class Scanner
             {
                 if (++indexed % 40 == 0) yield return 0;
                 bool known = learned.ContainsKey(key);
-                if ((!full && !known) || string.IsNullOrWhiteSpace(value)) continue;
+                if (!full && !known) continue;
+                if (string.IsNullOrWhiteSpace(value)) { Partial = true; continue; }
                 var fields = value.Split('/');
-                if (fields.Length < 3 || string.IsNullOrWhiteSpace(fields[2])) continue;
-                string result = Output(fields, cooking);
+                if (Output(fields, cooking) is not { } result) { Partial = true; continue; }
                 recipeRows.Add((key, cooking, result, fields));
                 if (!products.TryGetValue(result, out var ids)) products[result] = ids = new();
                 ids.Add((cooking ? "cook:" : "craft:") + key);
@@ -86,12 +81,14 @@ internal sealed partial class Scanner
         if (!full && requiredItems.Count == 0) yield break;
         foreach (var (key, shop) in DataLoader.Shops(Game1.content).ToArray())
         {
+            if (shop == null) { Partial = true; continue; }
             bool familiar = FamiliarShop(key);
             if (shop.Items == null || !full && (!familiar || shop.Currency != 0)) continue;
             int rows = 0;
             foreach (var sale in shop.Items)
             {
                 if (++rows % 60 == 0) yield return 0;
+                if (sale == null) { Partial = true; continue; }
                 if (!full && !RequiredInPanel(sale.ItemId)) continue;
                 if (full)
                 {
@@ -122,10 +119,12 @@ internal sealed partial class Scanner
         }
         foreach (var (key, l) in Game1.locationData.ToArray())
         {
+            if (l == null) { Partial = true; continue; }
             bool familiar = l.Forage is { Count: > 0 } && Familiar(key);
             if (l.Forage != null && (full || familiar))
                 foreach (var spawn in l.Forage)
                 {
+                    if (spawn == null) { Partial = true; continue; }
                     if (!full && !RequiredInPanel(spawn.ItemId)) continue;
                     string condition = (spawn.Condition ?? "").Replace("LOCATION_SEASON Here ", "SEASON ", StringComparison.OrdinalIgnoreCase);
                     string? terms = CatalogRules.ShopTerms(condition);
@@ -147,6 +146,7 @@ internal sealed partial class Scanner
             if (l.Fish == null) continue;
             foreach (var spawn in l.Fish)
             {
+                if (spawn == null) { Partial = true; continue; }
                 if (spawn.Chance <= 0 || key is "Default" or "Temp" or "fishingGame") continue;
                 if (!full && !RequiredInPanel(spawn.ItemId) && spawn.RandomItemId?.Any(RequiredInPanel) != true) continue;
                 string area = spawn.FishAreaId is "Lake" or "River" or "Ocean" or "Freshwater" ? " • " + spawn.FishAreaId : "";
@@ -170,9 +170,11 @@ internal sealed partial class Scanner
         foreach (var (key, obj) in objects)
         {
             if (++indexed % 100 == 0) yield return 0;
+            if (obj == null) { Partial = true; continue; }
             if (obj.GeodeDrops == null || !(key is "275" or "535" or "536" or "537" or "749" || stock.Count(key) > 0)) continue;
             foreach (var drop in obj.GeodeDrops)
             {
+                if (drop == null) { Partial = true; continue; }
                 if (!string.IsNullOrEmpty(drop.Condition) || !string.IsNullOrEmpty(drop.PerItemCondition)) continue;
                 Record(geodes, drop.ItemId, key);
                 if (drop.RandomItemId != null)
@@ -182,14 +184,14 @@ internal sealed partial class Scanner
         foreach (var (seed, crop) in Game1.cropData.ToArray())
         {
             if (++indexed % 20 == 0) yield return 0;
-            if (string.IsNullOrEmpty(crop.HarvestItemId)) continue;
+            if (crop == null || string.IsNullOrWhiteSpace(crop.HarvestItemId) || crop.Seasons == null ||
+                CatalogInput.GrowthDays(crop.DaysInPhase) is not int days) { Partial = true; continue; }
             var harvest = Rules.ObjectId(crop.HarvestItemId);
             if (!full && !requiredItems.Contains(harvest)) continue;
             cropSeeds[harvest] = seed;
             bool held = stock.Count(seed) > 0;
             if (!held) continue;
             knownItems.Add(harvest);
-            int days = crop.DaysInPhase.Sum();
             bool next = crop.Seasons.Contains((Season)(((int)Game1.season + 1) % 4));
             bool current = crop.Seasons.Contains(Game1.season);
             bool valid = current && !Conditions.TooLate(day, days, false, next);
@@ -344,19 +346,21 @@ internal sealed partial class Scanner
             acquisition.Add("Have Clint open " + string.Join(", ", containers.Select(Name)) + " for a chance at this find.");
             links.AddRange(containers.Select(k => "item:" + Rules.ObjectId(k)));
         }
-        if (cropSeeds.TryGetValue(id, out var seed) && Game1.cropData.TryGetValue(seed, out var crop))
+        if (cropSeeds.TryGetValue(id, out var seed) && Game1.cropData.TryGetValue(seed, out var crop) &&
+            crop?.Seasons != null && CatalogInput.GrowthDays(crop.DaysInPhase) is int cropDays)
         {
             string seedId = Rules.ObjectId(seed);
             string buy = offers.TryGetValue(seedId, out var vendors) ? " Check " + vendors[0] + " for seeds." :
                 acquisitionHints.TryGetValue(seedId, out var stores) && AcquisitionGuide.Pick(stores, hidden) is { } shop
                 ? " " + shop : "";
-            acquisition.Add($"Plant {Name(seed)} in {string.Join("/", crop.Seasons)}. Allow {crop.DaysInPhase.Sum()} days." +
+            acquisition.Add($"Plant {Name(seed)} in {string.Join("/", crop.Seasons)}. Allow {cropDays} days." +
                 (crop.NeedsWatering ? " Keep the soil watered." : "") + buy);
             links.Add("item:" + Rules.ObjectId(seed));
         }
-        if (Game1.cropData.TryGetValue(key, out var fromSeed) && !string.IsNullOrEmpty(fromSeed.HarvestItemId))
+        if (Game1.cropData.TryGetValue(key, out var fromSeed) && fromSeed?.Seasons != null &&
+            !string.IsNullOrEmpty(fromSeed.HarvestItemId) && CatalogInput.GrowthDays(fromSeed.DaysInPhase) is int seedDays)
         {
-            body += $"\n\nGrows {Name(fromSeed.HarvestItemId)} in {fromSeed.DaysInPhase.Sum()} days. {string.Join(", ", fromSeed.Seasons)}.";
+            body += $"\n\nGrows {Name(fromSeed.HarvestItemId)} in {seedDays} days. {string.Join(", ", fromSeed.Seasons)}.";
             links.Add("item:" + Rules.ObjectId(fromSeed.HarvestItemId));
         }
         bool fishingSupply = false;
@@ -398,7 +402,7 @@ internal sealed partial class Scanner
                     locked: caught ? "" : gate.Locked, uncertain: caught ? "" : gate.Uncertain,
                     pack: pack, current: caught ? 1 : 0, target: 1, catalogue: true);
                 links.Add("fish:" + key);
-                acquisition.Insert(0, trap ? result.Steps![0] :
+                acquisition.Insert(0, trap ? result.Steps?.FirstOrDefault() ?? "Confirm the crab pot location." :
                     result.Steps is { Length: > 1 } ? "Fish with a rod. " + result.Steps[1] :
                     "Check the Fishing entry for the required map, season and time.");
                 body += "\n\nFishing" + result.Detail;
@@ -447,13 +451,13 @@ internal sealed partial class Scanner
         if (crops.TryGetValue(key, out var plots))
             foreach (var plot in plots)
             {
-                if (plot.Verb == "Harvest") ripe += plot.Count;
-                else if (plot.Days is > 0) { growing += plot.Count; duration = Math.Max(duration, plot.Days.Value); }
+                if (plot.Verb == "Harvest") ripe = (int)Math.Min(int.MaxValue, (long)ripe + plot.Count);
+                else if (plot.Days is > 0) { growing = (int)Math.Min(int.MaxValue, (long)growing + plot.Count); duration = Math.Max(duration, plot.Days.Value); }
             }
         bool growable = false;
-        if (seed != null && Game1.cropData.TryGetValue(seed, out var planting) && planting.Seasons.Contains(Game1.season))
+        if (seed != null && Game1.cropData.TryGetValue(seed, out var planting) &&
+            planting?.Seasons?.Contains(Game1.season) == true && CatalogInput.GrowthDays(planting.DaysInPhase) is int growth)
         {
-            int growth = planting.DaysInPhase.Sum();
             growable = !Conditions.TooLate(day, growth, false, planting.Seasons.Contains((Season)((seasonNumber + 1) % 4)));
             if (growing == 0) duration = growth;
         }
@@ -466,6 +470,13 @@ internal sealed partial class Scanner
 
     private (State State, string Detail, string Maps, string[]? Steps) FishingWindows(string id, string[] f, bool hidden, int caught)
     {
+        if (CatalogInput.IncompleteTrap(f))
+        {
+            Partial = true;
+            const string check = "Crab pot habitat missing from the loaded fish data.";
+            fishGates[id] = ("", check);
+            return (State.Check, "\n" + check, "", null);
+        }
         bool trap = f.Length > 4 && f[1] == "trap";
         bool luremaster = trap && p.professions.Contains(11);
         var gear = TaskAccess.FishingEquipment(trap, hasRod, trap && stock.Count("710") > 0, trap && stock.Count("-21") > 0,

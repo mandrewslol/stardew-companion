@@ -28,7 +28,10 @@ internal sealed class ScanWork : IDisposable
         {
             do
             {
-                if (!steps.MoveNext())
+                var active = steps;
+                bool more = active.MoveNext();
+                if (!ReferenceEquals(active, steps)) return false;
+                if (!more)
                 {
                     Dispose();
                     return true;
@@ -46,7 +49,8 @@ internal sealed class ScanWork : IDisposable
     }
     public void Dispose()
     {
-        steps?.Dispose();
+        var active = steps;
         steps = null;
+        active?.Dispose();
     }
 }

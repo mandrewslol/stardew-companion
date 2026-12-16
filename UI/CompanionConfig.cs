@@ -37,6 +37,8 @@ internal sealed partial class CompanionConfig : IClickableMenu
     private int Top => yPositionOnScreen + 29;
     private int Bottom => yPositionOnScreen + height - 29;
     private bool Compact => Inner < 525;
+    private (int Width, int Height) viewport;
+    private bool Resized => viewport != (Game1.uiViewport.Width, Game1.uiViewport.Height);
 
     public CompanionConfig(Session session, SButton key, CompletionSelection? selection = null, bool routes = false)
     {
@@ -58,6 +60,8 @@ internal sealed partial class CompanionConfig : IClickableMenu
     {
         targets.Clear();
         grab = -1;
+        viewport = (Game1.uiViewport.Width, Game1.uiViewport.Height);
+        if (!JournalMenu.MenuFits) return;
         width = Math.Min(860, Game1.uiViewport.Width - 12);
         xPositionOnScreen = (Game1.uiViewport.Width - width) / 2;
         columns = Compact ? 1 : 2;
@@ -88,9 +92,11 @@ internal sealed partial class CompanionConfig : IClickableMenu
     public override void gameWindowSizeChanged(Rectangle oldBounds, Rectangle newBounds) => Resize();
     public override void update(GameTime time)
     {
-        if (!CanInteract) return;
+        if (!CanInteract) { grab = -1; targets.Clear(); return; }
         base.update(time);
         if (!session.Current) { exitThisMenu(); return; }
+        if (Resized) Resize();
+        if (!JournalMenu.MenuFits) return;
         RefreshContents();
     }
     private void RefreshContents()
@@ -149,7 +155,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
     public override void receiveRightClick(int x, int y, bool playSound = true) => Back();
     public override void receiveLeftClick(int x, int y, bool playSound = true)
     {
-        if (!CanInteract || !session.Current || targets.Count == 0 || drawnRevision != session.Board.Revision) return;
+        if (!CanInteract || !session.Current || Resized || targets.Count == 0 || drawnRevision != session.Board.Revision) return;
         if (routing && (routeRevision != session.Board.Revision || routeReady != session.RouteReady)) { Resize(); return; }
         if (!confirming && Last > 0 && track.Contains(x, y))
         {
@@ -169,6 +175,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
     public override void leftClickHeld(int x, int y)
     {
         if (grab < 0) return;
+        if (!CanInteract || !session.Current || Resized) { grab = -1; return; }
         ScrollTo((int)Math.Round((y - grab - track.Top) * (double)Last / Math.Max(1, track.Height - thumb.Height)));
     }
     public override void releaseLeftClick(int x, int y) => grab = -1;
@@ -408,6 +415,8 @@ internal sealed partial class CompanionConfig : IClickableMenu
 
     public override void draw(SpriteBatch b)
     {
+        if (Resized) Resize();
+        if (!JournalMenu.MenuFits) { JournalMenu.DrawResizeHint(b); return; }
         RefreshContents();
         drawnRevision = session.Board.Revision;
         if (!ReferenceEquals(measuredFont, Game1.smallFont))

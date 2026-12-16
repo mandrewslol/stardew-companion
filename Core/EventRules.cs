@@ -47,9 +47,10 @@ internal static class EventRules
     // expands tokens, so only apply the key check and never call it on game scripts.
     public static bool IsEntryKey(string key)
     {
+        if (string.IsNullOrEmpty(key) || key.Length > StoryCache.MaxKey) return false;
         int slash = key.IndexOf('/');
         var id = (slash < 0 ? key.AsSpan() : key.AsSpan(0, slash)).Trim();
-        return !id.IsEmpty && !id.SequenceEqual("-1") && (slash >= 0 || int.TryParse(id, out _));
+        return id.Length is > 0 and <= 512 && !id.SequenceEqual("-1") && (slash >= 0 || int.TryParse(id, out _));
     }
 
     private static readonly string[] Week = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
@@ -255,6 +256,7 @@ internal static class EventRules
 
     public static Route? ReadParsed(EventFacts facts, string map, StoryCache.Clause[] conditions, bool? rain)
     {
+        if (conditions == null || conditions.Length > StoryCache.MaxClauses) return null;
         var details = new StringBuilder(96);
         var links = new List<string>();
         bool? result = true;
@@ -272,6 +274,7 @@ internal static class EventRules
         foreach (var clause in conditions)
         {
             string cmd = clause.Command;
+            if (string.IsNullOrEmpty(cmd) || clause.Arguments is not { Length: <= StoryCache.MaxArgs }) return null;
             if (cmd == "x" || cmd.Equals("SendMail", StringComparison.OrdinalIgnoreCase)) return null;
             var rest = clause.Arguments;
             string arg = rest.Length > 0 ? rest[0] : "";

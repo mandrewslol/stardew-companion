@@ -23,12 +23,12 @@ internal static class Acquisition
         var sites = new List<string>();
         if (bag < count && owned > bag)
         {
-            int needed = count - bag;
+            long needed = (long)count - bag;
             foreach (var group in stock.Get(id, quality).Where(l => !l.Carried)
-                .GroupBy(l => l.Container).OrderByDescending(g => g.Sum(l => l.Number)))
+                .GroupBy(l => l.Container).OrderByDescending(g => g.Sum(l => (long)l.Number)))
             {
                 sites.Add(group.Key);
-                needed -= group.Sum(l => l.Number);
+                needed -= group.Sum(l => (long)l.Number);
                 if (needed <= 0) break;
             }
         }
