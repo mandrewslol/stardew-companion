@@ -157,6 +157,6 @@ internal sealed partial class Scanner
             recipeAccess: station && (!placedCookoutKit || enduring || ready),
             locked: learned && count == 0 ? gate.Locked : "", uncertain: learned && count == 0 ? gate.Uncertain : "",
             pack: AcquisitionGuide.Pack(id), current: count > 0 ? 1 : 0, target: 1,
-            weight: !cooking && key == "Wedding Ring" ? 0 : 1, catalogue: cooking || key != "Wedding Ring");
+            catalogue: cooking || key != "Wedding Ring");
     }
 }

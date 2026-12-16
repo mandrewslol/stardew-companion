@@ -27,6 +27,8 @@ pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Tests\Verify.ps1') -GamePath $Ga
 if ($LASTEXITCODE) { throw 'Assembly or installed-data checks failed' }
 pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Tests\ExpansionEvents.ps1') -GamePath $GamePath -Output $output
 if ($LASTEXITCODE) { throw 'Expansion prerequisite checks failed' }
+pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Tests\StoryAudit.ps1') -GamePath $GamePath -Output $output
+if ($LASTEXITCODE) { throw 'Story coverage checks failed' }
 if (!$Package) { return }
 
 $metadata=Get-Content -LiteralPath (Join-Path $output 'manifest.json') -Raw | ConvertFrom-Json

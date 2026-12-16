@@ -2,7 +2,7 @@
 
 An offline task panel and searchable field guide for existing Stardew Valley farms. You choose what to work on.
 
-**[Installable Vortex candidate 0.7.0](dist/StardewCompanion-0.7.0-96583C4D.zip)** · [Verification record and hash](docs/STATUS.md) · [Coverage limits](docs/COVERAGE.md)
+**[Installable Vortex candidate 0.8.0](dist/StardewCompanion-0.8.0-E27AE4C7.zip)** · [Verification record and hash](docs/STATUS.md) · [Coverage limits](docs/COVERAGE.md)
 
 Companion reads the loaded farm and keeps its own preferences beside the mod. It does not accept quests, move items or save the game. See the [save and compatibility audit](docs/SAFETY.md) before testing.
 
@@ -24,6 +24,7 @@ The panel waits until you can move. With the default categories, opening F8 or e
 
 | Control | Action |
 | --- | --- |
+| F8 → Traveling Cart alerts | On by default. See [useful purchases](docs/COMPLETION.md#traveling-cart) near the top of Upcoming. A forecast uses local shop rules. Check the label before making the trip. |
 | Gear | Open the category checklist upward. It filters both tabs. Unchecking a category hides selected tasks without deleting them. **Secrets** starts unchecked on every load. Check it explicitly to see eligible secret tasks on both tabs. For concealed scenes or fish also enable Events or Fishing. **All** leaves it off if unchecked. |
 | Six-dot grip | Drag with the left mouse button. The position is saved per farmer and farm on release. F8 → Reset position returns to the configured default. |
 | F8 | Open Companion settings. Show or hide the panel, select two to six rows, choose a one-to-seven-day forecast, change categories or explicitly reveal hidden content. The default is four rows and seven days. The panel fits fewer rows on short screens. |

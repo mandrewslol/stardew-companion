@@ -4,8 +4,8 @@
 | --- | --- |
 | Mode | **P19–P20 authorized workspace implementation**. Owner approved sequential 0.7.0 completion, 0.8.0 quest audit, 0.9.0 save safety and performance, 1.0.0 optimized groups. Keep each ZIP and source snapshot local. Keep live game, deployment and saves read-only. |
 | Checkpoint | 2026-12-15 local time. [Prerequisite and startup review](PREREQUISITES.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | [Stardew Companion 0.7.0](../dist/StardewCompanion-0.7.0-96583C4D.zip) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `96583C4D15CC17503C2434E60C771AB24C2CC62D9243724B5EE2FAA7624CD7F9` |
+| Release | [Stardew Companion 0.8.0](../dist/StardewCompanion-0.8.0-E27AE4C7.zip) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `E27AE4C7BE4AD6BBAC7F565F66B26224F3DB085ABA8728787C1A46C1DF126E3F` |
 | Next action | See the [owner tests](TESTS.md#owner-testing) and [coverage](COMPLETION.md). Keep installation and game testing owner-controlled. |
 
 ## 0.7.0
@@ -13,6 +13,12 @@
 F8 Completion adds scoped search, history review, linked steps, all 11 Perfection criteria, acquisition guidance and 69 walnut sources. [Coverage and caveats](COMPLETION.md). The packaged build passed 939 checks with zero build warnings or errors, 180 game reader roots reaching 294 signatures, the preference isolation test, installed pack checks and the 64 event transitions. No live testing. Follow with 0.8.0 quest checks and Traveling Cart guidance.
 
 [Vortex ZIP](../dist/StardewCompanion-0.7.0-96583C4D.zip) · [Matching source](../dist/StardewCompanion-0.7.0-96583C4D-source.zip) · SHA-256 `96583C4D15CC17503C2434E60C771AB24C2CC62D9243724B5EE2FAA7624CD7F9`
+
+## 0.8.0
+
+Added automatic Traveling Cart forecasts and observed-stock checks, quest handoffs, cross-pack accomplishments, forest and island objectives and corrected the 0.7.0 recipe display. [Detailed verification](COMPLETION.md#080-quest-audit). 1,048 checks passed. Zero build warnings or errors. Compiled read audit followed 194 roots to 308 method signatures with 43 reviewed effects. The installed query and ten synthetic stock slots passed alongside 64 event transitions and the new quest inventory. No live gameplay or real cart comparison. Next is the 0.9.0 performance and save-safety pass.
+
+[Vortex ZIP](../dist/StardewCompanion-0.8.0-E27AE4C7.zip) · [Matching source](../dist/StardewCompanion-0.8.0-E27AE4C7-source.zip) · SHA-256 `E27AE4C7BE4AD6BBAC7F565F66B26224F3DB085ABA8728787C1A46C1DF126E3F`
 
 ## Prior candidates
 

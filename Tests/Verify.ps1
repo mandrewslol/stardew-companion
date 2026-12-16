@@ -87,6 +87,24 @@ try {
     }
     if ($checked -lt 1) { throw 'No event keys checked' }
     $objects=$content.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.Objects.ObjectData]]('Data/Objects')
+    $shops=$content.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.Shops.ShopData]]('Data/Shops')
+    $supported = $dll.GetType('StardewCompanion.CartStock').GetMethod('Standard', [Reflection.BindingFlags]'Static,NonPublic')
+    if (!$supported.Invoke($null, @($shops['Traveler'].Items[0]))) { throw 'Traveler query changed' }
+    $rowType=$dll.GetType('StardewCompanion.CartObject')
+    $cartData=[Array]::CreateInstance($rowType,$objects.Count)
+    $slot=0
+    foreach ($pair in $objects.GetEnumerator()) {
+        $item=$pair.Value
+        $cartData.SetValue($rowType.GetConstructors()[0].Invoke(@($pair.Key,$item.Price,$item.Category,$item.Type,$item.ExcludeFromRandomSale)),$slot++)
+    }
+    $stockRead=[Func[string,Nullable[int]]]{param($key) return $null}
+    $forecast=$dll.GetType('StardewCompanion.CartRules').GetMethod('Predict').Invoke($null,
+        @($cartData,[Random]::new(19191),$false,$false,$false,$stockRead))
+    $slots=($forecast|ForEach-Object { "$($_.Item.Substring(3))/$($_.Price)/$($_.Units)" }) -join ' '
+    if ($slots -ne '347/1000/1 212/1500/1 219/1000/5 637/420/1 250/550/1 240/600/1 288/600/1 729/1000/1 137/600/1 335/700/1') {
+        throw "Daily cart seed regression $slots"
+    }
+    Write-Output 'Traveler query signature and ten synthetic seeded object prices and quantities passed.'
     $locations=$content.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.Locations.LocationData]]('Data/Locations')
     if ($objects['284'].Name -ne 'Beet' -or !$locations.ContainsKey('Town')) { throw 'Unexpected base data for fixtures' }
     Write-Output "Read $($objects.Count) object records and $($locations.Count) map records. Evaluated $checked event keys from $($files.Count) assets. Excluded $branches script branches or reserved keys and $skipped other pseudo-events."

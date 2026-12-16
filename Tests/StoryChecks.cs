@@ -42,6 +42,29 @@ internal static class StoryChecks
         check(StoryRules.QuestStart("9280006") == "9280007" && StoryRules.QuestStart("72860001") == "75160266" &&
             StoryRules.OrderStart("Clint2") == "8050108" && StoryRules.OrderStart("RSV.UntimedSpecialOrder.FixMinecart") == "75160190",
             "actual handoff triggers take precedence over order tags");
+        check(StoryRules.EventStub("100000000000", new[] { "e FlashShifter.StardewValleyExpandedCP.0000" }) &&
+            !StoryRules.EventStub("100000000000", new[] { "e real" }) &&
+            !StoryRules.EventStub("22", new[] { "e FlashShifter.StardewValleyExpandedCP.0000" }), "match only known placeholder assets");
+        check(StoryRules.DormantQuest("10") && StoryRules.DormantQuest("72860002") && !StoryRules.DormantQuest("72860005") &&
+            StoryRules.DormantOrder("QiChallenge", "Qi", "NOT_IMPLEMENTED, !rule_QI_BEANS") &&
+            StoryRules.DormantOrder("RSV.SpecialOrder.LinkedFishes", "QF:RSVNonexistent", "") &&
+            !StoryRules.DormantOrder("RSV.UntimedSpecialOrder.SpiritRealmFlames", "QF:RSVNonexistent", ""),
+            "disabled legacy orders remain distinct from direct story triggers");
+        check(StoryRules.FarmRoute("132", false) != null && StoryRules.FarmRoute("6", false) == null &&
+            StoryRules.FarmRoute("7", true) != null && StoryRules.FarmRoute("8", true) == null,
+            "farm-specific opening assignments share the correct crafting continuation");
+        check(StoryRules.QuestEnd("9280002") == "9280004" && StoryRules.AlternateEnd("92800072") == "9280012" &&
+            StoryRules.QuestEnd("72860003") == "75160256" && StoryRules.OrderEnd("RSV.UntimedSpecialOrder.SpiritRealmFlames") == "75160263" &&
+            StoryRules.OrderEnd("Robin3") == "2554907", "event routes reach their real closing scenes");
+        check(StoryRules.Milestone("134", _ => true, _ => true, false) == null &&
+            StoryRules.Milestone("134", _ => false, _ => false, true) != null &&
+            StoryRules.Milestone("130", f => f == "birdieQuestBegun", _ => false, false) == null &&
+            StoryRules.Milestone("130", f => f == "birdieQuestFinished", _ => false, false) != null &&
+            StoryRules.Milestone("20", f => f == "HasUnlockedSkullDoor", _ => false, false) == null,
+            "world repair, introductions, and final milestones have separate evidence");
+        check(Enumerable.Range(864, 7).Select(n => StoryRules.TradeRecipient(n.ToString())).SequenceEqual(
+            new[] { "Kent", "Gus", "Sandy", "George", "Wizard", "Willy", "Birdie" }) && StoryRules.TradeRecipient("871") == null,
+            "island trade chain reaches the final handoff without inventing extra steps");
         check(StoryRules.OptionalOrder("MorrisTod3", "StardewValleyExpanded", null, false) &&
             StoryRules.OptionalOrder("Demetrius", "", "", true) && !StoryRules.OptionalOrder("Willy", "", null, false),
             "branch-specific and repeatable orders are not mandatory");

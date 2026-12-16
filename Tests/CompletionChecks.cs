@@ -23,6 +23,14 @@ internal static class CompletionChecks
             new("fish:1", Subject.Fishing, "Anchovy", "", History: History.Complete)
         };
         var book = new Index(input, false);
+        var recipes = new Index(input.Concat(new[] {
+            new Page("cook:Pie", Subject.Cooking, "Pie", "", Catalogue: true, Weight: 1),
+            new Page("craft:Wedding Ring", Subject.Crafting, "Ring", "", Weight: 0)
+        }), false);
+        check(CompletionCatalogue.Rows(recipes, "Official").Length == 2 &&
+            CompletionCatalogue.Rows(recipes, "Base").Any(row => row.Title == "Cooking") &&
+            !CompletionCatalogue.Rows(recipes, "Base").Any(row => row.Title == "Crafting"),
+            "individual recipes never become Perfection criteria and Wedding Ring is optional");
         var prefs = new Preferences { Dismissed = { "fish:2" } };
         var all = CompletionCatalogue.Rows(book, "");
         check(all.Length == 5 && all.Single(x => x.Open == "All").Total == 2 &&

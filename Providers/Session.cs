@@ -13,6 +13,7 @@ internal sealed class Session
     private readonly string path;
     private readonly Dictionary<string, string[]> eventCache = new();
     private readonly ScanWork job = new();
+    private readonly CartStock cart = new();
     private bool dirty = true, baseline = true;
     private bool full, indexed;
     private volatile bool invalidated;
@@ -85,6 +86,7 @@ internal sealed class Session
     }
     public void Invalidate(bool day)
     {
+        cart.Clear();
         invalidated = true;
         if (day) baseline = true;
     }
@@ -109,6 +111,7 @@ internal sealed class Session
     }
     public void Persist()
     {
+        Refresh();
         if (!full && ScanScope.Full(Board)) OpenSettings();
         if (readOnly || !ModEntry.Live || !Current) return;
         try { helper.Data.WriteJsonFile(path, Prefs); }
@@ -122,6 +125,7 @@ internal sealed class Session
     }
     public void Tick(uint tick)
     {
+        if (Prefs.CartAlerts && cart.Observe()) { job.Dispose(); lastScan = 0; dirty = true; }
         // An order can be accepted on another screen. Discard the in-flight
         // scan when the board changes so it won't republish competing offers.
         var boards = (player.acceptedDailyQuest.Value, player.team.acceptedSpecialOrderTypes.Count,
@@ -175,7 +179,7 @@ internal sealed class Session
     }
     private IEnumerable<int> Scan()
     {
-        var scanner = new Scanner(helper, player, eventCache, Warn, Prefs.TaskIds, full);
+        var scanner = new Scanner(helper, player, eventCache, Warn, Prefs, full, cart);
         foreach (int step in scanner.Run())
         {
             if (invalidated) yield break;

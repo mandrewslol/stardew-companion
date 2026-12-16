@@ -22,10 +22,12 @@ internal sealed partial class Scanner
     public bool Partial { get; private set; }
 
     public Scanner(IModHelper helper, Farmer p, Dictionary<string, string[]> eventCache, Action<string, Exception> warn,
-        IEnumerable<string> trackedIds, bool full)
+        Preferences preferences, bool full, CartStock cartStock)
     {
         this.full = full;
-        tracked = trackedIds.ToHashSet(StringComparer.Ordinal);
+        prefs = preferences;
+        cart = cartStock;
+        tracked = prefs.TaskIds.ToHashSet(StringComparer.Ordinal);
         this.helper = helper;
         this.p = p;
         funds = !p.team.useSeparateWallets.Value ? p.team.money.Value :
@@ -109,8 +111,8 @@ internal sealed partial class Scanner
         }
         var providers = full
             ? new Func<IEnumerable<int>>[] { World, Journal, Calendar, People, Bundles, Buildings, Collections, Recipes,
-                Events, Progress, ExpansionSecrets, Secrets, StoryCatalogue, Walnuts, Perfection, ApplySeasons }
-            : new Func<IEnumerable<int>>[] { World, Journal, Bundles, PanelUnlocks, Collections, Recipes, ApplySeasons };
+                Events, Progress, ExpansionSecrets, Secrets, StoryCatalogue, PackGoals, Walnuts, WorldGoals, Perfection, TravelingCart, ApplySeasons }
+            : new Func<IEnumerable<int>>[] { World, Journal, Bundles, PanelUnlocks, Collections, Recipes, TravelingCart, ApplySeasons };
         foreach (var provider in providers)
         {
             using var work = provider().GetEnumerator();

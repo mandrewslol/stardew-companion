@@ -1,0 +1,155 @@
+using Netcode;
+using StardewModdingAPI;
+using StardewValley;
+using StardewValley.GameData.Shops;
+using StardewValley.Locations;
+using StardewValley.Menus;
+using StardewValley.Network;
+
+namespace StardewCompanion;
+
+// Per-screen, per-day evidence. No shop construction and no purchase callbacks.
+internal sealed class CartStock
+{
+    private CartListing[]? cache;
+    private bool observing;
+    private bool observed;
+    private int today;
+    public void Clear() { cache = null; observed = observing = false; }
+
+    public bool Observe()
+    {
+        if (Game1.activeClickableMenu is not ShopMenu { ShopId: "Traveler" } shop)
+        {
+            if (!observing) return false;
+            observing = false;
+            return true;
+        }
+        observing = true;
+        today = Game1.dayOfMonth;
+        var seen = new List<CartListing>();
+        foreach (var (item, info) in shop.itemPriceAndStock)
+        {
+            if (info.Stock <= 0 || info.Price <= 0 || item is not StardewValley.Object obj ||
+                obj.bigCraftable.Value || obj.isRecipe.Value || obj.itemId.Value is not { Length: > 0 } id) continue;
+            seen.Add(new("(O)" + id, info.Price, info.Stock, info.SyncedKey ?? "", true));
+        }
+        cache = seen.ToArray();
+        observed = true;
+        return false;
+    }
+
+    private static bool Standard(ShopItemData sale)
+    {
+        if (sale.Id != "RandomObjects" || sale.ItemId != "RANDOM_ITEMS (O) 2 789 @requirePrice @isRandomSale" ||
+            sale.PerItemCondition != "ITEM_HAS_EXPLICIT_OBJECT_CATEGORY Target, !ITEM_CATEGORY Target -999, !ITEM_OBJECT_TYPE Target Quest Minerals Arch" ||
+            !string.IsNullOrEmpty(sale.Condition) || sale.MaxItems != 10 || sale.IsRecipe || sale.Quality > 0 ||
+            sale.RandomItemId?.Count > 0 || sale.Price >= 0 || !sale.UseObjectDataPrice || sale.AvailableStock != 1 ||
+            (int)sale.PriceModifierMode != 2 || (int)sale.AvailableStockLimit != 0 ||
+            sale.PriceModifiers is not { Count: 2 } prices || sale.AvailableStockModifiers is not { Count: 1 } stock) return false;
+        return prices[0].RandomAmount?.SequenceEqual(Enumerable.Range(1, 10).Select(n => 100f * n)) == true &&
+            prices[1].RandomAmount?.SequenceEqual(new float[] { 3, 4, 5 }) == true &&
+            prices.All(p => string.IsNullOrEmpty(p.Condition)) && (int)prices[0].Modification == 4 &&
+            (int)prices[1].Modification == 2 && stock[0].Condition == "RANDOM 0.1" && stock[0].Amount == 5 &&
+            (int)stock[0].Modification == 4;
+    }
+
+    public IEnumerable<CartListing> Read(IModHelper helper, Farmer farmer)
+    {
+        if (today != Game1.dayOfMonth) Clear();
+        today = Game1.dayOfMonth;
+        if (cache == null)
+        {
+            if (!DataLoader.Shops(Game1.content).TryGetValue("Traveler", out var shop) ||
+                shop.Items is not { Count: > 0 } items || shop.PriceModifiers?.Count > 0 ||
+                shop.ApplyProfitMargins != false || !Standard(items[0])) yield break;
+            bool Sale(string id, int price, string condition) => items.Any(item => item.ItemId == id &&
+                item.Id == id && item.Price == price && item.Condition == condition && !item.IsRecipe);
+            bool guarantee = Game1.netWorldState.Value.VisitsUntilY1Guarantee == 0 &&
+                Sale("(O)485", -1, "WORLD_STATE_FIELD VisitsUntilY1Guarantee 0 0");
+            bool rare = Game1.season is Season.Spring or Season.Summer &&
+                Sale("(O)347", 1000, "SEASON spring summer");
+            bool coffee = Game1.season is Season.Fall or Season.Winter &&
+                Sale("(O)433", 2500, "SEASON fall winter, SYNCED_RANDOM day cart_coffee_bean 0.25") &&
+                Utility.CreateRandom(Game1.hash.GetDeterministicHashCode("cart_coffee_bean"), Game1.uniqueIDForThisGame,
+                    Game1.stats.DaysPlayed).NextDouble() < .25;
+            var data = Game1.objectData.Select(pair => new CartObject(pair.Key, pair.Value.Price, pair.Value.Category,
+                pair.Value.Type, pair.Value.ExcludeFromRandomSale));
+            cache = CartRules.Predict(data, Utility.CreateDaySaveRandom(), guarantee, rare, coffee, _ => null);
+        }
+        // Reading synced quantities directly avoids UpdateLocalStockWithSyncedQuanitities,
+        // which also writes temporary game lists. Live observations are upper bounds.
+        var synced = helper.Reflection.GetField<NetStringDictionary<int, NetInt>>(
+            farmer.team.synchronizedShopStock, "stockDictionary").GetValue();
+        foreach (var row in cache)
+        {
+            int count = row.Units;
+            if (synced.TryGetValue("Traveler/Global/" + row.Sync, out int left))
+                count = observed ? Math.Min(left, count) : left;
+            if (count > 0) yield return row with { Units = count };
+        }
+    }
+}
+
+internal sealed partial class Scanner
+{
+    private readonly CartStock cart;
+    private readonly Preferences prefs;
+    private IEnumerable<int> TravelingCart()
+    {
+        if (!prefs.CartAlerts || time >= 2600) yield break;
+        var forest = locations.OfType<Forest>().FirstOrDefault(l => l.Name == "Forest");
+        bool InFestival(string key) => DataLoader.PassiveFestivals(Game1.content).TryGetValue(key, out var f)
+            && f.Season == Game1.season && day >= f.StartDay && day <= f.EndDay;
+        var visit = CartRules.Visit(forest?.netTravelingMerchantDay.Value == true, InFestival("NightMarket"),
+            InFestival("DesertFestival"), Has("ccVault") || JournalVisited("Desert"), time);
+        if (visit == null) yield break;
+        var rows = cart.Read(helper, p).ToArray();
+        if (rows.Length == 0) yield break;
+        yield return 0;
+        bool Enabled(Subject s) => !prefs.HiddenSubjects.Contains(s.ToString());
+        var goals = Pages.Where(g => g.Needs?.Length > 0 && Enabled(g.Subject) && !g.Hidden && g.Relationships == null)
+            .OrderByDescending(g => Tracked(g.Id)).ThenBy(g => limits.GetValueOrDefault(g.Id, int.MaxValue)).ToArray();
+        var people = Pages.Where(g => g.Subject == Subject.People && g.Id.StartsWith("person:") && !g.Hidden &&
+            g.Locked == "" && g.History == History.Incomplete && g.Id.Length > 7 && prefs.FocusedPeople.Contains(g.Id[7..]) &&
+            !prefs.Dismissed.Contains(g.Id)).ToDictionary(g => g.Id[7..], StringComparer.Ordinal);
+        foreach (var row in rows.DistinctBy(r => r.Item))
+        {
+            string key = row.Item[3..];
+            if (!Game1.objectData.TryGetValue(key, out var obj) || obj.Type is "Furniture" or "Decor") continue;
+            int owned = stock.Count(row.Item);
+            string? harvest = null;
+            int days = 0;
+            if (Game1.cropData.TryGetValue(key, out var crop) && crop.DaysInPhase != null && crop.Seasons != null &&
+                !string.IsNullOrEmpty(crop.HarvestItemId) && crop.Seasons.Contains(Game1.season) && owned == 0)
+            {
+                days = crop.DaysInPhase.Sum();
+                if (day + days <= 28) harvest = Rules.ObjectId(crop.HarvestItemId);
+            }
+            void Alert(string reason, Subject subject, string link, int quantity, string? person = null) =>
+                Pages.Add(CartRules.Alert(visit, row, (int)p.stats.DaysPlayed, time, Name(key), reason,
+                    subject, link, quantity, funds, person));
+            var match = CartRules.Match(goals, row.Item, obj.Category, harvest, prefs.Dismissed.Contains,
+                id => limits.GetValueOrDefault(id), days);
+            if (match != null)
+            {
+                string reason = (match.Grow ? $"Grow {match.Need.Label} in {days} days for " : "") + match.Goal.Title;
+                Alert(reason, match.Goal.Subject, match.Goal.Id, match.Need.Missing);
+            }
+            else if (owned == 0 && obj.CanBeGivenAsGift && Enabled(Subject.People) &&
+                lovedBy.TryGetValue(row.Item, out var fans) && fans.FirstOrDefault(people.ContainsKey) is string person)
+                Alert("Loved gift for " + people[person].Title, Subject.People, "person:" + person, 1, person);
+            else if (owned == 0 && Enabled(Subject.Unlocks) && key is "347" or "433" or "485")
+            {
+                string output = key == "347" ? "417" : key == "485" ? "266" : "433";
+                if (!p.basicShipped.ContainsKey(output) && stock.Count(output) == 0)
+                    Alert(key switch {
+                        "347" => "Sweet Gem Berry • plant by Fall 4 for a normal outdoor harvest",
+                        "485" => "Red Cabbage • 9 summer growing days",
+                        _ => "Coffee • plant in spring or summer"
+                    }, Subject.Unlocks, "item:" + row.Item, 1);
+            }
+            yield return 0;
+        }
+    }
+}

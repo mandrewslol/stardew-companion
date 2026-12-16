@@ -1,5 +1,19 @@
 # Completion and offline directions
 
+Use 0.8.0 or later. The initial 0.7.0 display mixed recipe rows into the Perfection breakdown. Later versions keep recipes within the cooking and crafting checklists and exclude the optional Wedding Ring.
+
+## Traveling Cart
+
+Check the first Upcoming rows on a visit day. **Cart forecast** predicts a useful purchase without opening the shop. **Cart stock** uses a shop window seen during this session. Open Active for price, destination, hours and the reason. Disable alerts with the last checkbox in F8. The associated category and selected-person settings still apply.
+
+The predictor checks the Forest merchant flag, Night Market and accessible Desert Festival. It reconstructs the standard ten object slots with an isolated day seed, reads recorded shared purchases and looks for the year-one cabbage guarantee, Rare Seed and seasonal coffee. Rare Seed uses a conservative quantity of one until a stock observation says otherwise. It checks open bundles, ordinary delivery needs, selected villagers' explicit loved items, usable crop seeds and selected recipe materials. It skips decor, already covered options, fresh-gather objectives and higher-quality requirements. Forecasts are conditional on the loaded object list and shop rules. Custom shop scripts and multiplayer timing can change stock. Unknown query formats suppress predictions.
+
+## 0.8.0 quest audit
+
+The build runs [StoryAudit](../Tests/StoryAudit.ps1) against local assets and code metadata. It found 66 base quest IDs, 40 RSV additions, 24 AGE additions and an SVE edit to an existing quest. Orders comprised 33 base, 35 RSV and 15 SVE. The audit identified 22 scripted order hooks with definitions and 7 without, 30 mail starts, 17 direct continuations and 64 event commands including 5 branch commands. It distinguished 52 placeholders and 3 event removals. These are definition counts. Settings, choices and private scripts affect which can run.
+
+Additional pages cover forest family requests, town upgrades, challenge shrines, 11 island projects, Field Office donations, the Ridgeside shrine and Summit Farm renovations, the SVE network and two guild expansion shop unlocks. Unknown or unvisitable records stay out of automatic suggestions.
+
 Open **F8 → Completion**. Choose **Game Perfection** to see the estimate before waivers, waiver credit, all 11 weights and links to related goals. The game checks completion overnight. Multiplayer calculations use shared records or the best individual result in each category. Linked items follow the current farmer. A modified scoring rule or an unavailable record may disagree with the game's tracker.
 
 Choose **All visible goals**, **Base game**, **Stardew Valley Expanded**, **Ridgeside Village**, **Adventurer's Guild Expanded** or **Other content** for a wider checklist. Choose a subject and search, or open **All subjects**. Outstanding includes missing and unverified entries. Use **Review** for unknown history, **Missing** for recorded gaps, and **All** to include finished pages. Use the arrows or wheel to read longer pages and follow links. The Completion button returns to the selected section. **Add to Active** appears on currently eligible Upcoming tasks. It leaves the in-game journal alone.

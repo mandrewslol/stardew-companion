@@ -90,6 +90,7 @@ internal sealed partial class Scanner
                     var pieces = Event.SplitPreconditions(key);
                     if (pieces.Length == 0 || string.IsNullOrEmpty(pieces[0])) return;
                     string id = pieces[0];
+                    if (sve && StoryRules.EventStub(id, pieces)) return;
                     // Repeatable cable car transitions and scripted, manually triggered
                     // scenes with impossible mail flags are not destination objectives.
                     if (rsv && (id is "75160193" or "75160403" or "75160060" or "75160404" or "75160175" or "75160176"

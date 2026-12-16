@@ -134,6 +134,9 @@ internal sealed class TaskBoard
         if (!Enabled(page.Subject)) return false;
         bool Focused(string key) => prefs.FocusedPeople.Contains(key) &&
             book!.Pages.TryGetValue("person:" + key, out var entry) && !entry.Hidden;
+        if (page.Id.StartsWith("cart:", StringComparison.Ordinal))
+            return prefs.CartAlerts && !prefs.Dismissed.Contains(page.CartFor) &&
+                (page.Subject != Subject.People || page.Relationships is { Length: > 0 } && page.Relationships.All(Focused));
         if (page.Subject == Subject.People) return page.Id.StartsWith("person:", StringComparison.Ordinal) && Focused(page.Id[7..]);
         if (page.Subject == Subject.Calendar && page.Id.StartsWith("birthday:", StringComparison.Ordinal))
             return Enabled(Subject.People) && Focused(page.Id[9..]);
@@ -189,6 +192,7 @@ internal sealed class TaskBoard
                 !prefs.Dismissed.Contains(p.Id) && Allowed(p) &&
                 (p.Uncertain == "" || prefs.ShownChecks.Contains(p.Id)))
             .OrderBy(p => p.Uncertain != "")
+            .ThenByDescending(p => p.Id.StartsWith("cart:", StringComparison.Ordinal))
             .ThenBy(p => effort.Estimate(p).Key)
             .ThenBy(p => p.Title, StringComparer.OrdinalIgnoreCase)
             .ThenBy(p => p.Id, StringComparer.Ordinal)

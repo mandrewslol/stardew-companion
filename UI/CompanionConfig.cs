@@ -62,7 +62,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
         }
         total = completion != null ? Math.Max(1, checklist.Length) : reviewing ? Math.Max(1, hidden.Length) :
             choosingPeople ? Math.Max(1, (roster.Length + columns - 1) / columns) :
-            10 + (TaskBoard.Categories.Length + columns - 1) / columns;
+            11 + (TaskBoard.Categories.Length + columns - 1) / columns;
         int room = Game1.uiViewport.Height - 12;
         rowHeight = room < 610 ? 44 : Math.Clamp((room - 172) / total, 46, 50);
         if (reviewing) rowHeight = 64;
@@ -242,6 +242,15 @@ internal sealed partial class CompanionConfig : IClickableMenu
                 Check(b, new(r.X + col * span, r.Y, span, r.Height - 2), person.Title,
                     prefs.FocusedPeople.Contains(person.Key), () => { board.TogglePerson(person.Key); session.Persist(); });
             }
+            return;
+        }
+        if (row == total - 1)
+        {
+            Check(b, r, "Traveling Cart alerts", prefs.CartAlerts, () =>
+            {
+                prefs.CartAlerts = !prefs.CartAlerts;
+                session.Save();
+            });
             return;
         }
         switch (row)

@@ -57,6 +57,48 @@ internal static class StoryRules
     public static bool DailyQuest(string id) =>
         QuestPack(id) == "RSV" && int.TryParse(id, out int n) && n >= 72860500;
     public static bool ChoiceQuest(string id) => id is "128" or "129";
+    // No normal add site in 1.6.15 for the old copper errand. Willy's
+    // festival creates a fishing request directly. RSV retains the former
+    // Daia follow-up ID for cleanup and adds 72860005 instead.
+    public static bool DormantQuest(string id) => id is "10" or "131" or "72860002";
+    public static bool DormantOrder(string key, string? type, string? tags) =>
+        tags?.Contains("NOT_IMPLEMENTED", StringComparison.Ordinal) == true ||
+        type == "QF:RSVNonexistent" && OrderStart(key) == null;
+    public static bool EventStub(string id, string[] parts) => id == "100000000000" &&
+        parts.Contains("e FlashShifter.StardewValleyExpandedCP.0000", StringComparer.Ordinal);
+
+    // Positive evidence for paths completed outside Quest.questComplete.
+    // Mail is read from the current farmer. World repair is team progress.
+    public static string? Milestone(string id, Func<string, bool> mail, Func<string, bool> seen, bool stumpFixed) => id switch
+    {
+        "19" when mail("HasUnlockedSkullDoor") => "The permanent desert cave door is unlocked.",
+        "20" when mail("QiChallengeComplete") => "The level 25 challenge has been recorded.",
+        "26" when mail("seenJunimoNote") => "The Community Center scroll has been examined.",
+        "27" when mail("henchmanGone") => "The swamp passage was cleared.",
+        "28" when mail("krobusUnseal") => "Krobus opened the next passage.",
+        "29" when seen("2120303") => "The secret woods handoff scene is recorded.",
+        "30" when mail("qiCave") => "The level 100 meeting is recorded.",
+        "31" when mail("HasMagnifyingGlass") => "The magnifying glass was obtained.",
+        "126" when mail("emilyFiber") => "Emily's request was fulfilled.",
+        "130" when mail("birdieQuestFinished") => "Birdie received the keepsake.",
+        "134" when stumpFixed => "The team repaired the stump. Individual participation is not recorded.",
+        _ => null
+    };
+
+    public static string? FarmRoute(string id, bool meadowlands) => id switch
+    {
+        "6" or "7" when meadowlands => "Meadowlands starts with the animal-care path.",
+        "132" or "133" when !meadowlands => "This opening path is specific to the Meadowlands Farm.",
+        _ => null
+    };
+
+    // Vanilla NPC.tryToReceiveActiveObject checks accept_<id> and gives
+    // the next object in sequence. IslandWest handles the last handoff.
+    public static string? TradeRecipient(string item) => item switch
+    {
+        "864" => "Kent", "865" => "Gus", "866" => "Sandy", "867" => "George",
+        "868" => "Wizard", "869" => "Willy", "870" => "Birdie", _ => null
+    };
 
     public static string? BranchQuest(string id, Func<string, bool> mail) => id switch
     {
@@ -84,9 +126,19 @@ internal static class StoryRules
 
     public static string? QuestEnd(string id) => id switch
     {
-        "13" => "739330", "21" => "92", "23" => "0", "29" => "2120303", "127" => "6184644",
-        "928000111" => "9280020", "72860003" => "75160256",
+        "13" => "739330", "21" => "92", "22" => "94", "23" => "0", "29" => "2120303", "127" => "6184644",
+        "9280002" => "9280004", "9280003" => "9280005", "9280005" => "9280006", "9280006" => "9280008",
+        "92800072" => "9280011", "92800082" => "9280013", "92800092" => "9280015",
+        "928000102" => "9280016", "928000112" => "9280017", "92800091" => "9280018",
+        "928000101" => "9280019", "928000111" => "9280020", "928000151" => "9280021",
+        "8280007" => "8280008", "8280018" => "8280019", "8280021" => "8280022",
+        "72860001" => "75160267", "72860002" or "72860005" => "75160255", "72860003" => "75160256",
+        "72860004" => "75160269", "72860006" => "75160257", "72860007" => "75160259",
         _ => null
+    };
+    public static string? AlternateEnd(string id) => id switch
+    {
+        "22" => "95", "92800072" => "9280012", _ => null
     };
 
     // RSV launches these scenes directly, not by entering the map. Keep
@@ -174,6 +226,7 @@ internal static class StoryRules
         "3" or "4" or "5" => "Complete the previous lockbox clue. Check the journal after each handoff.",
         "6" or "132" => "Check the starting supplies on your farm. The opening assignment depends on the farm type.",
         "9" => "Open the journal at the beginning of the farm and greet the villagers.",
+        "10" => "An older copper errand. No current start was verified. Check the furnace introduction instead.",
         "14" => "Enter the mountain mine after the path opens.",
         "15" => "Reach floor 5 of the mountain mine. Look for Marlon's letter.",
         "19" => "Open the chest on floor 120 of the mountain mine.",
@@ -188,7 +241,8 @@ internal static class StoryRules
         "128" or "129" => "Follow Secret Note #25. Either recipient can close this path.",
         "130" => "Reach the west side of Ginger Island and speak to Birdie on a dry day.",
         "131" => "Speak to Willy during the Desert Festival. His rotating fishing challenge may use a different journal entry.",
-        "134" => "Inspect the large stump in Cindersap Forest after the windstorm.",
+        "134" => "Inspect the large stump in Cindersap Forest after the windstorm. Bringing 100 Hardwood can complete the repair without a journal entry.",
+        "8280020" => "Build ten hearts with Silly and visit town in dry weather outside winter. Declining the request can close this route.",
         "92800071" or "92800072" => "Follow the guild research story. The choice after the Slime Soul handoff selects the path.",
         "72860002" or "72860005" => "Follow Daia's order. These two journal IDs share one follow-up on the Ridge.",
         _ when DailyQuest(id) && id.StartsWith("728605", StringComparison.Ordinal) =>
@@ -222,6 +276,19 @@ internal static class StoryRules
         "Clint2" => "8050108", "Robin3" => "2554903", "Apples" => "7775926", "MarlonFay2" => "65360183",
         "MorrisTod2" => "6663407", "MorrisTod3" => "746153083", "Lance" => "65360186",
         "Krobus" => "1090506", "LegendaryTrio" => "1337930", "HenchmanHouseRepaired" => "1337730",
+        _ => null
+    };
+
+    public static string? OrderEnd(string id) => id switch
+    {
+        "Clint2" => "8050109", "Robin3" => "2554907", "Apples" => "7775927", "MarlonFay2" => "65360184",
+        "MorrisTod2" => "6663408", "MorrisTod3" => "746153084", "Lance" => "65360187",
+        "Krobus" => "1090507", "LegendaryTrio" => "1337931", "HenchmanHouseRepaired" => "1337731",
+        "RSV.UntimedSpecialOrder.FixMinecart" => "75160191",
+        "RSV.UntimedSpecialOrder.HauntedGH" => "75160270",
+        "RSV.UntimedSpecialOrder.DaiaQuest" => "75160255",
+        "RSV.UntimedSpecialOrder.SpiritRealmFlames" => "75160263",
+        _ when id.StartsWith("RSV.UntimedSpecialOrder.ColorCrystal", StringComparison.Ordinal) => "75160258",
         _ => null
     };
 

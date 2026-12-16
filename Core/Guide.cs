@@ -16,7 +16,8 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     SeasonWindow? Seasonal = null, bool PriorCompletion = false, long Remaining = 0, int Yield = 1,
     Supply? Supply = null, int? Distance = null, bool GuideOnly = false, string[]? Relationships = null,
     string Uncertain = "", string Locked = "", bool RecipeAccess = true,
-    string Pack = "", int? Current = null, int? Target = null, int? Weight = null, bool Catalogue = false)
+    string Pack = "", int? Current = null, int? Target = null, int? Weight = null, bool Catalogue = false,
+    string CartFor = "")
 {
     public bool Active => Locked == "" && Uncertain == "" && State is State.Now or State.Today;
     public string Label => History == History.Complete && !Active ? "Done" :
@@ -50,6 +51,7 @@ internal sealed class Preferences
     public bool CategoriesConfigured { get; set; }
     public HashSet<string> FocusedPeople { get; set; } = new(StringComparer.Ordinal);
     public bool PanelVisible { get; set; } = true;
+    public bool CartAlerts { get; set; } = true;
     public bool WheelPaging { get; set; } = true;
     public int? PanelX { get; set; }
     public int? PanelY { get; set; }

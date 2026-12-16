@@ -238,6 +238,15 @@ internal sealed partial class Scanner
                 case "22": place = "SamHouse"; break;
             }
         }
+        if (!board && id == "134" && !q.completed.Value && fields.FirstOrDefault() == "Basic")
+        {
+            // Forest.performAction checks carried Hardwood, then the answer
+            // handler spends it. The guide must never probe either action.
+            item = "709";
+            quantity = 100;
+            place = "Forest";
+            detail = "Bring 100 Hardwood to the fallen stump in Cindersap Forest and inspect it.";
+        }
         if (target.Length > 0)
         {
             links.Add("person:" + target);
@@ -338,6 +347,13 @@ internal sealed partial class Scanner
         string gate = Orders.StoryGate(id, p.eventsSeen.Contains, Mod("supert.adventureguildexpanded"));
         if (gate != "") return ("", gate);
         if (id == "9280006") return ("Verify the expansion quest definition.", "");
+        if (id == "134")
+        {
+            if (Game1.worldStateIDs.Contains("forestStumpFixed")) return ("", "The team already repaired the stump.");
+            if (!Game1.MasterPlayer.mailReceived.Contains("raccoonTreeFallen") || need == null)
+                return ("The fallen tree or repair materials are unconfirmed.", "");
+            return JournalVisited("Forest") ? ("", "") : ("Cindersap Forest access unconfirmed.", "");
+        }
         if (id is "21" or "22" && need is { Missing: 0, Collect: 0 })
         {
             if (JournalFestival) return ("Check festival hours before visiting.", "");

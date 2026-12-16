@@ -65,7 +65,7 @@ internal static class CompletionCatalogue
 
     public static bool Goal(Page p)
     {
-        if (p.Subject == Subject.Perfection || p.Weight != null) return false;
+        if (p.Subject == Subject.Perfection || p.Id == "craft:Wedding Ring" || p.Id.StartsWith("cart:")) return false;
         if (p.Catalogue || p.Id == "home") return true;
         if (p.Subject is Subject.Journal or Subject.Events) return false;
         if (p.Subject == Subject.Secrets)
@@ -82,7 +82,7 @@ internal static class CompletionCatalogue
             var official = new List<CompletionRow>();
             if (book.Pages.TryGetValue("perfection", out var total))
                 official.Add(Score(book, total, true));
-            foreach (var goal in book.Ordered.Where(p => p.Weight != null))
+            foreach (var goal in book.Ordered.Where(p => p.Subject == Subject.Perfection && p.Weight != null))
             {
                 string value = goal.Current != null && goal.Target != null ? $"{goal.Current} / {goal.Target}" : "Check";
                 official.Add(new(goal.Title, $"{goal.Weight}% of Perfection", value, goal.Current, goal.Target,

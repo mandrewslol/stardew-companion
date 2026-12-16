@@ -30,6 +30,9 @@ internal sealed partial class Scanner
         foreach (var (id, scene) in StorySources.Events)
         {
             if (!Installed(scene.Pack) || present.ContainsKey("event:" + id)) continue;
+            // The SVE Gunther patch removes this exact base key. A live
+            // replacement or an earlier seen marker above still wins.
+            if (sve && id == "66") continue;
             string? script = StoryRules.ScriptGuide(id);
             if (scene.Script && script == null) continue;
             var links = new List<string>();
@@ -79,6 +82,8 @@ internal sealed partial class Scanner
 
         string NameOfQuest(string id) => Clean(quests.GetValueOrDefault(id)?.Split('/').ElementAtOrDefault(1)) is
             { Length: > 0 } title and not "..." ? title : "Quest " + id;
+        bool meadowlands = Game1.whichFarm == 7 && Game1.whichModFarm?.Id == "MeadowlandsFarm";
+        bool stumpFixed = Game1.worldStateIDs.Contains("forestStumpFixed");
         foreach (string id in quests.Keys.Union(completed, StringComparer.Ordinal))
         {
             Try("quest catalogue", () =>
@@ -87,7 +92,21 @@ internal sealed partial class Scanner
                 string key = "quest:" + id;
                 bool daily = StoryRules.DailyQuest(id);
                 bool choice = StoryRules.ChoiceQuest(id);
-                bool done = completed.Contains(id) || id == "126" && Has("emilyFiber");
+                string? milestone = StoryRules.Milestone(id, Has, p.eventsSeen.Contains, stumpFixed);
+                bool done = completed.Contains(id) || milestone != null;
+                var links = new List<string>();
+                if (StoryRules.QuestStart(id) is { } first) links.Add("event:" + first);
+                if (StoryRules.QuestEnd(id) is { } last) links.Add("event:" + last);
+                if (StoryRules.AlternateEnd(id) is { } alt) links.Add("event:" + alt);
+                if (id == "92800082") links.Add("event:9280012");
+                if (previous.TryGetValue(id, out var earlier)) links.AddRange(earlier.Select(x => "quest:" + x.Id));
+                foreach (var (next, _) in StoryRules.Next(quests.GetValueOrDefault(id)?.Split('/').ElementAtOrDefault(5)))
+                    if (quests.ContainsKey(next)) links.Add("quest:" + next);
+                if (id is "130" or "928000111" or "72860003" or "29" or "31" or "27")
+                {
+                    links.Add("story-help:" + id);
+                    StorySolution(id);
+                }
                 if (present.TryGetValue(key, out int index))
                 {
                     // JournalVisits and the secret trail own live actions. Preserve
@@ -97,6 +116,7 @@ internal sealed partial class Scanner
                     {
                         Source = pack, Pack = pack, Catalogue = !daily && !choice &&
                             !(id == "72860005" && present.ContainsKey("quest:72860002")),
+                        Links = (live.Links ?? Array.Empty<string>()).Concat(links).Distinct().ToArray(),
                         Body = (live.History == History.Complete ? "Completed journal step." :
                             live.Subject == Subject.Secrets ? "Current clue." : "Active in your journal.") + "\n\n" + live.Body
                     };
@@ -104,20 +124,22 @@ internal sealed partial class Scanner
                 }
                 string? handoff = !done ? StoryRules.Handoff(id, p.eventsSeen.Contains) : null;
                 bool passed = done || handoff != null;
-                var links = new List<string>();
                 string[] parts = quests.GetValueOrDefault(id)?.Split('/') ?? Array.Empty<string>();
                 string title = NameOfQuest(id);
                 if (choice) title = "Necklace handoff • " + (id == "128" ? "Route 1" : "Route 2");
                 if (id is "2" or "3" or "4" or "5") title += " • Clue " + id;
                 if (daily) title = "Rotating request • " + title;
                 var text = new List<string>();
-                if (done) text.Add("Completed. The save retains a quest completion record.");
+                if (milestone != null) text.Add("Completed milestone. " + milestone);
+                else if (done) text.Add("Completed. The save retains a quest completion record.");
                 else if (handoff != null)
                 {
                     text.Add("Story handoff recorded. Both the introduction and the scene that closes this step are marked seen.");
                     links.Add("event:" + handoff);
                 }
-                else if (StoryRules.BranchQuest(id, Has) is { } branch) text.Add("Alternate path • " + branch);
+                else if (StoryRules.DormantQuest(id)) text.Add("Reference definition. No current independent quest start was verified.");
+                else if ((StoryRules.BranchQuest(id, Has) ?? StoryRules.FarmRoute(id, meadowlands)) is { } branch)
+                    text.Add("Alternate path • " + branch);
                 else text.Add("Not in your journal. Earlier completion is unverified. Some quests leave no permanent record.");
                 if (parts.Length == 0) text.Add("The original quest definition is no longer loaded.");
                 else if (Clean(parts.ElementAtOrDefault(3)) is { Length: > 0 } goal && goal is not ("-1" or "null" or "..."))
@@ -151,18 +173,19 @@ internal sealed partial class Scanner
                 if (steps.Count > 0) text.Add("How to start\n" + string.Join("\n", steps));
                 else if (parts.Length > 0)
                     text.Add("The starting trigger is unconfirmed. " + Clean(parts.ElementAtOrDefault(2)));
-                string? end = StoryRules.QuestEnd(id) ?? JournalRoutes.Next(id, p.eventsSeen.Contains, Has)?.Event;
+                string? end = StoryRules.QuestEnd(id);
                 if (end != null && end != handoff)
                 {
                     text.Add("Related scene • " + SceneReference(end));
-                    links.Add("event:" + end);
+                    if (StoryRules.AlternateEnd(id) is { } other) text.Add("Alternative scene • " + SceneReference(other));
                 }
                 if (daily) text.Add("Repeatable. This request is excluded from story totals.");
                 text.Add("Quest ID • " + id);
                 Add(key, choice || id is "2" or "3" or "4" or "5" ? Subject.Secrets : Subject.Journal,
                     title, string.Join("\n\n", text), history: passed ? History.Complete : History.Unknown,
                     hidden: true, links: links.Distinct().ToArray(), source: pack, guideOnly: true, pack: pack,
-                    catalogue: !daily && (!choice || passed));
+                    catalogue: !daily && (passed || !choice && !StoryRules.DormantQuest(id) &&
+                        StoryRules.FarmRoute(id, meadowlands) == null && StoryRules.BranchQuest(id, Has) == null));
             });
             if (++count % 12 == 0) yield return 0;
         }
@@ -217,8 +240,7 @@ internal sealed partial class Scanner
                     state + requester + goal + "\n\n" + info + "\n" + duration + "\n\nOrder ID • " + key,
                     history: optional || !string.IsNullOrWhiteSpace(data.Condition) ? History.Unknown : History.Incomplete,
                     hidden: true, links: links.Distinct().ToArray(), source: pack, guideOnly: true, pack: pack,
-                    catalogue: data.RequiredTags?.Contains("NOT_IMPLEMENTED", StringComparison.Ordinal) != true &&
-                        !(type == "QF:RSVNonexistent" && StoryRules.OrderStart(key) == null));
+                    catalogue: !StoryRules.DormantOrder(key, type, data.RequiredTags));
             });
             if (++count % 10 == 0) yield return 0;
         }
@@ -263,6 +285,7 @@ internal sealed partial class Scanner
                 steps.Add("No standard board assignment has been confirmed. Check the expansion's story journal.");
                 break;
         }
+        if (StoryRules.OrderEnd(key) is { } finish) Scene(finish, "Follow-up scene");
         foreach (string tag in (tags ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
             if (tag.StartsWith("event_", StringComparison.Ordinal)) Scene(tag[6..], "Earlier scene");
