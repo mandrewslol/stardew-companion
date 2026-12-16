@@ -19,8 +19,12 @@ internal sealed class TaskOverlay
     private bool picking, drawn;
     private int upcomingPage, activePage, stepsPage, subjectPage, revision, pages;
     private int width, height;
-    private readonly List<(int Number, string Text)> lines = new();
+    private readonly List<(string? Number, string Text)> lines = new();
     private readonly Dictionary<(string Value, int Width, float Scale), string> fitted = new();
+    private readonly Dictionary<string, Vector2> centerSizes = new(StringComparer.Ordinal);
+    private SpriteFont? measuredFont;
+    private int activeCount = -1, stops = -1, displayedPage = -1, displayedPages = -1;
+    private string activeLabel = "", foldedLabel = "", routeLabel = "", pageLabel = "";
     private int LinesPerPage => Math.Max(1, (layout.List.Height - PanelLayout.RowHeight - 6) / 24);
     private int Page => Board.Expanded != null ? stepsPage : Board.InActive ? activePage : upcomingPage;
     private int SubjectPages => (TaskBoard.Categories.Length + layout.SubjectRows * 2 - 1) / (layout.SubjectRows * 2);
@@ -122,20 +126,34 @@ internal sealed class TaskOverlay
     private void Reflow()
     {
         revision = Board.Revision;
+        measuredFont = Font;
+        centerSizes.Clear();
         fitted.Clear();
         lines.Clear();
+        if (activeCount != Board.Active.Length)
+        {
+            activeCount = Board.Active.Length;
+            activeLabel = $"Active  {activeCount}";
+            foldedLabel = $"+ Tasks {activeCount}";
+        }
+        int remaining = Board.CurrentTrip?.Path.Order.Length ?? 0;
+        if (stops != remaining)
+        {
+            stops = remaining;
+            routeLabel = $"Route  /  {stops} left";
+        }
         if (Board.Expanded is not { } expanded) return;
         int n = 0;
         foreach (string step in expanded.Directions())
         {
-            int number = ++n;
+            string? number = (++n) + ".";
             foreach (string line in JournalMenu.Wrap(step.Replace('•', '-'), layout.List.Width - 49))
             {
                 lines.Add((number, line));
-                number = 0;
+                number = null;
             }
         }
-        if (lines.Count == 0) lines.Add((1, "Check this task in your journal."));
+        if (lines.Count == 0) lines.Add(("1.", "Check this task in your journal."));
     }
 
     public void Draw(SpriteBatch b, Settings settings, Point mouse)
@@ -145,7 +163,7 @@ internal sealed class TaskOverlay
         if (session.Prefs.Collapsed) picking = false;
         var next = session.Drag.Layout(width, height, settings.HudX, settings.HudY, picking);
         // Moving the panel changes its origin but doesn't change how text wraps.
-        bool changed = layout.Frame.Width != next.Frame.Width || revision != Board.Revision;
+        bool changed = layout.Frame.Width != next.Frame.Width || revision != Board.Revision || !ReferenceEquals(measuredFont, Font);
         layout = next;
         drawn = true;
         if (changed) Reflow();
@@ -171,11 +189,11 @@ internal sealed class TaskOverlay
         if (layout.Folded)
         {
             Key(b, new(grip.Right + 2, grip.Y, layout.Top.Right - grip.Right - 2, grip.Height),
-                $"+ Tasks {Board.Active.Length}", false, Hot(layout.Frame) && !Hot(grip));
+                foldedLabel, false, Hot(layout.Frame) && !Hot(grip));
             return;
         }
         Key(b, layout.Upcoming, "Upcoming", !Board.InActive, Hot(layout.Upcoming));
-        Key(b, layout.Active, $"Active  {Board.Active.Length}", Board.InActive, Hot(layout.Active));
+        Key(b, layout.Active, activeLabel, Board.InActive, Hot(layout.Active));
         Key(b, layout.Gear, "", picking, Hot(layout.Gear));
         Cog(b, layout.Gear, picking ? Cream : Bark);
         Key(b, layout.Fold, "-", false, Hot(layout.Fold));
@@ -189,7 +207,7 @@ internal sealed class TaskOverlay
             {
                 var (number, text) = lines[start + i];
                 int y = layout.Row(0).Bottom + 4 + 24 * i;
-                if (number != 0) Label(b, number + ".", layout.List.X + 8, y, 29, Leaf, .82f);
+                if (number != null) Label(b, number, layout.List.X + 8, y, 29, Leaf, .82f);
                 Label(b, text, layout.List.X + 37, y, layout.List.Width - 45, Ink, .84f);
             }
         }
@@ -215,12 +233,18 @@ internal sealed class TaskOverlay
         }
 
         string caption = Board.Expanded != null ? "Remove task" :
-            Board.CurrentTrip is { } route ? $"Route  /  {route.Path.Order.Length} left" :
+            Board.CurrentTrip != null ? routeLabel :
             Board.HasTrip ? "Route paused" : "Routes";
         Key(b, layout.Caption, caption, Board.Expanded == null && Board.HasTrip, Hot(layout.Caption));
         Key(b, layout.Previous, "<", false, Hot(layout.Previous) && Page > 0, Page == 0);
         Key(b, layout.Next, ">", false, Hot(layout.Next) && Page + 1 < pages, Page + 1 >= pages);
-        Center(b, new(layout.Previous.Right, layout.Footer.Y, 71, 40), $"{Page + 1}/{pages}", Ink, .79f);
+        if (displayedPage != Page || displayedPages != pages)
+        {
+            displayedPage = Page;
+            displayedPages = pages;
+            pageLabel = $"{displayedPage + 1}/{pages}";
+        }
+        Center(b, new(layout.Previous.Right, layout.Footer.Y, 71, 40), pageLabel, Ink, .79f);
         if (picking) DrawSettings(b, mouse, settings);
     }
     private static void Cog(SpriteBatch b, Box r, Color c)
@@ -358,7 +382,12 @@ internal sealed class TaskOverlay
     }
     private void Center(SpriteBatch b, Box r, string text, Color c, float scale)
     {
-        var size = Font.MeasureString(text) * scale;
+        if (!centerSizes.TryGetValue(text, out var measured))
+        {
+            if (centerSizes.Count >= 64) centerSizes.Clear();
+            centerSizes[text] = measured = Font.MeasureString(text);
+        }
+        var size = measured * scale;
         Label(b, text, r.X + Math.Max(4, (int)((r.Width - size.X) / 2)), r.Y + (int)((r.Height - size.Y) / 2),
             r.Width - 8, c, scale);
     }

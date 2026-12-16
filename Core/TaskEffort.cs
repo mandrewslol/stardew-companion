@@ -12,16 +12,22 @@ internal sealed class TaskEffort
 {
     private readonly Index index;
     private readonly Preferences prefs;
-    private readonly Dictionary<string, Page> recipes = new(StringComparer.Ordinal);
+    private Dictionary<string, Page>? recipes;
 
     public TaskEffort(Index index, Preferences prefs)
     {
         this.index = index;
         this.prefs = prefs;
+    }
+    private Dictionary<string, Page> Recipes()
+    {
+        if (recipes != null) return recipes;
+        recipes = new(StringComparer.Ordinal);
         foreach (var p in index.Ordered)
             if (!p.GuideOnly && p.RecipeAccess && p.Locked == "" && p.Subject is Subject.Crafting or Subject.Cooking && p.Item != "" && p.Needs is { Length: > 0 } &&
                 !prefs.Dismissed.Contains(p.Id))
                 recipes.TryAdd(p.Item, p);
+        return recipes;
     }
 
     public EffortEstimate Estimate(Page page)
@@ -43,21 +49,21 @@ internal sealed class TaskEffort
     {
         long missing = 0, work = Band(page.Remaining), batches = 0;
         int difficulty = 0, visited = 0;
-        var stops = new HashSet<string>(StringComparer.Ordinal);
-        var reserved = new Dictionary<string, long>(StringComparer.Ordinal);
-        var path = new HashSet<string>(StringComparer.Ordinal);
+        HashSet<string>? stops = null, path = null;
+        Dictionary<string, long>? reserved = null;
         // Cap extreme custom data to bound arithmetic and traversal on the game thread.
         void Need(Requirement need, long multiplier, int depth)
         {
             long requested = Math.Min(int.MaxValue, multiplier * need.Quantity);
-            long prior = reserved.GetValueOrDefault(need.Id);
+            long prior = reserved?.GetValueOrDefault(need.Id) ?? 0;
             long held = need.Fresh ? 0 : Math.Max(0, (long)need.Bag + need.Stored - prior);
             long shortfall = Math.Max(0, requested - held);
             if (!need.Fresh)
             {
-                reserved[need.Id] = prior + requested;
+                (reserved ??= new(StringComparer.Ordinal))[need.Id] = prior + requested;
                 if (requested > Math.Max(0, need.Bag - prior) && held > Math.Max(0, need.Bag - prior))
                 {
+                    stops ??= new(StringComparer.Ordinal);
                     if (need.Sites is { Length: > 0 }) stops.UnionWith(need.Sites);
                     else stops.Add(need.Where.Length > 0 ? need.Where : need.Id);
                 }
@@ -77,7 +83,7 @@ internal sealed class TaskEffort
             }
             if (shortfall == 0) return;
             if (!need.Fresh && need.Quality == 0 && depth < 3 && ++visited <= 64 &&
-                recipes.TryGetValue(need.Id, out var recipe) && path.Add(need.Id))
+                Recipes().TryGetValue(need.Id, out var recipe) && (path ??= new(StringComparer.Ordinal)).Add(need.Id))
             {
                 int size = Math.Max(1, recipe.Yield);
                 long count = (shortfall + size - 1) / size;
@@ -127,9 +133,9 @@ internal sealed class TaskEffort
             missing > 0 ? 5 :
             page.State == State.Blocked && difficulty != 1 ? 5 :
             page.State == State.Check ? 3 :
-            stops.Count > 0 || work > 0 ? 2 : page.State == State.Now ? 0 : 1;
+            stops?.Count > 0 || work > 0 ? 2 : page.State == State.Now ? 0 : 1;
         bool local = Index.IsHere(page, index.Here);
-        return new(tier, days, missing, work, batches, stops.Count, difficulty,
+        return new(tier, days, missing, work, batches, stops?.Count ?? 0, difficulty,
             local ? 0 : 1, local ? page.Distance ?? int.MaxValue : int.MaxValue, page.Steps?.Length ?? 1);
     }
 }

@@ -185,7 +185,8 @@ internal sealed partial class Scanner
                     Game1.MasterPlayer.eventsSeen.Contains, AnySeen);
                 bool located = loc.Length > 0 && Familiar(loc);
                 var gate = TaskAccess.SocialAccess(social, loc.Length > 0, located);
-                bool acceptsGifts = social != false && data.CanReceiveGifts && Game1.NPCGiftTastes.ContainsKey(key);
+                bool hasTastes = Game1.NPCGiftTastes.TryGetValue(key, out var tastes);
+                bool acceptsGifts = social != false && data.CanReceiveGifts && hasTastes;
                 string title = Label(data.DisplayName, Place(key));
                 bool birthday = data.BirthSeason == Game1.season && data.BirthDay == day;
                 int cap = WorldCompletion.HeartCap(npc?.datable.Value ?? data.CanBeRomanced,
@@ -209,8 +210,14 @@ internal sealed partial class Scanner
                 else { info += "\n\nCurrent location unconfirmed."; loc = ""; }
                 var links = new List<string>();
                 string? gift = null;
-                if (Game1.NPCGiftTastes.TryGetValue(key, out var tastes) && tastes.Split('/').ElementAtOrDefault(1) is string loves)
+                // Only the second field lists personal loves. Avoid allocating
+                // every other taste, response and translated dialogue field.
+                int start = hasTastes ? tastes!.IndexOf('/') : -1;
+                if (start >= 0)
                 {
+                    start++;
+                    int end = tastes!.IndexOf('/', start);
+                    string loves = end < 0 ? tastes[start..] : tastes[start..end];
                     var favorites = loves.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Rules.ObjectId).Distinct().ToArray();
                     if (met)
                         foreach (var id in favorites)

@@ -132,6 +132,8 @@ CartChecks.Run(Check);
 PackGoalChecks.Run(Check);
 WorldGoalsChecks.Run(Check);
 PerformanceChecks.Run(Check);
+StockPerfChecks.Run(Check);
+StoryPerfChecks.Run(Check);
 RouteBudgetChecks.Run(Check);
 RouteFactsChecks.Run(Check);
 RouteTravelChecks.Run(Check);

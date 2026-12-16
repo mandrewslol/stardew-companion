@@ -15,6 +15,9 @@ internal sealed partial class CompanionConfig : IClickableMenu
     private static readonly string Version = typeof(CompanionConfig).Assembly.GetName().Version?.ToString(3) ?? "";
     private readonly Session session;
     private readonly SButton key;
+    private readonly string closeHint;
+    private readonly Dictionary<(string Text, int Width, float Scale), (string Text, Vector2 Size, float Scale)> labels = new();
+    private SpriteFont? measuredFont;
     private readonly List<(Rectangle Area, Action Run)> targets = new();
     private Rectangle list, track, thumb;
     private Point mouse;
@@ -25,6 +28,8 @@ internal sealed partial class CompanionConfig : IClickableMenu
     private ReviewRow[] hidden = Array.Empty<ReviewRow>();
     private int settingsScroll;
     private (string Key, string Title)[] roster = Array.Empty<(string, string)>();
+    private int rosterRevision = -1;
+    private string rosterCaption = "", rosterHeading = "";
     private Subject? scope;
     private int Last => Math.Max(0, total - visible);
     private int Left => xPositionOnScreen + 32;
@@ -37,6 +42,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
     {
         this.session = session;
         this.key = key;
+        closeHint = $"v{Version}    {key} / Esc to close";
         routing = routes;
         following = routes && session.Board.HasTrip;
         if (selection != null)
@@ -56,6 +62,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
         xPositionOnScreen = (Game1.uiViewport.Width - width) / 2;
         columns = Compact ? 1 : 2;
         roster = session.Board.People;
+        rosterRevision = -1;
         hidden = session.Board.Hidden;
         if (completion != null)
         {
@@ -163,16 +170,35 @@ internal sealed partial class CompanionConfig : IClickableMenu
     public override void releaseLeftClick(int x, int y) => grab = -1;
 
     private static void Fill(SpriteBatch b, Rectangle r, Color color) => b.Draw(Game1.staminaRect, r, color);
-    private static void Text(SpriteBatch b, Rectangle r, string label, Color color, float scale = 1, bool center = false)
+    private void RefreshRosterCount()
+    {
+        if (rosterRevision == session.Board.Revision) return;
+        int selected = 0;
+        foreach (var person in roster)
+            if (session.Prefs.FocusedPeople.Contains(person.Key)) selected++;
+        rosterCaption = Compact ? $"Relationships ({selected})" : $"Relationships     {selected} of {roster.Length} selected";
+        rosterHeading = Compact ? $"People ({selected})" : $"Relationships   {selected} / {roster.Length}";
+        rosterRevision = session.Board.Revision;
+    }
+
+    private void Text(SpriteBatch b, Rectangle r, string label, Color color, float scale = 1, bool center = false)
     {
         if (r.Width < 8 || label.Length == 0) return;
         var font = Game1.smallFont;
-        scale = Math.Min(scale, Math.Max(.78f, (r.Width - 4) / Math.Max(1, font.MeasureString(label).X)));
-        label = JournalMenu.Fit(label, r.Width - 4, scale);
-        var size = font.MeasureString(label) * scale;
+        var cacheKey = (label, r.Width, scale);
+        if (!labels.TryGetValue(cacheKey, out var layout))
+        {
+            var measured = font.MeasureString(label);
+            scale = Math.Min(scale, Math.Max(.78f, (r.Width - 4) / Math.Max(1, measured.X)));
+            string fitted = JournalMenu.Fit(label, r.Width - 4, scale);
+            if (fitted != label) measured = font.MeasureString(fitted);
+            if (labels.Count >= 256) labels.Clear();
+            labels[cacheKey] = layout = (fitted, measured * scale, scale);
+        }
+        var size = layout.Size;
         int x = center ? r.Center.X - (int)(size.X / 2) : r.X;
-        b.DrawString(font, label, new Vector2(x, r.Center.Y - (int)(size.Y / 2)), color, 0f,
-            Vector2.Zero, scale, SpriteEffects.None, 1f);
+        b.DrawString(font, layout.Text, new Vector2(x, r.Center.Y - (int)(size.Y / 2)), color, 0f,
+            Vector2.Zero, layout.Scale, SpriteEffects.None, 1f);
     }
     private void Button(SpriteBatch b, Rectangle area, string name, Action run, bool primary = false, bool enabled = true)
     {
@@ -309,9 +335,8 @@ internal sealed partial class CompanionConfig : IClickableMenu
                 break;
             case 7:
                 int picker = Math.Min(174, r.Width / 2);
-                int selected = roster.Count(person => prefs.FocusedPeople.Contains(person.Key));
-                Text(b, new(caption.X, r.Y, r.Width - picker - 26, r.Height),
-                    Compact ? $"Relationships ({selected})" : $"Relationships     {selected} of {roster.Length} selected", Ink);
+                RefreshRosterCount();
+                Text(b, new(caption.X, r.Y, r.Width - picker - 26, r.Height), rosterCaption, Ink);
                 Button(b, new(r.Right - picker - 6, r.Center.Y - 19, picker, 38), "Choose people", () =>
                 {
                     settingsScroll = first;
@@ -379,6 +404,11 @@ internal sealed partial class CompanionConfig : IClickableMenu
 
     public override void draw(SpriteBatch b)
     {
+        if (!ReferenceEquals(measuredFont, Game1.smallFont))
+        {
+            measuredFont = Game1.smallFont;
+            labels.Clear();
+        }
         targets.Clear();
         mouse = Game1.getMousePosition();
         var screen = new Rectangle(0, 0, Game1.uiViewport.Width, Game1.uiViewport.Height);
@@ -395,9 +425,8 @@ internal sealed partial class CompanionConfig : IClickableMenu
         else if (choosingPeople)
         {
             int side = Math.Min(152, Inner / 3);
-            int selected = roster.Count(person => session.Prefs.FocusedPeople.Contains(person.Key));
-            Text(b, new(Left, Top, Inner - side * 2 - 18, 44),
-                Compact ? $"People ({selected})" : $"Relationships   {selected} / {roster.Length}", Bark, 1.1f);
+            RefreshRosterCount();
+            Text(b, new(Left, Top, Inner - side * 2 - 18, 44), rosterHeading, Bark, 1.1f);
             void SetPeople(bool on) { session.Board.SetAllPeople(on); session.Persist(); }
             Button(b, new(Left + Inner - side * 2 - 6, Top, side, 44), "Enable all", () => SetPeople(true));
             Button(b, new(Left + Inner - side, Top, side, 44), "Disable all", () => SetPeople(false));
@@ -457,7 +486,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
             routing ? RouteStatus() :
             completion != null ? CompletionStatus() :
             reviewing ? "Show adds an uncertain task as Check." :
-            choosingPeople ? "Selecting someone turns on Relationships." : $"v{Version}    {key} / Esc to close", Ink, .87f);
+            choosingPeople ? "Selecting someone turns on Relationships." : closeHint, Ink, .87f);
         Text(b, new(Left, Bottom - 23, textWidth, 24),
             routing ? "Estimated times. Check the map for moving villagers." :
             completion != null ? completion == "Official" ? "Select a goal for steps and related pages." :

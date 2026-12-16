@@ -60,5 +60,25 @@ internal static class PerformanceChecks
         Array.Sort(times);
         Console.WriteLine($"4,500 pages with spoiler toggles, Completion and 20 link lookups • median {times[4]:F2} ms, mean {bytes:N0} bytes");
         check(errors == 0, "stable counts across mixed repeated reads");
+        var previous = new Index(pages, false);
+        var timer = Stopwatch.StartNew();
+        for (int i = 0; i < 25; i++) previous = new Index(pages, false, previous);
+        Console.WriteLine($"25 refreshes of 4,500 pages • {timer.Elapsed.TotalMilliseconds:F2} ms total");
+        var random = new Random(431);
+        for (int round = 0; round < 24; round++)
+        {
+            var updated = pages.Where((_,i) => i % 17 != round).Select(p =>
+                random.Next(10) == 0 ? p with { Title = "New " + random.Next(40), Body = "changed" } : p).ToList();
+            updated.Add(updated[9] with { Title = "duplicate ID" });
+            updated.Add(new("x", Subject.Journal, "Renamed", "Changed", Place: "Town|Forest|Farm"));
+            bool show = round % 2 == 0;
+            var fresh = new Index(updated, show);
+            var refresh = new Index(updated, show, previous);
+            check(fresh.Ordered.Select(p => p.Id).SequenceEqual(refresh.Ordered.Select(p => p.Id)) &&
+                refresh.Ordered.All(p => ReferenceEquals(p, refresh.Pages[p.Id])) &&
+                refresh.Pages["x"].Body == "Changed" && Index.IsHere(refresh.Pages["x"], "forest") &&
+                !Index.IsHere(refresh.Pages["x"], "Fo"), "refresh order, live records and place tokens " + round);
+            previous = refresh;
+        }
     }
 }

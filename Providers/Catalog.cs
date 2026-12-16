@@ -236,8 +236,11 @@ internal sealed partial class Scanner
     private IEnumerable<KeyValuePair<string, ObjectData>> PanelObjects()
     {
         foreach (string id in requiredItems)
-            if (id.StartsWith("(O)", StringComparison.Ordinal) && Game1.objectData.TryGetValue(id[3..], out var data))
-                yield return new(id[3..], data);
+        {
+            if (!id.StartsWith("(O)", StringComparison.Ordinal)) continue;
+            string key = id[3..];
+            if (Game1.objectData.TryGetValue(key, out var data)) yield return new(key, data);
+        }
     }
     private static string ShopName(string shop) => shop switch
     {
@@ -273,13 +276,23 @@ internal sealed partial class Scanner
         string id = Rules.ObjectId(key);
         string pack = AcquisitionGuide.Pack(key);
         bool shippable = obj.Category is not (-7 or -2) && StardewValley.Object.isPotentialBasicShipped(key, obj.Category, obj.Type);
-        if (obj.Type == "Litter" && !shippable && stock.Count(id) == 0) return;
         int held = stock.Count(id);
+        if (obj.Type == "Litter" && !shippable && held == 0) return;
         bool shipped = p.basicShipped.TryGetValue(key, out int sent) && sent > 0;
         bool caught = p.fishCaught.TryGetValue(id, out var record);
         bool donatedHere = donated.Contains(id);
         bool seen = held > 0 || shipped || caught || donatedHere || knownItems.Contains(id);
-        string title = Label(obj.DisplayName, obj.Name ?? key);
+        // Name() uses the same object data. Reuse display text already read
+        // for a physical stack, then share it with recipe and guide lookups.
+        // Missing names have different raw and qualified fallbacks.
+        string title;
+        if (obj.Name != null && id.StartsWith("(O)", StringComparison.Ordinal) && key != id)
+        {
+            title = displayNames.TryGetValue(id, out var value) || displayNames.TryGetValue(key, out value)
+                ? value : Label(obj.DisplayName, obj.Name);
+            displayNames.TryAdd(id, title);
+        }
+        else title = Label(obj.DisplayName, obj.Name ?? key);
         bool shopKnown = offers.TryGetValue(id, out var sellers);
         var links = new List<string> { "stock:" + id };
         if (products.TryGetValue(id, out var made)) links.AddRange(made);
@@ -287,7 +300,8 @@ internal sealed partial class Scanner
         bool ordinary = vanilla && (obj.Category is -75 or -79 or -80 or -74 or -6 or -5 or -2 ||
             obj.Type is "Minerals" or "Arch" || obj.Type == "Fish" && number <= 723 && number is not (159 or 160 or 163 or 682));
         bool hidden = !seen && !ordinary && !shopKnown;
-        string body = $"{obj.Type}   /   Base value {obj.Price}g\n" + stock.Summary(id);
+        string summary = stock.Summary(id);
+        string body = $"{obj.Type}   /   Base value {obj.Price}g\n" + summary;
         string description = Label(obj.Description, "");
         if (description.Length > 0) body += "\n\n" + description;
         if (lovedBy.TryGetValue(id, out var people))
@@ -359,14 +373,15 @@ internal sealed partial class Scanner
         {
             // Also collect routes for previously caught species. A catch record
             // doesn't prove a fresh request can be filled today.
-            var result = FishingWindows(id, fish, hidden, record?.FirstOrDefault() ?? 0);
+            string[] fields = (fish ?? "").Split('/');
+            var result = FishingWindows(id, fields, hidden, record?.FirstOrDefault() ?? 0);
             var gate = FishGate(id);
             fishingSupply = result.State is State.Now or State.Today && gate.Locked == "" && gate.Uncertain == "";
             if (!obj.ExcludeFromFishingCollection)
             {
                 Track("Fishing", caught);
                 string detail = caught ? $"Caught {record?.FirstOrDefault() ?? 1}." : "No recorded catch.";
-                bool trap = fish?.Split('/').ElementAtOrDefault(1) == "trap";
+                bool trap = fields.ElementAtOrDefault(1) == "trap";
                 var state = caught ? State.Reference : gate.Locked != "" ? State.Blocked :
                     gate.Uncertain != "" ? State.Check : result.State;
                 string reason = gate.Locked != "" ? gate.Locked : gate.Uncertain;
@@ -393,14 +408,19 @@ internal sealed partial class Scanner
         string how = acquisition.Count > 0 ? "\n\nHow to get it\n" + string.Join("\n", acquisition.Distinct()) :
             "\n\nNo acquisition route confirmed in the available data.";
         if (full) body += how;
-        string[] sourceLinks = ItemLinks(id).Concat(links).Distinct().ToArray();
+        bool donation = (obj.Type is "Arch" or "Minerals" || obj.ContextTags?.Contains("museum_donatable") == true)
+            && obj.ContextTags?.Contains("not_museum_donatable") != true;
+        // Every item already links to its stock. Only collection pages need
+        // the extra item link, and plain entries have nothing to deduplicate.
+        string[] sourceLinks = !shippable && !donation ? Array.Empty<string>() :
+            links.Count == 1 ? new[] { links[0], "item:" + id } : ItemLinks(id).Concat(links).Distinct().ToArray();
         if (shippable)
         {
             Track("Shipping", shipped);
             bool ready = !shipped && (held > 0 || readyOutputs.GetValueOrDefault(id) > 0);
             string collect = held == 0 ? "Collect the finished " + title + " from its machine." :
                 stock.Bag(id) > 0 ? "Take one from your bag." : "Retrieve one from storage.";
-            Add("ship:" + key, Subject.Shipping, title, (shipped ? $"Recorded shipments • {sent}." : "Ship one using a shipping bin. Check after the day ends.\n\n" + stock.Summary(id)) + how,
+            Add("ship:" + key, Subject.Shipping, title, (shipped ? $"Recorded shipments • {sent}." : "Ship one using a shipping bin. Check after the day ends.\n\n" + summary) + how,
                 ready ? State.Today : State.Reference, shipped ? History.Complete : History.Incomplete, "Farm", hidden, sourceLinks, id,
                 action: ready ? "Ship " + title : "", hint: "Farm shipping bin",
                 steps: ready ? new[] { collect, "Place it in a shipping bin.", "Check tomorrow's record." } : null,
@@ -408,13 +428,12 @@ internal sealed partial class Scanner
                 pack: pack, current: shipped ? 1 : 0, target: 1, catalogue: true);
             links.Add("ship:" + key);
         }
-        if ((obj.Type is "Arch" or "Minerals" || obj.ContextTags?.Contains("museum_donatable") == true)
-            && obj.ContextTags?.Contains("not_museum_donatable") != true)
+        if (donation)
         {
             Track("Museum", donatedHere);
             bool found = p.archaeologyFound.ContainsKey(key) || p.mineralsFound.ContainsKey(key);
             string evidence = found ? "Your personal collection records this find.\n" : "";
-            Add("museum:" + key, Subject.Museum, title, evidence + (donatedHere ? "In the museum collection." : "Bring one to the museum donation counter.\n\n" + stock.Summary(id)) + how,
+            Add("museum:" + key, Subject.Museum, title, evidence + (donatedHere ? "In the museum collection." : "Bring one to the museum donation counter.\n\n" + summary) + how,
                 !donatedHere && held > 0 ? State.Today : State.Reference, donatedHere ? History.Complete : History.Incomplete,
                 "ArchaeologyHouse", hidden, sourceLinks, id,
                 action: !donatedHere && held > 0 ? "Donate " + title : "", hint: "Museum • Gunther",
@@ -445,9 +464,8 @@ internal sealed partial class Scanner
             steps: acquisition.Count > 0 ? acquisition.ToArray() : null, supply: supply);
     }
 
-    private (State State, string Detail, string Maps, string[]? Steps) FishingWindows(string id, string? fish, bool hidden, int caught)
+    private (State State, string Detail, string Maps, string[]? Steps) FishingWindows(string id, string[] f, bool hidden, int caught)
     {
-        string[] f = (fish ?? "").Split('/');
         bool trap = f.Length > 4 && f[1] == "trap";
         bool luremaster = trap && p.professions.Contains(11);
         var gear = TaskAccess.FishingEquipment(trap, hasRod, trap && stock.Count("710") > 0, trap && stock.Count("-21") > 0,
@@ -507,7 +525,7 @@ internal sealed partial class Scanner
             detail += $"\nFish in the Mines on floor {floor}. Check floor access.";
         }
         if (routes.Count == 0 && detail.Length == 0) detail = "\nNo verified fishing spot in the available guide data.";
-        foreach (string route in routes.Select(r => r.Detail).Distinct()) detail += "\n\n" + route;
+        if (routes.Count != 0) detail += "\n\n" + string.Join("\n\n", routes.Select(r => r.Detail).Distinct());
         detail += "\n\nChecks base skill only. Buffs, gear, special bait and events can change catches. Confirm access and casting position.";
         State best = routes.Any(r => r.State == State.Now) ? State.Now : routes.Any(r => r.State == State.Today) ? State.Today
             : routes.Count == 0 || routes.Any(r => r.State == State.Check) || id == "(O)162" ? State.Check : State.Blocked;

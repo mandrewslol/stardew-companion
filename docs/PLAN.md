@@ -108,3 +108,14 @@ Further owner-approved releases were saved locally in order. Use [Completion](CO
 ### P21 • GitHub history
 
 Keep the private repository on `main`. Import the four historical source snapshots in release order with annotated version tags. Exclude personal farm observations, local settings, saved games, binaries and deployment archives. Keep the original ZIPs locally. Verify each tree against its reviewed snapshot and compare the branch and tags with GitHub after pushing.
+
+### P22–P25 • Maintenance releases
+
+Use patch increments starting at 1.0.1. Keep the changes separate and repeat the clean build, safety checks, package inspection and source history verification for each release.
+
+1. P22 optimizes the scan, index and interface. Benchmark reproducible inputs before and after.
+2. P23 fixes reproducible correctness bugs. Include regression cases for the affected tasks and interactions.
+3. P24 reviews the save boundary and indirect effects. Exercise positive controls and isolated preference fixtures.
+4. P25 hardens stability. Stress invalid data and transitions. Report live checks separately.
+
+Once 1.0.4 is complete, gather resources for future grouping work only. No further feature or code work is authorized.

@@ -30,6 +30,14 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     private Page[] links = Array.Empty<Page>();
     private Page? wrapped;
     private readonly Dictionary<string, (Texture2D Texture, Rectangle Source)?> icons = new();
+    private readonly Dictionary<(string Text, int Width, float Scale), string> labels = new();
+    private readonly Dictionary<(string Text, int Width, float Scale), (string Text, Vector2 Size)> buttonLabels = new();
+    private SpriteFont? measuredFont;
+    private (string Text, bool Selected, int Width) queryKey;
+    private string shownQuery = "";
+    private int taskRevision = -1;
+    private string? taskPage;
+    private bool upcoming, tracked;
     private int wrapWidth;
     private int Left => xPositionOnScreen + 32;
     private int Top => yPositionOnScreen + 30;
@@ -205,10 +213,15 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         }
         return text[..lo] + "...";
     }
-    private static void Text(SpriteBatch b, string text, int x, int y, int w, Color color, float scale = 1)
+    private void Text(SpriteBatch b, string text, int x, int y, int w, Color color, float scale = 1)
     {
-        text = Fit(text.Replace('\n', ' ').Replace('•', '-'), w, scale);
-        b.DrawString(Font, text, new Vector2(x, y), color, 0, Vector2.Zero, scale, SpriteEffects.None, 1f);
+        var labelKey = (text, w, scale);
+        if (!labels.TryGetValue(labelKey, out var fitted))
+        {
+            if (labels.Count >= 256) labels.Clear();
+            labels[labelKey] = fitted = Fit(text.Replace('\n', ' ').Replace('•', '-'), w, scale);
+        }
+        b.DrawString(Font, fitted, new Vector2(x, y), color, 0, Vector2.Zero, scale, SpriteEffects.None, 1f);
     }
     private int Icon(SpriteBatch b, Page p, int x, int y, int size)
     {
@@ -249,9 +262,14 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         bool hot = r.Contains(Game1.getMousePosition());
         Panel(b, r, hot ? new Color(255, 250, 223) : active ? Leaf : Sand);
         float scale = r.Width < 90 ? .83f : .93f;
-        label = Fit(label, r.Width - 10, scale);
-        var size = Font.MeasureString(label) * scale;
-        Text(b, label, r.X + (int)((r.Width - size.X) / 2), r.Y + (int)((r.Height - size.Y) / 2), r.Width - 6,
+        var labelKey = (label, r.Width, scale);
+        if (!buttonLabels.TryGetValue(labelKey, out var layout))
+        {
+            label = Fit(label, r.Width - 10, scale);
+            if (buttonLabels.Count >= 96) buttonLabels.Clear();
+            buttonLabels[labelKey] = layout = (label, Font.MeasureString(label) * scale);
+        }
+        Text(b, layout.Text, r.X + (int)((r.Width - layout.Size.X) / 2), r.Y + (int)((r.Height - layout.Size.Y) / 2), r.Width - 6,
             active && !hot ? Color.White : Ink, scale);
         buttons.Add((r, click));
     }
@@ -286,6 +304,14 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     }
     public override void draw(SpriteBatch b)
     {
+        if (!ReferenceEquals(measuredFont, Font))
+        {
+            measuredFont = Font;
+            wrapped = null;
+            labels.Clear();
+            buttonLabels.Clear();
+            queryKey = default;
+        }
         buttons.Clear();
         Fill(b, new(0, 0, Game1.uiViewport.Width, Game1.uiViewport.Height), Color.Black * .58f);
         drawTextureBox(b, xPositionOnScreen, yPositionOnScreen, width, height, Color.White);
@@ -299,10 +325,16 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         int search = x + titleWidth;
         var field = new Rectangle(search, y, w - titleWidth - 104, 43);
         Panel(b, field, input.Selected ? Color.White : Paper);
-        string query = input.Text.Length == 0 && !input.Selected ? "Search or ask a question   [Tab]" : input.Text + (input.Selected ? "|" : "");
-        if (input.Selected && Font.MeasureString(query).X > field.Width - 18)
-            while (query.Length > 1 && Font.MeasureString(query).X > field.Width - 18) query = query[1..];
-        Text(b, query, search + 12, y + 9, field.Width - 18, Ink);
+        if (queryKey != (input.Text, input.Selected, field.Width))
+        {
+            queryKey = (input.Text, input.Selected, field.Width);
+            shownQuery = input.Text.Length == 0 && !input.Selected ? "Search or ask a question   [Tab]" :
+                input.Selected ? input.Text + "|" : input.Text;
+            if (input.Selected)
+                while (shownQuery.Length > 1 && Font.MeasureString(shownQuery).X > field.Width - 18)
+                    shownQuery = shownQuery[1..];
+        }
+        Text(b, shownQuery, search + 12, y + 9, field.Width - 18, Ink);
         buttons.Add((field, () => input.Selected = true));
         Button(b, new(field.Right + 5, y, 48, 43), "CLR", () => { input.Text = ""; Filter(true); });
         Button(b, new(x + w - 44, y, 44, 43), "X", () => exitThisMenu());
@@ -431,9 +463,16 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         y = detail.Bottom - 49;
         int bw = (w - 96) / 2;
         Button(b, new(x, y, bw, 38), s.Prefs.Pins.Contains(p.Id) ? "Unpin" : "Pin", () => { s.Prefs.Pin(p.Id); s.Save(); Filter(false); });
-        if (selection != null && s.Board.Upcoming.Any(t => t.Id == p.Id))
+        if (selection != null && (taskRevision != s.Board.Revision || taskPage != p.Id))
+        {
+            taskRevision = s.Board.Revision;
+            taskPage = p.Id;
+            upcoming = s.Board.Upcoming.Any(t => t.Id == p.Id);
+            tracked = !upcoming && s.Board.Contains(p.Id);
+        }
+        if (selection != null && upcoming)
             Button(b, new(x + bw + 6, y, bw, 38), "Add to Active", () => { if (s.Board.TrackUpcoming(p.Id)) s.Persist(); }, true);
-        else if (selection != null && s.Board.Contains(p.Id))
+        else if (selection != null && tracked)
             Text(b, "In Active", x + bw + 12, y + 6, bw - 12, Leaf);
         else
             Button(b, new(x + bw + 6, y, bw, 38), s.Prefs.Dismissed.Contains(p.Id) ? "Restore" : "Dismiss", () => { s.Prefs.Dismiss(p.Id); s.Save(); Filter(true); });

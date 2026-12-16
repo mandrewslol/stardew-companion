@@ -41,7 +41,12 @@ namespace Microsoft.Xna.Framework.Graphics
     internal enum SpriteEffects { None }
     internal sealed class SpriteFont
     {
-        public Vector2 MeasureString(string text) => new(9 * text.Length, 20);
+        public int Measurements { get; private set; }
+        public Vector2 MeasureString(string text)
+        {
+            Measurements++;
+            return new(9 * text.Length, 20);
+        }
     }
     internal sealed class SpriteBatch
     {
@@ -182,6 +187,10 @@ namespace StardewCompanion
             var dot = Center(panel.Dot(0));
             check(!overlay.Over(dot) && !overlay.Grab(Center(panel.Grip)), "an undrawn panel never captures input");
             var initial = Render(dot);
+            int measured = Game1.smallFont.Measurements;
+            var repeat = Render(dot);
+            check(measured > 0 && measured == Game1.smallFont.Measurements && initial.Calls.SequenceEqual(repeat.Calls),
+                "unchanged overlay redraw reuses measurements and preserves every draw call");
             check(initial.Shows("Routes") && overlay.RoutesAt(Center(panel.Caption)) &&
                 !overlay.RoutesAt(dot), "routes button is distinct from dot tracking");
             check(overlay.Over(dot) && initial.Rectangles.Count > 0 && initial.Shows("Deliver pears") &&
@@ -202,6 +211,7 @@ namespace StardewCompanion
             check(board.Active.Length == 0 && session.Writes == 0 && !board.InActive && board.Expanded == null,
                 "outside points, row text, dot margins and unused slots cannot add or expand");
             var added = Press(panel.Dot(0));
+            check(added.Shows("Active  1"), "cached tab count updates after tracking");
             check(session.Prefs.TaskIds.SequenceEqual(new[] { "request" }) && session.Writes == 1 &&
                 !board.InActive && !added.Shows("Deliver pears") && added.Shows("Donate a parsnip") &&
                 board.Upcoming.Single().Id == "bundle", "an empty dot moves its task to Active and stays in Upcoming");
@@ -241,6 +251,7 @@ namespace StardewCompanion
             check(board.InActive && board.Expanded == null && active.Shows("Deliver pears") &&
                 !active.Shows("Donate a parsnip") && !active.Shows("Visit the square"), "Active starts with selected task titles only");
             var expanded = Press(panel.Row(0));
+            check(expanded.Shows("1.") && expanded.Shows("2."), "step labels retain their numbers after a refresh");
             check(board.Expanded?.Id == "request" && expanded.Shows("Collect two pears") && expanded.Shows("Visit the square"),
                 "clicking an active row renders its numbered directions");
             Press(panel.Row(1));
@@ -276,6 +287,7 @@ namespace StardewCompanion
                 "the filled dot on expanded steps also untracks the task once");
             Press(panel.Upcoming);
             var folded = Press(panel.Fold);
+            check(folded.Shows("+ Tasks 0"), "folded header count follows untracking");
             check(session.Prefs.Collapsed && !folded.Shows("Deliver pears") && !overlay.Over(dot),
                 "folding removes both the row visuals and hit areas");
             Press(Layout().Grip);
@@ -300,6 +312,7 @@ namespace StardewCompanion
             var last = new SpriteBatch();
             second.Draw(last, settings, default);
             var final = paged.Board.Upcoming.Last();
+            check(last.Shows("2/2"), "pagination label changes without a board revision");
             check(last.Shows(final.Title) && !last.Shows("Job 1"), "next page redraws only the remaining tasks");
             second.Click(Center(panel.Dot(1)));
             second.Click(dot);

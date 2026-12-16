@@ -61,13 +61,23 @@ internal sealed partial class Scanner
         }
         if (full) foreach (string id in stock.Ids)
         {
-            var lots = stock.Get(id).ToArray();
-            string body = stock.Summary(id) + "\n\n" + string.Join("\n", lots.GroupBy(x => (x.Label, x.Quality, x.Container))
-                .Select(g => $"{g.Sum(x => x.Number)} {g.Key.Label} ({Rules.Quality(g.Key.Quality)})  -  {g.Key.Container}"));
-            string title = lots.Any(x => x.Label != lots[0].Label) ? Name(id) : lots[0].Label;
-            Add("stock:" + id, Subject.Storage, $"{title} x{stock.Count(id)}", body,
-                place: string.Join("|", lots.Select(x => x.Location).Where(x => x.Length > 0).Distinct()),
-                links: new[] { "item:" + id }, item: id);
+            string title, rows, place;
+            if (stock.SingleStack(id) is { } lot)
+            {
+                title = lot.Label;
+                rows = $"{lot.Number} {title} ({Rules.Quality(lot.Quality)})  -  {lot.Container}";
+                place = lot.Location;
+            }
+            else
+            {
+                var lots = stock.Get(id).ToArray();
+                rows = string.Join("\n", lots.GroupBy(x => (x.Label, x.Quality, x.Container))
+                    .Select(g => $"{g.Sum(x => x.Number)} {g.Key.Label} ({Rules.Quality(g.Key.Quality)})  -  {g.Key.Container}"));
+                title = lots.Any(x => x.Label != lots[0].Label) ? Name(id) : lots[0].Label;
+                place = string.Join("|", lots.Select(x => x.Location).Where(x => x.Length > 0).Distinct());
+            }
+            Add("stock:" + id, Subject.Storage, $"{title} x{stock.Count(id)}", stock.Summary(id) + "\n\n" + rows,
+                place: place, links: new[] { "item:" + id }, item: id);
             if (++i % 30 == 0) yield return 0;
         }
         foreach (var (id, notes) in crops)

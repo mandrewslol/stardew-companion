@@ -1,5 +1,6 @@
 using StardewValley;
 using StardewModdingAPI;
+using System.Text;
 
 namespace StardewCompanion;
 
@@ -15,8 +16,9 @@ internal sealed partial class Scanner
         var activeQuests = p.questLog.Where(q => q != null && !q.destroy.Value && !q.completed.Value)
             .Select(q => q.id.Value).ToHashSet(StringComparer.Ordinal);
         var festivalDates = Strings("Festivals/FestivalDates");
-        var currentMaps = locations.Where(l => !string.IsNullOrWhiteSpace(l.Name)).GroupBy(l => l.Name)
-            .ToDictionary(g => g.Key, g => g.First());
+        var currentMaps = new Dictionary<string, GameLocation>(locations.Count, StringComparer.Ordinal);
+        foreach (var location in locations)
+            if (!string.IsNullOrWhiteSpace(location.Name)) currentMaps.TryAdd(location.Name, location);
         // GetLocationContextId and GetWeather may load a map or add net fields.
         // Follow the already loaded map and parent references only.
         (bool? Rain, bool? Green) Weather(string name)
@@ -73,8 +75,13 @@ internal sealed partial class Scanner
         Func<string, string[]> split = Event.SplitPreconditions;
         Func<string, bool> visited = Visited;
         Func<string, bool> activeQuest = activeQuests.Contains;
-        string DescribeRoute(Route r) => $"Enter {EventPlace(r.Map)}." + (Visited(r.Map) ? "" : " Access unconfirmed.") +
-            (r.Description.Length > 0 ? "\n" + r.Description : "");
+        var body = new StringBuilder(512);
+        void DescribeRoute(Route r)
+        {
+            body.Append("Enter ").Append(EventPlace(r.Map)).Append('.');
+            if (!Visited(r.Map)) body.Append(" Access unconfirmed.");
+            if (r.Description.Length > 0) body.Append('\n').Append(r.Description);
+        }
         foreach (string map in currentMaps.Keys)
         {
             try
@@ -98,8 +105,7 @@ internal sealed partial class Scanner
                 if (string.IsNullOrEmpty(id) || sve && entry.Placeholder || rsv && entry.Script) return;
                 var route = EventRules.ReadParsed(facts, map, entry.Conditions, rain);
                 if (route == null) return;
-                if (entry.Conditions.Any(c => c.Command is "i" or "HasItem" or "M" or "HasMoney" or
-                    "c" or "FreeInventorySlots" or "HasFreeInventorySlots")) extraRequirements.Add(id);
+                if (entry.HasResourceGate) extraRequirements.Add(id);
                 if (!facts.Seen(id))
                 {
                     route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
@@ -153,56 +159,68 @@ internal sealed partial class Scanner
             // Only show ordinary friendship windows in familiar places by default.
             // Even a simple key can sit behind a pack-specific story patch.
             if (name != null) safe = false;
-            string title = (name ?? best.Person ?? "Event " + id) + " • " + EventPlace(best.Map);
-            string body = (seen ? "Recorded as seen. The entry conditions below reflect your current farm." :
-                "Unseen. Enter the location when the conditions match. Opening hours, festivals or another event can prevent entry.") +
-                "\n\n" + (variants.Count == 1 ? DescribeRoute(variants[0]) :
-                    string.Join("\n\nOR\n\n", variants.OrderByDescending(r => r.Map == best.Map && r.State == best.State)
-                        .Select(DescribeRoute)));
+            string destination = EventPlace(best.Map);
+            string title = (name ?? best.Person ?? "Event " + id) + " • " + destination;
+            if (body.Capacity > 8192) body = new(512);
+            body.Clear().Append(seen ? "Recorded as seen. The entry conditions below reflect your current farm." :
+                "Unseen. Enter the location when the conditions match. Opening hours, festivals or another event can prevent entry.")
+                .Append("\n\n");
+            if (variants.Count == 1) DescribeRoute(variants[0]);
+            else
+            {
+                // Preserve original order within each group of matching and other routes.
+                bool first = true;
+                for (int pass = 0; pass < 2; pass++)
+                    foreach (var route in variants)
+                    {
+                        if ((route.Map == best.Map && route.State == best.State) != (pass == 0)) continue;
+                        if (!first) body.Append("\n\nOR\n\n");
+                        DescribeRoute(route);
+                        first = false;
+                    }
+            }
             if (!seen && optional)
-                body += "\n\nConditional route. Earlier choices, relationship paths or settings can exclude this scene. It is not required for the total.";
+                body.Append("\n\nConditional route. Earlier choices, relationship paths or settings can exclude this scene. It is not required for the total.");
             else if (!seen && uncertainRoute)
-                body += "\n\nThe entry route needs confirmation before this counts as missing.";
+                body.Append("\n\nThe entry route needs confirmation before this counts as missing.");
             string[] links = variants.Count == 1 ? variants[0].Links : variants.SelectMany(r => r.Links).Distinct().ToArray();
             if (age && id == "9280008")
             {
                 links = links.Prepend("quest:9280006").ToArray();
-                body += "\n\nTake a Slime Soul into the research wing inside the Adventurer's Guild. Check the crafting page for Life Essence and Slime Gems.";
+                body.Append("\n\nTake a Slime Soul into the research wing inside the Adventurer's Guild. Check the crafting page for Life Essence and Slime Gems.");
             }
             if (sve && id == "6951319")
-                body += "\n\nReach the caldera at the top of the Volcano Dungeon on Ginger Island.";
+                body.Append("\n\nReach the caldera at the top of the Volcano Dungeon on Ginger Island.");
             if (sve && id == "908070") links = links.Prepend("sve:grove").ToArray();
-            if (!safe) body += "\n\nEvent ID • " + id;
+            if (!safe) body.Append("\n\nEvent ID • ").Append(id);
             if (seen)
             {
-                Add("event:" + id, Subject.Events, title, body, state, history, hidden: !safe, links: links,
+                Add("event:" + id, Subject.Events, title, body.ToString(), state, history, hidden: !safe, links: links,
                     source: pack, guideOnly: true, relationships: best.Relationships,
                     pack: pack, catalogue: scene?.Script != true);
                 if (++i % 25 == 0) yield return 0;
                 continue;
             }
-            string destination = EventPlace(best.Map);
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
             if (best.Task != "") steps.Add(best.Task);
             if (best.Days is > 0)
             {
-                body += best.Days == 1 ? "\n\nNext matching date tomorrow, assuming other conditions hold." :
-                    $"\n\nNext matching date in {best.Days} days, assuming other conditions hold.";
+                body.Append(best.Days == 1 ? "\n\nNext matching date tomorrow, assuming other conditions hold." :
+                    $"\n\nNext matching date in {best.Days} days, assuming other conditions hold.");
                 steps.Add(best.Days == 1 ? "Try tomorrow" : $"Try in {best.Days} days");
             }
             if (best.Window != "") steps.Add(best.Window);
             if (state is State.Check or State.Blocked && best.Days == null)
             {
                 if (!Visited(best.Map)) steps.Add("Confirm access first");
-                steps.AddRange(best.Description.Split('\n').Where(x =>
-                    x.StartsWith("Check   ") || x.StartsWith("Needed   ")).Take(3));
+                EventRules.AddMissingSteps(best.Description, steps);
             }
             steps.Add("Enter " + destination);
             if (task && !review && best.State is State.Now or State.Today && !extraRequirements.Contains(id))
                 RouteHint("event:" + id, new(best.Map, best.Opens, best.Closes, 20, "event:" + best.Map,
                     Note: best.RequiresPresence ? RouteFacts.Moving : RouteFacts.Scene));
-            Add("event:" + id, Subject.Events, title, body, state, history,
+            Add("event:" + id, Subject.Events, title, body.ToString(), state, history,
                 EventRules.ActivePlaces(variants, visited), !safe,
                 links, source: pack, action: action,
                 hint: best.Task != "" || best.Person != null ? destination : best.Window != "" ? best.Window : name ?? destination,

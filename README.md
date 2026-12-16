@@ -2,7 +2,7 @@
 
 An offline task panel and searchable field guide for existing Stardew Valley farms. You choose what to work on.
 
-**[Build the 1.0.0 Vortex ZIP](#rebuild-and-verify)** · [Verification record and hash](docs/STATUS.md) · [Coverage limits](docs/COVERAGE.md)
+**[Build the 1.0.1 Vortex ZIP](#rebuild-and-verify)** · [Verification record and hash](docs/STATUS.md) · [Coverage limits](docs/COVERAGE.md)
 
 Companion reads the loaded farm and keeps its own preferences beside the mod. It does not accept quests, move items or save the game. See the [save and compatibility audit](docs/SAFETY.md) before testing.
 
@@ -98,7 +98,7 @@ Active is the player's own task list. Guide pins are independent bookmarks. Dism
 
 ## Rebuild and verify
 
-Git tags `v0.7.0` through `v1.0.0` contain the source for each milestone. Keep the Vortex packages in the local `dist/` folder. To generate an installable ZIP from a checkout, run the following from the project root in PowerShell 7.
+Git tags `v0.7.0` through `v1.0.1` contain the source for each milestone. Keep the Vortex packages in the local `dist/` folder. To generate an installable ZIP from a checkout, run the following from the project root in PowerShell 7.
 
 ```powershell
 pwsh -NoProfile -File .\Build.ps1 -Package

@@ -1,3 +1,4 @@
+using System.Text;
 using StardewValley;
 
 namespace StardewCompanion;
@@ -11,7 +12,10 @@ internal sealed partial class Scanner
         {
             foreach (var (number, row) in DataLoader.Tv_CookingChannel(Game1.content))
                 if (int.TryParse(number, out int episode) && episode is >= 1 and <= 32)
-                    broadcasts[row.Split('/')[0]] = episode;
+                {
+                    int end = row.IndexOf('/');
+                    broadcasts[end < 0 ? row : row[..end]] = episode;
+                }
         });
         int n = 0;
         foreach (var (key, cooking, id, parts) in recipeRows)
@@ -28,14 +32,17 @@ internal sealed partial class Scanner
         bool learned = (cooking ? p.cookingRecipes : p.craftingRecipes).TryGetValue(key, out int count);
         if (cooking) p.recipesCooked.TryGetValue(id.StartsWith("(O)") ? id[3..] : id, out count);
         var subject = cooking ? Subject.Cooking : Subject.Crafting;
+        string pack = AcquisitionGuide.Pack(id);
         if (cooking || key != "Wedding Ring") Track(subject.ToString(), learned && count > 0);
         string title = Name(id);
         if (title == id) title = key;
-        string body = (learned ? "Recipe learned." : "Recipe not learned.") +
-            (cooking ? $" Cooked {count} times." : $" Crafted quantity • {count}.");
+        var body = new StringBuilder(320);
+        body.Append(learned ? "Recipe learned." : "Recipe not learned.");
+        if (cooking) body.Append($" Cooked {count} times.");
+        else body.Append($" Crafted quantity • {count}.");
         string[] outputs = f[2].Split(' ', StringSplitOptions.RemoveEmptyEntries);
         int yieldCount = outputs.Length == 2 && int.TryParse(outputs[1], out int batch) && batch > 1 ? batch : 1;
-        if (yieldCount > 1) body += $" Makes {yieldCount} per batch.";
+        if (yieldCount > 1) body.Append($" Makes {yieldCount} per batch.");
         var links = ItemLinks(id).ToList();
         int? broadcast = null;
         if (!learned && count == 0)
@@ -70,9 +77,9 @@ internal sealed partial class Scanner
             }
             else if (recipeShops.TryGetValue(id, out var shops))
                 hints.Add("Recipe listed at " + string.Join(", ", shops) + ". Check opening hours and stock.");
-            if (!cooking && AcquisitionGuide.Pack(id) == "Base" && AcquisitionGuide.RecipeSource(key) is { } unlock)
+            if (!cooking && pack == "Base" && AcquisitionGuide.RecipeSource(key) is { } unlock)
                 hints.Add(unlock);
-            int mastery = !cooking && AcquisitionGuide.Pack(id) == "Base" ? AcquisitionGuide.Mastery(key) : -1;
+            int mastery = !cooking && pack == "Base" ? AcquisitionGuide.Mastery(key) : -1;
             if (mastery >= 0)
             {
                 int mastered = Enumerable.Range(0, 5).Count(i => p.GetUnmodifiedSkillLevel(i) >= 10);
@@ -80,8 +87,9 @@ internal sealed partial class Scanner
                     AcquisitionGuide.SkillName(mastery) + " Mastery in the mastery cave.");
                 links.Add("mastery:" + mastery);
             }
-            body += "\n\nHow to learn it\n" + (hints.Count == 0 ? "Unlock source unconfirmed. Check shops, mail and story progress." :
-                string.Join("\n", hints));
+            body.Append("\n\nHow to learn it\n");
+            if (hints.Count == 0) body.Append("Unlock source unconfirmed. Check shops, mail and story progress.");
+            else body.AppendJoin('\n', hints);
         }
         bool ready = learned;
         var steps = new List<string>();
@@ -90,19 +98,19 @@ internal sealed partial class Scanner
         foreach (var (ingredient, amount, gap) in CatalogRules.Ingredients(ingredients, stock))
         {
             if (learned) needs.Add(ForTask(ingredient, amount, available: amount - gap));
-            body += "\n\n" + Need(ingredient, amount);
+            body.Append("\n\n").Append(Need(ingredient, amount));
             if (gap > 0)
             {
                 ready = false;
-                body += $" Short by {gap} in known stock after reserving other ingredients.";
+                body.Append($" Short by {gap} in known stock after reserving other ingredients.");
                 if (firstSource.TryGetValue(ingredient, out var how) && (!how.Restricted || !learned && count == 0))
-                    body += "\n" + how.Text;
-                else if (AcquisitionGuide.Category(ingredient) is { } optionsHint) body += "\n" + optionsHint;
+                    body.Append('\n').Append(how.Text);
+                else if (AcquisitionGuide.Category(ingredient) is { } optionsHint) body.Append('\n').Append(optionsHint);
             }
             if (ingredient.StartsWith('-'))
             {
                 var options = stock.Get(ingredient).Select(l => l.Id).Distinct().Take(4).ToArray();
-                if (options.Length > 0) body += " Matching stock includes " + string.Join(", ", options.Select(Name)) + ".";
+                if (options.Length > 0) body.Append(" Matching stock includes ").AppendJoin(", ", options.Select(Name)).Append('.');
                 links.AddRange(options.SelectMany(ItemLinks));
             }
             else
@@ -117,11 +125,11 @@ internal sealed partial class Scanner
         var gate = TaskAccess.RecipeGate(station, !enduring && placedCookoutKit, ready, stock.Complete);
         if (!station && learned)
         {
-            body += "\n\nA kitchen or cookout kit is required. Ask Robin for the first home upgrade or craft a Cookout Kit.";
+            body.Append("\n\nA kitchen or cookout kit is required. Ask Robin for the first home upgrade or craft a Cookout Kit.");
             links.AddRange(new[] { "home", "craft:Cookout Kit" });
         }
-        body += cooking ? "\n\nGather the ingredients and use a kitchen or cookout kit." :
-            "\n\nGather the ingredients and open Crafting.";
+        body.Append(cooking ? "\n\nGather the ingredients and use a kitchen or cookout kit." :
+            "\n\nGather the ingredients and open Crafting.");
         string action = "", hint = "";
         if (broadcast.HasValue)
         {
@@ -138,7 +146,7 @@ internal sealed partial class Scanner
             steps.Add(cooking ? "Use a kitchen or cookout kit." : "Open the Crafting tab.");
             steps.Add("Select " + title + ".");
         }
-        Add(pageId, subject, title, body,
+        Add(pageId, subject, title, body.ToString(),
             count > 0 ? State.Reference : broadcast == 0 || ready && station ? State.Today : learned && gate.Uncertain != "" ? State.Check : State.Blocked,
             count > 0 ? History.Complete : History.Incomplete, hidden: !learned && count == 0, links: links.Distinct().ToArray(),
             item: id, source: Origin(id.StartsWith("(O)") ? id[3..] : id), action: action, hint: hint,
@@ -147,7 +155,7 @@ internal sealed partial class Scanner
             guideOnly: !learned && !broadcast.HasValue,
             recipeAccess: station && (!placedCookoutKit || enduring || ready),
             locked: learned && count == 0 ? gate.Locked : "", uncertain: learned && count == 0 ? gate.Uncertain : "",
-            pack: AcquisitionGuide.Pack(id), current: count > 0 ? 1 : 0, target: 1,
+            pack: pack, current: count > 0 ? 1 : 0, target: 1,
             catalogue: cooking || key != "Wedding Ring");
     }
 }

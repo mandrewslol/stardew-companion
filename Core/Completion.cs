@@ -96,21 +96,37 @@ internal static class CompletionCatalogue
             }
             return official.ToArray();
         }
-        var goals = book.Ordered.Where(Goal).ToLookup(Origin);
         var rows = new List<CompletionRow>();
+        var all = new Counts();
         if (pack == "")
         {
+            var goals = new Dictionary<string, Counts>(StringComparer.Ordinal);
+            foreach (var p in book.Ordered)
+            {
+                if (!Goal(p)) continue;
+                string key = Origin(p);
+                if (!goals.TryGetValue(key, out var counts)) goals[key] = counts = new();
+                counts.Add(p);
+                all.Add(p);
+            }
             if (book.Pages.TryGetValue("perfection", out var total)) rows.Add(Score(book, total, false));
-            if (goals.Count != 0) rows.Add(Tally(Name("All"), goals.SelectMany(x => x), open: "All"));
+            if (goals.Count != 0) rows.Add(all.Row(Name("All"), open: "All"));
             foreach (string key in new[] { "Base", "SVE", "RSV", "AGE", "Other" })
-                if (goals.Contains(key)) rows.Add(Tally(Name(key), goals[key], open: key));
+                if (goals.TryGetValue(key, out var counts)) rows.Add(counts.Row(Name(key), open: key));
         }
         else
         {
-            var entries = (pack == "All" ? goals.SelectMany(x => x) : goals[pack]).ToArray();
-            if (entries.Length != 0) rows.Add(Tally("All subjects", entries, new(pack)));
-            foreach (var group in entries.GroupBy(x => x.Subject).OrderBy(x => TaskBoard.Label(x.Key)))
-                rows.Add(Tally(TaskBoard.Label(group.Key), group, new(pack, group.Key)));
+            var groups = new Dictionary<Subject, Counts>();
+            foreach (var p in book.Ordered)
+            {
+                if (!Goal(p) || pack != "All" && Origin(p) != pack) continue;
+                if (!groups.TryGetValue(p.Subject, out var counts)) groups[p.Subject] = counts = new();
+                counts.Add(p);
+                all.Add(p);
+            }
+            if (groups.Count != 0) rows.Add(all.Row("All subjects", new(pack)));
+            foreach (var key in groups.Keys.OrderBy(TaskBoard.Label))
+                rows.Add(groups[key].Row(TaskBoard.Label(key), new(pack, key)));
         }
         return rows.ToArray();
     }
@@ -125,16 +141,17 @@ internal static class CompletionCatalogue
             value, total.Current, total.Target, details ? new("Official", Criterion: total.Id) : null, details ? null : "Official");
     }
 
-    private static CompletionRow Tally(string title, IEnumerable<Page> pages, CompletionSelection? destination = null, string? open = null)
+    private sealed class Counts
     {
-        int done = 0, missing = 0, review = 0;
-        foreach (var page in pages)
+        private int done, missing, review;
+        public void Add(Page page)
         {
             if (page.History == History.Complete) done++;
             else if (page.History == History.Incomplete) missing++;
             else review++;
         }
-        return new(title, $"{done} done    {missing} missing    {review} to review",
+        public CompletionRow Row(string title, CompletionSelection? destination = null, string? open = null) =>
+            new(title, $"{done} done    {missing} missing    {review} to review",
             done + missing > 0 ? $"{done} / {done + missing}" : "Review",
             done, done + missing, destination, open);
     }

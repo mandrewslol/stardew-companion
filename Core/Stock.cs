@@ -13,7 +13,9 @@ internal sealed class Stock
     {
         public int Total;
         public int Carried;
+        public string? OnlySite;
         public string? Sites;
+        public string? Summary;
     }
     private readonly Dictionary<(string Id, int Quality), Counts> counts = new();
     private readonly Counts empty = new();
@@ -24,6 +26,9 @@ internal sealed class Stock
     {
         containers.Clear();
         stacks.Clear();
+        // Planning reads the lots directly. Do not retain display fragments
+        // for the lifetime of the published route.
+        counts.Clear();
     }
     public bool Visit(object container) => containers.Add(container);
     public void Observe(object stack, Lot lot)
@@ -47,6 +52,8 @@ internal sealed class Stock
     }
     public IEnumerable<Lot> Get(string id, int quality = 0) => lots.TryGetValue(Rules.ObjectId(id), out var items)
         ? items.Where(x => x.Quality >= quality) : Enumerable.Empty<Lot>();
+    public Lot? SingleStack(string id) =>
+        lots.TryGetValue(Rules.ObjectId(id), out var rows) && rows.Count == 1 && rows[0].Quality >= 0 ? rows[0] : null;
     private Counts Totals(string id, int quality)
     {
         id = Rules.ObjectId(id);
@@ -56,6 +63,11 @@ internal sealed class Stock
         foreach (var row in rows)
         {
             if (row.Quality < quality) continue;
+            if (!row.Carried)
+            {
+                if (values.Total == values.Carried) values.OnlySite = row.Container;
+                else if (values.OnlySite != row.Container) values.OnlySite = null;
+            }
             values.Total = checked(values.Total + row.Number);
             if (row.Carried) values.Carried = checked(values.Carried + row.Number);
         }
@@ -68,6 +80,8 @@ internal sealed class Stock
         var values = Totals(id, quality);
         if (values.Total == values.Carried) return "";
         if (values.Sites != null) return values.Sites;
+        if (values.OnlySite != null)
+            return values.Sites = $"{values.OnlySite} ({values.Total - values.Carried})";
         var sites = Get(id, quality).Where(x => !x.Carried).GroupBy(x => x.Container)
             .Select(g => (Site: g.Key, Total: g.Sum(l => l.Number))).OrderByDescending(x => x.Total).ToArray();
         string list = string.Join(", ", sites.Take(3).Select(x => $"{x.Site} ({x.Total})"));
@@ -76,8 +90,14 @@ internal sealed class Stock
     public string Summary(string id, int quality = 0)
     {
         var values = Totals(id, quality);
-        int bag = values.Carried, stored = values.Total - bag;
-        return $"{bag} carried, {stored} stored" + (stored > 0 ? " at " + Locations(id, quality) : "") +
-            (Complete ? "." : ". Some storage could not be checked.");
+        // Stock coverage can still change without an added lot. Only cache
+        // the stable part, shared across guide, recipe and collection rows.
+        if (values.Summary == null)
+        {
+            int bag = values.Carried, stored = values.Total - bag;
+            values.Summary = stored == 0 ? $"{bag} carried, 0 stored." :
+                $"{bag} carried, {stored} stored at {Locations(id, quality)}.";
+        }
+        return Complete ? values.Summary : values.Summary + " Some storage could not be checked.";
     }
 }

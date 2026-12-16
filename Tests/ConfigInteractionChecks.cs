@@ -92,7 +92,14 @@ namespace StardewCompanion
                     var sprite = frame.Sprites.Single(s => s.Bounds.Contains((int)at.X - 28, (int)at.Y + 10));
                     return sprite.Source.X == 236;
                 }
+                int beforeDraw = Game1.smallFont.Measurements;
                 Render();
+                var firstDraw = frame;
+                int afterDraw = Game1.smallFont.Measurements;
+                Render();
+                check(afterDraw > beforeDraw && afterDraw == Game1.smallFont.Measurements &&
+                    firstDraw.Calls.SequenceEqual(frame.Calls), "F8 reuses measured text without changing the frame");
+                Console.WriteLine($"F8 font measurements • first frame {afterDraw - beforeDraw}, unchanged redraw {Game1.smallFont.Measurements - afterDraw}");
                 check(frame.Shows("Defaults") && frame.Shows("Scroll task panel with mouse wheel"),
                     "F8 shows category defaults alongside wheel settings");
                 var defaults = TaskBoard.Categories.Where(session.Board.Enabled).ToArray();
@@ -123,6 +130,7 @@ namespace StardewCompanion
                     "one selection enables Relationships and offers only that person");
                 Press("Bea");
                 Press("Alex");
+                check(frame.Shows("Relationships   1 / 33"), "roster heading refreshes for a changed selection");
                 check(!Checked("Alex") && Checked("Bea") &&
                     session.Prefs.FocusedPeople.SetEquals(new[] { "Pack.InternalNpc" }),
                     "display names toggle their stable person IDs independently");

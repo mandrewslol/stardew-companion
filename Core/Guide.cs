@@ -76,6 +76,7 @@ internal sealed class Index
     private bool visibleSpoilers;
     private Index? withSecrets, withoutSecrets;
     private Dictionary<string, List<Page>>? backlinks;
+    private readonly System.Globalization.CompareInfo culture = System.Globalization.CultureInfo.CurrentCulture.CompareInfo;
     private static int CompareTitle(Page a, Page b)
     {
         int title = string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase);
@@ -87,7 +88,7 @@ internal sealed class Index
     public int DayOfMonth { get; }
     public string Here { get; }
     public Index(IEnumerable<Page> pages, bool reveal, Index? previous = null, Subject? only = null, bool visibilityChange = false,
-        int dayOfMonth = 28, string here = "")
+        int dayOfMonth = 28, string here = "", Index? ordering = null)
     {
         DayOfMonth = dayOfMonth;
         Here = here;
@@ -111,8 +112,42 @@ internal sealed class Index
             if (page.Active && previous != null && (previous.New.Contains(id) ||
                 !visibilityChange && (!previous.Pages.TryGetValue(id, out var old) || !old.Active))) New.Add(id);
         }
-        Ordered = Pages.Values.ToArray();
-        Array.Sort(Ordered, CompareTitle);
+        Ordered = Sort(ordering ?? previous);
+    }
+
+    // Reuse ordering, never the previous page or its links. Re-sort only
+    // additions and renamed rows, then merge them with the ordered survivors.
+    private Page[] Sort(Index? prior)
+    {
+        if (prior == null || !prior.culture.Equals(culture) || Pages.Count < 64 ||
+            prior.Ordered.Length > Pages.Count * 3)
+        {
+            var fresh = Pages.Values.ToArray();
+            Array.Sort(fresh, CompareTitle);
+            return fresh;
+        }
+        var result = new Page[Pages.Count];
+        int kept = 0;
+        foreach (var old in prior.Ordered)
+            if (Pages.TryGetValue(old.Id, out var current) && old.Title == current.Title)
+                result[kept++] = current;
+        if (kept == result.Length) return result;
+        if (kept < result.Length / 2)
+        {
+            Pages.Values.CopyTo(result, 0);
+            Array.Sort(result, CompareTitle);
+            return result;
+        }
+        var changed = new Page[result.Length - kept];
+        int count = 0;
+        foreach (var current in Pages.Values)
+            if (!prior.Pages.TryGetValue(current.Id, out var old) || old.Title != current.Title)
+                changed[count++] = current;
+        Array.Sort(changed, CompareTitle);
+        for (int i = result.Length - 1; count > 0; i--)
+            result[i] = kept > 0 && CompareTitle(result[kept - 1], changed[count - 1]) > 0
+                ? result[--kept] : changed[--count];
+        return result;
     }
 
     // Most link lists are short, distinct and already visible. Reuse those arrays.
@@ -126,6 +161,15 @@ internal sealed class Index
                 if (links[i] == id || !Pages.ContainsKey(links[i]) ||
                     Array.IndexOf(links, links[i], 0, i) >= 0) break;
             if (i == links.Length) return null;
+            var kept = new string[links.Length];
+            Array.Copy(links, kept, i);
+            int count = i;
+            for (i++; i < links.Length; i++)
+                if (links[i] != id && Pages.ContainsKey(links[i]) && Array.IndexOf(kept, links[i], 0, count) < 0)
+                    kept[count++] = links[i];
+            if (count == 0) return Array.Empty<string>();
+            Array.Resize(ref kept, count);
+            return kept;
         }
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var valid = new List<string>();
@@ -141,7 +185,7 @@ internal sealed class Index
         if (secrets && withSecrets != null) return withSecrets;
         if (!secrets && withoutSecrets != null) return withoutSecrets;
         var ordinary = Ordered.Where(p => p.Subject != Subject.Secrets);
-        var tasks = new Index(secrets ? ordinary.Concat(panelSecrets) : ordinary, true, dayOfMonth: DayOfMonth, here: Here);
+        var tasks = new Index(secrets ? ordinary.Concat(panelSecrets) : ordinary, true, dayOfMonth: DayOfMonth, here: Here, ordering: this);
         if (secrets) withSecrets = tasks;
         else withoutSecrets = tasks;
         return tasks;
@@ -167,6 +211,9 @@ internal sealed class Index
             query = "";
         }
         string[] words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string?[] singular = new string?[words.Length];
+        for (int i = 0; i < words.Length; i++)
+            if (words[i].Length > 3 && words[i].EndsWith('s')) singular[i] = words[i][..^1];
         foreach (var p in Ordered)
         {
             if (subject != null && p.Subject != subject || (!includeDismissed || view == View.Dismissed) &&
@@ -191,14 +238,27 @@ internal sealed class Index
             };
             if (!match) continue;
             bool fits = true;
-            foreach (string word in words)
-                if (question is { Kind: not Question.Storage } ? !GuideQuestion.Matches(p.Title, word) :
-                    !p.Contains(word) && !(word.Length > 3 && word.EndsWith('s') && p.Contains(word[..^1])))
+            for (int i = 0; i < words.Length; i++)
+                if (question is { Kind: not Question.Storage } ?
+                    !p.Title.Contains(words[i], StringComparison.OrdinalIgnoreCase) &&
+                    !(singular[i] is string term && p.Title.Contains(term, StringComparison.OrdinalIgnoreCase)) :
+                    !p.Contains(words[i]) && !(singular[i] is string one && p.Contains(one)))
                 { fits = false; break; }
             if (fits) yield return p;
         }
     }
-    internal static bool IsHere(Page p, string here) => here.Length > 0 && p.Place.Split('|').Contains(here, StringComparer.OrdinalIgnoreCase);
+    internal static bool IsHere(Page p, string here)
+    {
+        if (here.Length == 0) return false;
+        var places = p.Place.AsSpan();
+        int split;
+        while ((split = places.IndexOf('|')) >= 0)
+        {
+            if (places[..split].Equals(here.AsSpan(), StringComparison.OrdinalIgnoreCase)) return true;
+            places = places[(split + 1)..];
+        }
+        return places.Equals(here.AsSpan(), StringComparison.OrdinalIgnoreCase);
+    }
 
     // Include pages pointing here (e.g. a journal request for an item) without
     // changing the direction of the prerequisite graph or indexing hidden nodes.

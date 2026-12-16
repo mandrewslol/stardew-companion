@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace StardewCompanion;
 
 internal sealed record EventFacts(int Year, string Season, int Day, int Time, uint Played, uint Earned, int? Money,
@@ -45,8 +47,9 @@ internal static class EventRules
     // expands tokens, so only apply the key check and never call it on game scripts.
     public static bool IsEntryKey(string key)
     {
-        var id = key.Split('/', 2)[0].Trim();
-        return id.Length > 0 && id != "-1" && (key.Contains('/') || int.TryParse(id, out _));
+        int slash = key.IndexOf('/');
+        var id = (slash < 0 ? key.AsSpan() : key.AsSpan(0, slash)).Trim();
+        return !id.IsEmpty && !id.SequenceEqual("-1") && (slash >= 0 || int.TryParse(id, out _));
     }
 
     private static readonly string[] Week = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
@@ -107,13 +110,73 @@ internal static class EventRules
             .Select(r => r.Map).Distinct());
     }
 
-    private static bool IsDay(string name, string day) =>
-        name.Equals(day, StringComparison.OrdinalIgnoreCase) || name.Equals(day[..3], StringComparison.OrdinalIgnoreCase);
+    private static int SeasonIndex(string name)
+    {
+        for (int i = 0; i < Seasons.Length; i++)
+            if (Seasons[i].Equals(name, StringComparison.OrdinalIgnoreCase)) return i;
+        return -1;
+    }
+
+    // Parse each day once for the current check and all seven forecast days.
+    // Ignore out-of-range numbers before shifting to avoid wrapping onto valid days.
+    private static bool TryDays(string[] names, bool weekday, out int mask)
+    {
+        mask = 0;
+        foreach (string name in names)
+        {
+            if (weekday)
+            {
+                int i = 0;
+                for (; i < Week.Length; i++)
+                    if (name.Equals(Week[i], StringComparison.OrdinalIgnoreCase) ||
+                        name.AsSpan().Equals(Week[i].AsSpan(0, 3), StringComparison.OrdinalIgnoreCase)) break;
+                if (i == Week.Length) return false;
+                mask |= 1 << i;
+            }
+            else
+            {
+                if (!int.TryParse(name, out int day)) return false;
+                if (day is >= 1 and <= 28) mask |= 1 << day;
+            }
+        }
+        return names.Length > 0;
+    }
+
+    // Most routes have at most a few links and one focus character. Keep
+    // first-occurrence order without a hash set for the common case.
+    private static string[] Unique(List<string> values)
+    {
+        if (values.Count > 8) return values.Distinct().ToArray();
+        int count = 0;
+        for (int i = 0; i < values.Count; i++)
+            if (values.IndexOf(values[i], 0, count) < 0) values[count++] = values[i];
+        if (count < values.Count) values.RemoveRange(count, values.Count - count);
+        return values.ToArray();
+    }
+
+    internal static void AddMissingSteps(string description, List<string> steps)
+    {
+        var text = description.AsSpan();
+        int remaining = 3;
+        while (remaining > 0 && !text.IsEmpty)
+        {
+            int end = text.IndexOf('\n');
+            var line = end < 0 ? text : text[..end];
+            if (line.StartsWith("Check   ", StringComparison.CurrentCulture) ||
+                line.StartsWith("Needed   ", StringComparison.CurrentCulture))
+            {
+                steps.Add(line.ToString());
+                remaining--;
+            }
+            if (end < 0) break;
+            text = text[(end + 1)..];
+        }
+    }
 
     public static Route Best(IEnumerable<Route> variants, Func<string, bool> visited, int season = -1)
     {
         Route Accessible(Route r) => visited(r.Map) ? r : r.State is State.Now or State.Today
-            ? EventEntry.Check(r, "Entry to this location is unconfirmed.") : r with { Days = null };
+            ? EventEntry.Check(r, "Entry to this location is unconfirmed.") : r.Days == null ? r : r with { Days = null };
         if (variants is IReadOnlyList<Route> { Count: 1 } list) return Accessible(list[0]);
         (int, int, bool, bool, bool) Rank(Route r) =>
             (r.State switch { State.Now => 0, State.Today => 1, _ when r.Days > 0 => 2, State.Check => 3, _ => 4 },
@@ -192,7 +255,7 @@ internal static class EventRules
 
     public static Route? ReadParsed(EventFacts facts, string map, StoryCache.Clause[] conditions, bool? rain)
     {
-        var details = new List<string>(conditions.Length);
+        var details = new StringBuilder(96);
         var links = new List<string>();
         bool? result = true;
         bool ordinary = true;
@@ -201,21 +264,11 @@ internal static class EventRules
         string task = "";
         // Dates in the next seven mornings which still satisfy all known gates.
         // Weather, character movement and other variable checks aren't forecast.
-        int seasonIndex = Array.FindIndex(Seasons, s => s.Equals(facts.Season, StringComparison.OrdinalIgnoreCase));
+        int seasonIndex = SeasonIndex(facts.Season);
         int seasonMask = 15;
         int future = seasonIndex >= 0 ? 0x7f : 0;
-        void RequireDate(Func<int, string, int, int, bool> matches, bool inverted)
-        {
-            for (int i = 0; i < 7 && future != 0; i++)
-            {
-                int offset = facts.Day + i;
-                int next = seasonIndex + offset / 28;
-                if (matches(i + 1, Seasons[next % 4], offset % 28 + 1, facts.Year + next / 4) == inverted)
-                    future &= ~(1 << i);
-            }
-        }
         string? person = null;
-        HashSet<string>? relationships = null;
+        List<string>? relationships = null;
         foreach (var clause in conditions)
         {
             string cmd = clause.Command;
@@ -223,6 +276,7 @@ internal static class EventRules
             var rest = clause.Arguments;
             string arg = rest.Length > 0 ? rest[0] : "";
             bool negate = clause.Negated;
+            int dateValue = 0;
             bool? ok = null;
             bool later = false;
             string line = "Additional event condition needs verification.";
@@ -233,23 +287,29 @@ internal static class EventRules
                 case "f":
                 case "Friendship":
                     if (rest.Length == 0 || rest.Length % 2 != 0) break;
-                    var checks = new List<bool?>();
-                    var friends = new List<string>();
+                    ok = true;
+                    List<string>? friends = rest.Length > 2 ? new(rest.Length / 2) : null;
                     for (int j = 0; j < rest.Length; j += 2)
                     {
-                        if (!int.TryParse(rest[j + 1], out int target) || target < 0) { ordinary = false; checks.Add(null); continue; }
+                        if (!int.TryParse(rest[j + 1], out int target) || target < 0)
+                        {
+                            ordinary = false;
+                            if (ok != false) ok = null;
+                            continue;
+                        }
                         int? points = facts.Points(rest[j]);
                         if (points == null) ordinary = false;
-                        checks.Add(points != null && points >= target);
+                        ok &= points != null && points >= target;
                         if (!negate && points is int have && have < target && task == "")
                             task = $"Gain {target - have} points with {rest[j]}";
                         person ??= rest[j];
                         (relationships ??= new()).Add(rest[j]);
                         links.Add("person:" + rest[j]);
-                        friends.Add($"{rest[j]} • {points ?? 0}/{target} points ({target / 250m:0.###} hearts needed)");
+                        string friend = $"{rest[j]} • {points ?? 0}/{target} points ({target / 250m:0.###} hearts needed)";
+                        if (friends == null) line = friend;
+                        else friends.Add(friend);
                     }
-                    ok = Rules.All(checks);
-                    line = friends.Count > 0 ? string.Join(", ", friends) : line;
+                    if (friends is { Count: > 0 }) line = string.Join(", ", friends);
                     if (!negate && ok == false) line += ". Talk and give gifts to build friendship.";
                     break;
                 case "t":
@@ -279,11 +339,21 @@ internal static class EventRules
                     bool prior = (cmd is "e" or "SawEvent") != negate;
                     progressGate |= prior;
                     negate = false; // The description and test both use the effective condition.
-                    ok = rest.Any(facts.Seen) == prior;
+                    bool anySeen = false;
+                    foreach (string key in rest)
+                        if (facts.Seen(key)) { anySeen = true; break; }
+                    ok = anySeen == prior;
                     string requirement = prior ? "See first • " : "Must remain unseen • ";
-                    line = requirement + string.Join(prior ? " or " : ", ", rest.Select(id =>
-                        facts.EventLabel?.Invoke(id) is string label ? $"{label} ({id})" : $"event {id}"));
-                    links.AddRange(rest.Select(x => "event:" + x));
+                    string[]? labels = rest.Length == 1 ? null : new string[rest.Length];
+                    for (int j = 0; j < rest.Length; j++)
+                    {
+                        string id = rest[j];
+                        string label = facts.EventLabel?.Invoke(id) is string title ? $"{title} ({id})" : $"event {id}";
+                        if (labels == null) line = requirement + label;
+                        else labels[j] = label;
+                        links.Add("event:" + id);
+                    }
+                    if (labels != null) line = requirement + string.Join(prior ? " or " : ", ", labels);
                     break;
                 case "n":
                 case "LocalMail":
@@ -313,8 +383,9 @@ internal static class EventRules
                 case "Season":
                     // In 1.6.15 Preconditions.Season always reads argument 1
                     // (IL_0005), even when a key supplies several values.
-                    int index = Array.FindIndex(Seasons, s => s.Equals(arg, StringComparison.OrdinalIgnoreCase));
+                    int index = SeasonIndex(arg);
                     if (index < 0) break;
+                    dateValue = index;
                     int listed = 1 << index;
                     seasonMask &= (cmd == "Season") != negate ? listed : 15 ^ listed;
                     ok = (index == seasonIndex) == (cmd == "Season");
@@ -323,9 +394,8 @@ internal static class EventRules
                 case "d":
                 case "NotDayOfWeek":
                 case "DayOfWeek":
-                    if (rest.Length == 0 || !rest.All(x => Week.Any(day => IsDay(x, day)))) break;
-                    string today = Week[facts.Day % 7];
-                    ok = rest.Any(x => IsDay(x, today)) == (cmd == "DayOfWeek");
+                    if (!TryDays(rest, true, out dateValue)) break;
+                    ok = ((dateValue & (1 << (facts.Day % 7))) != 0) == (cmd == "DayOfWeek");
                     line = (cmd == "DayOfWeek" ? "Visit on " : "Avoid ") + string.Join(", ", rest);
                     break;
                 case "i":
@@ -338,8 +408,8 @@ internal static class EventRules
                     links.Add("craft:" + arg);
                     break;
                 case "u": case "DayOfMonth":
-                    if (rest.Length == 0 || !rest.All(x => int.TryParse(x, out _))) break;
-                    ok = rest.Any(x => int.Parse(x) == facts.Day);
+                    if (!TryDays(rest, false, out dateValue)) break;
+                    ok = (dateValue & (1 << facts.Day)) != 0;
                     line = "Day of the month • " + string.Join(", ", rest);
                     break;
                 case "F": case "NotFestivalDay": case "FestivalDay":
@@ -408,12 +478,14 @@ internal static class EventRules
                 case "y":
                 case "Year":
                     if (!int.TryParse(arg, out int year)) break;
+                    dateValue = year;
                     ok = year == 1 ? facts.Year == 1 : facts.Year >= year;
                     line = year == 1 ? "Year one only." : $"Year {year} or later.";
                     break;
                 case "j":
                 case "DaysPlayed":
                     if (!int.TryParse(arg, out int days)) break;
+                    dateValue = days;
                     ok = facts.Played > days; line = $"More than {days} days played.";
                     break;
                 case "m":
@@ -478,25 +550,10 @@ internal static class EventRules
                     case "t": case "Time":
                         if (negate) future = 0;
                         break;
-                    case "u": case "DayOfMonth":
-                        RequireDate((_, _, day, _) => rest.Any(x => int.Parse(x) == day), negate);
-                        break;
-                    case "d": case "NotDayOfWeek": case "DayOfWeek":
-                        RequireDate((_, _, day, _) => rest.Any(x => IsDay(x, Week[day % 7])), negate != (cmd != "DayOfWeek"));
-                        break;
-                    case "z": case "NotSeason": case "Season":
-                        RequireDate((_, season, _, _) => arg.Equals(season, StringComparison.OrdinalIgnoreCase), negate != (cmd != "Season"));
-                        break;
-                    case "y": case "Year":
-                        int y = int.Parse(arg);
-                        RequireDate((_, _, _, year) => y == 1 ? year == 1 : year >= y, negate);
-                        break;
-                    case "j": case "DaysPlayed":
-                        RequireDate((days, _, _, _) => facts.Played + days > int.Parse(arg), negate);
-                        break;
+                    case "u": case "DayOfMonth": case "d": case "NotDayOfWeek": case "DayOfWeek":
+                    case "z": case "NotSeason": case "Season": case "y": case "Year": case "j": case "DaysPlayed":
                     case "F": case "NotFestivalDay": case "FestivalDay":
-                        if (facts.FestivalOn == null) future = 0;
-                        else RequireDate((_, season, day, _) => facts.FestivalOn(season, day), negate != (cmd != "FestivalDay"));
+                        future = FilterDates(facts, seasonIndex, future, cmd, dateValue, negate);
                         break;
                     case "w": case "Weather": case "p": case "NpcVisibleHere": case "A":
                     case "ActiveDialogueEvent": case "NotActiveDialogueEvent":
@@ -509,7 +566,8 @@ internal static class EventRules
             }
             if (ok == null) ordinary = false;
             result &= ok;
-            details.Add((later ? "Later   " : ok == true ? "Met   " : ok == false ? "Needed   " : "Check   ") + line);
+            if (details.Length > 0) details.Append('\n');
+            details.Append(later ? "Later   " : ok == true ? "Met   " : ok == false ? "Needed   " : "Check   ").Append(line);
         }
         if (earliest > latest) { result = false; future = 0; }
         var state = result switch { false => State.Blocked, null => State.Check, true => earliest > facts.Time ? State.Today : State.Now };
@@ -517,7 +575,7 @@ internal static class EventRules
         if (state == State.Blocked && future != 0)
             for (int n = 1; n <= 7; n++)
                 if ((future & (1 << (n - 1))) != 0) { upcoming = n; break; }
-        return new(map, state, string.Join("\n", details), links.Count <= 1 ? links.ToArray() : links.Distinct().ToArray(),
+        return new(map, state, details.ToString(), Unique(links),
             person, ordinary && person != null && state != State.Check)
         {
             Days = upcoming,
@@ -527,11 +585,34 @@ internal static class EventRules
             HasProgressGate = progressGate,
             WaitingForDate = waitingForDate,
             RequiresFestival = requiresFestival,
-            Relationships = relationships?.ToArray(),
+            Relationships = relationships == null ? null : Unique(relationships),
             SeasonMask = seasonMask,
             Task = task,
             Window = earliest == 600 && latest == 2600 ? "" : $"{Rules.Time(earliest)} - {Rules.Time(latest)}"
         };
+    }
+
+    private static int FilterDates(EventFacts facts, int season, int future, string cmd, int value, bool negate)
+    {
+        if (cmd is "F" or "NotFestivalDay" or "FestivalDay" && facts.FestivalOn == null) return 0;
+        bool inverted = negate != (cmd is "d" or "NotDayOfWeek" or "z" or "NotSeason" or "F" or "NotFestivalDay");
+        for (int i = 0; i < 7 && future != 0; i++)
+        {
+            int offset = facts.Day + i;
+            int next = season + offset / 28;
+            int day = offset % 28 + 1;
+            bool match = cmd switch
+            {
+                "u" or "DayOfMonth" => (value & (1 << day)) != 0,
+                "d" or "DayOfWeek" or "NotDayOfWeek" => (value & (1 << (day % 7))) != 0,
+                "z" or "Season" or "NotSeason" => value == next % 4,
+                "y" or "Year" => value == 1 ? facts.Year + next / 4 == 1 : facts.Year + next / 4 >= value,
+                "j" or "DaysPlayed" => facts.Played + i + 1 > value,
+                _ => facts.FestivalOn!(Seasons[next % 4], day)
+            };
+            if (match == inverted) future &= ~(1 << i);
+        }
+        return future;
     }
 
     private static string FlagLabel(string flag) => flag switch
