@@ -12,6 +12,8 @@ internal sealed partial class Scanner
     private readonly HashSet<string> soldThisSeason = new();
     private readonly Dictionary<string, bool> ordinaryCalendar = new();
     private readonly Dictionary<string, List<CropData>> harvests = new();
+    private readonly Dictionary<CropData, SeasonWindow?> cropWindows = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<string, SeasonWindow?> sourceWindows = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> tagItems = new(StringComparer.OrdinalIgnoreCase);
     private readonly int seasonNumber = (int)Game1.season;
 
@@ -21,7 +23,7 @@ internal sealed partial class Scanner
     {
         if (ordinaryCalendar.TryGetValue(map, out bool known)) return known;
         ordinaryCalendar[map] = false;
-        var location = locations.FirstOrDefault(l => l.Name == map);
+        var location = firstLocation.GetValueOrDefault(map);
         if (location?.map == null && !TownMaps.Contains(map)) return false;
         string? context = location?.locationContextId;
         if (location?.map is { } live)
@@ -101,24 +103,36 @@ internal sealed partial class Scanner
 
     private SeasonWindow? CropWindow(CropData crop)
     {
+        if (cropWindows.TryGetValue(crop, out var result)) return result;
         int mask = 0;
         foreach (Season value in crop.Seasons) mask |= 1 << (int)value;
-        return SeasonWindow.FromMask(mask, seasonNumber, day, crop.DaysInPhase.Sum());
+        return cropWindows[crop] = SeasonWindow.FromMask(mask, seasonNumber, day, crop.DaysInPhase.Sum());
     }
 
     private SeasonWindow? SourceWindow(string id, bool fresh)
     {
         if (!fresh && soldThisSeason.Contains(id)) return null;
+        // Fresh and ordinary requests diverge at the purchase check above.
+        // Everything below is frozen by this scanner before ApplySeasons runs.
+        if (sourceWindows.TryGetValue(id, out var cached)) return cached;
+        return sourceWindows[id] = OutdoorWindow(id);
+    }
+
+    private SeasonWindow? OutdoorWindow(string id)
+    {
         if (FishWindow(id) is { } fish) return fish;
         if (!id.StartsWith("(O)", StringComparison.Ordinal)) return null;
         string raw = id[3..];
         // An existing plant in a greenhouse or on a protected map can supply
         // this crop even when the standard outdoor planting season has ended.
         if (crops.TryGetValue(raw, out var patches) && patches.Any(x => x.Days.HasValue)) return null;
-        var routes = new List<SeasonWindow?>();
-        if (harvests.TryGetValue(id, out var seeds))
-            foreach (var crop in seeds) routes.Add(CropWindow(crop));
-        if (forageSeasons.TryGetValue(id, out var forageMask))
+        bool forage = forageSeasons.TryGetValue(id, out var forageMask);
+        if (!harvests.TryGetValue(id, out var seeds))
+            return forage ? SeasonWindow.FromMask(forageMask, seasonNumber, day) : null;
+        if (!forage && seeds.Count == 1) return CropWindow(seeds[0]);
+        var routes = new List<SeasonWindow?>(seeds.Count + 1);
+        foreach (var crop in seeds) routes.Add(CropWindow(crop));
+        if (forage)
             routes.Add(SeasonWindow.FromMask(forageMask, seasonNumber, day));
         return SeasonWindow.Combine(routes, alternatives: true);
     }
@@ -191,7 +205,12 @@ internal sealed partial class Scanner
         var gate = new MaterialGate(Pages, Source);
         for (int i = 0; i < Pages.Count; i++)
         {
+            if (i % 80 == 79) yield return 0;
             Page page = Pages[i];
+            if (page.History == History.Complete ||
+                page.Needs is not { Length: > 0 } && page.Seasonal == null && page.Days == null &&
+                !page.Id.StartsWith("seed:", StringComparison.Ordinal) && !requests.ContainsKey(page.Id))
+                continue;
             try
             {
                 bool posted = offerIds.Contains(page.Id);
@@ -218,7 +237,6 @@ internal sealed partial class Scanner
                 if (!offerIds.Contains(page.Id) && page.Locked == "")
                     Pages[i] = page with { Uncertain = "Timing or material checks incomplete." };
             }
-            if (i % 80 == 79) yield return 0;
         }
     }
 }

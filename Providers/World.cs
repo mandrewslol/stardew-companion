@@ -21,6 +21,8 @@ internal sealed partial class Scanner
         item.itemId.Value is { Length: > 0 } id ? item.TypeDefinitionId + id : null;
     private readonly Dictionary<string, NPC> npcs = new();
     private readonly Dictionary<string, string> npcMaps = new();
+    // Preserve the previous FirstOrDefault semantics for duplicate map names.
+    private readonly Dictionary<string, GameLocation> firstLocation = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> readyOutputs = new();
     private int? DistanceTo(string name, string map)
     {
@@ -70,6 +72,7 @@ internal sealed partial class Scanner
         }
         foreach (var (id, notes) in crops)
         {
+            if (!full && !Tracked("crop:" + id)) continue;
             // A single crop can be ready in one field and still growing in another.
             // Match the HUD location and quantity to the task being shown.
             var task = notes.OrderBy(n => n.Days ?? int.MaxValue).ThenByDescending(n => n.Verb == "Harvest").First();
@@ -105,7 +108,7 @@ internal sealed partial class Scanner
             if (item is Tool t) toolLevels.TryAdd(id, t.UpgradeLevel);
         }
     }
-    private static string Variant(Item item, string id) =>
+    private string Variant(Item item, string id) =>
         item is StardewValley.Object obj && obj.preserve.Value != null &&
         obj.preservedParentSheetIndex.Value is { Length: > 0 } parent && parent != "-1"
             ? Name(parent) + " " + Name(id) : Name(id);
@@ -145,6 +148,7 @@ internal sealed partial class Scanner
     private void ReadLocation(GameLocation l)
     {
         string loc = l.Name, label = Place(loc);
+        if (!string.IsNullOrEmpty(loc)) firstLocation.TryAdd(loc, l);
         if (l.ParentBuilding is { } owner) label = $"{BuildingLabel(owner.buildingType.Value)} ({owner.tileX.Value}, {owner.tileY.Value})";
         if (l is LibraryMuseum museum)
             foreach (var pair in museum.museumPieces.Pairs) donated.Add(Rules.ObjectId(pair.Value));
@@ -162,7 +166,7 @@ internal sealed partial class Scanner
         foreach (var dresser in l.furniture.OfType<StorageFurniture>())
             if (dresser is not FishTankFurniture && Accessible(dresser.mutex))
                 Inventory(dresser.heldItems, loc, $"{label} [{dresser.TileLocation.X}, {dresser.TileLocation.Y}] dresser");
-        if (l.GetHayCapacity() is int capacity && capacity > 0)
+        if ((full || Tracked("hay:" + l.NameOrUniqueName)) && l.GetHayCapacity() is int capacity && capacity > 0)
             Add("hay:" + l.NameOrUniqueName, Subject.Farm, "Silo • " + label,
                 $"Hay stored • {l.piecesOfHay.Value}/{capacity}. Cut grass with a scythe or buy hay at Marnie's ranch and add it to a silo.",
                 l.piecesOfHay.Value == 0 ? State.Today : State.Reference,
@@ -187,7 +191,7 @@ internal sealed partial class Scanner
             groups[key] = groups.TryGetValue(key, out var group) ? (group.Count + 1, group.First) : (1, tile);
         }
 
-        var ready = new Dictionary<(string Machine, string Product), List<(string Tile, int Count)>>();
+        Dictionary<(string Machine, string Product), List<(string Tile, int Count)>>? ready = null;
         foreach (var (tile, obj) in l.objects.Pairs)
         {
             if (full && obj.bigCraftable.Value && obj.itemId.Value is "155" or "161" or "162")
@@ -204,20 +208,27 @@ internal sealed partial class Scanner
                 if (ExistingId(obj) is not { } machineId || ExistingId(output) is not { } outputId) continue;
                 var product = (machineId, outputId);
                 readyOutputs[outputId] = readyOutputs.GetValueOrDefault(outputId) + output.Stack;
+                if (!full && !Tracked($"output:{l.NameOrUniqueName}:{machineId}:{outputId}")) continue;
+                ready ??= new();
                 if (!ready.TryGetValue(product, out var points)) ready[product] = points = new();
                 points.Add(($"{label} [{tile.X}, {tile.Y}]  {Variant(output, outputId)} x{output.Stack}", output.Stack));
             }
         }
-        foreach (var (name, tiles) in ready)
+        if (ready != null) foreach (var (name, tiles) in ready)
+        {
+            int count = tiles.Sum(x => x.Count);
+            string machine = Name(name.Machine), product = Name(name.Product);
             Add($"output:{l.NameOrUniqueName}:{name.Machine}:{name.Product}", Subject.Farm,
-                $"{Name(name.Machine)} • {Name(name.Product)} x{tiles.Sum(x => x.Count)}",
+                $"{machine} • {product} x{count}",
                 "Ready for collection. " + (Mod("Pathoschild.Automate") ? "Automate may transfer these before you arrive." : "") +
                 "\n" + string.Join("\n", tiles.Select(t => t.Tile)), State.Now, place: loc, links: ItemLinks(name.Product),
-                action: $"Collect {Name(name.Product)}", hint: $"{label} x{tiles.Sum(x => x.Count)}",
-                steps: new[] { $"Go to {label}.", $"Check {Name(name.Machine)} output.", tiles[0].Tile }, guideOnly: true);
+                action: $"Collect {product}", hint: $"{label} x{count}",
+                steps: new[] { $"Go to {label}.", $"Check {machine} output.", tiles[0].Tile }, guideOnly: true);
+        }
 
         foreach (var animal in l.animals.Values)
         {
+            if (!full && !Tracked("animal:" + animal.myID.Value)) continue;
             if (!animalIds.Add(animal.myID.Value)) continue;
             var care = WorldRules.PetCare(animal.wasPet.Value, animal.wasAutoPet.Value, time);
             var data = animal.GetAnimalData();
@@ -262,6 +273,7 @@ internal sealed partial class Scanner
     {
         var key = b.buildingType.Value;
         var id = $"site:{map}:{b.tileX.Value},{b.tileY.Value}";
+        if (!full && b is not FishPond && !Tracked(id)) return;
         int days = Math.Max(b.daysOfConstructionLeft.Value, b.daysUntilUpgrade.Value);
         string text = $"{label} [{b.tileX.Value}, {b.tileY.Value}]\n" + (days > 0 ? $"{days} construction days left." : "Built.");
         var links = new List<string> { "build:" + key };

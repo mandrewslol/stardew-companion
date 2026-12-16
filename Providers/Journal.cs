@@ -12,6 +12,22 @@ internal sealed partial class Scanner
     // Keep the live seeded order ID for task tracking and reuse that page
     // in the catalogue instead of creating another copy for the definition.
     private readonly Dictionary<string, string> journalOrders = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string?> orderStrings = new(StringComparer.Ordinal);
+    private string? OrderText(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        if (orderStrings.TryGetValue(raw, out var text)) return text;
+        string? ReadString(string name)
+        {
+            string key = "Strings\\SpecialOrderStrings:" + name;
+            string value = Game1.content.LoadString(key);
+            return value == key ? null : value;
+        }
+        try { text = StoryCache.ResolveOrder(raw, ReadString); }
+        catch (Exception ex) { Error("order strings", ex); text = null; }
+        orderStrings[raw] = text;
+        return text;
+    }
     private bool JournalVisited(string map) => Game1.currentLocation?.Name == map || p.locationsVisited.Contains(map);
     private bool PickaxeObserved => toolLevels.Keys.Any(key => key.EndsWith("Pickaxe", StringComparison.Ordinal));
     private bool JournalFestival => Strings("Festivals/FestivalDates").ContainsKey(season + day) ||
@@ -94,7 +110,7 @@ internal sealed partial class Scanner
         foreach (string key in p.team.completedSpecialOrders.ToArray())
         {
             if (journalOrders.ContainsKey(key)) continue;
-            string? title = orders.TryGetValue(key, out var data) ? SpecialOrder.MakeLocalizationReplacements(data.Name) : null;
+            string? title = orders.TryGetValue(key, out var data) ? OrderText(data?.Name) : null;
             if (string.IsNullOrWhiteSpace(title) || title.Contains('{')) title = null;
             string pack = StoryRules.OrderPack(key, data?.OrderType);
             journalOrders[key] = "finished:" + key;
@@ -107,7 +123,7 @@ internal sealed partial class Scanner
     private void ReadQuest(Quest q, Dictionary<string, string> definitions, bool board)
     {
         string id = q.id.Value ?? "";
-        string[] fields = definitions.GetValueOrDefault(id, "").Split('/');
+        string[] fields = storyCache.Quest(definitions.GetValueOrDefault(id));
         string F(int n, string? fallback) => Clean(fields.ElementAtOrDefault(n) is { Length: > 0 } v ? v : fallback);
         string title = F(1, q._questTitle), detail = F(3, q._currentObjective);
         string desc = F(2, q._questDescription);
@@ -403,7 +419,7 @@ internal sealed partial class Scanner
             if (!order.selectedRandomElements.TryGetValue(name, out var choice)) return null;
             var options = data?.RandomizedElements?.FirstOrDefault(r => r.Name == name)?.Values;
             string? value = options?.ElementAtOrDefault(choice)?.Value;
-            return value == null ? null : SpecialOrder.MakeLocalizationReplacements(value);
+            return OrderText(value);
         }
         string? ChosenItem(string name)
         {
@@ -415,8 +431,8 @@ internal sealed partial class Scanner
             if (id.StartsWith("(O)")) links.Add("fish:" + id[3..]);
             return item;
         }
-        string? ReadText(string? raw) => string.IsNullOrWhiteSpace(raw) ? null :
-            Orders.Resolve(SpecialOrder.MakeLocalizationReplacements(raw), ChosenItem, Selected);
+        string? ReadText(string? raw) => OrderText(raw) is { } resolved ?
+            Orders.Resolve(resolved, ChosenItem, Selected) : null;
         string? title = ReadText(order.questName.Value);
         string boardName = type == "Qi" ? "Qi's Walnut Room" : EventPlace(place);
         string text = board ? $"Review the offer in {boardName}. Accepting one closes the other on this board.\n" : "";

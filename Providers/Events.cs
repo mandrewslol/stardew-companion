@@ -66,10 +66,15 @@ internal sealed partial class Scanner
             StockSummary = id => stock.Summary(id),
             EventLabel = id => EventName(id, sve, rsv, age).Name
         };
-        var routes = new Dictionary<string, List<Route>>();
+        var routes = new Dictionary<string, List<Route>>(512, StringComparer.Ordinal);
+        Func<string, string[]> split = Event.SplitPreconditions;
+        Func<string, bool> visited = Visited;
+        Func<string, bool> activeQuest = activeQuests.Contains;
+        string DescribeRoute(Route r) => $"Enter {EventPlace(r.Map)}." + (Visited(r.Map) ? "" : " Access unconfirmed.") +
+            (r.Description.Length > 0 ? "\n" + r.Description : "");
         foreach (string map in currentMaps.Keys)
         {
-            Try("event assets", () =>
+            try
             {
                 if (!eventCache.ContainsKey(map))
                 {
@@ -78,36 +83,34 @@ internal sealed partial class Scanner
                         ? helper.GameContent.Load<Dictionary<string, string>>(asset).Keys.Where(EventRules.IsEntryKey).ToArray()
                         : Array.Empty<string>();
                 }
-            });
+            }
+            catch (Exception ex) { Error("event assets", ex); }
             if (!eventCache.TryGetValue(map, out var keys) || keys.Length == 0) { yield return 0; continue; }
             var (rain, green) = Weather(map);
             var queue = new EventQueue();
+            void ReadEntry(string key)
+            {
+                var entry = storyCache.Scene(key, split);
+                string id = entry.Id;
+                if (string.IsNullOrEmpty(id) || sve && entry.Placeholder || rsv && entry.Script) return;
+                var route = EventRules.ReadParsed(facts, map, entry.Conditions, rain);
+                if (route == null) return;
+                if (!facts.Seen(id))
+                {
+                    route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
+                    if (Game1.eventsSeenSinceLastLocationChange.Contains(id) && route.State is State.Now or State.Today)
+                        route = EventEntry.Check(route, "Leave the area before checking this scene again.");
+                    else route = queue.Consider(id, route, time);
+                }
+                if (!routes.TryGetValue(id, out var variants)) routes[id] = variants = new(1);
+                variants.Add(route);
+            }
             int n = 0;
             foreach (string key in keys)
             {
-                Try("event conditions", () =>
-                {
-                    var pieces = Event.SplitPreconditions(key);
-                    if (pieces.Length == 0 || string.IsNullOrEmpty(pieces[0])) return;
-                    string id = pieces[0];
-                    if (sve && StoryRules.EventStub(id, pieces)) return;
-                    // Repeatable cable car transitions and scripted, manually triggered
-                    // scenes with impossible mail flags are not destination objectives.
-                    if (rsv && (id is "75160193" or "75160403" or "75160060" or "75160404" or "75160175" or "75160176"
-                        || pieces.Any(s => s is "n InexistentMailFlag" or "n RSVnonexistentMailFlag" or "n RSVnonexistentMailFlagUndreya"))) return;
-                    var route = EventRules.Read(facts, map, pieces.Skip(1).ToArray(), rain);
-                    if (route == null) return;
-                    if (!facts.Seen(id))
-                    {
-                        route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
-                        if (Game1.eventsSeenSinceLastLocationChange.Contains(id) && route.State is State.Now or State.Today)
-                            route = EventEntry.Check(route, "Leave the area before checking this scene again.");
-                        else route = queue.Consider(id, route, time);
-                    }
-                    if (!routes.TryGetValue(id, out var variants)) routes[id] = variants = new();
-                    variants.Add(route);
-                });
-                if (++n % 20 == 0) yield return 0;
+                try { ReadEntry(key); }
+                catch (Exception ex) { Error("event conditions", ex); }
+                if (++n % 10 == 0) yield return 0;
             }
             yield return 0;
         }
@@ -115,8 +118,10 @@ internal sealed partial class Scanner
         foreach (var (id, variants) in routes)
         {
             bool seen = p.eventsSeen.Contains(id);
-            bool safe = variants.All(r => r.Safe && Visited(r.Map));
-            var best = EventRules.Best(variants, Visited, (int)Game1.season);
+            bool safe = true;
+            foreach (var route in variants)
+                if (!route.Safe || !Visited(route.Map)) { safe = false; break; }
+            var best = EventRules.Best(variants, visited, (int)Game1.season);
             if (!seen && best.Uncertain == "" && best.Locked == "" && best.HasProgressGate &&
                 best.State is State.Check or State.Now or State.Today)
             {
@@ -127,10 +132,10 @@ internal sealed partial class Scanner
             // Hidden can review only otherwise actionable trips. A reveal must
             // not turn an unknown script, repeat or duplicate into a new task.
             bool review = best.Locked != "" || best.Uncertain != "";
-            bool task = EventRules.Suggest(facts, id, review
+            bool task = !seen && EventRules.Suggest(facts, id, review
                     ? best with { State = State.Now, Days = 0, Locked = "", Uncertain = "" } : best,
                 review || Visited(best.Map), sve, rsv, age);
-            if (JournalRoutes.Duplicates(id, activeQuests.Contains)) task = false;
+            if (task && JournalRoutes.Duplicates(id, activeQuest)) task = false;
             var state = seen ? State.Reference : best.State;
             var (name, origin) = EventName(id, sve, rsv, age);
             StorySources.Events.TryGetValue(id, out var scene);
@@ -146,23 +151,31 @@ internal sealed partial class Scanner
             string title = (name ?? best.Person ?? "Event " + id) + " • " + EventPlace(best.Map);
             string body = (seen ? "Recorded as seen. The entry conditions below reflect your current farm." :
                 "Unseen. Enter the location when the conditions match. Opening hours, festivals or another event can prevent entry.") +
-                "\n\n" + string.Join("\n\nOR\n\n", variants.OrderByDescending(r => r.Map == best.Map && r.State == best.State)
-                    .Select(r => $"Enter {EventPlace(r.Map)}." + (Visited(r.Map) ? "" : " Access unconfirmed.") +
-                        (r.Description.Length > 0 ? "\n" + r.Description : "")));
+                "\n\n" + (variants.Count == 1 ? DescribeRoute(variants[0]) :
+                    string.Join("\n\nOR\n\n", variants.OrderByDescending(r => r.Map == best.Map && r.State == best.State)
+                        .Select(DescribeRoute)));
             if (!seen && optional)
                 body += "\n\nConditional route. Earlier choices, relationship paths or settings can exclude this scene. It is not required for the total.";
             else if (!seen && uncertainRoute)
                 body += "\n\nThe entry route needs confirmation before this counts as missing.";
-            var links = variants.SelectMany(r => r.Links).Distinct().ToList();
+            string[] links = variants.Count == 1 ? variants[0].Links : variants.SelectMany(r => r.Links).Distinct().ToArray();
             if (age && id == "9280008")
             {
-                links.Insert(0, "quest:9280006");
+                links = links.Prepend("quest:9280006").ToArray();
                 body += "\n\nTake a Slime Soul into the research wing inside the Adventurer's Guild. Check the crafting page for Life Essence and Slime Gems.";
             }
             if (sve && id == "6951319")
                 body += "\n\nReach the caldera at the top of the Volcano Dungeon on Ginger Island.";
-            if (sve && id == "908070") links.Insert(0, "sve:grove");
+            if (sve && id == "908070") links = links.Prepend("sve:grove").ToArray();
             if (!safe) body += "\n\nEvent ID • " + id;
+            if (seen)
+            {
+                Add("event:" + id, Subject.Events, title, body, state, history, hidden: !safe, links: links,
+                    source: pack, guideOnly: true, relationships: best.Relationships,
+                    pack: pack, catalogue: scene?.Script != true);
+                if (++i % 25 == 0) yield return 0;
+                continue;
+            }
             string destination = EventPlace(best.Map);
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
@@ -182,13 +195,13 @@ internal sealed partial class Scanner
             }
             steps.Add("Enter " + destination);
             Add("event:" + id, Subject.Events, title, body, state, history,
-                seen ? "" : EventRules.ActivePlaces(variants, Visited), !safe,
-                links.ToArray(), source: pack, action: seen ? "" : action,
+                EventRules.ActivePlaces(variants, visited), !safe,
+                links, source: pack, action: action,
                 hint: best.Task != "" || best.Person != null ? destination : best.Window != "" ? best.Window : name ?? destination,
-                days: seen ? null : best.Days, steps: seen ? null : steps.ToArray(),
-                seasonal: seen ? null : EventRules.Seasonal(variants, best, (int)Game1.season, day),
+                days: best.Days, steps: steps.ToArray(),
+                seasonal: EventRules.Seasonal(variants, best, (int)Game1.season, day),
                 guideOnly: !task, relationships: best.Relationships,
-                uncertain: seen ? "" : best.Uncertain, locked: seen ? "" : best.Locked,
+                uncertain: best.Uncertain, locked: best.Locked,
                 pack: pack, catalogue: scene?.Script != true);
             if (++i % 25 == 0) yield return 0;
         }

@@ -13,7 +13,7 @@ internal static class StorySources
 
     private static Dictionary<string, StorySource> Index()
     {
-        var rows = new Dictionary<string, StorySource>(StringComparer.Ordinal);
+        var rows = new Dictionary<string, StorySource>(892, StringComparer.Ordinal);
         string pack = "Base";
         void Scene(string id, string map, string person = "", string after = "", bool optional = false, bool script = false) =>
             rows.Add(id, new(pack, map, person, after, optional, script));

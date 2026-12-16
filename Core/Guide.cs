@@ -73,6 +73,14 @@ internal sealed class Preferences
 internal sealed class Index
 {
     private readonly List<Page> panelSecrets = new();
+    private bool visibleSpoilers;
+    private Index? withSecrets, withoutSecrets;
+    private Dictionary<string, List<Page>>? backlinks;
+    private static int CompareTitle(Page a, Page b)
+    {
+        int title = string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase);
+        return title != 0 ? title : string.CompareOrdinal(a.Id, b.Id);
+    }
     public readonly Dictionary<string, Page> Pages;
     public readonly Page[] Ordered;
     public readonly HashSet<string> New = new();
@@ -83,7 +91,7 @@ internal sealed class Index
     {
         DayOfMonth = dayOfMonth;
         Here = here;
-        Pages = new(StringComparer.Ordinal);
+        Pages = new(pages.TryGetNonEnumeratedCount(out int count) ? count : 0, StringComparer.Ordinal);
         foreach (var page in pages)
         {
             if (page.Subject == Subject.Secrets || page.Hidden && !page.GuideOnly &&
@@ -91,25 +99,52 @@ internal sealed class Index
                 (page.History == History.Incomplete || page.Subject == Subject.Events && page.History == History.Unknown))
                 panelSecrets.Add(page);
             if ((!page.Hidden && page.Subject != Subject.Secrets) || reveal && (only == null || only == page.Subject))
+            {
+                visibleSpoilers |= page.Subject == Subject.Secrets;
                 Pages[page.Id] = page;
+            }
         }
         foreach (var (id, page) in Pages)
         {
-            if (page.Links != null)
-                Pages[id] = page with { Links = page.Links.Where(x => x != id && Pages.ContainsKey(x)).Distinct().ToArray() };
+            if (page.Links is { Length: > 0 } links && CleanLinks(id, links) is { } filtered)
+                Pages[id] = page with { Links = filtered };
             if (page.Active && previous != null && (previous.New.Contains(id) ||
                 !visibilityChange && (!previous.Pages.TryGetValue(id, out var old) || !old.Active))) New.Add(id);
         }
-        Ordered = Pages.Values.OrderBy(p => p.Title, StringComparer.CurrentCultureIgnoreCase)
-            .ThenBy(p => p.Id, StringComparer.Ordinal).ToArray();
+        Ordered = Pages.Values.ToArray();
+        Array.Sort(Ordered, CompareTitle);
+    }
+
+    // Most link lists are short, distinct and already visible. Reuse those arrays.
+    // Never mutate a source page because a later reveal reuses the same snapshot.
+    private string[]? CleanLinks(string id, string[] links)
+    {
+        if (links.Length <= 10)
+        {
+            int i = 0;
+            for (; i < links.Length; i++)
+                if (links[i] == id || !Pages.ContainsKey(links[i]) ||
+                    Array.IndexOf(links, links[i], 0, i) >= 0) break;
+            if (i == links.Length) return null;
+        }
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var valid = new List<string>();
+        foreach (string link in links)
+            if (link != id && Pages.ContainsKey(link) && seen.Add(link)) valid.Add(link);
+        return valid.Count == links.Length ? null : valid.ToArray();
     }
     // Only merge explicitly selected secret tasks. Guide searches and unrelated
     // spoiler categories continue using the original, filtered index.
     internal Index ForTasks(bool secrets)
     {
-        if (panelSecrets.Count == 0 || !secrets && !panelSecrets.Any(p => p.Subject == Subject.Secrets && Pages.ContainsKey(p.Id))) return this;
+        if (!visibleSpoilers && (!secrets || panelSecrets.Count == 0)) return this;
+        if (secrets && withSecrets != null) return withSecrets;
+        if (!secrets && withoutSecrets != null) return withoutSecrets;
         var ordinary = Ordered.Where(p => p.Subject != Subject.Secrets);
-        return new Index(secrets ? ordinary.Concat(panelSecrets) : ordinary, true, dayOfMonth: DayOfMonth, here: Here);
+        var tasks = new Index(secrets ? ordinary.Concat(panelSecrets) : ordinary, true, dayOfMonth: DayOfMonth, here: Here);
+        if (secrets) withSecrets = tasks;
+        else withoutSecrets = tasks;
+        return tasks;
     }
     public IEnumerable<Page> Filter(Preferences prefs, View view, Subject? subject, string query, string here, bool includeDismissed = false)
     {
@@ -170,12 +205,30 @@ internal sealed class Index
     public IEnumerable<Page> Neighbors(string id, Preferences prefs, bool includeDismissed = false)
     {
         if (!Pages.TryGetValue(id, out var page)) yield break;
-        foreach (var other in Ordered)
+        if (backlinks == null)
         {
-            if (!includeDismissed && prefs.Dismissed.Contains(other.Id)) continue;
-            if (page.Links?.Contains(other.Id) == true || other.Links?.Contains(id) == true)
-                yield return other;
+            backlinks = new(StringComparer.Ordinal);
+            foreach (var entry in Ordered)
+            {
+                if (entry.Links == null) continue;
+                foreach (string key in entry.Links)
+                {
+                    if (!backlinks.TryGetValue(key, out var from)) backlinks[key] = from = new();
+                    from.Add(entry);
+                }
+            }
         }
+        var neighbors = new List<Page>();
+        if (backlinks.TryGetValue(id, out var inbound)) neighbors.AddRange(inbound);
+        if (page.Links is { Length: > 0 })
+        {
+            foreach (string key in page.Links)
+                if (Pages.TryGetValue(key, out var target) && target.Links?.Contains(id) != true)
+                    neighbors.Add(target);
+            neighbors.Sort(CompareTitle);
+        }
+        foreach (var other in neighbors)
+            if (includeDismissed || !prefs.Dismissed.Contains(other.Id)) yield return other;
     }
 
     // Only walk the already filtered graph. A modded recipe can link back to itself.

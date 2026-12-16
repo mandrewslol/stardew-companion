@@ -16,6 +16,7 @@ internal sealed partial class Scanner
         fishGates.GetValueOrDefault(Rules.ObjectId(id), ("", ""));
     private SeasonWindow? FishWindow(string id) => fishWindows.GetValueOrDefault(Rules.ObjectId(id));
     private readonly Dictionary<string, List<string>> products = new();
+    private readonly List<(string Key, bool Cooking, string Id, string[] Fields)> recipeRows = new();
     private readonly Dictionary<string, int> shopUnits = new();
     private readonly HashSet<string> knownItems = new();
     private readonly Dictionary<string, (int done, int total)> totals = new();
@@ -41,14 +42,63 @@ internal sealed partial class Scanner
         || key == "Sandy" && Has("ccVault") || key == "ShadowShop" && Has("OpenedSewer")
         || key == "AdventureShop" && Has("guildMember");
 
+    // Work out the complete ingredient closure before visiting shop stock,
+    // forage and fishing spawns. Hold the parsed rows only for this scanner.
+    private IEnumerable<int> ReadRecipes()
+    {
+        int indexed = 0;
+        var inputs = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (bool cooking in new[] { false, true })
+        {
+            var recipes = cooking ? DataLoader.CookingRecipes(Game1.content) : DataLoader.CraftingRecipes(Game1.content);
+            var learned = cooking ? p.cookingRecipes : p.craftingRecipes;
+            bool trapper = !cooking && p.professions.Contains(7);
+            foreach (var (key, value) in recipes.ToArray())
+            {
+                if (++indexed % 40 == 0) yield return 0;
+                bool known = learned.ContainsKey(key);
+                if ((!full && !known) || string.IsNullOrWhiteSpace(value)) continue;
+                var fields = value.Split('/');
+                if (fields.Length < 3 || string.IsNullOrWhiteSpace(fields[2])) continue;
+                string result = Output(fields, cooking);
+                recipeRows.Add((key, cooking, result, fields));
+                if (!products.TryGetValue(result, out var ids)) products[result] = ids = new();
+                ids.Add((cooking ? "cook:" : "craft:") + key);
+                if (!known) continue;
+                knownItems.Add(result);
+                if (!full)
+                {
+                    if (!inputs.TryGetValue(result, out var parts)) inputs[result] = parts = new();
+                    var words = CatalogRules.RecipeInputs(key, fields[0], trapper).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    for (int i = 0; i < words.Length; i += 2) parts.Add(Rules.ObjectId(words[i]));
+                }
+            }
+        }
+        if (!full)
+            requiredItems = ScanScope.Required(Pages, requests.Values.SelectMany(group => group.Select(r => r.Id)), inputs);
+    }
+    private bool RequiredInPanel(string? raw) =>
+        !string.IsNullOrWhiteSpace(raw) && requiredItems.Contains(Rules.ObjectId(raw));
+
     private IEnumerable<int> Collections()
     {
+        foreach (var step in ReadRecipes()) yield return step;
+        if (!full && requiredItems.Count == 0) yield break;
         foreach (var (key, shop) in DataLoader.Shops(Game1.content).ToArray())
         {
             bool familiar = FamiliarShop(key);
-            if (!familiar || shop.Items == null || shop.Currency != 0) continue;
+            if (shop.Items == null || !full && (!familiar || shop.Currency != 0)) continue;
+            int rows = 0;
             foreach (var sale in shop.Items)
             {
+                if (++rows % 60 == 0) yield return 0;
+                if (!full && !RequiredInPanel(sale.ItemId)) continue;
+                if (full)
+                {
+                    try { GuideSale(key, shop, sale, familiar); }
+                    catch (Exception ex) { Error("guide shops", ex); }
+                }
+                if (!familiar || shop.Currency != 0) continue;
                 if (sale.AvailableStock == 0 || !string.IsNullOrEmpty(sale.TradeItemId) || !string.IsNullOrEmpty(sale.PerItemCondition)) continue;
                 string? terms = CatalogRules.ShopTerms(sale.Condition ?? "");
                 if (terms == null) continue;
@@ -72,12 +122,14 @@ internal sealed partial class Scanner
         }
         foreach (var (key, l) in Game1.locationData.ToArray())
         {
-            if (l.Forage != null && (full || Familiar(key)))
+            bool familiar = l.Forage is { Count: > 0 } && Familiar(key);
+            if (l.Forage != null && (full || familiar))
                 foreach (var spawn in l.Forage)
                 {
+                    if (!full && !RequiredInPanel(spawn.ItemId)) continue;
                     string condition = (spawn.Condition ?? "").Replace("LOCATION_SEASON Here ", "SEASON ", StringComparison.OrdinalIgnoreCase);
                     string? terms = CatalogRules.ShopTerms(condition);
-                    if (!Familiar(key) || terms == null || !string.IsNullOrEmpty(spawn.PerItemCondition))
+                    if (!familiar || terms == null || !string.IsNullOrEmpty(spawn.PerItemCondition))
                     {
                         if (full && key is not ("Default" or "Temp"))
                             OriginHint(spawn.ItemId, $"Look for forage at {EventPlace(key)}" +
@@ -96,6 +148,7 @@ internal sealed partial class Scanner
             foreach (var spawn in l.Fish)
             {
                 if (spawn.Chance <= 0 || key is "Default" or "Temp" or "fishingGame") continue;
+                if (!full && !RequiredInPanel(spawn.ItemId) && spawn.RandomItemId?.Any(RequiredInPanel) != true) continue;
                 string area = spawn.FishAreaId is "Lake" or "River" or "Ocean" or "Freshwater" ? " • " + spawn.FishAreaId : "";
                 if (spawn.PlayerPosition is { } pos) area += $" • stand near tile {pos.X},{pos.Y} ({pos.Width}x{pos.Height} area)";
                 if (spawn.BobberPosition is { } bob) area += $" • cast near tile {bob.X},{bob.Y} ({bob.Width}x{bob.Height} area)";
@@ -113,34 +166,7 @@ internal sealed partial class Scanner
             yield return 0;
         }
         int indexed = 0;
-        var inputs = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        foreach (bool cooking in new[] { false, true })
-        {
-            var recipes = cooking ? DataLoader.CookingRecipes(Game1.content) : DataLoader.CraftingRecipes(Game1.content);
-            foreach (var (key, value) in recipes.ToArray())
-            {
-                if (++indexed % 40 == 0) yield return 0;
-                if (string.IsNullOrWhiteSpace(value)) continue;
-                var fields = value.Split('/');
-                if (fields.Length < 3 || string.IsNullOrWhiteSpace(fields[2])) continue;
-                string result = Output(fields, cooking);
-                if (!products.TryGetValue(result, out var ids)) products[result] = ids = new();
-                ids.Add((cooking ? "cook:" : "craft:") + key);
-                if (!(cooking ? p.cookingRecipes : p.craftingRecipes).ContainsKey(key)) continue;
-                knownItems.Add(result);
-                if (!full)
-                {
-                    if (!inputs.TryGetValue(result, out var parts)) inputs[result] = parts = new();
-                    var words = CatalogRules.RecipeInputs(key, fields[0], !cooking && p.professions.Contains(7))
-                        .Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                    for (int i = 0; i < words.Length; i += 2) parts.Add(Rules.ObjectId(words[i]));
-                }
-            }
-        }
-        if (!full)
-            requiredItems = ScanScope.Required(Pages, requests.Values.SelectMany(group => group.Select(r => r.Id)), inputs);
-        var objects = full ? Game1.objectData.ToArray() :
-            Game1.objectData.Where(pair => requiredItems.Contains(Rules.ObjectId(pair.Key))).ToArray();
+        var objects = full ? Game1.objectData.ToArray() : PanelObjects().ToArray();
         foreach (var (key, obj) in objects)
         {
             if (++indexed % 100 == 0) yield return 0;
@@ -201,9 +227,17 @@ internal sealed partial class Scanner
         int n = 0;
         foreach (var (key, obj) in objects)
         {
-            Try("catalog", () => ItemPage(key, obj, fish.GetValueOrDefault(key)));
+            try { ItemPage(key, obj, fish.GetValueOrDefault(key)); }
+            catch (Exception ex) { Error("catalog", ex); }
             if (++n % 20 == 0) yield return 0;
         }
+    }
+
+    private IEnumerable<KeyValuePair<string, ObjectData>> PanelObjects()
+    {
+        foreach (string id in requiredItems)
+            if (id.StartsWith("(O)", StringComparison.Ordinal) && Game1.objectData.TryGetValue(id[3..], out var data))
+                yield return new(id[3..], data);
     }
     private static string ShopName(string shop) => shop switch
     {
@@ -436,7 +470,7 @@ internal sealed partial class Scanner
             {
                 bool familiar = Familiar(spot.Map);
                 if (!familiar && !hidden) continue;
-                string? context = locations.FirstOrDefault(l => l.Name == spot.Map)?.locationContextId;
+                string? context = firstLocation.GetValueOrDefault(spot.Map)?.locationContextId;
                 if (string.IsNullOrEmpty(context) && TownMaps.Contains(spot.Map)) context = "Default";
                 var weather = context != null && Game1.netWorldState.Value.LocationWeather.TryGetValue(context, out var w) ? w : null;
                 bool ordinary = OrdinarySeasons(spot.Map);

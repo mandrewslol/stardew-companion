@@ -83,6 +83,9 @@ internal sealed partial class Scanner
         yield return 0;
 
         var friends = new Dictionary<string, int>();
+        var personIndex = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (int i = 0; i < Pages.Count; i++)
+            if (Pages[i].Subject == Subject.People) personIndex.TryAdd(Pages[i].Id, i);
         bool reliable = true;
         foreach (var (name, character) in Game1.characterData)
         {
@@ -92,7 +95,8 @@ internal sealed partial class Scanner
             int required = PerfectionRules.FriendshipTarget(character.CanBeRomanced);
             friends.Add(name, required);
             FriendshipGuide(name, required, character.CanSocialize, character.UnlockConditions,
-                Label(character.DisplayName, Place(name)));
+                Label(character.DisplayName, Place(name)), personIndex.GetValueOrDefault("person:" + name, -1));
+            if (friends.Count % 20 == 0) yield return 0;
         }
         Collection("friendship", "person:", friends.Keys,
             (f, name) => f.friendshipData.TryGetValue(name, out var record) && record != null && record.Points >= friends[name],
@@ -147,10 +151,9 @@ internal sealed partial class Scanner
             guideOnly: true, pack: "Base", current: displayed, target: 100);
     }
 
-    private void FriendshipGuide(string name, int required, string? social, string? unlock, string title)
+    private void FriendshipGuide(string name, int required, string? social, string? unlock, string title, int index)
     {
         int points = p.friendshipData.TryGetValue(name, out var f) && f != null ? f.Points : 0;
-        int index = Pages.FindIndex(x => x.Id == "person:" + name);
         string status = $"\n\nPerfection • {required / 250} hearts. " + (points >= required ?
             "Requirement met." : $"{required - points} friendship points remaining.");
         var links = new List<string>();

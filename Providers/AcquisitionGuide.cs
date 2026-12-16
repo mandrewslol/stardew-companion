@@ -1,7 +1,6 @@
 using StardewValley;
 using StardewValley.GameData.Machines;
 using StardewValley.GameData.Shops;
-using StardewValley.SpecialOrders;
 
 namespace StardewCompanion;
 
@@ -30,7 +29,12 @@ internal sealed partial class Scanner
 
     private void GuideSale(string key, ShopData shop, ShopItemData sale, bool familiar)
     {
+        // Familiar, unconditional gold listings are already displayed by the
+        // ordinary vendor index. Only recipes and restricted routes need hints.
+        if (!sale.IsRecipe && familiar && shop.Currency == 0 && string.IsNullOrEmpty(sale.Condition) &&
+            string.IsNullOrEmpty(sale.PerItemCondition) && string.IsNullOrEmpty(sale.TradeItemId)) return;
         if (AcquisitionGuide.DirectId(sale.ItemId) is not { } id || sale.AvailableStock == 0) return;
+        if (!sale.IsRecipe && (!id.StartsWith("(O)", StringComparison.Ordinal) || !Game1.objectData.ContainsKey(id[3..]))) return;
         var terms = new List<string>();
         var links = new List<string>();
         bool conditional = !string.IsNullOrWhiteSpace(sale.PerItemCondition);
@@ -75,18 +79,6 @@ internal sealed partial class Scanner
     {
         rsvForage = helper.ModRegistry.Get("Rafseazz.RSVFTM")?.Manifest.Version.ToString() == "2.5.17";
         sveForage = helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString() == "1.15.11";
-        foreach (var (key, shop) in DataLoader.Shops(Game1.content))
-        {
-            if (shop.Items == null) continue;
-            bool familiar = FamiliarShop(key);
-            int count = 0;
-            foreach (var sale in shop.Items)
-            {
-                Try("guide shops", () => GuideSale(key, shop, sale, familiar));
-                if (++count % 60 == 0) yield return 0;
-            }
-            yield return 0;
-        }
         Try("recipe mail", RecipeMail);
         yield return 0;
         foreach (string map in new[] { "Farm", "FarmHouse", "Town", "ScienceHouse", "Mountain", "Saloon",
@@ -234,6 +226,8 @@ internal sealed partial class Scanner
     private void RecipeMail()
     {
         var mail = DataLoader.Mail(Game1.content);
+        var orderPages = Pages.Where(p => p.Id.StartsWith("order:", StringComparison.Ordinal) ||
+            p.Id.StartsWith("finished:", StringComparison.Ordinal)).Select(p => p.Id).ToArray();
         foreach (var (key, order) in DataLoader.SpecialOrders(Game1.content))
         {
             if (order.Rewards == null) continue;
@@ -241,10 +235,10 @@ internal sealed partial class Scanner
             {
                 if (reward.Type != "Mail" || reward.Data == null || !reward.Data.TryGetValue("MailReceived", out var letter) ||
                     !mail.TryGetValue(letter, out var text) || AcquisitionGuide.MailRecipe(text) is not { } recipe) continue;
-                string title = SpecialOrder.MakeLocalizationReplacements(order.Name);
+                string? title = OrderText(order.Name);
                 if (string.IsNullOrWhiteSpace(title) || title.Contains('{')) title = Place(key);
-                var links = Pages.Where(p => p.Id.StartsWith("order:" + key + ".", StringComparison.Ordinal) ||
-                    p.Id == "finished:" + key).Select(p => p.Id).ToArray();
+                string prefix = "order:" + key + ".", done = "finished:" + key;
+                var links = orderPages.Where(id => id.StartsWith(prefix, StringComparison.Ordinal) || id == done).ToArray();
                 UnlockHint(recipe, p.team.completedSpecialOrders.Contains(key) ?
                     "Your team completed “" + title + "”. Check the mail for the recipe." :
                     "Complete the special order “" + title + "” and check the mail.", links);

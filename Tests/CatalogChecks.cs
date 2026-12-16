@@ -5,6 +5,19 @@ internal static class CatalogChecks
     public static void Run(Action<bool, string> check)
     {
         var stock = new Stock();
+        var supplies = new Stock();
+        supplies.Add(new("(O)495", 3, 0, -74, "Seeds", "Farm", "Blue", false));
+        supplies.Add(new("(O)495", 1, 2, -74, "Seeds", "Bag", "Backpack", true));
+        check(supplies.Count("495") == 4 && supplies.Bag("(O)495") == 1 && supplies.Count("-777", 2) == 1 &&
+            supplies.Locations("-74") == "Blue (3)" && supplies.Locations("495", 2) == "",
+            "stock totals keep carried, stored, quality and seed categories independent");
+        supplies.Add(new("(O)495", 6, 2, -74, "Seeds", "Farm", "Green", false));
+        check(supplies.Count("-777", 2) == 7 && supplies.Locations("495", 2) == "Green (6)" &&
+            supplies.Locations("-74") == "Green (6), Blue (3)" && supplies.Count("(O)495") == 10,
+            "a later stack invalidates previous totals and site summaries for every affected key");
+        supplies.Complete = false;
+        check(supplies.Summary("495").Contains("could not be checked") && stock.Count("495") == 0,
+            "cached summaries reflect incomplete coverage and never cross scanner snapshots");
         check(CatalogRules.Ingredients("Example.Flour 2 Example.Butter", stock).Last().Needed == 1,
             "a final ingredient without a quantity uses the game default of one");
         stock.Add(new Lot("(O)Example.Fish", 1, 2, -4, "Minnow", "Bag", "Bag", true));

@@ -17,7 +17,7 @@ internal sealed class CartStock
     private int today;
     public void Clear() { cache = null; observed = observing = false; }
 
-    public bool Observe()
+    public bool Observe(uint tick)
     {
         if (Game1.activeClickableMenu is not ShopMenu { ShopId: "Traveler" } shop)
         {
@@ -25,6 +25,7 @@ internal sealed class CartStock
             observing = false;
             return true;
         }
+        if (observing && tick % 12 != 0) return false;
         observing = true;
         today = Game1.dayOfMonth;
         var seen = new List<CartListing>();

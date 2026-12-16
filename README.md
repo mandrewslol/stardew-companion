@@ -2,7 +2,7 @@
 
 An offline task panel and searchable field guide for existing Stardew Valley farms. You choose what to work on.
 
-**[Installable Vortex candidate 0.8.0](dist/StardewCompanion-0.8.0-E27AE4C7.zip)** · [Verification record and hash](docs/STATUS.md) · [Coverage limits](docs/COVERAGE.md)
+**[Installable Vortex candidate 0.9.0](dist/StardewCompanion-0.9.0-DE44C67E.zip)** · [Verification record and hash](docs/STATUS.md) · [Coverage limits](docs/COVERAGE.md)
 
 Companion reads the loaded farm and keeps its own preferences beside the mod. It does not accept quests, move items or save the game. See the [save and compatibility audit](docs/SAFETY.md) before testing.
 

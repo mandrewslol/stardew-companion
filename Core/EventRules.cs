@@ -99,22 +99,34 @@ internal static class EventRules
         return SeasonWindow.FromMask(mask, season, day, preview: false);
     }
 
-    public static string ActivePlaces(IEnumerable<Route> variants, Func<string, bool> visited) =>
-        string.Join("|", variants.Where(r => r.State is State.Now or State.Today && visited(r.Map))
+    public static string ActivePlaces(IEnumerable<Route> variants, Func<string, bool> visited)
+    {
+        if (variants is IReadOnlyList<Route> { Count: 1 } list)
+            return list[0].State is State.Now or State.Today && visited(list[0].Map) ? list[0].Map : "";
+        return string.Join("|", variants.Where(r => r.State is State.Now or State.Today && visited(r.Map))
             .Select(r => r.Map).Distinct());
+    }
 
     private static bool IsDay(string name, string day) =>
         name.Equals(day, StringComparison.OrdinalIgnoreCase) || name.Equals(day[..3], StringComparison.OrdinalIgnoreCase);
 
-    public static Route Best(IEnumerable<Route> variants, Func<string, bool> visited, int season = -1) =>
-        variants.Select(r => visited(r.Map) ? r : r.State is State.Now or State.Today
-            ? EventEntry.Check(r, "Entry to this location is unconfirmed.") : r with { Days = null })
-            .OrderBy(r => r.State switch { State.Now => 0, State.Today => 1, _ when r.Days > 0 => 2, State.Check => 3, _ => 4 })
-            .ThenBy(r => r.Days ?? int.MaxValue)
-            .ThenByDescending(r => r.Uncertain.Length > 0)
-            .ThenBy(r => r.Locked.Length > 0)
-            .ThenBy(r => season >= 0 && (r.SeasonMask & (1 << season)) == 0)
-            .First();
+    public static Route Best(IEnumerable<Route> variants, Func<string, bool> visited, int season = -1)
+    {
+        Route Accessible(Route r) => visited(r.Map) ? r : r.State is State.Now or State.Today
+            ? EventEntry.Check(r, "Entry to this location is unconfirmed.") : r with { Days = null };
+        if (variants is IReadOnlyList<Route> { Count: 1 } list) return Accessible(list[0]);
+        (int, int, bool, bool, bool) Rank(Route r) =>
+            (r.State switch { State.Now => 0, State.Today => 1, _ when r.Days > 0 => 2, State.Check => 3, _ => 4 },
+             r.Days ?? int.MaxValue, r.Uncertain.Length == 0, r.Locked.Length > 0,
+             season >= 0 && (r.SeasonMask & (1 << season)) == 0);
+        Route? best = null;
+        foreach (var variant in variants)
+        {
+            var route = Accessible(variant);
+            if (best == null || Rank(route).CompareTo(Rank(best)) < 0) best = route;
+        }
+        return best ?? throw new InvalidOperationException("No event routes.");
+    }
 
     public static bool Grove(Func<string, bool> seen, Func<string, bool> mail) =>
         mail("galaxySword") && seen("7502582") && seen("8050109") && seen("6951319");
@@ -175,11 +187,14 @@ internal static class EventRules
     }
 
     // Parse a small allowlist. Never run a precondition or read a script body.
-    public static Route? Read(EventFacts facts, string map, string[] conditions, bool? rain)
+    public static Route? Read(EventFacts facts, string map, string[] conditions, bool? rain) =>
+        ReadParsed(facts, map, StoryCache.Tokenize(conditions), rain);
+
+    public static Route? ReadParsed(EventFacts facts, string map, StoryCache.Clause[] conditions, bool? rain)
     {
-        var details = new List<string>();
+        var details = new List<string>(conditions.Length);
         var links = new List<string>();
-        var results = new List<bool?>();
+        bool? result = true;
         bool ordinary = true;
         bool progressGate = false, waitingForDate = false, requiresFestival = false, requiresPresence = false;
         int earliest = 600, latest = 2600;
@@ -201,17 +216,13 @@ internal static class EventRules
         }
         string? person = null;
         HashSet<string>? relationships = null;
-        foreach (var raw in conditions)
+        foreach (var clause in conditions)
         {
-            string[] parts = raw.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0) continue;
-            // Event.CheckPrecondition strips exactly one prefix. Never convert
-            // an invalid double-negation token into a supported restriction.
-            string cmd = parts[0].StartsWith('!') ? parts[0][1..] : parts[0];
+            string cmd = clause.Command;
             if (cmd == "x" || cmd.Equals("SendMail", StringComparison.OrdinalIgnoreCase)) return null;
-            string arg = parts.ElementAtOrDefault(1) ?? "";
-            var rest = parts.Skip(1).ToArray();
-            bool negate = parts[0].StartsWith('!');
+            var rest = clause.Arguments;
+            string arg = rest.Length > 0 ? rest[0] : "";
+            bool negate = clause.Negated;
             bool? ok = null;
             bool later = false;
             string line = "Additional event condition needs verification.";
@@ -243,7 +254,7 @@ internal static class EventRules
                     break;
                 case "t":
                 case "Time":
-                    if (parts.Length != 3 || !int.TryParse(arg, out int start) || !int.TryParse(parts[2], out int end)) break;
+                    if (rest.Length != 2 || !int.TryParse(arg, out int start) || !int.TryParse(rest[1], out int end)) break;
                     if (start < 0 || end < start || start % 100 >= 60 || end % 100 >= 60) break;
                     line = $"Enter between {Rules.Time(start)} and {Rules.Time(end)}.";
                     ok = facts.Time >= start && facts.Time <= end;
@@ -497,16 +508,17 @@ internal static class EventRules
                 }
             }
             if (ok == null) ordinary = false;
-            results.Add(ok);
+            result &= ok;
             details.Add((later ? "Later   " : ok == true ? "Met   " : ok == false ? "Needed   " : "Check   ") + line);
         }
-        if (earliest > latest) { results.Add(false); future = 0; }
-        var state = Rules.All(results) switch { false => State.Blocked, null => State.Check, true => earliest > facts.Time ? State.Today : State.Now };
+        if (earliest > latest) { result = false; future = 0; }
+        var state = result switch { false => State.Blocked, null => State.Check, true => earliest > facts.Time ? State.Today : State.Now };
         int? upcoming = state is State.Now or State.Today ? 0 : null;
         if (state == State.Blocked && future != 0)
             for (int n = 1; n <= 7; n++)
                 if ((future & (1 << (n - 1))) != 0) { upcoming = n; break; }
-        return new(map, state, string.Join("\n", details), links.Distinct().ToArray(), person, ordinary && person != null && state != State.Check)
+        return new(map, state, string.Join("\n", details), links.Count <= 1 ? links.ToArray() : links.Distinct().ToArray(),
+            person, ordinary && person != null && state != State.Check)
         {
             Days = upcoming,
             Opens = earliest,

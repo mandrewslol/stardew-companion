@@ -16,7 +16,7 @@ internal sealed partial class Scanner
         bool sve = Mod("FlashShifter.StardewValleyExpandedCP"), rsv = Mod("Rafseazz.RSVCP"),
             age = Mod("supert.adventureguildexpanded");
         bool Installed(string pack) => pack switch { "SVE" => sve, "RSV" => rsv, "AGE" => age, _ => true };
-        var present = new Dictionary<string, int>(StringComparer.Ordinal);
+        var present = new Dictionary<string, int>(1024, StringComparer.Ordinal);
         for (int n = 0; n < Pages.Count; n++)
         {
             var page = Pages[n];
@@ -63,7 +63,7 @@ internal sealed partial class Scanner
             if (StoryRules.QuestMail(value) is { } quest && quests.ContainsKey(quest)) mail.TryAdd(quest, key);
         foreach (var (key, raw) in quests)
         {
-            foreach (var (id, host) in StoryRules.Next(raw?.Split('/').ElementAtOrDefault(5)))
+            foreach (var (id, host) in StoryRules.Next(storyCache.Quest(raw).ElementAtOrDefault(5)))
             {
                 if (!quests.ContainsKey(id) || id == key) continue;
                 if (!previous.TryGetValue(id, out var list)) previous[id] = list = new();
@@ -80,7 +80,7 @@ internal sealed partial class Scanner
         foreach (var q in p.questLog.ToArray())
             if (q != null && q.completed.Value && q.id.Value is { Length: > 0 } id && id is not ("-1" or "0")) completed.Add(id);
 
-        string NameOfQuest(string id) => Clean(quests.GetValueOrDefault(id)?.Split('/').ElementAtOrDefault(1)) is
+        string NameOfQuest(string id) => Clean(storyCache.Quest(quests.GetValueOrDefault(id)).ElementAtOrDefault(1)) is
             { Length: > 0 } title and not "..." ? title : "Quest " + id;
         bool meadowlands = Game1.whichFarm == 7 && Game1.whichModFarm?.Id == "MeadowlandsFarm";
         bool stumpFixed = Game1.worldStateIDs.Contains("forestStumpFixed");
@@ -100,7 +100,8 @@ internal sealed partial class Scanner
                 if (StoryRules.AlternateEnd(id) is { } alt) links.Add("event:" + alt);
                 if (id == "92800082") links.Add("event:9280012");
                 if (previous.TryGetValue(id, out var earlier)) links.AddRange(earlier.Select(x => "quest:" + x.Id));
-                foreach (var (next, _) in StoryRules.Next(quests.GetValueOrDefault(id)?.Split('/').ElementAtOrDefault(5)))
+                string[] parts = storyCache.Quest(quests.GetValueOrDefault(id));
+                foreach (var (next, _) in StoryRules.Next(parts.ElementAtOrDefault(5)))
                     if (quests.ContainsKey(next)) links.Add("quest:" + next);
                 if (id is "130" or "928000111" or "72860003" or "29" or "31" or "27")
                 {
@@ -124,7 +125,6 @@ internal sealed partial class Scanner
                 }
                 string? handoff = !done ? StoryRules.Handoff(id, p.eventsSeen.Contains) : null;
                 bool passed = done || handoff != null;
-                string[] parts = quests.GetValueOrDefault(id)?.Split('/') ?? Array.Empty<string>();
                 string title = NameOfQuest(id);
                 if (choice) title = "Necklace handoff • " + (id == "128" ? "Route 1" : "Route 2");
                 if (id is "2" or "3" or "4" or "5") title += " • Clue " + id;
@@ -213,7 +213,7 @@ internal sealed partial class Scanner
                 }
                 bool optional = StoryRules.OptionalOrder(key, type, data.RequiredTags, data.Repeatable);
                 bool active = team.Contains(key);
-                string? title = string.IsNullOrWhiteSpace(data.Name) ? null : SpecialOrder.MakeLocalizationReplacements(data.Name);
+                string? title = OrderText(data.Name);
                 if (string.IsNullOrWhiteSpace(title) || title.Contains('{') || title.Contains('['))
                     title = (string.IsNullOrWhiteSpace(data.Requester) ? "" : Place(data.Requester) + " • ") + Place(key);
                 string state = active ? "Active for the team. Your participation is not confirmed." :
@@ -231,7 +231,7 @@ internal sealed partial class Scanner
                 string goal = "";
                 if (!string.IsNullOrWhiteSpace(data.Text))
                 {
-                    string? description = SpecialOrder.MakeLocalizationReplacements(data.Text);
+                    string? description = OrderText(data.Text);
                     if (!string.IsNullOrWhiteSpace(description) && !description.Contains('{') && !description.Contains('['))
                         goal = "\n\n" + description;
                     else goal = "\n\nThe exact request depends on the posted version.";

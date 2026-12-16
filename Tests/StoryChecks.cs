@@ -4,6 +4,41 @@ internal static class StoryChecks
 {
     public static void Run(Action<bool, string> check)
     {
+        var cache = new StoryCache();
+        int reads = 0;
+        string[] Parse(string value) { reads++; return value.Split('/'); }
+        string sample = "example/  e  prior  /t 600 1000/!n flag";
+        var entry = cache.Scene(sample, Parse);
+        var fields = cache.Quest("Basic/Example");
+        check(ReferenceEquals(cache.Scene(sample, Parse), entry) && reads == 1 &&
+            ReferenceEquals(cache.Quest("Basic/Example"), fields) &&
+            cache.Quest("Basic/Edited")[1] == "Edited", "cache reuses only identical syntax");
+        var seen = new HashSet<string>();
+        var facts = new EventFacts(2, "spring", 3, 900, 116, 50, 10, true, null,
+            seen.Contains, _ => false, _ => null, _ => 0, id => id, _ => 0, _ => false, false);
+        Route? Recheck(EventFacts now) => EventRules.ReadParsed(now, "Town", entry.Conditions, false);
+        check(Recheck(facts)?.State == State.Blocked, "an unmet prerequisite stays blocked");
+        seen.Add("prior");
+        check(Recheck(facts)?.State == State.Now && Recheck(facts with { Time = 1200 })?.State == State.Blocked &&
+            Recheck(facts with { Mail = _ => true })?.State == State.Blocked, "cached conditions use current time, mail and event flags");
+        var mixed = EventRules.Read(facts, "Town", new[] { "unknown", "n missing" }, false);
+        check(mixed?.State == State.Blocked && EventRules.Read(facts, "Town", new[] { "n missing", "unknown" }, false)?.State == State.Blocked,
+            "a proven lock takes precedence regardless of condition order");
+        check(cache.Scene("test/n RSVnonexistentMailFlag", Parse).Script &&
+            cache.Scene("100000000000/e FlashShifter.StardewValleyExpandedCP.0000", Parse).Placeholder,
+            "trigger-only metadata stays distinct from a visit");
+        cache.Clear();
+        check(!ReferenceEquals(cache.Scene(sample, Parse), entry) && !ReferenceEquals(cache.Quest("Basic/Example"), fields),
+            "invalidation discards event and quest syntax together");
+        string? Local(string key) => key switch
+        {
+            "Greeting" => "Go to [Place]", "Place" => "Town", "A" => "[B]", "B" => "[A]", "Loop" => "[Loop]",
+            "Grow" => "[Grow][Grow]", "Huge" => new string('a', 33000), _ => null
+        };
+        check(StoryCache.ResolveOrder(" [Greeting] {item} ", Local) == "Go to Town {item}" &&
+            StoryCache.ResolveOrder("Plain", Local) == "Plain", "order localization retains random substitutions for the safe resolver");
+        check(new[] { "[A]", "[Loop]", "[Grow]", "[Huge]", "[bad", "bad]", "[]", "[Missing]" }
+            .All(raw => StoryCache.ResolveOrder(raw, Local) == null), "bounded localization rejects cycles, malformed and oversized replacements");
         var scenes = StorySources.Events;
         foreach (var (pack, all, entries) in new[] { ("Base", 177, 177), ("SVE", 331, 307), ("RSV", 333, 319), ("AGE", 51, 42) })
         {

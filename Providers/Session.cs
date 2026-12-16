@@ -14,8 +14,11 @@ internal sealed class Session
     private readonly Dictionary<string, string[]> eventCache = new();
     private readonly ScanWork job = new();
     private readonly CartStock cart = new();
+    private readonly StoryCache storyCache = new();
     private bool dirty = true, baseline = true;
     private bool full, indexed;
+    private bool modeChanged;
+    private int checkedRevision = -1;
     private volatile bool invalidated;
     private int traces;
     private bool published;
@@ -70,7 +73,7 @@ internal sealed class Session
         {
             full = true;
             baseline = true;
-            invalidated = true;
+            modeChanged = true;
             lastScan = 0;
         }
         Refresh();
@@ -83,6 +86,8 @@ internal sealed class Session
         Revealed = false;
         Only = null;
         eventCache.Clear();
+        storyCache.Clear();
+        cart.Clear();
     }
     public void Invalidate(bool day)
     {
@@ -125,7 +130,33 @@ internal sealed class Session
     }
     public void Tick(uint tick)
     {
-        if (Prefs.CartAlerts && cart.Observe()) { job.Dispose(); lastScan = 0; dirty = true; }
+        bool guide = Game1.activeClickableMenu is CompanionConfig or JournalMenu;
+        if (full && !guide && checkedRevision != Board.Revision)
+        {
+            checkedRevision = Board.Revision;
+            if (!ScanScope.Full(Board))
+            {
+                full = false;
+                dirty = baseline = modeChanged = true;
+            }
+        }
+        if (modeChanged)
+        {
+            checkedRevision = -1;
+            job.Dispose();
+            modeChanged = false;
+        }
+        if (!guide && !Prefs.PanelVisible && !job.Running) return;
+        try
+        {
+            if (Prefs.CartAlerts && cart.Observe(tick))
+            {
+                job.Dispose();
+                lastScan = 0;
+                dirty = true;
+            }
+        }
+        catch (Exception ex) { cart.Clear(); Warn("cart window", ex); }
         // An order can be accepted on another screen. Discard the in-flight
         // scan when the board changes so it won't republish competing offers.
         var boards = (player.acceptedDailyQuest.Value, player.team.acceptedSpecialOrderTypes.Count,
@@ -145,11 +176,14 @@ internal sealed class Session
             invalidated = false;
             job.Dispose();
             eventCache.Clear();
+            storyCache.Clear();
             dirty = true;
         }
         if (!job.Running)
         {
-            if (lastScan > 0 && tick - lastScan < (dirty ? 24u : 600u)) return;
+            // A paused single-player menu with a published snapshot can wait for
+            // a real change. Multiplayer may still be advancing on another screen.
+            if (!ScanScope.Due(tick, lastScan, dirty, guide && !Context.IsMultiplayer, indexed)) return;
             dirty = false;
             published = false;
             job.Begin(Scan());
@@ -179,7 +213,7 @@ internal sealed class Session
     }
     private IEnumerable<int> Scan()
     {
-        var scanner = new Scanner(helper, player, eventCache, Warn, Prefs, full, cart);
+        var scanner = new Scanner(helper, player, eventCache, Warn, Prefs, full, cart, storyCache);
         foreach (int step in scanner.Run())
         {
             if (invalidated) yield break;
@@ -187,7 +221,10 @@ internal sealed class Session
         }
         if (!Current || invalidated) yield break;
         var snapshot = scanner.Pages.ToArray();
+        yield return 0;
+        if (!Current || invalidated) yield break;
         var next = new Index(snapshot, Revealed, baseline || scanner.Partial ? null : Book, Only, dayOfMonth: Game1.dayOfMonth, here: Here);
+        yield return 0;
         if (!Current || invalidated) yield break;
         pages = snapshot;
         indexed = full;

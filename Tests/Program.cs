@@ -131,6 +131,7 @@ WalnutChecks.Run(Check);
 CartChecks.Run(Check);
 PackGoalChecks.Run(Check);
 WorldGoalsChecks.Run(Check);
+PerformanceChecks.Run(Check);
 CatalogChecks.Run(Check);
 WorldChecks.Run(Check);
 GuideChecks.Run(Check);

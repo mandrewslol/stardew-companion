@@ -14,6 +14,7 @@ internal sealed partial class Scanner
     // Farmer.Money calls FarmerTeam.GetMoney, which may create a multiplayer wallet.
     private readonly int? funds;
     private readonly Dictionary<string, string[]> eventCache;
+    private readonly StoryCache storyCache;
     private readonly Action<string, Exception> warn;
     private readonly List<GameLocation> locations = new();
     private readonly int time = Game1.timeOfDay, day = Game1.dayOfMonth;
@@ -22,10 +23,11 @@ internal sealed partial class Scanner
     public bool Partial { get; private set; }
 
     public Scanner(IModHelper helper, Farmer p, Dictionary<string, string[]> eventCache, Action<string, Exception> warn,
-        Preferences preferences, bool full, CartStock cartStock)
+        Preferences preferences, bool full, CartStock cartStock, StoryCache stories)
     {
         this.full = full;
         prefs = preferences;
+        storyCache = stories;
         cart = cartStock;
         tracked = prefs.TaskIds.ToHashSet(StringComparer.Ordinal);
         this.helper = helper;
@@ -55,7 +57,13 @@ internal sealed partial class Scanner
         try { return DisplayText.Read(text, fallback, key => Game1.content.LoadString(key)); }
         catch { return fallback; }
     }
-    private static string Name(string id)
+    private readonly Dictionary<string, string> displayNames = new(StringComparer.Ordinal);
+    private string Name(string id)
+    {
+        if (displayNames.TryGetValue(id, out var value)) return value;
+        return displayNames[id] = ReadName(id);
+    }
+    private static string ReadName(string id)
     {
         string q = Rules.ObjectId(id);
         if (q.StartsWith("(O)") && Game1.objectData.TryGetValue(q[3..], out var obj))

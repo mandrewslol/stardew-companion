@@ -88,3 +88,9 @@ On 0.6.0 compare player control and panel timing separately. Try F8 → Hidden a
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+# 0.9.0 performance and integrity pass
+
+The [mixed benchmark](../Tests/PerformanceChecks.cs) builds a 4,500-page index, switches spoiler scope twice, groups the base checklist and follows 20 sets of links. Nine measured iterations follow three warmups. The same test against the preserved 0.8.0 source gave 14.20 ms median with 7,368,884 allocated bytes per iteration. The 0.9.0 packaging run measured 7.53 ms and 1,652,658 bytes. Both runs used the local .NET 10 harness. This tests indexing and navigation with invented data. It excludes game startup, asset loading, rendering and live provider costs.
+
+Default categories return to panel scans after closing F8. Single-player guides skip unchanged paused refreshes. Syntax and read-only lookup tables are separate from live eligibility. Inventory totals invalidate on each observed stack. The team, board, date and menu still require live validation. Test loading the same backup with and without the mod. Distinguish process start, save load to control, first panel scan and first full F8 scan. Inspect the SMAPI trace for work time and longest update.
+

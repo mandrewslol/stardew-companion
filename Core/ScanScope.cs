@@ -4,6 +4,12 @@ namespace StardewCompanion;
 // additional category requests the complete index for the rest of this session.
 internal static class ScanScope
 {
+    public static bool Due(uint tick, uint lastScan, bool dirty, bool pausedGuide, bool indexed)
+    {
+        if (lastScan == 0) return true;
+        if (pausedGuide && indexed && !dirty) return false;
+        return unchecked(tick - lastScan) >= (dirty ? 24u : 600u);
+    }
     public static bool Full(TaskBoard board) => TaskBoard.Categories.Any(s =>
         s is not (Subject.Journal or Subject.Bundles or Subject.Unlocks) && board.Enabled(s));
 

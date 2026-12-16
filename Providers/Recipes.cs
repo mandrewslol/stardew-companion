@@ -13,26 +13,17 @@ internal sealed partial class Scanner
                 if (int.TryParse(number, out int episode) && episode is >= 1 and <= 32)
                     broadcasts[row.Split('/')[0]] = episode;
         });
-        foreach (bool cooking in new[] { false, true })
+        int n = 0;
+        foreach (var (key, cooking, id, parts) in recipeRows)
         {
-            var data = cooking ? DataLoader.CookingRecipes(Game1.content) : DataLoader.CraftingRecipes(Game1.content);
-            int n = 0;
-            foreach (var (key, value) in data.ToArray())
-            {
-                if (!full && !(cooking ? p.cookingRecipes : p.craftingRecipes).ContainsKey(key)) continue;
-                Try("recipes", () =>
-                {
-                    var parts = value.Split('/');
-                    if (full || requiredItems.Contains(Output(parts, cooking)))
-                        Recipe(key, parts, cooking, cooking ? broadcasts.GetValueOrDefault(key) : 0);
-                });
-                if (++n % 15 == 0) yield return 0;
-            }
+            if (!full && !requiredItems.Contains(id)) continue;
+            try { Recipe(key, id, parts, cooking, cooking ? broadcasts.GetValueOrDefault(key) : 0); }
+            catch (Exception ex) { Error("recipes", ex); }
+            if (++n % 15 == 0) yield return 0;
         }
     }
-    private void Recipe(string key, string[] f, bool cooking, int episode)
+    private void Recipe(string key, string id, string[] f, bool cooking, int episode)
     {
-        string id = Output(f, cooking);
         string pageId = (cooking ? "cook:" : "craft:") + key;
         bool learned = (cooking ? p.cookingRecipes : p.craftingRecipes).TryGetValue(key, out int count);
         if (cooking) p.recipesCooked.TryGetValue(id.StartsWith("(O)") ? id[3..] : id, out count);

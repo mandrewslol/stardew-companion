@@ -7,6 +7,7 @@ call LocalizedContentManager.GetContentRoot -> Path.Combine
 call LocalizedContentManager.Load -> Dictionary`2.set_Item
 call LocalizedContentManager.PlatformEnsureManifestInitialized -> File.Exists
 call LocalizedContentManager.PlatformEnsureManifestInitialized -> HashSet`1.Add
+call LocalizedContentManager.PlatformEnsureManifestInitialized -> HashSet`1.UnionWith
 call LocalizedContentManager.PlatformEnsureManifestInitialized -> Path.Combine
 call SpecialOrder.MakeLocalizationReplacements -> String.Insert
 call SpecialOrder.MakeLocalizationReplacements -> String.Remove

@@ -44,13 +44,14 @@ internal static class CompletionCatalogue
         if (id.StartsWith("person:", StringComparison.Ordinal)) return People.GetValueOrDefault(id[7..], "Other");
         if (id is "note:928" or "note:929" or "note:930" or "note:931" or "note:932") return "AGE";
         if (id.StartsWith("note:-7516", StringComparison.Ordinal)) return "RSV";
-        foreach (string key in new[] { id, p.Item })
+        static string? Named(string key)
         {
             if (key.Contains("FlashShifter", StringComparison.OrdinalIgnoreCase) || key.Contains("SVE_")) return "SVE";
             if (key.Contains("Rafseazz", StringComparison.OrdinalIgnoreCase) || key.Contains("RSV_") || key.Contains("Ridgeside")) return "RSV";
             if (key.Contains("supert.", StringComparison.OrdinalIgnoreCase)) return "AGE";
+            return null;
         }
-        return id.Contains('.') || p.Item.Contains('.') ? "Other" : "Base";
+        return Named(id) ?? Named(p.Item) ?? (id.Contains('.') || p.Item.Contains('.') ? "Other" : "Base");
     }
     private static string Normalize(string pack) => pack switch
     {
@@ -71,9 +72,14 @@ internal static class CompletionCatalogue
         if (p.Subject == Subject.Secrets)
             return p.Id is not ("secret:notes" or "secret:scraps" or "quest:128" or "quest:129")
                 && !p.Id.StartsWith("secret:dig:", StringComparison.Ordinal);
-        return p.Id.Split(':', 2)[0] is "fish" or "ship" or "museum" or "cook" or "craft" or
-            "person" or "skill" or "mastery" or "build" or "bundle" or "project" or "unlock" or "achievement" or "slay";
+        int colon = p.Id.IndexOf(':');
+        if (colon < 0) return false;
+        foreach (var key in goalPrefixes)
+            if (colon == key.Length && p.Id.StartsWith(key, StringComparison.Ordinal)) return true;
+        return false;
     }
+    private static readonly string[] goalPrefixes = { "fish", "ship", "museum", "cook", "craft", "person",
+        "skill", "mastery", "build", "bundle", "project", "unlock", "achievement", "slay" };
 
     public static CompletionRow[] Rows(Index book, string pack)
     {
