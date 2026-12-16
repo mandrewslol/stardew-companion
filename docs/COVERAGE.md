@@ -1,0 +1,64 @@
+# Coverage of 0.6.0
+
+The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
+
+## How to read a page
+
+**Now** and **Today** are matching conditions or useful actions. They do not guarantee a destination is open, reachable or free of competing events. **Waiting** identifies a known unmet condition. **Check** marks an unresolved condition. **Missing** uses evidence of incomplete progress. **New** compares active pages across completed scans in the current session. The first scan establishes a baseline.
+
+The guide shows estimates for some actions. Keep the in-game journal as the authority for acceptance, scripted quest steps, prizes and timing. The guide cannot recover earlier choices or expired quests when the game retained no record.
+
+## Task panel
+
+See the [prerequisite review](PREREQUISITES.md) for installed counts, checks and limits. F8 → Hidden lets you restore individual dismissals or seasonal hides and opt into uncertain tasks with a Check label. Confirmed locks are read-only.
+
+The default set is **Quests, Community and Unlocks**. F8 can restore this set. Previously customized category exclusions are retained. A legacy empty exclusion list gets the new defaults. The gear and F8 apply the same category filters to both tabs.
+
+| Source | What reaches Upcoming |
+| --- | --- |
+| Community | One next step for the opening sequence when eligible. Donation tasks require known room data, entrance access, readable text and enough finished bundles. Only affordable cash donations or Joja projects appear. Completed routes and the separate abandoned store have their own gates. |
+| Requests | Readable daily Help Wanted and unlocked special order postings. A game's accepted board type hides both competing postings. The accepted quest can still appear as a journal task. An advisory warns about off-season offers before acceptance. Existing completion and dismissal checks still apply. |
+| Farm | A live fish pond request can appear. Petting, feeding, watering, planting, harvesting, collecting produce, machine pickups and passive construction timers are guide entries. Previously tracked rows remain stored. |
+| People | Nobody is selected initially. Use F8 → Choose people for met NPCs, including known expansion NPCs. Bulk enable selects the current roster. Social suggestions require a known location and an opportunity to talk or give a loved gift. Birthdays and identified heart scenes need the selected names and their own category. Multi-person friendship conditions require all named participants. Ordinary deliveries are independent. |
+| Other optional goals | Events need a verified destination and supported conditions for a visit or dated forecast. Building checks use access and resource evidence. Cooking checks kitchen or kit evidence, fishing distinguishes rods from pots. Some unknown custom access routes will be omitted. |
+
+Upcoming puts easier work first using observed readiness, supplies, outstanding counters, destination and step counts. Ready output, repeatable resources, affordable shop quantities, growing crops, batch yields and distinct storage stops can outweigh quantity. Shop access, rare drops, live prices, walking routes and travel time remain uncertain. Active follows selection order. Items and Storage remain reference subjects in the field guide.
+
+On days 26–28 the next season can enter the one-to-seven-day forecast. The expected finish must fit, including standard growth time and known expiry dates. Tracked off-season entries keep their eye control until the seasonal restriction clears. An already held delivery can still be feasible. Fresh catches and harvests use known ordinary sources. A bundle can advance with one available donation. Supported data includes map fishing rules, crops, some forage and shops, birthdays, festivals, construction, broadcasts and selected event conditions.
+
+Conditions attached to arbitrary scripts, multi-tag order alternatives, special bait, custom calendars and unknown routes can be missed. Future weather, growth bonuses and arrival times are uncertain. Some tasks with no verified season may be listed year-round. A guide entry remains searchable outside its normal window.
+
+Active stores selections by ID and derives their steps from visible pages. A selected task can move from gathering to retrieval to delivery as stock changes. The path reader follows matching learned recipes up to three levels and suggests sources when available. Nested quantities scale by batches and recipe yield. Competing substitutions, partial access and fresh order counters can still make the estimate optimistic. The guide cannot reserve items across competing tasks. Missing or hidden records are suppressed. A recurring ID may return with the same selection later. Completed records may show Done in Active until removed. Upcoming excludes recorded completions and repeat postings of completed special orders. New daily requests are distinct opportunities. Some repeatable board postings with a previously completed order key stay excluded. No universal completion history exists for every mod.
+
+The gear controls both tabs. Disabling a category preserves selections. Field guide filters and bookmarks are independent. Dismissing a page suppresses its suggestions. Secrets starts unchecked even with older preferences. Check it explicitly on the panel or in the F8 categories. Selected vanilla quests, note rewards, Easter eggs and selected expansion goals can appear when their conditions hold. Some repeatable trades without a permanent flag require an explicit Show choice. The guide reveal and task checkbox reset on leaving the save.
+
+## Implemented areas and limits
+
+| Area | What the candidate reads | Important limits |
+| --- | --- | --- |
+| Journal and calendar | Basic and typed quests, custom steps, order counters and failure conditions, direct randomized choices, completed orders, board gates, birthdays, seasonal festivals and bookseller dates | Some custom conditions, nested order text, shop schedules and future content remain unresolved. |
+| People | Recorded points, hearts, relationship status, current talk and gift counts, personal favorites in known stock, selected NPC locations | Gift category rules, specific variants, universal preferences and travel paths are incomplete. Some locations are withheld by default. |
+| Farm and buildings | Planted crops, estimated growth, watering, harvests, held seed windows, animal care, hay, ready machines, ponds, construction plans and costs | Assumes standard growth when predicting seed windows. Custom climates, soil bonuses, watering automation, building requirements and other mods can change results. |
+| Items and storage | Carried items, player chests, linked inventories, fridges, dressers, building outputs, Auto-Grabbers, quality and source coordinates | Fish tanks and shipping bins are excluded. Unknown, locked and custom inventories may be missed. Split and merged stacks may move during a scan. Variants can share IDs. Some dynamic items fall back to internal labels or lack icons. |
+| Cooking and crafting | Patched recipes, recipe sales, TV schedules, learned and made records, Trapper inputs and allocation of exact ingredients before broad categories | Custom substitutions, random outputs, some unlock sources and workstation access need confirmation. |
+| Collections | Shipping eligibility, fish and possible map entries, weather, times, museum donations, achievements and monster targets | Fishing depth, bait, conditional spawn rules, modded collection exclusions and some recipe/shop sources need confirmation. |
+| Unseen events | Keys in active location assets, seen IDs, alternate routes, basic heart, season, time, weather, mail, item, shipment and prerequisite checks | Does not run scripts. Random or unfamiliar conditions remain uncertain. Patches inactive until a later milestone and maps outside the loaded world may be absent. |
+| Completion | Base skills, professions, observed tools, notes, mastery, travel and island milestones, selected unlocks and component counts | No exact overall perfection percentage or exhaustive solution for every secret. Reveal-dependent pages can expose story information. |
+| Interface | Draggable two-tab panel, reversible dots, seasonal hiding, upward checklist, settings, English guide text, item icons, keyboard and mouse navigation, pins, dismissal and local queries | No general conversational model, dedicated controller navigation or full localization. Real layouts, input suppression and hotkeys need owner testing. |
+
+## Installed mods
+
+- **SVE** uses the saved bundle structure and effective data. Selected event and unlock conditions have dedicated handling. Pack-wide story coverage is partial.
+- **RSV** has distinct board checks and live event, character, item and location data. Both special order boards have separate access checks. A separate daily offer stored privately by Ridgeside is visible only if it becomes a readable journal task.
+- **AGE** has 15 mapped story quests, typed quest checks, recipe dependencies and selected secret objectives. One cryptic puzzle remains a manual Check.
+- **Automate, Bigger Backpack, Bigger Fridges and Auto-Grab Truffles** are addressed through live inventory scans. Items may move between scan steps. **Friends Forever** and **Part of the Community** are handled by reading actual values instead of calculating decay. **Skull Cavern Elevator** is detected without claiming individual floor access.
+- **NPC Map Locations** is detected for map reminders only. Observed maps and rough proximity come from loaded character lists and existing coordinates. **Experience Bars** adjusts the default panel placement. F8 can disable wheel paging when another mod also listens for scroll events.
+- **QuickSave** loading mode pauses scans and panel input. QuickSave, split-screen, cross-mod interactions, alternate wallets and HUD coexistence have no live verification. There is no blanket compatibility guarantee for other installed mods. Automatic content-patch and reload handling relies on the signals exposed by SMAPI.
+
+## Safety and cost
+
+The mod has no save writer, progression commands, custom save objects, script execution, Harmony patches or network client. It reads an optional configuration and writes only per-farm, per-player preferences to the mod directory through SMAPI. See the [audit](SAFETY.md) for accepted effects and limits. Static inspection checks known risky references, direct field writes and selected nested calls in the installed game. It cannot certify all runtime behavior or other mods' patches. The original 0.1.0 build used a boosted fishing skill property that could refresh buffs. This replacement uses base skill and ignores temporary boosts.
+
+The default panel starts after control returns, deferring the full guide until F8 or another category. Game reads target 1.0 ms between yields at first publication and 1.6 ms afterward. A single large location, content load, index publication or UI operation can exceed that target. The guide refreshes on selected game events and periodically after about 600 update ticks. No measurements yet establish actual frame cost, refresh latency or memory impact during play.
+
+Start with [the owner checklist](TESTS.md#owner-testing) before depending on the guide in a valuable save.

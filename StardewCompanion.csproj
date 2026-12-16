@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <LangVersion>10</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.7.0</Version>
+    <GamePath Condition="'$(GamePath)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Stardew Valley</GamePath>
+    <!-- Use the exact self-contained framework shipped with this game. No NuGet or global SDK changes. -->
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <NoStdLib>true</NoStdLib>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <NuGetAudit>false</NuGetAudit>
+    <RestoreSources>$(MSBuildThisFileDirectory)</RestoreSources>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Core/**/*.cs;Providers/**/*.cs;UI/**/*.cs" />
+    <Compile Include="ModEntry.cs" />
+    <Reference Include="$(GamePath)\System.*.dll;$(GamePath)\netstandard.dll;$(GamePath)\mscorlib.dll;$(GamePath)\Stardew Valley.dll;$(GamePath)\StardewValley.GameData.dll;$(GamePath)\StardewModdingAPI.dll;$(GamePath)\smapi-internal\SMAPI.Toolkit.CoreInterfaces.dll;$(GamePath)\MonoGame.Framework.dll;$(GamePath)\xTile.dll" Private="false" />
+    <None Update="manifest.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="CheckReferences" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(GamePath)\StardewModdingAPI.dll')" Text="Set GamePath to the folder containing StardewModdingAPI.dll." />
+  </Target>
+</Project>

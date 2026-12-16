@@ -1,0 +1,209 @@
+namespace StardewCompanion;
+
+// The game's entry check has conditions outside the text of an event key.
+// Work on copies, preserving the original gate descriptions in the field guide.
+internal static class EventEntry
+{
+    // SVE 1.15.11 dialogue scenes with a single positive prerequisite in
+    // the enclosing patch. A script-only marker or a bare numeric key alone
+    // is never evidence. The loaded asset still controls which rows exist.
+    internal sealed record Milestone(string Title, string Gate, bool Mail = false, string? Person = null);
+    internal static readonly Dictionary<string, Milestone> FollowUps = new()
+    {
+        ["1056732"] = new("Willy's town visit", "5553214"),
+        ["1090506"] = new("Krobus follow-up", "1090505", Person: "Krobus"),
+        ["1337098"] = new("Marlon's guild visit", "galaxySword", true),
+        ["2468004"] = new("Gunther follow-up", "2468003", Person: "GuntherSilvian"),
+        ["2554906"] = new("Shed repair update", "ShedRepaired", true),
+        ["2554907"] = new("Visit the repaired shed", "2554906"),
+        ["3219876"] = new("Claire follow-up", "3219875", Person: "Claire"),
+        ["3691372"] = new("Scarlett's visit", "3691371", Person: "Scarlett"),
+        ["5407921"] = new("Camilla's request follow-up", "CompletedCamillaTask", true),
+        ["65360184"] = new("Marlon's boat follow-up", "marlonsBoat", true),
+        ["65360188"] = new("Lance's farm visit", "65360187", Person: "Lance"),
+        ["65360192"] = new("Lance story follow-up", "65360191", Person: "Lance"),
+        ["6663408"] = new("Morris's townhouse update", "morrisTownhouse", true),
+        ["6665293"] = new("Morris's town meeting", "6665292"),
+        ["6665294"] = new("Morris's farm visit", "6665293"),
+        ["7776002"] = new("Apples follow-up", "7776001", Person: "Apples"),
+        ["7776010"] = new("Apples story at home", "7776009", Person: "Apples"),
+        ["7776012"] = new("Aurora Vineyard decision", "PlayerWantsAuroraVineyard", true),
+        ["8185298"] = new("Sophia follow-up", "8185297", Person: "Sophia")
+    };
+
+    public static Route Check(Route route, string reason) => route with
+    {
+        State = State.Check, Uncertain = reason, Days = null,
+        Description = route.Description + "\nCheck   " + reason
+    };
+
+    private static Route Wait(Route route, string reason) => route with
+    {
+        State = State.Blocked, Locked = reason, Days = null,
+        Description = route.Description + "\nNeeded   " + reason
+    };
+
+    // Loaded event keys reflect Content Patcher. These extra checks cover
+    // prerequisites in the installed packs' When blocks and story follow-ups.
+    private static Route Pack(EventFacts f, string id, Route r, bool sve, bool rsv, bool age)
+    {
+        Route Focus(params string[] names) => r with
+        {
+            Relationships = (r.Relationships ?? Array.Empty<string>()).Concat(names).Distinct().ToArray(),
+            Safe = false
+        };
+        // These RSV 2.5.17 continuation keys require an earlier spouse/date
+        // scene but don't name its participant again. Preserve the player's
+        // focus choice without assuming the earlier relationship must persist.
+        if (rsv)
+        {
+            string? followUp = id switch
+            {
+                "75160222" => "Alissa", "75160224" => "Corine", "75160226" => "Flor",
+                "75160228" => "Ian", "75160230" => "Jeric", "75160232" or "751601610" => "Kenneth",
+                "75160234" => "Maddie", "75160236" => "Philip", "75160238" => "Shiro",
+                "75160240" => "Ysabelle", "75160242" => "Jio", "75160244" => "Daia",
+                "75160370" => "Sean", "75160367" => "Kiarra", "75160397" => "Blair",
+                "75160399" or "75160400" => "Paula", "75160402" or "75160392" => "Anton",
+                "75160435" => "Irene", _ => null
+            };
+            if (followUp != null) return Focus(followUp);
+        }
+        if (age)
+        {
+            string? quest = id switch
+            {
+                "9280002" => "9280002", "9280006" => "9280005", "9280018" => "92800091",
+                "9280021" => "928000151", "8280021" => "8280021", _ => null
+            };
+            if (quest != null && f.ActiveQuest?.Invoke(quest) != true)
+                return Wait(r with { Links = r.Links.Append("quest:" + quest).ToArray() },
+                    "The required guild quest is not active.");
+            if (id is "9280009" or "9280010" && !f.Seen("9280008"))
+                return Wait(r, "Complete the earlier guild decision first.");
+            if (id == "8280009") return Focus("Zinnia");
+            if (id is "8280021" or "8280022") return Focus("Silly");
+        }
+        if (!sve) return r;
+        if (FollowUps.TryGetValue(id, out var follow))
+        {
+            if (follow.Person != null) r = Focus(follow.Person);
+            if (!follow.Mail) r = r with { Links = r.Links.Append("event:" + follow.Gate).ToArray() };
+            if (!(follow.Mail ? f.Mail(follow.Gate) : f.Seen(follow.Gate)))
+                return Wait(r, "Complete the previous story step first.");
+            return r with { Safe = false, HasProgressGate = true };
+        }
+        // In these four named SVE scenes the entire unlock is outside the
+        // key, or the host's first visit to a specific location is sufficient.
+        // Retain it as positive evidence so a time-only key can become useful.
+        if (id == "8050107" && r.Map == "Railroad")
+            return f.Host && f.HostMail("HasSkullKey") ? r with { HasProgressGate = true }
+                : Wait(r, "The host needs the Skull Key.");
+        if (id == "8050109" && r.Map == "FarmHouse")
+            return f.Mail("RailroadBoulderRemoved") ? r with { HasProgressGate = true }
+                : Wait(r, "Wait for the railroad repair.");
+        if (id == "2554901" && r.Map == "Custom_GrandpasShedRuins" && f.Host)
+            return r with { HasProgressGate = true };
+        if (id == "2554902" && r.Map == "Farm")
+            return f.Host && f.Seen("2554901") ? r with { HasProgressGate = true }
+                : Wait(r, "The host needs the earlier visit.");
+        if (id == "1337310") return Focus("Claire");
+        if (id == "1005015") return Focus("Emily");
+        if (id == "908070" && (!EventRules.Grove(f.Seen, f.Mail) ||
+            r.Map != (f.Spouse == "Wizard" ? "FarmHouse" : "Farm")))
+            return Wait(r, "Check the introduction requirements and the correct entrance.");
+        if (id == "1000034" && !f.Mail("guildMember"))
+            return Wait(r, "Join the Adventurer's Guild first.");
+        if (id == "6469705")
+        {
+            r = Focus("Victor", "Olivia");
+            if (f.Dating?.Invoke("Victor") != true || f.Dating?.Invoke("Olivia") != true)
+                return Wait(r, "Both relationship requirements must be met.");
+        }
+        if (id is "5407918" or "5407919")
+        {
+            r = Focus("Sophia");
+            bool married = f.Spouse == "Sophia";
+            if (id == "5407918" && (married != (r.Map == "FarmHouse") || !f.Mail("SophiaFairyGarden")) ||
+                id == "5407919" && (married == (r.Map == "Farm") || !f.Seen("5407918")))
+                return Wait(r, "Check the prior visit and current relationship.");
+        }
+        if (id == "5978924") return Focus("Wizard");
+        return r;
+    }
+
+    // Standard front doors, from the installed base and SVE map actions.
+    // LockedDoorWarp has an exclusive closing time. A Town Key bypasses
+    // ordinary valley hours, but never the event's own clock or heart gate.
+    private static (int Open, int Close) Door(string map, bool sve, bool earlyFish) => map switch
+    {
+        "AdventureGuild" => (sve ? 1200 : 1400, 2600),
+        "Hospital" => (900, 1500), "Saloon" => (1200, 2400), "SeedShop" => (900, 2100),
+        "AnimalShop" => (900, 1800), "ArchaeologyHouse" => (800, 1800),
+        "Blacksmith" => (900, sve ? 1800 : 1600), "FishShop" => (earlyFish ? 800 : 900, 1700),
+        "JojaMart" => sve ? (1000, 2200) : (900, 2300),
+        "ScienceHouse" or "SamHouse" or "HaleyHouse" or "Trailer" => (900, 2000),
+        "ManorHouse" => (830, 2200), "JoshHouse" => (800, 2000), "WizardHouse" => (600, 2300),
+        "LeahHouse" or "ElliottHouse" => (1000, 1800),
+        "Custom_JenkinsHouse" when sve => (900, 2200),
+        "Custom_AndyHouse" when sve => (800, 2200),
+        "Custom_SophiaHouse" when sve => (800, 2100),
+        _ => (600, 2600)
+    };
+
+    public static Route Apply(EventFacts facts, string id, Route route, bool? greenRain, bool sve, bool rsv, bool age)
+    {
+        if (facts.Seen(id)) return route;
+        route = Pack(facts, id, route, sve, rsv, age);
+        if (route.Days == null) return route;
+        bool today = route.Days == 0;
+        if (today && greenRain == true)
+            return Wait(route, "Location events pause during green rain.");
+        int target = facts.Day + route.Days.Value;
+        if (!facts.Mail("HasTownKey"))
+        {
+            if (route.Map == "SeedShop" && target % 7 == 3 && facts.WednesdayShopping != true)
+                return facts.WednesdayShopping == false
+                    ? Wait(route, "Pierre's front door is closed on Wednesday.")
+                    : Check(route, "Confirm whether Pierre's opens on Wednesdays.");
+            var (open, close) = Door(route.Map, sve, facts.Mail("willyHours"));
+            int first = Math.Max(open, route.Opens);
+            // Stardew's clock ticks in ten-minute steps and rolls over at :60.
+            int last = Math.Min(route.Closes, close % 100 == 0 ? close - 50 : close - 10);
+            if (first > last || today && facts.Time > last)
+                return Wait(route, "The regular front door is closed during the remaining event window.");
+            if (first != route.Opens || last != route.Closes && close != 2600)
+            {
+                string window = $"{Rules.Time(first)} - {Rules.Time(last)}";
+                route = route with
+                {
+                    Opens = first, Closes = last, Window = window,
+                    State = today && facts.Time < first ? State.Today : route.State,
+                    Description = route.Description + "\nRegular entrance • " + window
+                };
+            }
+        }
+        if (today && greenRain == null) return Check(route, "Local weather is unconfirmed.");
+        if (route.State == State.Today && route.RequiresPresence)
+            return Check(route, "Check who is present when the window opens.");
+        return route;
+    }
+}
+
+// GameLocation.checkForEvents stops at the first eligible key in asset order.
+// Re-entering may allow another scene. Never promise both on the same visit.
+internal sealed class EventQueue
+{
+    private readonly List<(string Id, Route Route)> prior = new();
+
+    public Route Consider(string id, Route route, int time)
+    {
+        if (route.State is not (State.Now or State.Today)) return route;
+        int arrival = Math.Max(route.Opens, time);
+        foreach (var entry in prior)
+            if (entry.Id != id && entry.Route.Opens <= arrival && arrival <= entry.Route.Closes)
+                return EventEntry.Check(route, "Another scene may play first. Recheck after leaving.");
+        prior.Add((id, route));
+        return route;
+    }
+}

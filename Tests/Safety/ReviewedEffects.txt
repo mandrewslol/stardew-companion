@@ -1,0 +1,43 @@
+call ArgUtility.SplitQuoteAware -> List`1.Add
+call ArgUtility.SplitQuoteAware -> List`1.AddRange
+call ArgUtility.SplitQuoteAware -> List`1.RemoveAt
+call ArgUtility.SplitQuoteAware -> List`1.set_Item
+call ContentHashParser.ParseFromFile -> File.ReadAllText
+call LocalizedContentManager.GetContentRoot -> Path.Combine
+call LocalizedContentManager.Load -> Dictionary`2.set_Item
+call LocalizedContentManager.PlatformEnsureManifestInitialized -> File.Exists
+call LocalizedContentManager.PlatformEnsureManifestInitialized -> HashSet`1.Add
+call LocalizedContentManager.PlatformEnsureManifestInitialized -> Path.Combine
+call SpecialOrder.MakeLocalizationReplacements -> String.Insert
+call SpecialOrder.MakeLocalizationReplacements -> String.Remove
+call Utility.getDaysOfBooksellerThisSeason -> List`1.Add
+write ContentManifest.Internal.CHElement.Value
+write ContentManifest.Internal.CHJson.Element
+write ContentManifest.Internal.CHJsonParserContext.JsonText
+write ContentManifest.Internal.CHJsonParserContext.ReadHead
+write ContentManifest.Internal.CHObject.Members
+write ContentManifest.Internal.CHString.RawString
+write ContentManifest.Internal.CHValue.ValueType
+write ContentManifest.Internal.CHValueUnion.ValueArray
+write ContentManifest.Internal.CHValueUnion.ValueBoolean
+write ContentManifest.Internal.CHValueUnion.ValueNull
+write ContentManifest.Internal.CHValueUnion.ValueNumber
+write ContentManifest.Internal.CHValueUnion.ValueObject
+write ContentManifest.Internal.CHValueUnion.ValueString
+write Netcode.NetDictionary`5/PairsCollection._net
+write Netcode.NetDictionary`5/PairsCollection/Enumerator._current
+write Netcode.NetDictionary`5/PairsCollection/Enumerator._done
+write Netcode.NetDictionary`5/PairsCollection/Enumerator._enumerator
+write Netcode.NetDictionary`5/PairsCollection/Enumerator._net
+write Netcode.NetDictionary`5/ValuesCollection._net
+write Netcode.NetDictionary`5/ValuesCollection/Enumerator._current
+write Netcode.NetDictionary`5/ValuesCollection/Enumerator._done
+write Netcode.NetDictionary`5/ValuesCollection/Enumerator._enumerator
+write Netcode.NetDictionary`5/ValuesCollection/Enumerator._net
+write Netcode.NetList`2/Enumerator._current
+write Netcode.NetList`2/Enumerator._done
+write Netcode.NetList`2/Enumerator._index
+write Netcode.NetList`2/Enumerator._list
+write StardewValley.LocalizedContentManager._CachedContentRoot
+write StardewValley.LocalizedContentManager._currentLangString
+write StardewValley.LocalizedContentManager._manifest

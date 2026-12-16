@@ -1,0 +1,10 @@
+bin/
+obj/
+.tools/
+.vs/
+*.user
+dist/
+TestResults/
+config.json
+preferences/
+*.log

@@ -1,0 +1,64 @@
+# Current handoff
+
+| Field | Current value |
+| --- | --- |
+| Mode | **P19–P20 authorized workspace implementation**. Owner approved sequential 0.7.0 completion, 0.8.0 quest audit, 0.9.0 save safety and performance, 1.0.0 optimized groups. Keep each ZIP and source snapshot local. Keep live game, deployment and saves read-only. |
+| Checkpoint | 2026-12-15 local time. [Prerequisite and startup review](PREREQUISITES.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
+| Release | [Stardew Companion 0.7.0](../dist/StardewCompanion-0.7.0-96583C4D.zip) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `96583C4D15CC17503C2434E60C771AB24C2CC62D9243724B5EE2FAA7624CD7F9` |
+| Next action | See the [owner tests](TESTS.md#owner-testing) and [coverage](COMPLETION.md). Keep installation and game testing owner-controlled. |
+
+## 0.7.0
+
+F8 Completion adds scoped search, history review, linked steps, all 11 Perfection criteria, acquisition guidance and 69 walnut sources. [Coverage and caveats](COMPLETION.md). The packaged build passed 939 checks with zero build warnings or errors, 180 game reader roots reaching 294 signatures, the preference isolation test, installed pack checks and the 64 event transitions. No live testing. Follow with 0.8.0 quest checks and Traveling Cart guidance.
+
+[Vortex ZIP](../dist/StardewCompanion-0.7.0-96583C4D.zip) · [Matching source](../dist/StardewCompanion-0.7.0-96583C4D-source.zip) · SHA-256 `96583C4D15CC17503C2434E60C771AB24C2CC62D9243724B5EE2FAA7624CD7F9`
+
+## Prior candidates
+
+[0.6.0](../dist/StardewCompanion-0.6.0-65932AF2.zip) added the Hidden tab and reduced default scans.
+
+[0.5.0](../dist/StardewCompanion-0.5.0-7862CF0F.zip) introduced the three default categories, F8 people picker, broader board reads and Community checks. The 0.4.0 log had a 334.3 ms first scan across 56 updates and a 34.7 ms second scan across 15 updates. The owner reported slower loading. The cause and relative startup timings remain unverified.
+
+[0.4.0](../dist/StardewCompanion-0.4.0-17F1B053.zip) introduced per-session secret tasks, deeper safety checks, safer NPC observations and scaled recipe effort. [0.3.0](../dist/StardewCompanion-0.3.0-0C566650.zip) introduced draggable positioning, reversible task selection and seasonal hiding. Both 0.2.0 and 0.3.0 used NPC accessors with possible side effects. No evidence established save damage. The installed copy was left unchanged.
+
+The owner tested [0.2.0](../dist/StardewCompanion-0.2.0-0E3CC8C1.zip) and reported a positive result with requests for improvements. SMAPI reported 0.2.0 loaded and two published scans with no partial flag. The first took 298.2 ms across 45 updates, longest 32.5 ms. The second took 25.1 ms across 10 updates, longest 6.0 ms. These are individual samples from the older build. No live 0.3.0 timing or interaction is verified.
+
+The owner tested 0.1.0 and requested a redesign. The deployed DLL matched that package. SMAPI logged no Companion errors in the reviewed run, and the six original files matched their backup by SHA-256. This only supports file integrity for that run.
+
+**Retire 0.1.0.** A subsequent read-path audit of the deployed DLL identified a boosted fishing getter which can refresh the buff manager, rebuild a net list and affect stamina. This is a possible in-memory effect. There is no evidence of save corruption. Versions 0.2.0 and 0.3.0 read base fishing skill. The deployment and save directories were left untouched.
+
+## Where the work lives
+
+- [Workflow](../AGENTS.md), [product decisions](../README.md#product-decisions), [plan](PLAN.md), [design](DESIGN.md), [evidence](EVIDENCE.md), [tests](TESTS.md) and [coverage](COVERAGE.md).
+- [ModEntry](../ModEntry.cs) handles input and SMAPI events. [Session](../Providers/Session.cs) owns the per-screen snapshot, publication, timing and separate preferences. [Scanner](../Providers/Scanner.cs) runs the live readers.
+- [TaskBoard](../Core/TaskBoard.cs) selects visible suggestions and tracks IDs independently of pins. [ProgressPaths](../Core/ProgressPaths.cs) resolves stock, items and recipes. [PanelLayout](../Core/PanelLayout.cs) shares geometry with [TaskOverlay](../UI/TaskOverlay.cs). [Settings](../UI/CompanionConfig.cs) leads to the [field guide](../UI/JournalMenu.cs).
+- [Guide](../Core/Guide.cs), [event conditions](../Core/EventRules.cs), [catalog](../Core/CatalogRules.cs), [farm](../Core/WorldRules.cs), [storage](../Core/Stock.cs), [order choices](../Core/Orders.cs) and [timing](../Core/ScanWork.cs) are game-independent.
+- [Drag handling](../Core/PanelDrag.cs) tracks the grip in UI coordinates. [Seasonal readers](../Providers/Seasons.cs) combine [calendar windows](../Core/SeasonWindow.cs) and [fish routes](../Core/FishSeasons.cs) after the stock and content scans. [World completion](../Core/WorldCompletion.cs) covers upgrade ancestry, friendships, care, ponds and repairs.
+- [Effort](../Core/TaskEffort.cs) ranks visible tasks using [acquisition evidence](../Core/Acquisition.cs). [Secret tasks](../Providers/Secrets.cs) and [expansion tasks](../Providers/ExpansionSecrets.cs) use separate rules. [Safety checks](SAFETY.md) and [optional save replay](../Tests/SaveAudit.ps1) are development tools.
+
+- [Story quests](../Core/JournalRoutes.cs), [live story visits](../Providers/JournalVisits.cs), [event entrances](../Core/EventEntry.cs), [rewards](../Core/ProgressGates.cs), [material evidence](../Core/MaterialGate.cs) and [scan scope](../Core/ScanScope.cs) implement the 0.6.0 gates. The F8 view shares the board’s spoiler-filtered review list and separate per-farmer preferences.
+
+## Historical verification for 0.6.0
+
+Command run on Windows with .NET SDK 10.0.405 and PowerShell 7.
+
+```powershell
+pwsh -NoProfile -File .\Build.ps1 -Package
+```
+
+- **Automated** — 802 checks passed. Fresh .NET 6 build with zero warnings or errors. [Verify](../Tests/Verify.ps1) resolved 210 types, one SMAPI entry point and 1,507 member references. [ReadPaths](../Tests/ReadPaths.ps1) checked 152 game signatures through three nested calls and detected its buff control.
+- **Safety** — The [compiled audit](../Tests/Safety/Program.cs) followed 153 roots to 268 signatures, reaching depth 10 with 53 virtual targets and 43 reviewed effects. It detected all three unsafe NPC paths in its controls. The installed SMAPI preference test passed, including the new category and people settings. The optional replay and separate comparison across the Saves directory found no file changes during offline verification. All 38 saved files matched their baseline hashes. No game was launched.
+- **0.6.0** — [Installed expansion verification](../Tests/ExpansionEvents.ps1) classified 888 alternatives, checked 64 event cases and inventoried 65 quest definitions, 51 special orders, 51 SVE bundle variants and eight distinct expansion note IDs. Of 23 Basic quests, 21 have matched scene routes and two use Check. [Full breakdown and test limits](PREREQUISITES.md).
+- **Panel scope** — The focused and full recipe scans agreed on material availability in the local replay. The replay cannot reconstruct every live game state.
+- **Prediction** — [Bulk and recipe tests](../Tests/EffortChecks.cs) and the separate command `pwsh -NoProfile -File .\Tests\SaveAudit.ps1` passed. The local replay included all three expansions. The default view omitted recipe suggestions and preserved eligible expansion requests. Opting in restored stock-covered first-time recipes before ingredient shortages. A simulation with saved bundle rows produced zero pre-unlock donations under both guide reveal states. Some learned definitions were unavailable. The script reads selected XML records, excludes live conditions and never ships. No farm snapshot is retained.
+- **P19** — [Community](../Tests/CommunityChecks.cs), [orders](../Tests/OfferChecks.cs), [events](../Tests/EventEligibilityChecks.cs), [routine tasks](../Tests/RoutineChecks.cs) and [access](../Tests/TaskAccessChecks.cs) passed. [Settings interactions](../Tests/ConfigInteractionChecks.cs) exercised actual F8 code in a substitute host at 1280×720 and 520×440. Unaccepted private RSV daily jobs are outside the exposed data.
+- **Secrets** — All three installed pack checks passed in [ExpansionEvidence](../Tests/ExpansionEvidence.ps1). The panel starts unchecked across loads, including migrated settings. A checked Secrets category can show supported tasks independently of guide search. Coverage remains selective.
+- **Regression tests** — [Dragging](../Tests/DragChecks.cs), [effort and repeated completion](../Tests/TaskPriorityChecks.cs), [world tasks](../Tests/WorldCompletionChecks.cs), [fish routes](../Tests/FishSeasonChecks.cs) and [seasonal checks](../Tests/SeasonChecks.cs) include suppressed releases, old preferences, all 15 season combinations across 112 dates and nine durations, plus snooze and wake transitions. Installed Town and Forest sunfish and outdoor beets passed the preview examples.
+- **Interaction** — [Geometry and lifecycle](../Tests/OverlayChecks.cs), [headless drawing and clicks](../Tests/PanelInteractionChecks.cs), [progression paths](../Tests/PathChecks.cs) and other checks use invented inputs. The production overlay drew against substitute host, text and graphics classes. Recreate the preview after the normal checks with `pwsh -NoProfile -File Tests/Preview.ps1`.
+- **Installed content** — 807 object definitions and 91 map definitions loaded. Of 258 vanilla keys from 45 assets, 79 were filtered as branch or reserved keys and 179 evaluated. Six selected expansion triggers were checked with invented facts. [Content checks](../Tests/ContentChecks.ps1) covered 231 vanilla recipe rows, 32 broadcasts, 166 fishing spawn rows, 92 expansion recipe rows and 82 expansion fish rows across six optional files. The order tests exercised 22 direct substitutions, 22 absent choices and five nested cases across 33 orders. Unknown nested choices fall back safely. Pack rows include alternative branches.
+- **Synthetic cost** — In the packaging run the .NET 10 harness indexed 3,900 pages in 5.05 ms, averaged 0.73 ms per search and allocated 3,096,896 bytes across that workload. A separate 900-suggestion refresh took 1.06 ms. Live 0.6.0 scans and rendering are unmeasured.
+- **Package** — T16 passed. Only `StardewCompanion/manifest.json` and `StardewCompanion/StardewCompanion.dll` were present. Extracted bytes matched the build.
+- **Open checks** — T01–T15 are covered to varying degrees. Simulated UI, content rows and static inspection do not establish SMAPI input suppression, exact graphics, frame costs, save safety, all expansion routes, spoiler coverage, QuickSave, split screen, Vortex settings persistence or uninstall behavior. Test only with a backup.
+
+Keep this handoff current when a new build or owner result supersedes it. Do not store personal saves, logs, identifiers, keys or game content here.

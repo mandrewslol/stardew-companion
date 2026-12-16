@@ -1,0 +1,54 @@
+# PowerShell 7. Verify the installed Content Patcher and FTM inputs without running either framework.
+param([Parameter(Mandatory)][string] $GamePath)
+$ErrorActionPreference = 'Stop'
+$mods = Join-Path $GamePath 'Mods'
+$verified = 0
+
+function Read-ExpansionInput([string] $RelativePath) {
+    $path = Join-Path $mods $RelativePath
+    if (Test-Path -LiteralPath $path -PathType Leaf) {
+        Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable
+    }
+}
+
+$rsv = Read-ExpansionInput 'Ridgeside Village/[CP] Ridgeside Village/Data/DynamicChanges/MapChanges.json'
+if ($rsv) {
+    $entry = $rsv.Changes | Where-Object LogName -eq 'RSV: Undreya initial message'
+    $tile = $entry.MapTiles[0]
+    if ($entry.Target -ne 'Maps/Custom_Ridgeside_RSVTheHike' -or $tile.Position.X -ne 57 -or $tile.Position.Y -ne 42 -or
+        $tile.SetProperties.Action -notlike 'MessageOnce 75160181 *' -or $entry.When.Count -ne 4 -or
+        $entry.When.Weather -ne 'Sun, Wind' -or $entry.When.Time -ne '{{Range: 2300, 2550}}' -or
+        $entry.When['HasSeenEvent: hostPlayer |contains=75160181'] -ne $false -or
+        $entry.When['HasSeenEvent: hostPlayer |contains=75160384'] -ne $true) {
+        throw 'Review the RSV cliff window and its conditions.'
+    }
+    $verified++
+}
+
+$age = Read-ExpansionInput "[CP] Adventurer's Guild Expanded for 1.6/Data/secretnotes.json"
+if ($age) {
+    $entry = $age.Changes | Where-Object Target -eq 'Data/SecretNotes'
+    if ($entry.When.Count -ne 1 -or $entry.When['HasSeenEvent: anyPlayer |contains=9280019'] -ne 'true' -or
+        ($entry.Entries.Keys -join ',') -ne '928,929,930,931,932') {
+        throw 'Review the AGE book page IDs and unlock.'
+    }
+    $verified++
+}
+
+$sve = Read-ExpansionInput 'Stardew Valley Expanded/[FTM] Stardew Valley Expanded/content.json'
+if ($sve) {
+    $entry = $sve.Forage_Spawn_Settings.Areas | Where-Object UniqueAreaID -eq 'Galdoran Vendor Schedule Chest Spawn'
+    if ($entry.MapName -ne 'Custom_CastleVillageOutpost' -or ($entry.IncludeCoordinates -join ',') -ne '35,25;35,25' -or
+        $entry.ExtraConditions.LimitedNumberOfSpawns -ne 1) {
+        throw 'Review the SVE vendor schedule spawn.'
+    }
+    foreach ($season in 'Spring','Summer','Fall','Winter') {
+        $item = $entry[$season + 'ItemIndex'][0]
+        if ($item.Category -ne 'Chest' -or
+            $item.Contents[0].Name -ne 'FlashShifter.StardewValleyExpandedCP_Castle_Village_Outpost_Vendor_Schedule') {
+            throw 'Review the SVE outpost chest contents.'
+        }
+    }
+    $verified++
+}
+Write-Output "Expansion secret data verified for $verified of 3 pack inputs. Missing inputs are skipped."

@@ -1,0 +1,283 @@
+using StardewValley;
+using StardewValley.SpecialOrders;
+
+namespace StardewCompanion;
+
+internal sealed partial class Scanner
+{
+    private static string StorySceneTitle(string id, StorySource? source) => source == null ?
+        "Seen event • " + id : (source.Person != "" ? Place(source.Person) : "Event " + id) +
+        " • " + EventPlace(source.Map);
+    private static string StoryLocation(StorySource scene) =>
+        "Known location • " + EventPlace(scene.Map) + (scene.Person == "" ? "" : "\nRelationship • " + Place(scene.Person));
+
+    private IEnumerable<int> StoryCatalogue()
+    {
+        bool sve = Mod("FlashShifter.StardewValleyExpandedCP"), rsv = Mod("Rafseazz.RSVCP"),
+            age = Mod("supert.adventureguildexpanded");
+        bool Installed(string pack) => pack switch { "SVE" => sve, "RSV" => rsv, "AGE" => age, _ => true };
+        var present = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (int n = 0; n < Pages.Count; n++)
+        {
+            var page = Pages[n];
+            if (page.Subject is Subject.Journal or Subject.Secrets or Subject.Events)
+                present[page.Id] = n;
+        }
+
+        // Patch conditions and unloaded locations can hide a valid route.
+        // Never evaluate scripts, load maps or infer availability from this index.
+        int count = 0;
+        foreach (var (id, scene) in StorySources.Events)
+        {
+            if (!Installed(scene.Pack) || present.ContainsKey("event:" + id)) continue;
+            string? script = StoryRules.ScriptGuide(id);
+            if (scene.Script && script == null) continue;
+            var links = new List<string>();
+            var name = script ?? EventName(id, sve, rsv, age).Name;
+            string detail = (script != null ? "Triggered by the story. Entering the location alone does not start it." :
+                "No current entry route. This scene may require earlier progress, another choice, a location or a pack setting.") +
+                "\n\n" + StoryLocation(scene);
+            if (StoryRules.StartHint(id) is { } hint) detail += "\n\n" + hint;
+            if (id == "908070") links.Add("sve:grove");
+            if (scene.Person != "") links.Add("person:" + scene.Person);
+            if (scene.After != "")
+            {
+                links.Add("event:" + scene.After);
+                detail += "\nEarlier scene • " + SceneReference(scene.After);
+            }
+            if (scene.Optional) detail += "\nThis is a conditional path. Some alternatives exclude one another.";
+            detail += "\n\nThe current map data does not confirm a visit. This entry is excluded from missing totals.\nEvent ID • " + id;
+            Add("event:" + id, Subject.Events, name ?? StorySceneTitle(id, scene), detail,
+                hidden: true, links: links.ToArray(), source: scene.Pack, guideOnly: true, pack: scene.Pack, catalogue: !scene.Script);
+            if (++count % 20 == 0) yield return 0;
+        }
+        yield return 0;
+
+        var quests = Strings("Quests");
+        var previous = new Dictionary<string, List<(string Id, bool Host)>>(StringComparer.Ordinal);
+        var mail = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (key, value) in DataLoader.Mail(Game1.content))
+            if (StoryRules.QuestMail(value) is { } quest && quests.ContainsKey(quest)) mail.TryAdd(quest, key);
+        foreach (var (key, raw) in quests)
+        {
+            foreach (var (id, host) in StoryRules.Next(raw?.Split('/').ElementAtOrDefault(5)))
+            {
+                if (!quests.ContainsKey(id) || id == key) continue;
+                if (!previous.TryGetValue(id, out var list)) previous[id] = list = new();
+                list.Add((key, host));
+            }
+        }
+        yield return 0;
+
+        var completed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (topic, _) in p.activeDialogueEvents.Pairs)
+            if (StoryRules.CompletionId(topic) is { } id) completed.Add(id);
+        foreach (var (topic, _) in p.previousActiveDialogueEvents.Pairs)
+            if (StoryRules.CompletionId(topic) is { } id) completed.Add(id);
+        foreach (var q in p.questLog.ToArray())
+            if (q != null && q.completed.Value && q.id.Value is { Length: > 0 } id && id is not ("-1" or "0")) completed.Add(id);
+
+        string NameOfQuest(string id) => Clean(quests.GetValueOrDefault(id)?.Split('/').ElementAtOrDefault(1)) is
+            { Length: > 0 } title and not "..." ? title : "Quest " + id;
+        foreach (string id in quests.Keys.Union(completed, StringComparer.Ordinal))
+        {
+            Try("quest catalogue", () =>
+            {
+                string pack = StoryRules.QuestPack(id);
+                string key = "quest:" + id;
+                bool daily = StoryRules.DailyQuest(id);
+                bool choice = StoryRules.ChoiceQuest(id);
+                bool done = completed.Contains(id) || id == "126" && Has("emilyFiber");
+                if (present.TryGetValue(key, out int index))
+                {
+                    // JournalVisits and the secret trail own live actions. Preserve
+                    // their spoiler, access and timing gates, including true alternatives.
+                    Page live = Pages[index];
+                    Pages[index] = live with
+                    {
+                        Source = pack, Pack = pack, Catalogue = !daily && !choice &&
+                            !(id == "72860005" && present.ContainsKey("quest:72860002")),
+                        Body = (live.History == History.Complete ? "Completed journal step." :
+                            live.Subject == Subject.Secrets ? "Current clue." : "Active in your journal.") + "\n\n" + live.Body
+                    };
+                    return;
+                }
+                string? handoff = !done ? StoryRules.Handoff(id, p.eventsSeen.Contains) : null;
+                bool passed = done || handoff != null;
+                var links = new List<string>();
+                string[] parts = quests.GetValueOrDefault(id)?.Split('/') ?? Array.Empty<string>();
+                string title = NameOfQuest(id);
+                if (choice) title = "Necklace handoff • " + (id == "128" ? "Route 1" : "Route 2");
+                if (id is "2" or "3" or "4" or "5") title += " • Clue " + id;
+                if (daily) title = "Rotating request • " + title;
+                var text = new List<string>();
+                if (done) text.Add("Completed. The save retains a quest completion record.");
+                else if (handoff != null)
+                {
+                    text.Add("Story handoff recorded. Both the introduction and the scene that closes this step are marked seen.");
+                    links.Add("event:" + handoff);
+                }
+                else if (StoryRules.BranchQuest(id, Has) is { } branch) text.Add("Alternate path • " + branch);
+                else text.Add("Not in your journal. Earlier completion is unverified. Some quests leave no permanent record.");
+                if (parts.Length == 0) text.Add("The original quest definition is no longer loaded.");
+                else if (Clean(parts.ElementAtOrDefault(3)) is { Length: > 0 } goal && goal is not ("-1" or "null" or "..."))
+                    text.Add("Goal • " + goal);
+
+                var steps = new List<string>();
+                if (StoryRules.QuestHint(id) is { } hint) steps.Add(hint);
+                if (id is "2" or "3" or "4" or "5")
+                    links.Add(id == "2" ? "secret:tunnel" : "quest:" + (int.Parse(id) - 1));
+                if (choice) links.Add("secret:necklace");
+                if (id is "72860002" or "72860005")
+                    links.Add(journalOrders.GetValueOrDefault("RSV.UntimedSpecialOrder.DaiaQuest", "order-guide:RSV.UntimedSpecialOrder.DaiaQuest"));
+                if (previous.TryGetValue(id, out var parents))
+                    foreach (var prior in parents)
+                    {
+                        steps.Add("Complete " + NameOfQuest(prior.Id) + (prior.Host ? " as the farm host." : "."));
+                        links.Add("quest:" + prior.Id);
+                    }
+                if (mail.TryGetValue(id, out string? letter))
+                    steps.Add("Mailbox • " + StoryRules.MailLabel(letter) + (Has(letter) ? " (received)." : "."));
+                if (StoryRules.QuestStart(id) is { } start)
+                {
+                    steps.Add((pack == "RSV" ? "Host scene • " : "Starting scene • ") + SceneReference(start));
+                    links.Add("event:" + start);
+                    if (id == "92800082")
+                    {
+                        steps.Add("Alternate scene • " + SceneReference("9280012"));
+                        links.Add("event:9280012");
+                    }
+                }
+                if (steps.Count > 0) text.Add("How to start\n" + string.Join("\n", steps));
+                else if (parts.Length > 0)
+                    text.Add("The starting trigger is unconfirmed. " + Clean(parts.ElementAtOrDefault(2)));
+                string? end = StoryRules.QuestEnd(id) ?? JournalRoutes.Next(id, p.eventsSeen.Contains, Has)?.Event;
+                if (end != null && end != handoff)
+                {
+                    text.Add("Related scene • " + SceneReference(end));
+                    links.Add("event:" + end);
+                }
+                if (daily) text.Add("Repeatable. This request is excluded from story totals.");
+                text.Add("Quest ID • " + id);
+                Add(key, choice || id is "2" or "3" or "4" or "5" ? Subject.Secrets : Subject.Journal,
+                    title, string.Join("\n\n", text), history: passed ? History.Complete : History.Unknown,
+                    hidden: true, links: links.Distinct().ToArray(), source: pack, guideOnly: true, pack: pack,
+                    catalogue: !daily && (!choice || passed));
+            });
+            if (++count % 12 == 0) yield return 0;
+        }
+
+        yield return 0;
+        var team = p.team.specialOrders.ToArray().Where(order => order != null && !order.readyForRemoval.Value &&
+            order.questState.Value == SpecialOrderStatus.InProgress).Select(order => order.questKey.Value)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var (key, data) in DataLoader.SpecialOrders(Game1.content))
+        {
+            if (data == null) continue;
+            Try("special order catalogue", () =>
+            {
+                string type = data.OrderType ?? "";
+                string pack = StoryRules.OrderPack(key, type);
+                var links = new List<string>();
+                string info = StoryOrderStart(key, type, data.RequiredTags, data.Condition, links);
+                if (journalOrders.TryGetValue(key, out var current) && present.TryGetValue(current, out int index))
+                {
+                    var live = Pages[index];
+                    // Future route descriptions are hidden. A public active page
+                    // only links to a scene if the filtered guide contains it.
+                    Pages[index] = live with { Links = (live.Links ?? Array.Empty<string>()).Concat(links).Distinct().ToArray() };
+                    return;
+                }
+                bool optional = StoryRules.OptionalOrder(key, type, data.RequiredTags, data.Repeatable);
+                bool active = team.Contains(key);
+                string? title = string.IsNullOrWhiteSpace(data.Name) ? null : SpecialOrder.MakeLocalizationReplacements(data.Name);
+                if (string.IsNullOrWhiteSpace(title) || title.Contains('{') || title.Contains('['))
+                    title = (string.IsNullOrWhiteSpace(data.Requester) ? "" : Place(data.Requester) + " • ") + Place(key);
+                string state = active ? "Active for the team. Your participation is not confirmed." :
+                    "Not in your journal or on a verified board. No team completion record was found.";
+                if (data.Repeatable) state += "\nRepeatable. No repeat is required.";
+                if (optional && !data.Repeatable) state += "\nConditional path. This entry is excluded from missing totals.";
+                string duration = !Orders.Timed(key, Mod("FlashShifter.SVECode"), Mod("Rafseazz.RidgesideVillage")) ?
+                    "Untimed" : "Duration • " + data.Duration;
+                string requester = "";
+                if (!string.IsNullOrWhiteSpace(data.Requester))
+                {
+                    requester = "\nRequested by " + Place(data.Requester) + ".";
+                    links.Add("person:" + data.Requester);
+                }
+                string goal = "";
+                if (!string.IsNullOrWhiteSpace(data.Text))
+                {
+                    string? description = SpecialOrder.MakeLocalizationReplacements(data.Text);
+                    if (!string.IsNullOrWhiteSpace(description) && !description.Contains('{') && !description.Contains('['))
+                        goal = "\n\n" + description;
+                    else goal = "\n\nThe exact request depends on the posted version.";
+                }
+                Add("order-guide:" + key, Subject.Journal, "Order • " + title,
+                    state + requester + goal + "\n\n" + info + "\n" + duration + "\n\nOrder ID • " + key,
+                    history: optional || !string.IsNullOrWhiteSpace(data.Condition) ? History.Unknown : History.Incomplete,
+                    hidden: true, links: links.Distinct().ToArray(), source: pack, guideOnly: true, pack: pack,
+                    catalogue: data.RequiredTags?.Contains("NOT_IMPLEMENTED", StringComparison.Ordinal) != true &&
+                        !(type == "QF:RSVNonexistent" && StoryRules.OrderStart(key) == null));
+            });
+            if (++count % 10 == 0) yield return 0;
+        }
+    }
+
+    private string SceneReference(string id)
+    {
+        string place = StorySources.Events.TryGetValue(id, out var scene) && !scene.Script ? EventPlace(scene.Map) + " • " : "";
+        return place + id + (p.eventsSeen.Contains(id) ? " (seen)" : " (unconfirmed)");
+    }
+
+    private string StoryOrderStart(string key, string type, string? tags, string? condition, List<string> links)
+    {
+        var steps = new List<string>();
+        void Scene(string id, string label)
+        {
+            links.Add("event:" + id);
+            steps.Add(label + " • " + SceneReference(id));
+        }
+        if (StoryRules.OrderStart(key) is { } start)
+            Scene(start, key.StartsWith("RSV.", StringComparison.Ordinal) ? "Farm host's starting scene" : "Starting scene");
+        else switch (type)
+        {
+            case "":
+                steps.Add("Check the town special orders board outside the mayor's manor from Fall 2 of year 1. Offers rotate.");
+                break;
+            case "Qi":
+                steps.Add("Check the board in Qi's Walnut Room on Ginger Island after finding enough golden walnuts.");
+                break;
+            case "RSVTownSO":
+                steps.Add("Check the Ridgeside Village special orders board.");
+                Scene("75160207", "Board introduction");
+                break;
+            case "RSVNinjaSO":
+                steps.Add("Check the Ninja House special orders board.");
+                Scene("75160264", "Board introduction");
+                break;
+            case "DesertFestivalMarlon":
+                steps.Add("Check Marlon's requests at the Desert Festival.");
+                break;
+            default:
+                steps.Add("No standard board assignment has been confirmed. Check the expansion's story journal.");
+                break;
+        }
+        foreach (string tag in (tags ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (tag.StartsWith("event_", StringComparison.Ordinal)) Scene(tag[6..], "Earlier scene");
+            else if (tag.StartsWith("!event_", StringComparison.Ordinal)) Scene(tag[7..], "Before scene");
+            else if (tag.StartsWith("season_", StringComparison.Ordinal)) steps.Add("Season • " + tag[7..] + ".");
+            else if (tag.StartsWith("!season_", StringComparison.Ordinal)) steps.Add("Unavailable in " + tag[8..] + ".");
+            else if (tag.StartsWith("knows_", StringComparison.Ordinal)) steps.Add("Meet " + tag[6..] + " first.");
+            else if (tag.StartsWith("!dropbox_", StringComparison.Ordinal)) steps.Add("The collection box must be free.");
+            else if (tag.StartsWith("mail_", StringComparison.Ordinal))
+                steps.Add("Mail milestone • " + tag[5..] + (Has(tag[5..]) ? " (received)." : " (unconfirmed)."));
+            else if (tag == "island") steps.Add("Reach Ginger Island first.");
+            else if (tag == "NOT_IMPLEMENTED") return "The game marks this definition as unavailable.";
+            else steps.Add("An additional board condition needs confirmation.");
+        }
+        if (!string.IsNullOrWhiteSpace(condition)) steps.Add("A custom condition needs confirmation.");
+        return string.Join("\n", steps.Distinct());
+    }
+}

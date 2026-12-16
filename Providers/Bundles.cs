@@ -1,0 +1,176 @@
+using StardewValley;
+
+namespace StardewCompanion;
+
+internal sealed partial class Scanner
+{
+    private void CommunityTask(CommunityStep step, bool festival)
+    {
+        if (step == CommunityStep.None) return;
+        var state = CommunityProgress.Timing(step, Game1.IsMasterGame, p.stats.DaysPlayed, time, Raining("Town"), festival);
+        var (action, place, hint, directions, link) = step switch
+        {
+            CommunityStep.Introduction => ("Meet Lewis in town", "Town", "Bus Stop • 8 am to 1 pm",
+                "From day 5 onward, the host can start the introduction on a dry, nonfestival day.\nWalk east from the Bus Stop into town between 8 am and 1 pm.", "event:611439"),
+            CommunityStep.Tablet => ("Inspect the golden tablet", "CommunityCenter", "Crafts Room",
+                "Enter the Community Center north of town.\nGo to the lower-left room and inspect the glowing scroll on the floor.", "quest:26"),
+            CommunityStep.Store => ("Inspect the store tablet", "AbandonedJojaMart", "Abandoned store",
+                "Enter the abandoned store.\nInspect the glowing scroll to get a letter from the Wizard.", ""),
+            CommunityStep.MailTomorrow => ("Check tomorrow's mail", "Farm", "Farm mailbox",
+                "The Wizard's letter is queued for tomorrow.\nOpen your mailbox after sleeping.", "quest:1"),
+            CommunityStep.Mailbox => ("Read the Wizard's letter", "Farm", "Farm mailbox",
+                "Check your farm mailbox for the Wizard's letter.\nRead it to unlock the tower visit.", "quest:1"),
+            CommunityStep.Wizard => ("Visit the Wizard", "WizardHouse", "Forest • before 11 pm",
+                "Enter the tower in western Cindersap Forest between 6 am and 11 pm.\nMeet the Wizard to learn how to read the scrolls.", "quest:1"),
+            CommunityStep.Celebration => ("Attend the town celebration", "Town", "Dry day",
+                "The host should enter town on a dry, nonfestival day for the Community Center celebration.", "event:191393"),
+            _ => ("Attend the Joja ceremony", "Town", "Dry day",
+                "The host should enter town on a dry, nonfestival day for the Joja ceremony.", "event:502261")
+        };
+        bool waiting = step == CommunityStep.MailTomorrow;
+        // The introductory sequence follows the player through the Wizard visit.
+        // Later milestones must not resurrect an old, already fulfilled selection.
+        string key = step is CommunityStep.Celebration or CommunityStep.JojaCelebration or CommunityStep.Store
+            ? "community:" + step : "community:next";
+        Add(key, Subject.Bundles, action, directions, state, History.Incomplete, place,
+            links: link == "" ? null : new[] { link }, action: action, hint: hint, days: waiting ? 1 : null,
+            steps: directions.Split('\n'), guideOnly: state == State.Blocked);
+    }
+
+    private IEnumerable<int> Bundles()
+    {
+        var world = Game1.netWorldState.Value;
+        var host = Game1.MasterPlayer;
+        bool Queued(Farmer farmer, string flag) => farmer.mailForTomorrow.Contains(flag) ||
+            farmer.mailForTomorrow.Contains(flag + "%&NL&%");
+        bool member = host.mailReceived.Contains("JojaMember") || Has("JojaMember");
+        bool joining = !member && (Queued(host, "JojaMember") || Queued(p, "JojaMember"));
+        bool ceremony = Utility.HasAnyPlayerSeenEvent("191393");
+        bool restored = ceremony || host.hasCompletedCommunityCenter();
+        bool theater = host.hasOrWillReceiveMail("ccMovieTheater");
+        bool storeOpen = ceremony && (host.mailReceived.Contains("abandonedJojaMartAccessible") ||
+            host.mailReceived.Contains("abandonedJojaMartAccessible%&NL&%")) && !Queued(host, "abandonedJojaMartAccessible");
+        bool festival = Strings("Festivals/FestivalDates").ContainsKey(season + day) ||
+            world.LocationWeather.TryGetValue("Default", out var weather) && weather.Weather == "Festival";
+        bool readable = p.hasOrWillReceiveMail("canReadJunimoText");
+        bool projectsDone = member && Utility.hasFinishedJojaRoute();
+        bool Quest(string id) => p.questLog.Any(q => q != null && q.id.Value == id && !q.destroy.Value && !q.completed.Value);
+        var step = CommunityProgress.Next(member, joining, projectsDone, restored, ceremony, storeOpen, theater,
+            host.mailReceived.Contains, host.eventsSeen.Contains, flag => flag == "canReadJunimoText" ? readable : Has(flag),
+            flag => Queued(p, flag), flag => p.mailbox.Contains(flag), Quest);
+        CommunityTask(step, festival);
+        if (joining) yield break;
+        if (member)
+        {
+            var farmers = Game1.getAllFarmers().ToArray();
+            var projects = new[]
+            {
+                ("ccVault", "Bus repair", 40000, "unlock:bus"), ("ccBoilerRoom", "Minecarts", 15000, "unlock:minecarts"),
+                ("ccCraftsRoom", "Bridge repair", 25000, ""), ("ccPantry", "Greenhouse repairs", 35000, "unlock:greenhouse"),
+                ("ccFishTank", "Panning", 20000, "")
+            };
+            // JojaMart refuses every project until the current order clears.
+            bool busy = projects.Any(j => Queued(p, "joja" + j.Item1[2..]) || Queued(host, "joja" + j.Item1[2..]));
+            foreach (var (flag, name, price, link) in projects)
+            {
+                var status = Conditions.Project(price, funds, farmers.Any(f => f.mailReceived.Contains(flag)),
+                    farmers.Any(f => f.hasOrWillReceiveMail(flag)));
+                bool available = status.state == State.Today && !projectsDone && !p.eventsSeen.Contains("502261") &&
+                    CommunityProgress.CanOrder(Has("JojaMember"), busy, funds, price, time, festival);
+                string advice = status.state != State.Today ? status.detail : available ?
+                    "Speak to Morris at JojaMart and choose the project on the development form." :
+                    busy ? "A project is already processing. Check again tomorrow." : "Confirm access to the development form.";
+                Add("project:" + flag, Subject.Bundles, name, $"Joja development project • {price:N0}g base cost.\n" +
+                    $"Balance • {Balance}.\n\n" + advice, !available && status.state == State.Today ? State.Blocked : status.state,
+                    status.history, "JojaMart",
+                    links: link == "" ? null : new[] { link },
+                    action: name, hint: $"JojaMart / {price:N0}g", steps: new[] { advice, $"Base cost {price:N0}g." },
+                    guideOnly: !available);
+                yield return 0;
+            }
+            if (p.eventsSeen.Contains("502261") && !theater)
+            {
+                bool available = CommunityProgress.CanOrder(Has("JojaMember"), busy, funds, 500000, time, festival);
+                Add("project:theater", Subject.Bundles, "Movie theater", $"Talk to Morris at JojaMart. Base price 500,000g. Balance • {Balance}.",
+                    available ? State.Today : State.Blocked, History.Incomplete, "JojaMart",
+                    action: "Fund the movie theater", hint: "JojaMart / 500,000g", guideOnly: !available);
+            }
+            yield break;
+        }
+        // BundleData initializes empty game state. Only inspect an existing net dictionary.
+        var existing = helper.Reflection.GetField<StardewValley.Network.NetStringDictionary<string, Netcode.NetString>>(
+            world, "netBundleData").GetValue();
+        if (existing == null || existing.Length == 0) { Partial = true; yield break; }
+        // Match the community center's room check separately from the donation slot count.
+        int finished = world.Bundles.Pairs.Count(pair => pair.Value.Length > 0 && pair.Value.All(v => v));
+        foreach (var (key, value) in existing.Pairs.ToArray())
+        {
+            var parts = key.Split('/');
+            if (parts.Length != 2 || !int.TryParse(parts[1], out int n)) continue;
+            bool extra = parts[0] == "Abandoned Joja Mart";
+            Try("bundles", () =>
+            {
+                var fields = value.Split('/');
+                var tokens = fields[2].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (tokens.Length % 3 != 0 || tokens.Length == 0) throw new FormatException();
+                bool known = world.Bundles.TryGetValue(n, out var flags);
+                flags ??= Array.Empty<bool>();
+                known &= flags.Length >= tokens.Length / 3;
+                var (need, done) = Conditions.BundleProgress(tokens.Length / 3, fields.ElementAtOrDefault(4), flags);
+                known &= need <= tokens.Length / 3;
+                bool complete = known && done >= need;
+                int? threshold = Conditions.BundleGate(parts[0]);
+                bool door = extra || host.mailReceived.Contains("ccDoorUnlock") || Game1.currentLocation?.Name == "CommunityCenter";
+                bool accessible = door && CommunityProgress.CanDonate(known, readable, extra, restored, storeOpen, theater, threshold, finished);
+                var links = new List<string>();
+                var needs = new List<Requirement>();
+                var steps = new List<string>();
+                int ready = 0;
+                string body = parts[0] + (known ? $" • {Math.Min(done, need)}/{need} donated." : " • progress unknown.");
+                if (!complete)
+                {
+                    if (!accessible)
+                        body += extra && ceremony && !storeOpen && !theater ? "\nAn overnight event after rain or a storm can open the store." :
+                            !readable ? "\nLearn to read the scrolls before donating." :
+                            threshold > finished ? $"\nFinish {threshold - finished} more bundles to open this room." :
+                            "\nConfirm room access before gathering supplies.";
+                    body += known ? $"\nChoose {Math.Max(0, need - done)} of the following." : "\nCheck remaining donations in the room.";
+                    for (int i = 0; i < tokens.Length; i += 3)
+                    {
+                        if (flags.ElementAtOrDefault(i / 3)) continue;
+                        string id = tokens[i];
+                        int quantity = int.Parse(tokens[i + 1]), quality = int.Parse(tokens[i + 2]);
+                        if (id == "-1")
+                        {
+                            int cost = Math.Max(quantity, quality);
+                            if (funds >= cost) ready++;
+                            body += $"\n\nPay {cost:N0}g. Balance • {Balance}.";
+                            steps.Add($"Pay {cost:N0}g. Balance • {Balance}.");
+                        }
+                        else
+                        {
+                            if (stock.Count(id, quality) >= quantity) ready++;
+                            needs.Add(ForTask(id, quantity, quality));
+                            body += "\n\n" + Need(id, quantity, quality);
+                            links.AddRange(ItemLinks(id));
+                        }
+                    }
+                    body += $"\n\n{ready} options covered by observed stock or funds.";
+                    steps.Insert(0, extra ? "Visit the abandoned store." : "Visit the " + parts[0] + " in the Community Center.");
+                    if (needs.Count > 0) steps.Add($"Donate {Math.Max(0, need - done)} more options to the {fields[0]} bundle.");
+                }
+                else steps.Add("Donations complete. Check for any unclaimed reward.");
+                Add("bundle:" + n, Subject.Bundles, fields[0] + " bundle", body,
+                    !known ? State.Check : complete ? State.Reference : threshold > finished ? State.Blocked :
+                        !accessible ? State.Check : ready > 0 ? State.Today : !stock.Complete || funds == null ? State.Check : State.Blocked,
+                    !known ? History.Unknown : complete ? History.Complete : History.Incomplete,
+                    extra ? "AbandonedJojaMart" : "CommunityCenter",
+                    !accessible && !complete, links.ToArray(), source: "Saved bundles",
+                    action: (complete ? "Completed " : ready > 0 ? "Donate to " : "Prepare ") + fields[0],
+                    hint: $"{parts[0]} / {done} of {need}", steps: steps.ToArray(), needs: needs.ToArray(),
+                    options: Math.Max(0, need - done), guideOnly: !accessible || complete || (needs.Count == 0 && ready == 0));
+            });
+            yield return 0;
+        }
+    }
+}

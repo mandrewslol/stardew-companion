@@ -1,0 +1,368 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewValley;
+
+namespace StardewCompanion;
+
+internal sealed class TaskOverlay
+{
+    private static readonly Color Bark = new(88, 42, 24), Edge = new(168, 79, 29), Wood = new(230, 147, 56),
+        Light = new(255, 214, 126), Leaf = new(51, 108, 74), Mint = new(185, 222, 133),
+        Ink = new(75, 39, 24), Sub = new(123, 66, 35), Paper = new(255, 237, 190), Cream = new(255, 248, 216);
+    private static SpriteFont Font => Game1.smallFont;
+    private readonly Session session;
+    private readonly Func<long> milliseconds;
+    private Box movedDot;
+    private long guardUntil;
+    private TaskBoard Board => session.Board;
+    private PanelLayout layout;
+    private bool picking, drawn;
+    private int upcomingPage, activePage, stepsPage, subjectPage, revision, pages;
+    private int width, height;
+    private readonly List<(int Number, string Text)> lines = new();
+    private readonly Dictionary<(string Value, int Width, float Scale), string> fitted = new();
+    private int LinesPerPage => Math.Max(1, (layout.List.Height - PanelLayout.RowHeight - 6) / 24);
+    private int Page => Board.Expanded != null ? stepsPage : Board.InActive ? activePage : upcomingPage;
+    private int SubjectPages => (TaskBoard.Categories.Length + layout.SubjectRows * 2 - 1) / (layout.SubjectRows * 2);
+
+    public TaskOverlay(Session session) : this(session, () => Environment.TickCount64) { }
+    internal TaskOverlay(Session session, Func<long> milliseconds)
+    {
+        this.session = session;
+        this.milliseconds = milliseconds;
+    }
+
+    public void Hide() => drawn = false;
+    public bool Over(Point p) => drawn && width == Game1.uiViewport.Width && height == Game1.uiViewport.Height &&
+        (layout.Frame.Contains(p.X, p.Y) || picking && !layout.Folded && layout.Popup.Contains(p.X, p.Y));
+    public bool Grab(Point p) => Over(p) && !picking && layout.Grip.Contains(p.X, p.Y) && session.Drag.Start(layout, p.X, p.Y);
+
+    private void Go(int number)
+    {
+        number = Math.Clamp(number, 0, Math.Max(0, pages - 1));
+        if (Board.Expanded != null) stepsPage = number;
+        else if (Board.InActive) activePage = number;
+        else upcomingPage = number;
+    }
+    public void Scroll(int direction)
+    {
+        if (layout.Folded) return;
+        int step = direction < 0 ? 1 : -1;
+        if (picking) subjectPage = Math.Clamp(subjectPage + step, 0, SubjectPages - 1);
+        else Go(Page + step);
+    }
+    // An expanded task always occupies the top row, even on later pages of its steps.
+    private Suggestion? ActiveRow(int slot) => Board.Expanded ?? Board.Active.ElementAtOrDefault(activePage * layout.Capacity + slot);
+    private bool HasEye(int slot) => ActiveRow(slot) is { } row && Board.CanSnooze(row.Id);
+
+    public void Click(Point point)
+    {
+        if (!Over(point) || revision != Board.Revision || layout.Folded != session.Prefs.Collapsed) return;
+        var target = layout.Locate(point.X, point.Y, Board.InActive, Board.Expanded != null, picking, HasEye);
+        int i = Page * layout.Capacity + target.Slot;
+        // Moving a task shifts the next row under the pointer. Ignore the second
+        // half of a double-click at that dot, even after the overlay has redrawn.
+        if (target.Hit is Hit.Add or Hit.Untrack)
+        {
+            long now = milliseconds();
+            if (movedDot.Contains(point.X, point.Y) && now < guardUntil) return;
+            string? id = target.Hit == Hit.Add ? Board.Upcoming.ElementAtOrDefault(i)?.Id : ActiveRow(target.Slot)?.Id;
+            if (id == null || !(target.Hit == Hit.Add ? Board.Add(id) : Board.Untrack(id))) return;
+            movedDot = layout.Dot(target.Slot);
+            guardUntil = now + 500;
+            if (target.Hit == Hit.Add)
+                activePage = Math.Max(0, Array.FindIndex(Board.Active, task => task.Id == id)) / layout.Capacity;
+            session.Persist();
+            return;
+        }
+        movedDot = default;
+        switch (target.Hit)
+        {
+            case Hit.Fold: picking = false; session.CycleHud(); break;
+            case Hit.Active: case Hit.Upcoming:
+                picking = false;
+                Board.Switch(target.Hit == Hit.Active);
+                break;
+            case Hit.Gear: subjectPage = 0; picking = !picking; break;
+            case Hit.All: case Hit.None:
+                Board.SetAll(target.Hit == Hit.All);
+                upcomingPage = activePage = 0;
+                session.Persist();
+                break;
+            case Hit.Subject:
+                int choice = subjectPage * layout.SubjectRows * 2 + target.Slot;
+                if (choice >= TaskBoard.Categories.Length) break;
+                Board.ToggleSubject(TaskBoard.Categories[choice]);
+                upcomingPage = activePage = 0;
+                session.Persist();
+                break;
+            case Hit.Previous: Scroll(1); break;
+            case Hit.Next: Scroll(-1); break;
+            case Hit.Eye:
+                if (ActiveRow(target.Slot) is { } seasonal) Board.ToggleSnooze(seasonal.Id);
+                break;
+            case Hit.Expand:
+                var row = ActiveRow(target.Slot);
+                if (row != null) { Board.Expand(row.Id); stepsPage = 0; }
+                break;
+            case Hit.Remove:
+                if (Board.Expanded is { } expanded && Board.Untrack(expanded.Id)) session.Persist();
+                break;
+        }
+    }
+
+    private void Reflow()
+    {
+        revision = Board.Revision;
+        fitted.Clear();
+        lines.Clear();
+        if (Board.Expanded is not { } expanded) return;
+        int n = 0;
+        foreach (string step in expanded.Directions())
+        {
+            int number = ++n;
+            foreach (string line in JournalMenu.Wrap(step.Replace('•', '-'), layout.List.Width - 49))
+            {
+                lines.Add((number, line));
+                number = 0;
+            }
+        }
+        if (lines.Count == 0) lines.Add((1, "Check this task in your journal."));
+    }
+
+    public void Draw(SpriteBatch b, Settings settings, Point mouse)
+    {
+        width = Game1.uiViewport.Width;
+        height = Game1.uiViewport.Height;
+        if (session.Prefs.Collapsed) picking = false;
+        var next = session.Drag.Layout(width, height, settings.HudX, settings.HudY, picking);
+        // Moving the panel changes its origin but doesn't change how text wraps.
+        bool changed = layout.Frame.Width != next.Frame.Width || revision != Board.Revision;
+        layout = next;
+        drawn = true;
+        if (changed) Reflow();
+        int count = Board.Expanded != null ? lines.Count : Board.Rows.Length;
+        int size = Board.Expanded != null ? LinesPerPage : layout.Capacity;
+        pages = Math.Max(1, (count + size - 1) / size);
+        Go(Page);
+        var f = layout.Frame;
+        CutBox(b, new(f.X + 3, f.Y + 5, f.Width, f.Height), Color.Black * .34f);
+        CutBox(b, f, Bark);
+        CutBox(b, Inset(f, 3), Wood);
+        Strip(b, f.X + 7, f.Y + 3, f.Width - 14, 3, Light);
+        Strip(b, f.X + 7, f.Bottom - 6, f.Width - 14, 3, Edge);
+        bool Hot(Box r) => r.Contains(mouse.X, mouse.Y);
+        var grip = layout.Grip;
+        if (!picking && Hot(grip)) Fill(b, grip, Light);
+        for (int y = grip.Y + 9; y <= grip.Y + 25; y += 8)
+            for (int x = grip.X + 5; x <= grip.X + 13; x += 8)
+            {
+                Strip(b, x, y + 1, 4, 4, Paper);
+                Strip(b, x, y, 4, 4, picking ? Edge : Bark);
+            }
+        if (layout.Folded)
+        {
+            Key(b, new(grip.Right + 2, grip.Y, layout.Top.Right - grip.Right - 2, grip.Height),
+                $"+ Tasks {Board.Active.Length}", false, Hot(layout.Frame) && !Hot(grip));
+            return;
+        }
+        Key(b, layout.Upcoming, "Upcoming", !Board.InActive, Hot(layout.Upcoming));
+        Key(b, layout.Active, $"Active  {Board.Active.Length}", Board.InActive, Hot(layout.Active));
+        Key(b, layout.Gear, "", picking, Hot(layout.Gear));
+        Cog(b, layout.Gear, picking ? Cream : Bark);
+        Key(b, layout.Fold, "-", false, Hot(layout.Fold));
+        if (picking && f.Height == 54) { DrawSettings(b, mouse, settings); return; }
+        Fill(b, layout.List, Paper);
+        if (Board.Expanded is { } expanded)
+        {
+            DrawRow(b, expanded, 0, mouse);
+            int start = Page * LinesPerPage;
+            for (int i = 0; i < LinesPerPage && i + start < lines.Count; i++)
+            {
+                var (number, text) = lines[start + i];
+                int y = layout.Row(0).Bottom + 4 + 24 * i;
+                if (number != 0) Label(b, number + ".", layout.List.X + 8, y, 29, Leaf, .82f);
+                Label(b, text, layout.List.X + 37, y, layout.List.Width - 45, Ink, .84f);
+            }
+        }
+        else if (count == 0)
+        {
+            bool waiting = session.Book.Pages.Count == 0;
+            int y = layout.List.Y + layout.List.Height / 2 - 32;
+            bool allOff = !TaskBoard.Categories.Any(Board.Enabled);
+            string title = waiting ? session.Notice : allOff ? "All categories are off" :
+                Board.InActive ? "No active tasks yet" : "No suggestions right now";
+            Center(b, new(layout.List.X, y, layout.List.Width, 28), title, Ink, .94f);
+            if (!waiting)
+                Center(b, new(layout.List.X, y + 31, layout.List.Width, 27),
+                    allOff ? "Use the gear to choose categories." :
+                    Board.Enabled(Subject.People) && session.Prefs.FocusedPeople.Count == 0 ?
+                        $"Choose people in {settings.OpenGuide}." :
+                    Board.InActive ? "Click a dot in Upcoming." : $"Open {settings.OpenGuide} for settings.", Sub, .8f);
+        }
+        else
+        {
+            for (int i = 0; i < size && i + Page * size < count; i++)
+                DrawRow(b, Board.Rows[Page * size + i], i, mouse);
+        }
+
+        string caption = Board.Expanded != null ? "Remove task" :
+            Board.InActive ? "Select for steps" : "Click dot to add";
+        if (Board.Expanded == null)
+            Center(b, layout.Caption, caption, Ink, .79f);
+        else Key(b, layout.Caption, caption, false, Hot(layout.Caption));
+        Key(b, layout.Previous, "<", false, Hot(layout.Previous) && Page > 0, Page == 0);
+        Key(b, layout.Next, ">", false, Hot(layout.Next) && Page + 1 < pages, Page + 1 >= pages);
+        Center(b, new(layout.Previous.Right, layout.Footer.Y, 71, 40), $"{Page + 1}/{pages}", Ink, .79f);
+        if (picking) DrawSettings(b, mouse, settings);
+    }
+    private static void Cog(SpriteBatch b, Box r, Color c)
+    {
+        int x = r.X + r.Width / 2, y = r.Y + r.Height / 2;
+        Strip(b, x - 3, y - 12, 6, 24, c);
+        Strip(b, x - 12, y - 3, 24, 6, c);
+        for (int j = -1; j <= 1; j += 2)
+            for (int i = -1; i <= 1; i += 2)
+                Strip(b, x + i * 7 - 2, y + j * 7 - 2, 5, 5, c);
+        Dot(b, x, y, 9, c);
+        Dot(b, x, y, 4, c == Cream ? Leaf : Light);
+    }
+    private void DrawSettings(SpriteBatch b, Point mouse, Settings settings)
+    {
+        bool Hot(Box r) => r.Contains(mouse.X, mouse.Y);
+        var popup = layout.Popup;
+        CutBox(b, popup, Bark);
+        CutBox(b, Inset(popup, 3), Wood);
+        Fill(b, Inset(popup, 7), Paper);
+        subjectPage = Math.Clamp(subjectPage, 0, SubjectPages - 1);
+        int size = layout.SubjectRows * 2;
+        for (int i = 0; i < size && subjectPage * size + i < TaskBoard.Categories.Length; i++)
+        {
+            Subject subject = TaskBoard.Categories[subjectPage * size + i];
+            bool enabled = Board.Enabled(subject);
+            var cell = layout.SubjectCell(i);
+            if (Hot(cell)) Fill(b, cell, Cream);
+            var check = new Box(cell.X + 5, cell.Y + 7, 18, 18);
+            Fill(b, check, Sub);
+            Fill(b, Inset(check, 2), enabled ? Leaf : Cream);
+            if (enabled)
+            {
+                Strip(b, check.X + 4, check.Y + 8, 3, 3, Cream);
+                Strip(b, check.X + 6, check.Y + 10, 3, 3, Cream);
+                for (int j = 0; j < 3; j++) Strip(b, check.X + 8 + j * 2, check.Y + 8 - j * 2, 3, 3, Cream);
+            }
+            Label(b, TaskBoard.Label(subject), cell.X + 28, cell.Y + 5, cell.Width - 30, enabled ? Ink : Sub, .78f);
+        }
+        Key(b, layout.All, "All", false, Hot(layout.All));
+        Key(b, layout.None, "None", false, Hot(layout.None));
+        if (SubjectPages > 1)
+        {
+            Key(b, layout.PrevGroup, "<", false, Hot(layout.PrevGroup), subjectPage == 0);
+            Key(b, layout.NextGroup, ">", false, Hot(layout.NextGroup), subjectPage + 1 == SubjectPages);
+        }
+        else
+        {
+            bool pick = Hot(layout.SubjectCell(Array.IndexOf(TaskBoard.Categories, Subject.People))) ||
+                Board.Enabled(Subject.People) && session.Prefs.FocusedPeople.Count == 0;
+            Center(b, new(layout.PrevGroup.X, layout.PrevGroup.Y, layout.PrevGroup.Width * 2, 36),
+                pick ? $"{settings.OpenGuide}  Choose people" : "Both tabs", Sub, .8f);
+        }
+    }
+
+    private void DrawRow(SpriteBatch b, Suggestion task, int slot, Point mouse)
+    {
+        var row = layout.Row(slot);
+        var button = layout.Dot(slot);
+        var eye = layout.Eye(slot);
+        bool seasonal = Board.InActive && task.Page.Seasonal != null && Board.CanSnooze(task.Id);
+        bool pending = seasonal && Board.Pending(task.Id);
+        bool eyeHover = seasonal && !picking && eye.Contains(mouse.X, mouse.Y);
+        bool selected = Board.InActive;
+        bool dotHover = !picking && button.Contains(mouse.X, mouse.Y);
+        bool hover = !picking && !eyeHover && (selected ? row : button).Contains(mouse.X, mouse.Y);
+        bool done = task.Page.History == History.Complete && !task.Page.Active;
+        Fill(b, row, hover ? Cream : slot % 2 == 0 ? Paper : new Color(252, 225, 171));
+        Strip(b, row.X, row.Bottom - 2, row.Width, 2, new Color(216, 158, 92));
+        Strip(b, row.X + 4, row.Y + 9, 4, 35, done || selected ? Leaf : Edge);
+        int w = (seasonal ? eye.X : button.X) - row.X - 20;
+        int indent = selected ? 20 : 0;
+        Label(b, task.Title, row.X + 15 + indent, row.Y + 3, w - indent, Ink, .91f);
+        string cue = task.Cue;
+        if (dotHover) cue = selected ? "Uncheck to stop tracking" : "Add to Active";
+        else if (pending) cue = eyeHover ? "Click to undo" : w < 190 ? "Eye to undo" : "Fold to hide - eye to undo";
+        else if (eyeHover) cue = task.Page.Seasonal is { Label.Length: <= 12 } window
+            ? "Hide until " + window.Label : "Hide until in season";
+        Label(b, cue, row.X + 15, row.Y + 29, w, pending ? Sub : done || selected ? Leaf : Sub, .77f);
+        int cx = button.X + button.Width / 2, cy = button.Y + button.Height / 2;
+        if (selected)
+        {
+            if (seasonal) DrawEye(b, eye, pending, eyeHover);
+            int sign = Board.Expanded == null ? 1 : -1;
+            for (int j = -2; j <= 2; j++)
+                Strip(b, row.X + 20 + j * 3, row.Y + 14 + sign * (3 - Math.Abs(j) * 3), 4, 4, hover && !dotHover ? Edge : Bark);
+        }
+        Dot(b, cx, cy, 12, Bark);
+        Dot(b, cx, cy, 9, dotHover ? Light : Cream);
+        if (selected) Dot(b, cx, cy, 6, dotHover ? Edge : Leaf);
+    }
+
+    private static void DrawEye(SpriteBatch b, Box area, bool pending, bool hover)
+    {
+        int x = area.X + area.Width / 2, y = area.Y + area.Height / 2;
+        Color outline = hover ? Bark : Leaf;
+        if (hover) CutBox(b, Inset(area, 2), Light);
+        // Stepped eyelids with a light interior keep the eye distinct from the add dot.
+        Strip(b, x - 13, y - 3, 26, 6, outline);
+        Strip(b, x - 10, y - 6, 20, 12, outline);
+        Strip(b, x - 6, y - 9, 12, 18, outline);
+        Strip(b, x - 9, y - 2, 18, 4, Cream);
+        Strip(b, x - 6, y - 5, 12, 10, Cream);
+        Strip(b, x - 3, y - 3, 6, 6, outline);
+        if (!pending) return;
+        for (int n = -5; n <= 5; n++) Strip(b, x + n * 2 - 3, y + n * 2 - 3, 6, 6, Cream);
+        for (int n = -5; n <= 5; n++) Strip(b, x + n * 2 - 2, y + n * 2 - 2, 4, 4, new Color(159, 48, 28));
+    }
+
+    private static void Dot(SpriteBatch b, int x, int y, int r, Color c)
+    {
+        int inset = r / 2;
+        Strip(b, x - r + inset, y - r, 2 * (r - inset), 2 * r, c);
+        Strip(b, x - r, y - r + inset, 2 * r, 2 * (r - inset), c);
+        Strip(b, x - r + 2, y - r + 2, 2 * r - 4, 2 * r - 4, c);
+    }
+    private static void Fill(SpriteBatch b, Box box, Color color) => Strip(b, box.X, box.Y, box.Width, box.Height, color);
+    private static void Strip(SpriteBatch b, int x, int y, int w, int h, Color color)
+    {
+        if (w > 0 && h > 0) b.Draw(Game1.staminaRect, new Rectangle(x, y, w, h), color);
+    }
+    private static Box Inset(Box r, int n) => new(r.X + n, r.Y + n, r.Width - 2 * n, r.Height - 2 * n);
+    private static void CutBox(SpriteBatch b, Box r, Color c)
+    {
+        Strip(b, r.X + 5, r.Y, r.Width - 10, r.Height, c);
+        Strip(b, r.X, r.Y + 5, r.Width, r.Height - 10, c);
+        Fill(b, Inset(r, 2), c);
+    }
+    private void Key(SpriteBatch b, Box r, string title, bool active, bool hot, bool disabled = false)
+    {
+        Fill(b, r, Edge);
+        Fill(b, Inset(r, 2), active ? Leaf : hot ? Cream : Light);
+        Strip(b, r.X + 3, r.Y + 2, r.Width - 6, 2, active ? Mint : Paper);
+        Center(b, r, title, active ? Cream : disabled ? new Color(174, 111, 59) : Ink, .87f);
+    }
+    private void Center(SpriteBatch b, Box r, string text, Color c, float scale)
+    {
+        var size = Font.MeasureString(text) * scale;
+        Label(b, text, r.X + Math.Max(4, (int)((r.Width - size.X) / 2)), r.Y + (int)((r.Height - size.Y) / 2),
+            r.Width - 8, c, scale);
+    }
+    private void Label(SpriteBatch b, string value, int x, int y, int w, Color c, float scale)
+    {
+        var key = (value, w, scale);
+        if (!fitted.TryGetValue(key, out string? text))
+        {
+            if (fitted.Count >= 256) fitted.Clear();
+            fitted[key] = text = JournalMenu.Fit(value.Replace('•', '-').Replace('\n', ' '), w, scale);
+        }
+        b.DrawString(Font, text, new Vector2(x, y), c, 0, Vector2.Zero, scale, SpriteEffects.None, 1);
+    }
+}

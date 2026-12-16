@@ -1,0 +1,80 @@
+namespace StardewCompanion;
+
+internal sealed record Requirement(string Id, string Label, int Quantity, int Bag, int Stored, string Where,
+    int Quality = 0, string[]? Sites = null, bool Fresh = false)
+{
+    public int Collect => Math.Max(0, Math.Min(Stored, Quantity - Bag));
+    public int Missing => Math.Max(0, Quantity - Bag - Stored);
+    public string Action => Missing > 0 ? $"Find {Missing} {Label}" : Collect > 0 ?
+        $"Retrieve {Collect} {Label}" : $"Deliver {Quantity} {Label}";
+}
+
+internal static class ProgressPaths
+{
+    public static int NextFloor(int deepest) => Math.Clamp((Math.Max(0, deepest) / 5 + 1) * 5, 5, 120);
+
+    // Resolve through the public index, after session spoiler filtering. Never infer
+    // the existence of a secret recipe or ingredient from a missing link.
+    public static IEnumerable<string> Steps(Index index, Page goal, Preferences prefs)
+    {
+        var path = new HashSet<string> { goal.Id };
+        if (goal.Id.StartsWith("board:") && goal.Title.StartsWith("Help wanted •") ||
+            goal.Id.StartsWith("order:") && goal.Title.StartsWith("Board •"))
+            yield return "Check the board and accept the request before collecting items.";
+        bool Visible(string id, out Page? page) => index.Pages.TryGetValue(id, out page) && !prefs.Dismissed.Contains(id);
+
+        IEnumerable<string> Gather(Requirement need, int depth)
+        {
+            if (need.Missing > 0)
+            {
+                yield return need.Fresh ? $"Collect {need.Missing} new {need.Label} after accepting." :
+                    $"Find {need.Missing} more {need.Label}.";
+                if (depth < 3 && path.Add(need.Id))
+                {
+                    if (Visible("item:" + need.Id, out var item))
+                    {
+                        var product = item!.Links?.Select(link => Visible(link, out var node) ? node : null)
+                            .FirstOrDefault(r => r?.Item == need.Id && !r.GuideOnly && r.RecipeAccess &&
+                                r.Locked == "" && r.Subject is Subject.Crafting or Subject.Cooking);
+                        if (!need.Fresh && need.Quality == 0 && product?.Needs is { Length: > 0 })
+                        {
+                            int batches = 1 + (need.Missing - 1) / Math.Max(1, product.Yield);
+                            yield return batches == 1 ? $"Make one batch of {product.Title}." :
+                                $"Make {batches} batches of {product.Title}.";
+                            foreach (var ingredient in product.Needs)
+                            {
+                                int total = (int)Math.Min(int.MaxValue, (long)ingredient.Quantity * batches);
+                                foreach (var step in Gather(ingredient with { Quantity = total }, depth + 1)) yield return step;
+                            }
+                            yield return product.Subject == Subject.Crafting ? $"Craft {product.Title}." : $"Cook {product.Title}.";
+                        }
+                        else if (!need.Fresh && item.Steps is { Length: > 0 })
+                            foreach (var step in item.Steps.Take(2)) yield return step;
+                        else if (need.Id.StartsWith("(O)") && Visible("fish:" + need.Id[3..], out var fish) &&
+                            fish is { GuideOnly: false, Locked: "", Uncertain: "", Steps.Length: > 0 })
+                            foreach (var step in fish.Steps.Take(3)) yield return step;
+                    }
+                    path.Remove(need.Id);
+                }
+            }
+            if (need.Collect > 0)
+                yield return $"Retrieve {need.Collect} {need.Label} from {need.Where}.";
+            if (need.Missing == 0 && need.Collect == 0)
+                yield return $"Already carrying {need.Label} x{need.Quantity}.";
+        }
+
+        if (goal.Needs is { Length: > 0 } && goal.History != History.Complete)
+        {
+            var needs = goal.Needs.OrderBy(n => n.Missing > 0).ThenBy(n => n.Collect > 0).ToArray();
+            if (goal.Options > 0 && goal.Options < needs.Length)
+                yield return $"Choose any {goal.Options} of the {needs.Length} remaining options below.";
+            foreach (var need in needs)
+            {
+                if (goal.Options > 0) yield return $"{need.Label} x{need.Quantity}";
+                foreach (var step in Gather(need, 0)) yield return step;
+            }
+        }
+        foreach (string step in goal.Steps is { Length: > 0 } ? goal.Steps : goal.Body.Split('\n'))
+            if (!string.IsNullOrWhiteSpace(step)) yield return step.Trim();
+    }
+}

@@ -1,0 +1,539 @@
+namespace StardewCompanion;
+
+internal sealed record EventFacts(int Year, string Season, int Day, int Time, uint Played, uint Earned, int? Money,
+    bool Host, string? Spouse, Func<string, bool> Seen, Func<string, bool> Mail, Func<string, int?> Points,
+    Func<string, int> Carried, Func<string, string> ItemName, Func<string, int> Shipped, Func<string, bool> HostMail,
+    bool CenterDone)
+{
+    public int? FreeSlots { get; init; }
+    public int? MineTrips { get; init; }
+    public int? HouseLevel { get; init; }
+    public int? Walnuts { get; init; }
+    public bool? Joja { get; init; }
+    public bool? Festival { get; init; }
+    public Func<string, bool>? Dating { get; init; }
+    public Func<string, bool>? Answered { get; init; }
+    public Func<string, bool>? Dialogue { get; init; }
+    public Func<int, bool>? Note { get; init; }
+    public Func<string, string, bool?>? Present { get; init; }
+    public Func<string, string>? StockSummary { get; init; }
+    public Func<string, string?>? EventLabel { get; init; }
+    public Func<string, int, bool>? FestivalOn { get; init; }
+    public Func<string, bool>? ActiveQuest { get; init; }
+    public bool? WednesdayShopping { get; init; }
+}
+internal sealed record Route(string Map, State State, string Description, string[] Links, string? Person, bool Safe)
+{
+    public int Opens { get; init; } = 600;
+    public int Closes { get; init; } = 2600;
+    public bool RequiresPresence { get; init; }
+    public string Locked { get; init; } = "";
+    public string Uncertain { get; init; } = "";
+    public string Task { get; init; } = "";
+    public string Window { get; init; } = "";
+    public int? Days { get; init; }
+    public int SeasonMask { get; init; } = 15;
+    public bool HasProgressGate { get; init; }
+    public bool WaitingForDate { get; init; }
+    public bool RequiresFestival { get; init; }
+    public string[]? Relationships { get; init; }
+}
+
+internal static class EventRules
+{
+    // GameLocation.IsValidLocationEvent rejects bare branch labels. Its script parser
+    // expands tokens, so only apply the key check and never call it on game scripts.
+    public static bool IsEntryKey(string key)
+    {
+        var id = key.Split('/', 2)[0].Trim();
+        return id.Length > 0 && id != "-1" && (key.Contains('/') || int.TryParse(id, out _));
+    }
+
+    private static readonly string[] Week = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+    private static readonly string[] Seasons = { "spring", "summer", "fall", "winter" };
+    public static int? DaysUntil(int season, int day, int targetSeason, int targetDay)
+    {
+        if (day is < 1 or > 28 || season is < 0 or > 3 || targetDay is < 1 or > 28 || targetSeason is < 0 or > 3) return null;
+        int days = (28 * (targetSeason - season) + targetDay - day + 112) % 112;
+        return days <= 7 || targetSeason == season && targetDay >= day ? days : null;
+    }
+
+    // Annual calendar dates can outlive the short forecast when tracked. A missed
+    // entry window is not an invitation to return later on the same day.
+    public static SeasonWindow? CalendarWindow(int season, int day, int targetSeason, int targetDay,
+        bool closed = false, bool preview = true)
+    {
+        if (season is < 0 or > 3 || day is < 1 or > 28 || targetSeason is < 0 or > 3 || targetDay is < 1 or > 28)
+            return null;
+        int wait = (28 * (targetSeason - season) + targetDay - day + 112) % 112;
+        if (wait == 0 && !closed) return null;
+        var window = SeasonWindow.Dated(season, day, wait == 0 ? 112 : wait);
+        return window == null ? null : window with { Preview = preview };
+    }
+
+    // Candidate dates and pairing verified against the installed 1.6.15 bookseller
+    // calendar. The caller supplies an isolated calendar draw, never gameplay RNG.
+    private static readonly int[][] BookDates =
+    {
+        new[] { 11, 12, 21, 22, 25 },
+        new[] { 9, 12, 18, 25, 27 },
+        new[] { 4, 7, 8, 9, 12, 19, 22, 25 },
+        new[] { 5, 11, 12, 19, 22, 24 }
+    };
+    public static int[] BookDays(int season, Func<int, int> draw)
+    {
+        var days = BookDates[season];
+        int i = draw(days.Length);
+        int a = days[i], b = days[(i + days.Length / 2) % days.Length];
+        return new[] { Math.Min(a, b), Math.Max(a, b) };
+    }
+
+    public static SeasonWindow? Seasonal(IEnumerable<Route> routes, Route best, int season, int day)
+    {
+        if (best.State is State.Now or State.Today) return null;
+        if (SeasonWindow.Dated(season, day, best.Days) is { } exact) return exact;
+        // A single alternative available in this season is enough. A season
+        // alone never predicts weather, entry permissions or other story gates.
+        int mask = 0;
+        foreach (var route in routes) mask |= route.SeasonMask;
+        return SeasonWindow.FromMask(mask, season, day, preview: false);
+    }
+
+    public static string ActivePlaces(IEnumerable<Route> variants, Func<string, bool> visited) =>
+        string.Join("|", variants.Where(r => r.State is State.Now or State.Today && visited(r.Map))
+            .Select(r => r.Map).Distinct());
+
+    private static bool IsDay(string name, string day) =>
+        name.Equals(day, StringComparison.OrdinalIgnoreCase) || name.Equals(day[..3], StringComparison.OrdinalIgnoreCase);
+
+    public static Route Best(IEnumerable<Route> variants, Func<string, bool> visited, int season = -1) =>
+        variants.Select(r => visited(r.Map) ? r : r.State is State.Now or State.Today
+            ? EventEntry.Check(r, "Entry to this location is unconfirmed.") : r with { Days = null })
+            .OrderBy(r => r.State switch { State.Now => 0, State.Today => 1, _ when r.Days > 0 => 2, State.Check => 3, _ => 4 })
+            .ThenBy(r => r.Days ?? int.MaxValue)
+            .ThenByDescending(r => r.Uncertain.Length > 0)
+            .ThenBy(r => r.Locked.Length > 0)
+            .ThenBy(r => season >= 0 && (r.SeasonMask & (1 << season)) == 0)
+            .First();
+
+    public static bool Grove(Func<string, bool> seen, Func<string, bool> mail) =>
+        mail("galaxySword") && seen("7502582") && seen("8050109") && seen("6951319");
+
+    // Keep the guide's complete conditions and possible next dates separate from
+    // the much narrower set of trips worth proactively suggesting.
+    public static bool Suggest(EventFacts facts, string id, Route route, bool visited,
+        bool sve, bool rsv, bool age)
+    {
+        if (!visited || facts.Seen(id) || route.Task != "" || route.Locked != "" || route.Uncertain != "" ||
+            route.State is State.Reference or State.Check)
+            return false;
+        if (route.State == State.Blocked && (!route.WaitingForDate || route.Days is not (>= 1 and <= 7)))
+            return false;
+        if (!route.RequiresFestival)
+        {
+            if (route.Days is > 0)
+            {
+                int season = Array.IndexOf(Seasons, facts.Season);
+                int offset = facts.Day - 1 + route.Days.Value;
+                if (season < 0 || facts.FestivalOn?.Invoke(Seasons[(season + offset / 28) % 4], offset % 28 + 1) != false)
+                    return false;
+            }
+            else if (facts.Festival != false) return false;
+        }
+
+        // The Community Center and development guide owns these specific steps.
+        if (id is "611439" or "112" or "191393" or "502261") return false;
+        // RSV 2.5.17 RepeatableEvents.json clears these flags, including
+        // spouse travel scenes. A missing seen flag doesn't mean a new story.
+        if (rsv && id is "75160060" or "75160175" or "75160176" or "75160193" or "75160403" or
+            "75160404" or "75160445" or "75160446" or "75160447" or "75160448" or "75160460")
+            return false;
+
+        // Content Patcher When clauses live outside the key. Recheck selected
+        // installed pack gates even if the corresponding asset is still cached.
+        if (sve && id == "908070")
+            return Grove(facts.Seen, facts.Mail) && route.Map == (facts.Spouse == "Wizard" ? "FarmHouse" : "Farm");
+        if (age)
+        {
+            switch (id)
+            {
+                case "1028000": return false; // stuck quest repair, not a visit
+                case "9280002": return facts.ActiveQuest?.Invoke("9280002") == true;
+                case "9280006": return facts.ActiveQuest?.Invoke("9280005") == true && facts.Carried("supert_SlimeGem") > 0;
+                case "9280008": return facts.ActiveQuest?.Invoke("9280006") == false &&
+                    facts.Seen("9280006") && facts.Carried("supert_SlimeSoul") > 0; // journal already directs the handoff
+                case "9280009": case "9280010": return facts.Seen("9280008") && route.HasProgressGate;
+                case "9280018": return facts.ActiveQuest?.Invoke("92800091") == true;
+                case "9280021": return facts.ActiveQuest?.Invoke("928000151") == true && facts.Seen("9280020");
+                case "8280021": return facts.ActiveQuest?.Invoke("8280021") == true;
+            }
+        }
+        // Bare keys and anonymous time-only hooks may be scripted transitions.
+        // These introductions have known entry locations in the installed packs.
+        return route.HasProgressGate || sve && id == "6951319" && route.Map == "Caldera" ||
+            rsv && (id == "75160186" && facts.Host || id == "75160187" && route.Map == "Custom_Ridgeside_RidgeForest");
+    }
+
+    // Parse a small allowlist. Never run a precondition or read a script body.
+    public static Route? Read(EventFacts facts, string map, string[] conditions, bool? rain)
+    {
+        var details = new List<string>();
+        var links = new List<string>();
+        var results = new List<bool?>();
+        bool ordinary = true;
+        bool progressGate = false, waitingForDate = false, requiresFestival = false, requiresPresence = false;
+        int earliest = 600, latest = 2600;
+        string task = "";
+        // Dates in the next seven mornings which still satisfy all known gates.
+        // Weather, character movement and other variable checks aren't forecast.
+        int seasonIndex = Array.FindIndex(Seasons, s => s.Equals(facts.Season, StringComparison.OrdinalIgnoreCase));
+        int seasonMask = 15;
+        int future = seasonIndex >= 0 ? 0x7f : 0;
+        void RequireDate(Func<int, string, int, int, bool> matches, bool inverted)
+        {
+            for (int i = 0; i < 7 && future != 0; i++)
+            {
+                int offset = facts.Day + i;
+                int next = seasonIndex + offset / 28;
+                if (matches(i + 1, Seasons[next % 4], offset % 28 + 1, facts.Year + next / 4) == inverted)
+                    future &= ~(1 << i);
+            }
+        }
+        string? person = null;
+        HashSet<string>? relationships = null;
+        foreach (var raw in conditions)
+        {
+            string[] parts = raw.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) continue;
+            // Event.CheckPrecondition strips exactly one prefix. Never convert
+            // an invalid double-negation token into a supported restriction.
+            string cmd = parts[0].StartsWith('!') ? parts[0][1..] : parts[0];
+            if (cmd == "x" || cmd.Equals("SendMail", StringComparison.OrdinalIgnoreCase)) return null;
+            string arg = parts.ElementAtOrDefault(1) ?? "";
+            var rest = parts.Skip(1).ToArray();
+            bool negate = parts[0].StartsWith('!');
+            bool? ok = null;
+            bool later = false;
+            string line = "Additional event condition needs verification.";
+            if (negate || cmd is not ("f" or "Friendship" or "t" or "Time" or "w" or "Weather" or
+                "Season" or "NotSeason" or "z" or "d" or "DayOfWeek" or "NotDayOfWeek" or "y" or "Year")) ordinary = false;
+            switch (cmd)
+            {
+                case "f":
+                case "Friendship":
+                    if (rest.Length == 0 || rest.Length % 2 != 0) break;
+                    var checks = new List<bool?>();
+                    var friends = new List<string>();
+                    for (int j = 0; j < rest.Length; j += 2)
+                    {
+                        if (!int.TryParse(rest[j + 1], out int target) || target < 0) { ordinary = false; checks.Add(null); continue; }
+                        int? points = facts.Points(rest[j]);
+                        if (points == null) ordinary = false;
+                        checks.Add(points != null && points >= target);
+                        if (!negate && points is int have && have < target && task == "")
+                            task = $"Gain {target - have} points with {rest[j]}";
+                        person ??= rest[j];
+                        (relationships ??= new()).Add(rest[j]);
+                        links.Add("person:" + rest[j]);
+                        friends.Add($"{rest[j]} • {points ?? 0}/{target} points ({target / 250m:0.###} hearts needed)");
+                    }
+                    ok = Rules.All(checks);
+                    line = friends.Count > 0 ? string.Join(", ", friends) : line;
+                    if (!negate && ok == false) line += ". Talk and give gifts to build friendship.";
+                    break;
+                case "t":
+                case "Time":
+                    if (parts.Length != 3 || !int.TryParse(arg, out int start) || !int.TryParse(parts[2], out int end)) break;
+                    if (start < 0 || end < start || start % 100 >= 60 || end % 100 >= 60) break;
+                    line = $"Enter between {Rules.Time(start)} and {Rules.Time(end)}.";
+                    ok = facts.Time >= start && facts.Time <= end;
+                    if (!negate)
+                    {
+                        earliest = Math.Max(earliest, start);
+                        latest = Math.Min(latest, end);
+                        if (facts.Time < start) { later = true; ok = true; }
+                        if (facts.Time > end) line += " Today's window has passed.";
+                    }
+                    break;
+                case "w":
+                case "Weather":
+                    ok = arg switch { "rainy" => rain, "sunny" => !rain, _ => null };
+                    line = arg == "sunny" ? "No rain." : "Weather • " + arg;
+                    break;
+                case "e":
+                case "SawEvent":
+                case "k":
+                case "NotSawEvent":
+                    if (rest.Length == 0) break;
+                    bool prior = (cmd is "e" or "SawEvent") != negate;
+                    progressGate |= prior;
+                    negate = false; // The description and test both use the effective condition.
+                    ok = rest.Any(facts.Seen) == prior;
+                    string requirement = prior ? "See first • " : "Must remain unseen • ";
+                    line = requirement + string.Join(prior ? " or " : ", ", rest.Select(id =>
+                        facts.EventLabel?.Invoke(id) is string label ? $"{label} ({id})" : $"event {id}"));
+                    links.AddRange(rest.Select(x => "event:" + x));
+                    break;
+                case "n":
+                case "LocalMail":
+                case "l":
+                case "NotLocalMail":
+                case "Hn":
+                case "Hl":
+                case "HostMail":
+                case "NotHostMail":
+                case "*n":
+                case "*l":
+                case "HostOrLocalMail":
+                case "NotHostOrLocalMail":
+                    if (rest.Length != 1) break;
+                    bool requires = cmd is "n" or "LocalMail" or "Hn" or "HostMail" or "*n" or "HostOrLocalMail";
+                    bool mail = cmd switch
+                    {
+                        "Hn" or "Hl" or "HostMail" or "NotHostMail" => facts.HostMail(arg),
+                        "*n" or "*l" or "HostOrLocalMail" or "NotHostOrLocalMail" => facts.HostMail(arg) || facts.Mail(arg),
+                        _ => facts.Mail(arg)
+                    };
+                    ok = mail == requires;
+                    line = (requires ? "Requires " : "Excludes ") + FlagLabel(arg);
+                    break;
+                case "z":
+                case "NotSeason":
+                case "Season":
+                    // In 1.6.15 Preconditions.Season always reads argument 1
+                    // (IL_0005), even when a key supplies several values.
+                    int index = Array.FindIndex(Seasons, s => s.Equals(arg, StringComparison.OrdinalIgnoreCase));
+                    if (index < 0) break;
+                    int listed = 1 << index;
+                    seasonMask &= (cmd == "Season") != negate ? listed : 15 ^ listed;
+                    ok = (index == seasonIndex) == (cmd == "Season");
+                    line = (cmd == "Season" ? "During " : "Outside ") + arg;
+                    break;
+                case "d":
+                case "NotDayOfWeek":
+                case "DayOfWeek":
+                    if (rest.Length == 0 || !rest.All(x => Week.Any(day => IsDay(x, day)))) break;
+                    string today = Week[facts.Day % 7];
+                    ok = rest.Any(x => IsDay(x, today)) == (cmd == "DayOfWeek");
+                    line = (cmd == "DayOfWeek" ? "Visit on " : "Avoid ") + string.Join(", ", rest);
+                    break;
+                case "i":
+                case "HasItem":
+                    if (rest.Length != 1) break;
+                    ok = facts.Carried(arg) > 0;
+                    if (!negate && ok == false && task == "") task = "Bring " + facts.ItemName(arg);
+                    line = ("Carry " + facts.ItemName(arg) + ". " + facts.StockSummary?.Invoke(arg)).TrimEnd();
+                    links.Add("stock:" + Rules.ObjectId(arg)); links.Add("item:" + Rules.ObjectId(arg));
+                    links.Add("craft:" + arg);
+                    break;
+                case "u": case "DayOfMonth":
+                    if (rest.Length == 0 || !rest.All(x => int.TryParse(x, out _))) break;
+                    ok = rest.Any(x => int.Parse(x) == facts.Day);
+                    line = "Day of the month • " + string.Join(", ", rest);
+                    break;
+                case "F": case "NotFestivalDay": case "FestivalDay":
+                    if (rest.Length != 0) break;
+                    bool festival = cmd == "FestivalDay";
+                    ok = festival ? facts.Festival : !facts.Festival;
+                    line = festival ? "Festival day." : "Choose a day without a festival.";
+                    break;
+                case "c": case "FreeInventorySlots":
+                    if (rest.Length != 1 || !int.TryParse(arg, out int slots)) break;
+                    ok = facts.FreeSlots is int free ? free >= slots : null;
+                    line = $"Leave {slots} free backpack " + (slots == 1 ? "slot." : "slots.");
+                    links.Add("bag");
+                    break;
+                case "b": case "ReachedMineBottom":
+                    int trips = 1;
+                    if (rest.Length > 1 || rest.Length == 1 && !int.TryParse(arg, out trips)) break;
+                    ok = facts.MineTrips is int count ? count >= trips : null;
+                    line = $"Reach the bottom of the mines • {facts.MineTrips?.ToString() ?? "?"}/{trips}.";
+                    break;
+                case "L": case "InUpgradedHouse":
+                    int level = 2;
+                    if (rest.Length > 1 || rest.Length == 1 && !int.TryParse(arg, out level)) break;
+                    ok = map != "FarmHouse" ? null : facts.HouseLevel is int house ? house >= level : null;
+                    line = $"Enter your farmhouse after upgrade {level}.";
+                    break;
+                case "N": case "GoldenWalnuts":
+                    if (rest.Length != 1 || !int.TryParse(arg, out int walnuts)) break;
+                    ok = facts.Walnuts is int found ? found >= walnuts : null;
+                    line = $"Golden walnuts found • {facts.Walnuts?.ToString() ?? "?"}/{walnuts}.";
+                    break;
+                case "J": case "JojaBundlesDone":
+                    ok = facts.Joja;
+                    line = "Complete the Joja development projects.";
+                    break;
+                case "S": case "SawSecretNote":
+                    if (rest.Length != 1 || !int.TryParse(arg, out int note)) break;
+                    ok = facts.Note?.Invoke(note);
+                    line = $"Read secret note {note}.";
+                    break;
+                case "q": case "ChoseDialogueAnswers":
+                    if (rest.Length == 0) break;
+                    ok = facts.Answered == null ? null : rest.All(facts.Answered);
+                    line = "Requires specific earlier dialogue choices.";
+                    break;
+                case "A": case "NotActiveDialogueEvent": case "ActiveDialogueEvent":
+                    if (rest.Length != 1) break;
+                    bool active = cmd == "ActiveDialogueEvent";
+                    ok = active ? facts.Dialogue?.Invoke(arg) : !facts.Dialogue?.Invoke(arg);
+                    line = active ? $"While the {arg} conversation is active." : $"Outside the {arg} conversation.";
+                    break;
+                case "p": case "NpcVisibleHere": case "D": case "Dating":
+                    if (rest.Length != 1) break;
+                    bool dating = cmd is "D" or "Dating";
+                    requiresPresence |= !dating;
+                    if (dating) (relationships ??= new()).Add(arg);
+                    ok = dating ? facts.Dating?.Invoke(arg) : facts.Present?.Invoke(map, arg);
+                    person ??= arg;
+                    links.Add("person:" + arg);
+                    line = dating ? $"Date {arg}." : $"Enter while {arg} is here. Schedules can change.";
+                    break;
+                case "a": case "Tile":
+                    if (rest.Length == 0 || rest.Length % 2 != 0 || !rest.All(x => int.TryParse(x, out _))) break;
+                    line = "Use an entrance that lands on tile " + string.Join(" or ", rest.Chunk(2).Select(x => $"({x[0]}, {x[1]})")) + ".";
+                    break;
+                case "y":
+                case "Year":
+                    if (!int.TryParse(arg, out int year)) break;
+                    ok = year == 1 ? facts.Year == 1 : facts.Year >= year;
+                    line = year == 1 ? "Year one only." : $"Year {year} or later.";
+                    break;
+                case "j":
+                case "DaysPlayed":
+                    if (!int.TryParse(arg, out int days)) break;
+                    ok = facts.Played > days; line = $"More than {days} days played.";
+                    break;
+                case "m":
+                case "EarnedMoney":
+                case "M":
+                case "HasMoney":
+                    if (!int.TryParse(arg, out int gold)) break;
+                    bool earned = cmd is "m" or "EarnedMoney";
+                    ok = earned ? facts.Earned >= gold : facts.Money is int balance ? balance >= gold : null;
+                    line = (earned ? "Earn a total of " : "Have ") + gold + "g.";
+                    break;
+                case "H": case "IsHost": ok = facts.Host; line = "Host player."; break;
+                case "s":
+                case "Shipped":
+                    if (rest.Length == 0 || rest.Length % 2 != 0) break;
+                    var shipments = new List<string>();
+                    ok = true;
+                    for (int j = 0; j < rest.Length; j += 2)
+                    {
+                        if (!int.TryParse(rest[j + 1], out int quantity)) { ok = null; break; }
+                        int sent = facts.Shipped(rest[j]);
+                        if (sent < quantity) ok = false;
+                        shipments.Add($"Ship {facts.ItemName(rest[j])} • {sent}/{quantity}");
+                        links.Add("item:" + Rules.ObjectId(rest[j]));
+                    }
+                    line = string.Join(", ", shipments); break;
+                case "C":
+                case "CommunityCenterOrWarehouseDone":
+                    ok = facts.CenterDone; line = "Finish the community or warehouse route."; break;
+                case "X":
+                case "NotCommunityCenterOrWarehouseDone":
+                    ok = !facts.CenterDone; line = "Before completing the community or warehouse route."; break;
+                case "o":
+                case "NotSpouse":
+                case "O":
+                case "Spouse":
+                    if (rest.Length != 1) break;
+                    bool positive = cmd is "O" or "Spouse";
+                    if (positive != negate) (relationships ??= new()).Add(arg);
+                    ok = (facts.Spouse == arg) == positive; line = (positive ? "Spouse • " : "Spouse other than ") + arg; break;
+                case "r": case "Random": line = "Random chance. No guaranteed trigger."; break;
+            }
+            if (negate) { ok = !ok; line = "Reverse condition • " + line; }
+            if (ok == false && cmd is "u" or "DayOfMonth" or "d" or "DayOfWeek" or "NotDayOfWeek" or
+                "z" or "Season" or "NotSeason" or "j" or "DaysPlayed" or "y" or "Year" or "F" or
+                "NotFestivalDay" or "FestivalDay")
+                waitingForDate = true;
+            if (cmd is "F" or "NotFestivalDay" or "FestivalDay")
+                requiresFestival |= (cmd == "FestivalDay") != negate;
+            if (!negate && cmd is "f" or "Friendship" or "i" or "HasItem" or
+                "n" or "LocalMail" or "Hn" or "HostMail" or "*n" or "HostOrLocalMail" or
+                "S" or "SawSecretNote" or "q" or "ChoseDialogueAnswers" or "D" or "Dating" or
+                "O" or "Spouse" or "C" or "CommunityCenterOrWarehouseDone" or "J" or "JojaBundlesDone" or
+                "b" or "ReachedMineBottom" or "N" or "GoldenWalnuts" or "L" or "InUpgradedHouse" or
+                "m" or "EarnedMoney" or "s" or "Shipped" or "j" or "DaysPlayed")
+                progressGate = true;
+            if (ok == null) future = 0;
+            if (future != 0)
+            {
+                switch (cmd)
+                {
+                    case "t": case "Time":
+                        if (negate) future = 0;
+                        break;
+                    case "u": case "DayOfMonth":
+                        RequireDate((_, _, day, _) => rest.Any(x => int.Parse(x) == day), negate);
+                        break;
+                    case "d": case "NotDayOfWeek": case "DayOfWeek":
+                        RequireDate((_, _, day, _) => rest.Any(x => IsDay(x, Week[day % 7])), negate != (cmd != "DayOfWeek"));
+                        break;
+                    case "z": case "NotSeason": case "Season":
+                        RequireDate((_, season, _, _) => arg.Equals(season, StringComparison.OrdinalIgnoreCase), negate != (cmd != "Season"));
+                        break;
+                    case "y": case "Year":
+                        int y = int.Parse(arg);
+                        RequireDate((_, _, _, year) => y == 1 ? year == 1 : year >= y, negate);
+                        break;
+                    case "j": case "DaysPlayed":
+                        RequireDate((days, _, _, _) => facts.Played + days > int.Parse(arg), negate);
+                        break;
+                    case "F": case "NotFestivalDay": case "FestivalDay":
+                        if (facts.FestivalOn == null) future = 0;
+                        else RequireDate((_, season, day, _) => facts.FestivalOn(season, day), negate != (cmd != "FestivalDay"));
+                        break;
+                    case "w": case "Weather": case "p": case "NpcVisibleHere": case "A":
+                    case "ActiveDialogueEvent": case "NotActiveDialogueEvent":
+                        future = 0;
+                        break;
+                    default:
+                        if (ok != true) future = 0;
+                        break;
+                }
+            }
+            if (ok == null) ordinary = false;
+            results.Add(ok);
+            details.Add((later ? "Later   " : ok == true ? "Met   " : ok == false ? "Needed   " : "Check   ") + line);
+        }
+        if (earliest > latest) { results.Add(false); future = 0; }
+        var state = Rules.All(results) switch { false => State.Blocked, null => State.Check, true => earliest > facts.Time ? State.Today : State.Now };
+        int? upcoming = state is State.Now or State.Today ? 0 : null;
+        if (state == State.Blocked && future != 0)
+            for (int n = 1; n <= 7; n++)
+                if ((future & (1 << (n - 1))) != 0) { upcoming = n; break; }
+        return new(map, state, string.Join("\n", details), links.Distinct().ToArray(), person, ordinary && person != null && state != State.Check)
+        {
+            Days = upcoming,
+            Opens = earliest,
+            Closes = latest,
+            RequiresPresence = requiresPresence,
+            HasProgressGate = progressGate,
+            WaitingForDate = waitingForDate,
+            RequiresFestival = requiresFestival,
+            Relationships = relationships?.ToArray(),
+            SeasonMask = seasonMask,
+            Task = task,
+            Window = earliest == 600 && latest == 2600 ? "" : $"{Rules.Time(earliest)} - {Rules.Time(latest)}"
+        };
+    }
+
+    private static string FlagLabel(string flag) => flag switch
+    {
+        "RSV.FixedMinecart" => "the Ridgeside minecart repair.",
+        "RSV.CompleteDaiaQuest" => "completion of Daia's request.",
+        "RSV.HauntedGHFix" => "the haunted greenhouse repair.",
+        "guildMember" => "membership in the Adventurer's Guild.",
+        "slimeHutchBuilt" => "a completed Slime Hutch.",
+        "sillyExists" => "the earlier slime research decision.",
+        "understandSilly" => "the Wizard's help with communication.",
+        "choseZinnia" => "Zinnia's research path.",
+        "GabrielStory" => "Gabriel's letter.",
+        "ZinniaDiscovery" => "Zinnia's discovery letter.",
+        _ => "progress flag " + flag
+    };
+}

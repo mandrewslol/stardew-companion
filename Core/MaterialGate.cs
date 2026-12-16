@@ -1,0 +1,118 @@
+namespace StardewCompanion;
+
+// A route establishes a next action, not a promise of the final yield.
+// A dated route is a forecast. Check and Locked never count as evidence.
+internal readonly record struct SupplyRoute(string Check = "", string Locked = "", int Wait = 0,
+    SeasonWindow? Window = null, int Duration = 0)
+{
+    public bool Proven => string.IsNullOrEmpty(Check) && string.IsNullOrEmpty(Locked);
+    public int Finish => Math.Max(Wait, Window?.Finish ?? 0);
+    public int EarliestYield => Math.Max(Finish, Duration);
+    public static SupplyRoute Unknown => new("No verified source for the missing supplies.");
+}
+
+internal sealed class MaterialGate
+{
+    private readonly Dictionary<string, List<Page>> methods = new(StringComparer.Ordinal);
+    private readonly Func<Requirement, SupplyRoute> source;
+
+    public MaterialGate(IEnumerable<Page> pages, Func<Requirement, SupplyRoute> source)
+    {
+        this.source = source;
+        foreach (var page in pages)
+        {
+            if (page.Subject is not (Subject.Crafting or Subject.Cooking) || page.Hidden ||
+                page.Needs is not { Length: > 0 } || page.Item == "") continue;
+            if (!methods.TryGetValue(page.Item, out var options)) methods[page.Item] = options = new();
+            options.Add(page);
+        }
+    }
+
+    private static SupplyRoute All(IEnumerable<SupplyRoute> routes)
+    {
+        SupplyRoute result = new();
+        foreach (var next in routes)
+        {
+            if (!string.IsNullOrEmpty(next.Locked)) return next;
+            if (!next.Proven) result = next;
+            else if (result.Proven)
+            {
+                int duration = Math.Max(next.Duration, result.Duration);
+                result = (next.Finish > result.Finish ? next : result) with { Duration = duration };
+            }
+        }
+        return result;
+    }
+
+    private SupplyRoute Resolve(Requirement need, HashSet<string> path, ref int visits)
+    {
+        if (!need.Fresh && need.Missing == 0) return new();
+        if (need.Quantity <= 0 || ++visits > 96) return SupplyRoute.Unknown;
+        var best = source(need);
+        if (best.Proven && best.Finish == 0 || need.Fresh || need.Quality != 0 ||
+            !methods.TryGetValue(need.Id, out var recipes) || path.Count >= 3 || !path.Add(need.Id)) return best;
+        foreach (var recipe in recipes)
+        {
+            if (!recipe.RecipeAccess || recipe.GuideOnly || recipe.Locked != "") continue;
+            int batches = 1 + (need.Missing - 1) / Math.Max(1, recipe.Yield);
+            var parts = new List<SupplyRoute>();
+            foreach (var ingredient in recipe.Needs!)
+            {
+                int count = (int)Math.Min(int.MaxValue, (long)ingredient.Quantity * batches);
+                parts.Add(Resolve(ingredient with { Quantity = count }, path, ref visits));
+            }
+            var route = All(parts);
+            if (route.Proven && (!best.Proven || route.Finish < best.Finish)) best = route;
+            if (best.Proven && best.Finish == 0) break;
+        }
+        path.Remove(need.Id);
+        return best;
+    }
+
+    public Page Apply(Page page, bool posted, int? deadline)
+    {
+        if (posted || page.GuideOnly || page.Locked != "" || page.History == History.Complete ||
+            page.PriorCompletion || page.Needs is not { Length: > 0 } needs ||
+            page.Subject is not (Subject.Journal or Subject.Bundles or Subject.Farm or Subject.Secrets)
+                && page.Id != "unlock:boat") return page;
+        bool choices = page.Subject == Subject.Bundles || page.Id == "unlock:boat";
+        var routes = new List<(Requirement Need, SupplyRoute Route)>();
+        foreach (var need in needs)
+        {
+            int visits = 0;
+            var route = Resolve(need, new(StringComparer.Ordinal), ref visits);
+            if (route.Proven && deadline > 0 && route.EarliestYield >= deadline)
+                route = new(Check: "Known source misses the deadline.");
+            routes.Add((need, route));
+        }
+        var available = routes.Where(r => r.Route.Proven).OrderBy(r => r.Route.Finish)
+            .ThenBy(r => r.Need.Missing > 0).ThenBy(r => r.Need.Collect > 0).ToArray();
+        var evidence = !choices ? All(routes.Select(r => r.Route)) :
+            available.Length > 0 ? available[0].Route :
+            routes.FirstOrDefault(r => !string.IsNullOrEmpty(r.Route.Check), routes[0]).Route;
+        if (!string.IsNullOrEmpty(evidence.Locked))
+            return page with { State = State.Blocked, Locked = evidence.Locked, Uncertain = "" };
+        if (page.Uncertain != "") return page;
+        if (!evidence.Proven)
+            return page with { State = State.Check, Uncertain = evidence.Check };
+        if (choices && page.Subject == Subject.Bundles)
+        {
+            // Only lead the player through obtainable options. The full saved
+            // checklist, including unavailable alternatives, stays in the guide body.
+            var now = available.Where(r => r.Route.Finish == evidence.Finish).Select(r => r.Need).ToArray();
+            int ready = now.Count(n => n.Missing == 0);
+            if (ready > 0) now = now.Where(n => n.Missing == 0).ToArray();
+            int remaining = page.Options > 0 ? page.Options : needs.Length;
+            string status = ready > 0 ? $"{Math.Min(remaining, ready)} of {remaining} ready" : "Gather supplies";
+            string[] steps = { page.Steps?.FirstOrDefault() ?? "Check the destination.",
+                $"Donate any ready option. {remaining} left to finish this bundle.",
+                "See the field guide for the full list." };
+            page = page with { Needs = now, Hint = status, Steps = steps,
+                Options = Math.Min(now.Length, remaining) };
+        }
+        if (evidence.Window != null) return page with { Seasonal = evidence.Window };
+        if (evidence.Wait > 0) return page with { State = State.Blocked, Days = evidence.Wait,
+            Hint = "Estimated harvest", Action = "Plan for " + page.Title };
+        return page;
+    }
+}

@@ -1,0 +1,236 @@
+namespace StardewCompanion;
+
+internal enum Subject
+{
+    Journal, Calendar, People, Bundles, Farm, Buildings, Storage, Items, Fishing, Shipping,
+    Museum, Cooking, Crafting, Events, Unlocks, Skills, Achievements, Perfection, Secrets
+}
+internal enum State { Now, Today, Blocked, Check, Reference }
+internal enum History { Unknown, Incomplete, Complete }
+internal enum View { All, Outstanding, Missing, Review, Complete, Today, Here, New, Pinned, Now, Waiting, Check, Dismissed }
+
+internal sealed record Page(string Id, Subject Subject, string Title, string Body, State State = State.Reference,
+    History History = History.Unknown, string Place = "", string Source = "Game data",
+    bool Hidden = false, string[]? Links = null, string Item = "", string Action = "", string Hint = "",
+    int? Days = null, string[]? Steps = null, Requirement[]? Needs = null, int Options = 0,
+    SeasonWindow? Seasonal = null, bool PriorCompletion = false, long Remaining = 0, int Yield = 1,
+    Supply? Supply = null, int? Distance = null, bool GuideOnly = false, string[]? Relationships = null,
+    string Uncertain = "", string Locked = "", bool RecipeAccess = true,
+    string Pack = "", int? Current = null, int? Target = null, int? Weight = null, bool Catalogue = false)
+{
+    public bool Active => Locked == "" && Uncertain == "" && State is State.Now or State.Today;
+    public string Label => History == History.Complete && !Active ? "Done" :
+        Locked != "" ? "Locked" : Uncertain != "" ? "Check" : State switch
+    {
+        State.Now => "Now",
+        State.Today => "Today",
+        State.Blocked => "Waiting",
+        State.Check => "Check",
+        _ => History == History.Incomplete ? "Missing" : "Guide"
+    };
+    public bool Contains(string word) =>
+        Title.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+        Body.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+        Place.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+        Source.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+        Subject.ToString().Contains(word, StringComparison.OrdinalIgnoreCase);
+}
+
+internal sealed class Preferences
+{
+    // A direct choice is required on every load, even with older preference files.
+    internal bool SecretsEnabled { get; set; }
+    public HashSet<string> Pins { get; set; } = new();
+    public HashSet<string> Dismissed { get; set; } = new();
+    public List<string> TaskIds { get; set; } = new();
+    public HashSet<string> Snoozed { get; set; } = new();
+    public HashSet<string> ShownChecks { get; set; } = new(StringComparer.Ordinal);
+    public HashSet<string> HiddenSubjects { get; set; } = new();
+    // Older farms had an empty mask even if nobody had used the cogwheel.
+    public bool CategoriesConfigured { get; set; }
+    public HashSet<string> FocusedPeople { get; set; } = new(StringComparer.Ordinal);
+    public bool PanelVisible { get; set; } = true;
+    public bool WheelPaging { get; set; } = true;
+    public int? PanelX { get; set; }
+    public int? PanelY { get; set; }
+    public int PanelRows { get; set; } = 4;
+    public int ForecastDays { get; set; } = 7;
+    public bool Collapsed { get; set; }
+    public void Pin(string id)
+    {
+        if (!Pins.Remove(id)) Pins.Add(id);
+        Dismissed.Remove(id);
+    }
+    public void Dismiss(string id)
+    {
+        if (!Dismissed.Remove(id)) Dismissed.Add(id);
+        Pins.Remove(id);
+    }
+}
+
+internal sealed class Index
+{
+    private readonly List<Page> panelSecrets = new();
+    public readonly Dictionary<string, Page> Pages;
+    public readonly Page[] Ordered;
+    public readonly HashSet<string> New = new();
+    public int DayOfMonth { get; }
+    public string Here { get; }
+    public Index(IEnumerable<Page> pages, bool reveal, Index? previous = null, Subject? only = null, bool visibilityChange = false,
+        int dayOfMonth = 28, string here = "")
+    {
+        DayOfMonth = dayOfMonth;
+        Here = here;
+        Pages = new(StringComparer.Ordinal);
+        foreach (var page in pages)
+        {
+            if (page.Subject == Subject.Secrets || page.Hidden && !page.GuideOnly &&
+                page.Subject is Subject.Events or Subject.Fishing && page.Action.Length > 0 &&
+                (page.History == History.Incomplete || page.Subject == Subject.Events && page.History == History.Unknown))
+                panelSecrets.Add(page);
+            if ((!page.Hidden && page.Subject != Subject.Secrets) || reveal && (only == null || only == page.Subject))
+                Pages[page.Id] = page;
+        }
+        foreach (var (id, page) in Pages)
+        {
+            if (page.Links != null)
+                Pages[id] = page with { Links = page.Links.Where(x => x != id && Pages.ContainsKey(x)).Distinct().ToArray() };
+            if (page.Active && previous != null && (previous.New.Contains(id) ||
+                !visibilityChange && (!previous.Pages.TryGetValue(id, out var old) || !old.Active))) New.Add(id);
+        }
+        Ordered = Pages.Values.OrderBy(p => p.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(p => p.Id, StringComparer.Ordinal).ToArray();
+    }
+    // Only merge explicitly selected secret tasks. Guide searches and unrelated
+    // spoiler categories continue using the original, filtered index.
+    internal Index ForTasks(bool secrets)
+    {
+        if (panelSecrets.Count == 0 || !secrets && !panelSecrets.Any(p => p.Subject == Subject.Secrets && Pages.ContainsKey(p.Id))) return this;
+        var ordinary = Ordered.Where(p => p.Subject != Subject.Secrets);
+        return new Index(secrets ? ordinary.Concat(panelSecrets) : ordinary, true, dayOfMonth: DayOfMonth, here: Here);
+    }
+    public IEnumerable<Page> Filter(Preferences prefs, View view, Subject? subject, string query, string here, bool includeDismissed = false)
+    {
+        query = query.Trim().TrimEnd('?');
+        string ask = query.ToLowerInvariant();
+        bool local = ask is "what can i do here" or "what can i do here today";
+        bool today = ask is "what can i do today" or "what can i do here today";
+        bool missing = ask is "what am i missing" or "what's missing";
+        if (local || today || missing) query = "";
+        var question = GuideQuestion.Parse(ask);
+        if (question != null) query = question.Value.Term;
+        HashSet<string>? gifts = null;
+        if (question?.Kind == Question.Gifts)
+        {
+            // A hidden or dismissed item must never be usable as an oracle for someone's favorites.
+            var candidates = Ordered.Where(item => item.Subject == Subject.Items && !prefs.Dismissed.Contains(item.Id) &&
+                GuideQuestion.Matches(item.Title, query)).ToArray();
+            var exact = candidates.Where(item => string.Equals(item.Title, query, StringComparison.OrdinalIgnoreCase)).ToArray();
+            gifts = (exact.Length == 0 ? candidates : exact).Select(item => item.Id).ToHashSet();
+            query = "";
+        }
+        string[] words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var p in Ordered)
+        {
+            if (subject != null && p.Subject != subject || (!includeDismissed || view == View.Dismissed) &&
+                prefs.Dismissed.Contains(p.Id) != (view == View.Dismissed)) continue;
+            if (question is { } q && !q.Allows(p, gifts)) continue;
+            if (today && !p.Active || missing && p.History != History.Incomplete ||
+                local && !IsHere(p, here)) continue;
+            bool match = view switch
+            {
+                View.Today => p.Active,
+                View.Here => IsHere(p, here),
+                View.Now => p.Active && p.State == State.Now,
+                View.Waiting => p.State == State.Blocked || p.Locked != "",
+                View.New => New.Contains(p.Id),
+                View.Pinned => prefs.Pins.Contains(p.Id),
+                View.Outstanding => p.History != History.Complete,
+                View.Review => p.History == History.Unknown,
+                View.Missing => p.History == History.Incomplete,
+                View.Complete => p.History == History.Complete,
+                View.Check => p.Locked == "" && (p.State == State.Check || p.Uncertain != ""),
+                _ => true
+            };
+            if (!match) continue;
+            bool fits = true;
+            foreach (string word in words)
+                if (question is { Kind: not Question.Storage } ? !GuideQuestion.Matches(p.Title, word) :
+                    !p.Contains(word) && !(word.Length > 3 && word.EndsWith('s') && p.Contains(word[..^1])))
+                { fits = false; break; }
+            if (fits) yield return p;
+        }
+    }
+    internal static bool IsHere(Page p, string here) => here.Length > 0 && p.Place.Split('|').Contains(here, StringComparer.OrdinalIgnoreCase);
+
+    // Include pages pointing here (e.g. a journal request for an item) without
+    // changing the direction of the prerequisite graph or indexing hidden nodes.
+    public IEnumerable<Page> Neighbors(string id, Preferences prefs, bool includeDismissed = false)
+    {
+        if (!Pages.TryGetValue(id, out var page)) yield break;
+        foreach (var other in Ordered)
+        {
+            if (!includeDismissed && prefs.Dismissed.Contains(other.Id)) continue;
+            if (page.Links?.Contains(other.Id) == true || other.Links?.Contains(id) == true)
+                yield return other;
+        }
+    }
+
+    // Only walk the already filtered graph. A modded recipe can link back to itself.
+    public IEnumerable<Page> Related(string id, int depth = 1)
+    {
+        var visited = new HashSet<string> { id };
+        var queue = new Queue<(string Key, int Depth)>();
+        queue.Enqueue((id, 0));
+        while (queue.TryDequeue(out var node))
+        {
+            if (node.Depth >= depth || !Pages.TryGetValue(node.Key, out var from) || from.Links == null) continue;
+            foreach (string link in from.Links)
+                if (visited.Add(link) && Pages.TryGetValue(link, out var target))
+                {
+                    yield return target;
+                    queue.Enqueue((link, node.Depth + 1));
+                }
+        }
+    }
+}
+
+internal static class Rules
+{
+    public static bool Board(string type, Func<string, bool> seen, bool qi, long daysPlayed) => type switch
+    {
+        "" => daysPlayed >= 58,
+        "RSVTownSO" => seen("75160207"),
+        "RSVNinjaSO" => seen("75160264"),
+        "Qi" => qi,
+        _ => false
+    };
+    public static bool? All(IEnumerable<bool?> values)
+    {
+        bool? result = true;
+        foreach (bool? v in values) { if (v == false) return false; if (v == null) result = null; }
+        return result;
+    }
+    public static bool? Any(IEnumerable<bool?> values) => !All(values.Select(v => !v));
+    public static State Window(int time, int open, int close, bool? access = true) =>
+        time >= close || access == false ? State.Blocked : access == null ? State.Check :
+        time < open ? State.Today : State.Now;
+    public static string Time(int t) => $"{(t / 100 % 12) switch { 0 => 12, var h => h }}:{t % 100:00} {(t % 2400 >= 1200 ? "pm" : "am")}";
+    public static string Quality(int q) => q switch { 1 => "silver", 2 => "gold", 4 => "iridium", _ => "normal" };
+    public static string ObjectId(string id) => id.StartsWith('(') || id.StartsWith('-') ? id : "(O)" + id;
+
+    public static (State State, string Action) Delivery(int need, int bag, int? stored, string where, State window)
+    {
+        if (window == State.Blocked) return (State.Blocked, "Closed or inaccessible. Check the next opening.");
+        int missing = need - bag;
+        if (missing > 0)
+        {
+            if (stored == null) return (State.Check, $"Carry {missing} more. Storage coverage is incomplete.");
+            if (missing > stored) return (State.Blocked, $"Find {missing - stored} more beyond known stock.");
+            return (window == State.Check ? State.Check : State.Now, $"Retrieve {missing} from {where}." +
+                (window == State.Check ? " Confirm destination access." : ""));
+        }
+        return (window, window == State.Now ? "Deliver now." : window == State.Today ?
+            "Ready to deliver when the destination opens." : "You have enough. Check destination access and hours.");
+    }
+}

@@ -1,0 +1,135 @@
+namespace StardewCompanion;
+
+// Selections describe a view. Never persist pages, counts or the spoiler state.
+internal sealed record CompletionSelection(string Pack, Subject? Group = null, string? Criterion = null,
+    int Scroll = 0, int OverviewScroll = 0)
+{
+    public IEnumerable<Page> Filter(Index book, Preferences prefs, View view, Subject? subject, string query, string here)
+    {
+        var pages = book.Filter(prefs, view, subject, query, here, includeDismissed: true);
+        if (Criterion == null)
+            return pages.Where(page => CompletionCatalogue.Goal(page) && (Pack == "All" || CompletionCatalogue.Origin(page) == Pack));
+        if (!book.Pages.TryGetValue(Criterion, out var parent)) return Array.Empty<Page>();
+        var linked = parent.Links?.ToHashSet(StringComparer.Ordinal);
+        return pages.Where(p => p.Id == Criterion || linked?.Contains(p.Id) == true)
+            .OrderByDescending(p => p.Id == Criterion);
+    }
+}
+
+internal sealed record CompletionRow(string Title, string Detail, string Value, int? Done, int? Total,
+    CompletionSelection? Destination = null, string? Open = null);
+
+internal static class CompletionCatalogue
+{
+    // CP character keys don't necessarily contain a namespace. Use internal keys, never translated names.
+    private static readonly Dictionary<string, string> People = Characters();
+    private static Dictionary<string, string> Characters()
+    {
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        void Set(string pack, string keys)
+        {
+            foreach (string key in keys.Split(' ')) names.Add(key, pack);
+        }
+        Set("Base", "Abigail Alex Caroline Clint Demetrius Dwarf Elliott Emily Evelyn George Gus Haley Harvey Jas Jodi Kent Krobus Leah Leo Lewis Linus Marnie Maru Pam Penny Pierre Robin Sam Sandy Sebastian Shane Vincent Willy Wizard");
+        Set("SVE", "Alesia Andy Apples Brianna Brock Camilla Cassandra CharlieChicken Claire Cordelia Drake Edmund Emin Freya Gale Gertrude GuntherSilvian Isaac Jadu Jolyne Lance MarlonFay Martin Morgan MorrisTod Olivia Sawyer Scarlett ScarlettFake Sophia Susan SVE_Henchman Victor");
+        Set("RSV", "Acorn Aguar Alissa Althea Anton Ariah Belinda Bert Blair Bliss Bryle Carmen Corine Daia Ezekiel Faye Flor Freddie Helen Ian Irene Jeric Jio June Keahi Kenneth Kiarra Kimpoi Kiwi Lenny Lola Lorenzo Lorraine Louie Maddie Maive Malaya Nadaline Naomi Olga Paula Philip Pika Pipo Raeriyala RelicSpirit Richard Sari Sean Shanice Shiro Sonny Torts TreehouseGirl Trinnie Undreya Ysabelle Yuuma Zachary Zayne");
+        Set("AGE", "Daisy Daniel Gabriel Silly Zinnia");
+        return names;
+    }
+    public static string Origin(Page p)
+    {
+        if (p.Pack != "") return Normalize(p.Pack);
+        if (p.Source is "SVE" or "RSV" or "AGE") return p.Source;
+        string id = p.Id;
+        if (id.StartsWith("person:", StringComparison.Ordinal)) return People.GetValueOrDefault(id[7..], "Other");
+        if (id is "note:928" or "note:929" or "note:930" or "note:931" or "note:932") return "AGE";
+        if (id.StartsWith("note:-7516", StringComparison.Ordinal)) return "RSV";
+        foreach (string key in new[] { id, p.Item })
+        {
+            if (key.Contains("FlashShifter", StringComparison.OrdinalIgnoreCase) || key.Contains("SVE_")) return "SVE";
+            if (key.Contains("Rafseazz", StringComparison.OrdinalIgnoreCase) || key.Contains("RSV_") || key.Contains("Ridgeside")) return "RSV";
+            if (key.Contains("supert.", StringComparison.OrdinalIgnoreCase)) return "AGE";
+        }
+        return id.Contains('.') || p.Item.Contains('.') ? "Other" : "Base";
+    }
+    private static string Normalize(string pack) => pack switch
+    {
+        "Base" or "SVE" or "RSV" or "AGE" => pack, "Vanilla" => "Base", _ => "Other"
+    };
+    public static string Name(string key) => key switch
+    {
+        "All" => "All visible goals", "Official" => "Perfection", "Base" => "Base game",
+        "SVE" => "Stardew Valley Expanded", "RSV" => "Ridgeside Village",
+        "AGE" => "Adventurer's Guild Expanded", _ => "Other content"
+    };
+
+    public static bool Goal(Page p)
+    {
+        if (p.Subject == Subject.Perfection || p.Weight != null) return false;
+        if (p.Catalogue || p.Id == "home") return true;
+        if (p.Subject is Subject.Journal or Subject.Events) return false;
+        if (p.Subject == Subject.Secrets)
+            return p.Id is not ("secret:notes" or "secret:scraps" or "quest:128" or "quest:129")
+                && !p.Id.StartsWith("secret:dig:", StringComparison.Ordinal);
+        return p.Id.Split(':', 2)[0] is "fish" or "ship" or "museum" or "cook" or "craft" or
+            "person" or "skill" or "mastery" or "build" or "bundle" or "project" or "unlock" or "achievement" or "slay";
+    }
+
+    public static CompletionRow[] Rows(Index book, string pack)
+    {
+        if (pack == "Official")
+        {
+            var official = new List<CompletionRow>();
+            if (book.Pages.TryGetValue("perfection", out var total))
+                official.Add(Score(book, total, true));
+            foreach (var goal in book.Ordered.Where(p => p.Weight != null))
+            {
+                string value = goal.Current != null && goal.Target != null ? $"{goal.Current} / {goal.Target}" : "Check";
+                official.Add(new(goal.Title, $"{goal.Weight}% of Perfection", value, goal.Current, goal.Target,
+                    new(pack, Criterion: goal.Id)));
+            }
+            return official.ToArray();
+        }
+        var goals = book.Ordered.Where(Goal).ToLookup(Origin);
+        var rows = new List<CompletionRow>();
+        if (pack == "")
+        {
+            if (book.Pages.TryGetValue("perfection", out var total)) rows.Add(Score(book, total, false));
+            if (goals.Count != 0) rows.Add(Tally(Name("All"), goals.SelectMany(x => x), open: "All"));
+            foreach (string key in new[] { "Base", "SVE", "RSV", "AGE", "Other" })
+                if (goals.Contains(key)) rows.Add(Tally(Name(key), goals[key], open: key));
+        }
+        else
+        {
+            var entries = (pack == "All" ? goals.SelectMany(x => x) : goals[pack]).ToArray();
+            if (entries.Length != 0) rows.Add(Tally("All subjects", entries, new(pack)));
+            foreach (var group in entries.GroupBy(x => x.Subject).OrderBy(x => TaskBoard.Label(x.Key)))
+                rows.Add(Tally(TaskBoard.Label(group.Key), group, new(pack, group.Key)));
+        }
+        return rows.ToArray();
+    }
+
+    private static CompletionRow Score(Index book, Page total, bool details)
+    {
+        int? waivers = book.Pages.GetValueOrDefault("waivers")?.Current;
+        string value = total.Current is int n ? n + "%" : "Check";
+        string status = total.History == History.Complete ? "Earned" : "Estimate";
+        return new(details ? "Scoring and waivers" : "Game Perfection",
+            $"{status} before waivers" + (waivers.HasValue ? $"   /   +{waivers}% credit" : ""),
+            value, total.Current, total.Target, details ? new("Official", Criterion: total.Id) : null, details ? null : "Official");
+    }
+
+    private static CompletionRow Tally(string title, IEnumerable<Page> pages, CompletionSelection? destination = null, string? open = null)
+    {
+        int done = 0, missing = 0, review = 0;
+        foreach (var page in pages)
+        {
+            if (page.History == History.Complete) done++;
+            else if (page.History == History.Incomplete) missing++;
+            else review++;
+        }
+        return new(title, $"{done} done    {missing} missing    {review} to review",
+            done + missing > 0 ? $"{done} / {done + missing}" : "Review",
+            done, done + missing, destination, open);
+    }
+}

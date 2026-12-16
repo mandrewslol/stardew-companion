@@ -1,0 +1,534 @@
+using StardewValley;
+using StardewValley.Quests;
+using StardewValley.SpecialOrders;
+using StardewValley.SpecialOrders.Objectives;
+
+namespace StardewCompanion;
+
+internal sealed partial class Scanner
+{
+    private readonly Stock stock = new();
+    private readonly HashSet<string> offerIds = new();
+    // Keep the live seeded order ID for task tracking and reuse that page
+    // in the catalogue instead of creating another copy for the definition.
+    private readonly Dictionary<string, string> journalOrders = new(StringComparer.Ordinal);
+    private bool JournalVisited(string map) => Game1.currentLocation?.Name == map || p.locationsVisited.Contains(map);
+    private bool PickaxeObserved => toolLevels.Keys.Any(key => key.EndsWith("Pickaxe", StringComparison.Ordinal));
+    private bool JournalFestival => Strings("Festivals/FestivalDates").ContainsKey(season + day) ||
+        Game1.netWorldState.Value.LocationWeather.TryGetValue("Default", out var weather) && weather.Weather == "Festival";
+    private bool DesertFestivalWindow() => DataLoader.PassiveFestivals(Game1.content).TryGetValue("DesertFestival", out var f)
+        && Game1.season == f.Season && day >= f.StartDay && day <= f.EndDay;
+
+    private string RecipientMap(string name)
+    {
+        if (name.Length == 0 || !npcs.TryGetValue(name, out var npc) || npc.IsInvisible ||
+            !npcMaps.TryGetValue(name, out var map) || !Familiar(map)) return "";
+        // A familiar map name alone doesn't establish access to a restricted room.
+        if (!JournalVisited(map) && map is "ElliottHouse" or "LeahHouse" or "Railroad" or "BathHouse_Entry") return "";
+        return map;
+    }
+    private Requirement ForTask(string id, int count, int quality = 0, int? available = null)
+    {
+        string label = id.StartsWith('-') ? CategoryName(id) : Name(id);
+        if (quality > 0) label += $" ({Rules.Quality(quality)} or better)";
+        return Acquisition.FromStock(stock, id, label, count, quality, available);
+    }
+    private static string[] ItemLinks(string id) => new[] { "stock:" + Rules.ObjectId(id), "item:" + Rules.ObjectId(id) };
+    private string Need(string id, int count, int quality = 0)
+    {
+        string label = id.StartsWith('-') ? CategoryName(id) : Name(id);
+        return $"{label} x{count}" + (quality > 0 ? $" ({Rules.Quality(quality)} or better)" : "") +
+            $"  •  {stock.Summary(id, quality)}";
+    }
+    private static string CategoryName(string id) => id switch
+    {
+        "-4" => "Any fish",
+        "-5" => "Any egg",
+        "-6" => "Any milk",
+        "-777" => "Wild seeds",
+        "-75" => "Vegetable",
+        "-79" => "Fruit",
+        "-80" => "Flower",
+        "-2" => "Gem",
+        _ => "Item category " + id
+    };
+    private IEnumerable<int> Journal()
+    {
+        var quests = Strings("Quests");
+        foreach (var quest in p.questLog.ToArray())
+        {
+            if (quest != null && quest is not SecretLostItemQuest && !quest.destroy.Value &&
+                quest.id.Value is not ("2" or "3" or "4" or "5"))
+                Try("journal", () => ReadQuest(quest, quests, false));
+            yield return 0;
+        }
+        if (!p.acceptedDailyQuest.Value && Game1.questOfTheDay is { } daily)
+            Try("daily board", () => ReadQuest(daily, quests, true));
+        var inProgress = new HashSet<string>();
+        foreach (var order in p.team.specialOrders.ToArray())
+        {
+            if (order == null || order.readyForRemoval.Value) continue;
+            if (order.questState.Value == SpecialOrderStatus.InProgress) inProgress.Add(order.questKey.Value);
+            if (order.participants.ContainsKey(p.UniqueMultiplayerID))
+                Try("orders", () => ReadOrder(order, false));
+            yield return 0;
+        }
+        var slots = new Dictionary<string, int>();
+        foreach (var order in p.team.availableSpecialOrders.ToArray())
+        {
+            if (order?.orderType.Value is not { } type) continue;
+            int slot = slots.GetValueOrDefault(type);
+            slots[type] = slot + 1;
+            if (Orders.Offer(type, slot, p.team.acceptedSpecialOrderTypes.Contains(type),
+                p.team.completedSpecialOrders.Contains(order.questKey.Value), p.stats.DaysPlayed,
+                Game1.netWorldState.Value.GoldenWalnutsFound, p.eventsSeen.Contains)
+                && Orders.BoardReached(type, JournalVisited)
+                && (!type.StartsWith("RSV", StringComparison.Ordinal) ||
+                    Mod("Rafseazz.RidgesideVillage") && Mod("Rafseazz.RSVCP"))
+                && !order.readyForRemoval.Value && !inProgress.Contains(order.questKey.Value)
+                && order.questState.Value == SpecialOrderStatus.InProgress)
+                Try("boards", () => ReadOrder(order, true));
+            yield return 0;
+        }
+        var orders = DataLoader.SpecialOrders(Game1.content);
+        foreach (string key in p.team.completedSpecialOrders.ToArray())
+        {
+            if (journalOrders.ContainsKey(key)) continue;
+            string? title = orders.TryGetValue(key, out var data) ? SpecialOrder.MakeLocalizationReplacements(data.Name) : null;
+            if (string.IsNullOrWhiteSpace(title) || title.Contains('{')) title = null;
+            string pack = StoryRules.OrderPack(key, data?.OrderType);
+            journalOrders[key] = "finished:" + key;
+            Add("finished:" + key, Subject.Journal, "Order record • " + (title ?? Place(key)),
+                "The team has completed this order." + (data == null ? " Its definition is no longer loaded." : ""),
+                history: History.Complete, hidden: title == null, source: pack, guideOnly: true, pack: pack, catalogue: true);
+            yield return 0;
+        }
+    }
+    private void ReadQuest(Quest q, Dictionary<string, string> definitions, bool board)
+    {
+        string id = q.id.Value ?? "";
+        string[] fields = definitions.GetValueOrDefault(id, "").Split('/');
+        string F(int n, string? fallback) => Clean(fields.ElementAtOrDefault(n) is { Length: > 0 } v ? v : fallback);
+        string title = F(1, q._questTitle), detail = F(3, q._currentObjective);
+        string desc = F(2, q._questDescription);
+        if (!board && !q.completed.Value && fields.FirstOrDefault() == "Basic" &&
+            JournalRoutes.Next(id, p.eventsSeen.Contains, Has) is { } scene)
+        {
+            ReadStoryVisit(id, title, detail, desc, scene);
+            return;
+        }
+        // CanAcceptDailyQuest calls a lazy getter. Inspect the five generated
+        // quest classes' synchronized parts instead, including before first view.
+        if (board && !Orders.DailyOffer(p.acceptedDailyQuest.Value, q.completed.Value || q.destroy.Value, desc, q switch
+        {
+            ItemDeliveryQuest deliveryQuest => deliveryQuest.parts.Count,
+            FishingQuest fishing => fishing.parts.Count,
+            ResourceCollectionQuest resource => resource.parts.Count,
+            SlayMonsterQuest slay => slay.parts.Count,
+            SocializeQuest social => social.parts.Count,
+            _ => 0
+        })) return;
+        string place = "", item = "", target = "";
+        int quantity = 0;
+        long remaining = 0;
+        Requirement? need = null;
+        Requirement[]? materials = null;
+        string uncertain = "", locked = "";
+        string? collect = null;
+        var links = new List<string>();
+        var state = State.Today;
+        switch (q)
+        {
+            case ItemDeliveryQuest d:
+                target = d.target.Value ?? "";
+                item = d.ItemId.Value ?? "";
+                quantity = Math.Max(1, d.number.Value);
+                detail = $"Bring {quantity} {Name(item)} to {target}.";
+                break;
+            case FishingQuest f:
+                remaining = Math.Max(0, (long)f.numberToFish.Value - f.numberFished.Value);
+                if (f.numberFished.Value < f.numberToFish.Value) collect = f.ItemId.Value;
+                target = f.target.Value ?? "";
+                detail = $"Catch {Name(f.ItemId.Value)}. Progress {f.numberFished.Value}/{f.numberToFish.Value}. Report to {target}.";
+                links.AddRange(ItemLinks(f.ItemId.Value));
+                break;
+            case ResourceCollectionQuest r:
+                remaining = Math.Max(0, (long)r.number.Value - r.numberCollected.Value);
+                if (r.numberCollected.Value < r.number.Value) collect = r.ItemId.Value;
+                target = r.target.Value ?? "";
+                detail = $"Gather {Name(r.ItemId.Value)} after accepting. Progress {r.numberCollected.Value}/{r.number.Value}. Report to {target}.";
+                links.AddRange(ItemLinks(r.ItemId.Value));
+                break;
+            case SlayMonsterQuest m:
+                remaining = Math.Max(0, (long)m.numberToKill.Value - m.numberKilled.Value);
+                detail = $"{Place(m.monsterName.Value ?? "Monsters")} • {m.numberKilled.Value}/{m.numberToKill.Value}." +
+                    (m.target.Value is { Length: > 0 } and not "null" ? $" Report to {m.target.Value}." : "");
+                break;
+            case SocializeQuest s:
+                remaining = s.whoToGreet.Count;
+                detail = $"Greetings remaining • {s.whoToGreet.Count}.";
+                foreach (var name in s.whoToGreet) links.Add("person:" + name);
+                if (!s.whoToGreet.Any(name => RecipientMap(name) != ""))
+                    uncertain = "No remaining introduction located on an accessible map.";
+                break;
+            case ItemHarvestQuest h:
+                remaining = Math.Max(0, h.Number.Value);
+                collect = h.ItemId.Value;
+                detail = $"Collect {(collect.StartsWith('-') ? CategoryName(collect) : Name(collect))} x{h.Number.Value}.";
+                links.AddRange(ItemLinks(h.ItemId.Value));
+                break;
+            case GoSomewhereQuest travel:
+                place = travel.whereToGo.Value ?? "";
+                if (!Familiar(place) && !(place == "AdventureGuild" && Has("guildQuest")))
+                    uncertain = "Destination access unconfirmed.";
+                break;
+            case LostItemQuest lost:
+                if (lost.itemFound.Value)
+                {
+                    target = lost.npcName.Value ?? "";
+                    item = lost.ItemId.Value ?? "";
+                    quantity = 1;
+                    detail = "Return the recovered item to " + target + ".";
+                }
+                else
+                {
+                    place = lost.locationOfItem.Value ?? "";
+                    if (!Familiar(place)) uncertain = "Search area access unconfirmed.";
+                    else if (id == "102" && (!p.friendshipData.TryGetValue("Marnie", out var marnie) || marnie.Points < 500))
+                        uncertain = "Check bedroom access before searching.";
+                }
+                break;
+            case CraftingQuest craft:
+                var recipe = DataLoader.CraftingRecipes(Game1.content).FirstOrDefault(pair =>
+                    p.craftingRecipes.ContainsKey(pair.Key) && pair.Value.Split('/') is { Length: >= 3 } parts &&
+                    !string.IsNullOrWhiteSpace(parts[2]) && Output(parts, false) == craft.ItemId.Value);
+                if (recipe.Value == null) uncertain = "A learned recipe for this quest could not be verified.";
+                else
+                {
+                    links.Add("craft:" + recipe.Key);
+                    string inputs = CatalogRules.RecipeInputs(recipe.Key, recipe.Value.Split('/')[0], p.professions.Contains(7));
+                    materials = CatalogRules.Ingredients(inputs, stock)
+                        .Select(i => ForTask(i.Id, i.Needed, available: i.Needed - i.Short)).ToArray();
+                }
+                break;
+            case HaveBuildingQuest build:
+                string kind = build.buildingType.Value ?? "";
+                links.Add("build:" + kind);
+                if (pending.Contains(kind)) locked = "Construction is already underway.";
+                else if (!Game1.buildingData.TryGetValue(kind, out var plan) || plan.Builder != "Robin" ||
+                    !WorldCompletion.BuildConditionMet(kind, plan.BuildCondition, built, pending, p.eventsSeen.Contains))
+                    uncertain = "Builder requirements unconfirmed.";
+                else
+                {
+                    place = "ScienceHouse";
+                    materials = plan.BuildMaterials?.Select(m => ForTask(m.ItemId, m.Amount)).ToArray();
+                    detail += $"\nRobin's price • {plan.BuildCost:N0}g. Balance • {Balance}.";
+                    if (funds < plan.BuildCost && (materials == null || materials.All(m => m.Missing == 0)))
+                        uncertain = "Earn the remaining construction funds first.";
+                }
+                break;
+        }
+        if (!board && id != "9280006" &&
+            Acquisition.Story(id) is { } delivery)
+        {
+            (item, quantity) = delivery;
+            switch (id)
+            {
+                case "21": place = "AnimalShop"; break;
+                case "22": place = "SamHouse"; break;
+            }
+        }
+        if (target.Length > 0)
+        {
+            links.Add("person:" + target);
+            if (RecipientMap(target) is { Length: > 0 } map)
+            {
+                place = map;
+                detail += "\nLast observed at " + EventPlace(map) + ".";
+            }
+            else if (remaining == 0 && (item == "" || stock.Bag(item) >= quantity))
+                uncertain = "Recipient location or access unconfirmed.";
+        }
+        if (collect is { Length: > 0 } && remaining > 0)
+        {
+            string label = collect.StartsWith('-') ? CategoryName(collect) : Name(collect);
+            materials = new[] { new Requirement(Rules.ObjectId(collect), label, (int)remaining, 0, 0, "", Fresh: true) };
+        }
+        string objective = detail;
+        if (!string.IsNullOrEmpty(item) && quantity > 0)
+        {
+            need = ForTask(item, quantity);
+            int bag = stock.Bag(item);
+            State access = target != "" && place == Game1.currentLocation.Name ? State.Now : State.Check;
+            var answer = Rules.Delivery(quantity, bag, stock.Complete ? stock.Count(item) - bag : null, stock.Locations(item), access);
+            detail += "\n\n" + Need(item, quantity) + "\n" + answer.Action;
+            state = answer.State;
+            links.AddRange(ItemLinks(item));
+        }
+        if (title.Length == 0) title = target.Length > 0 ? "Request from " + target : "Journal request";
+        if (detail.Length == 0) { detail = "Check the in-game journal for the next step."; state = State.Check; }
+        if (desc.Length > 0 && !detail.StartsWith(desc)) detail += "\n\n" + desc;
+        if (board)
+        {
+            title = "Help wanted • " + title;
+            detail = "Check the board outside Pierre's in town today.\n\n" + detail;
+            place = "Town"; state = State.Today;
+        }
+        else if (q.completed.Value)
+        {
+            state = State.Reference;
+            detail = "Objective complete. Check your journal for a reward.";
+        }
+        else if (q.daysLeft.Value > 0) detail = $"Days left • {q.daysLeft.Value}\n\n" + detail;
+        string key = board ? "board:" + WorldDate.GetDaysPlayed(Game1.year, Game1.season, day) :
+            q.dailyQuest.Value ? "board:" + q.dayQuestAccepted.Value :
+            "quest:" + (id.Length > 0 ? id : $"{q.questType.Value}.{target}.{q.dayQuestAccepted.Value}");
+        if (board) offerIds.Add(key);
+        string action = board ? "Check the Help Wanted board" : q.completed.Value ? "Check your quest reward" :
+            need?.Action ?? title;
+        string hint = board ? title : q.daysLeft.Value > 0 ? Conditions.Duration(q.daysLeft.Value) :
+            place != "" ? EventPlace(place) : "Quest journal";
+        var steps = new List<string>();
+        if (board) steps.Add("Accept the request outside Pierre's before gathering anything.");
+        if (board && q is FishingQuest && remaining > 0 && !hasRod) steps.Add("Get a fishing rod for the catch.");
+        if (!board && !q.completed.Value && q.daysLeft.Value > 0) steps.Add(hint);
+        if (q.completed.Value) steps.Add("Open your quest journal and check the completed entry.");
+        else
+        {
+            if (place != "" && !board) steps.Add("Go to " + EventPlace(place) + ".");
+            if (target != "" && !board && Mod("Bouhm.NPCMapLocations"))
+                steps.Add("Check the map for their marker in NPC Map Locations.");
+            if (id == "21") steps.Add("Enter Marnie's shop with the Cave Carrot between 9 am and 5 pm.");
+            else if (id == "22") steps.Add("Enter Jodi's house carrying the bass between 6 and 7:50 pm.");
+            else steps.Add(objective.Length == 0 ? "Check your quest journal for the next step." : objective.Split('\n')[0]);
+        }
+        if (!q.completed.Value && !board)
+        {
+            var gate = QuestGate(q, id, place, need, remaining);
+            if (gate.Locked != "") locked = gate.Locked;
+            if (gate.Uncertain != "") uncertain = gate.Uncertain;
+            if (locked != "") uncertain = "";
+        }
+        else uncertain = locked = "";
+        if (!q.completed.Value)
+        {
+            if (!string.IsNullOrWhiteSpace(collect)) SeasonalRequest(key, collect, true);
+            else if (need != null && need.Missing > 0) SeasonalRequest(key, need.Id, false);
+            if (board || q.daysLeft.Value > 0) limits[key] = board ? 2 : q.daysLeft.Value;
+        }
+        string pack = StoryRules.QuestPack(id);
+        Add(key, Subject.Journal, title, detail, state, q.completed.Value ? History.Complete : History.Incomplete,
+            place, links: links.ToArray(), item: item.Length > 0 ? Rules.ObjectId(item) : "", source: pack,
+            action: action, hint: hint, days: !board && q.daysLeft.Value == 1 ? 0 : null, steps: steps.ToArray(),
+            needs: q.completed.Value ? null : need == null ? materials : new[] { need },
+            remaining: materials == null ? remaining : 0,
+            distance: board || target == "" ? null : DistanceTo(target, place),
+            guideOnly: !TaskAccess.Journal(board, id), uncertain: uncertain, locked: locked, pack: pack,
+            catalogue: !board && !q.dailyQuest.Value && !StoryRules.DailyQuest(id) && id.Length > 0);
+    }
+
+    private (string Uncertain, string Locked) QuestGate(Quest quest, string id, string place, Requirement? need, long remaining)
+    {
+        if (quest.dailyQuest.Value && quest.daysLeft.Value <= 0) return ("", "This daily request has expired.");
+        if (quest is FishingQuest && remaining > 0 && !hasRod)
+            return ("No fishing rod found in checked storage.", "");
+        if (quest is ItemDeliveryQuest delivery &&
+            (string.IsNullOrEmpty(delivery.target.Value) || string.IsNullOrEmpty(delivery.ItemId.Value)))
+            return ("Delivery terms unconfirmed.", "");
+        string gate = Orders.StoryGate(id, p.eventsSeen.Contains, Mod("supert.adventureguildexpanded"));
+        if (gate != "") return ("", gate);
+        if (id == "9280006") return ("Verify the expansion quest definition.", "");
+        if (id is "21" or "22" && need is { Missing: 0, Collect: 0 })
+        {
+            if (JournalFestival) return ("Check festival hours before visiting.", "");
+            if (time > (id == "21" ? 1700 : 1950)) return ("", "Today's visit window has ended.");
+        }
+        if (Orders.MineTarget(id) > 0)
+        {
+            if (!PickaxeObserved) return ("No pickaxe located in checked storage.", "");
+            if (p.deepestMineLevel == 0 && !JournalVisited("Mine")) return ("Mine access unconfirmed.", "");
+        }
+        if (id is "19" or "20" or "30")
+        {
+            if (id == "19" && DesertFestivalWindow()) return ("", "The festival bypasses the permanent door unlock.");
+            if (!p.hasSkullKey) return ("", "Retrieve the key at the bottom of the mines.");
+            if (!JournalVisited("Desert") && !Has("ccVault")) return ("Desert access unconfirmed.", "");
+            if (id != "19" && !Has("HasUnlockedSkullDoor")) return ("", "Unlock the desert cave first.");
+        }
+        if (id == "28" && !p.hasRustyKey) return ("", "Sewer access is required.");
+        if (id == "130" && !JournalVisited("IslandWest")) return ("Island access unconfirmed.", "");
+        if (id == "13" && time >= 1710) return ("", "Visit the beach before 5 pm tomorrow.");
+        if (id == "25" && !npcs.Keys.Any(name => p.friendshipData.ContainsKey(name) && RecipientMap(name) != ""))
+            return ("No familiar recipient located.", "");
+        if (quest is SlayMonsterQuest && remaining > 0 && p.deepestMineLevel == 0)
+            return ("Monster location unconfirmed.", "");
+        if (quest.GetType() == typeof(Quest) && Orders.MineTarget(id) == 0 &&
+            id is not ("1" or "13" or "19" or "20" or "21" or "22" or "25" or "26" or "28" or "30" or "9280006"))
+            return ("Check the journal for story prerequisites.", "");
+        return ("", "");
+    }
+
+    private void ReadOrder(SpecialOrder order, bool board)
+    {
+        string type = order.orderType.Value ?? "", key = order.questKey.Value;
+        if (string.IsNullOrWhiteSpace(key) || journalOrders.ContainsKey(key)) return;
+        string place = !board ? "" : type switch
+        {
+            "RSVTownSO" => "Custom_Ridgeside_RidgesideVillage",
+            "RSVNinjaSO" => "Custom_Ridgeside_RSVNinjaHouse",
+            "Qi" => "QiNutRoom",
+            "" => "Town",
+            _ => ""
+        };
+        DataLoader.SpecialOrders(Game1.content).TryGetValue(key, out var data);
+        var links = new HashSet<string>();
+        string? Selected(string name)
+        {
+            if (!order.selectedRandomElements.TryGetValue(name, out var choice)) return null;
+            var options = data?.RandomizedElements?.FirstOrDefault(r => r.Name == name)?.Values;
+            string? value = options?.ElementAtOrDefault(choice)?.Value;
+            return value == null ? null : SpecialOrder.MakeLocalizationReplacements(value);
+        }
+        string? ChosenItem(string name)
+        {
+            if (!order.preSelectedItems.TryGetValue(name, out var selected) || string.IsNullOrWhiteSpace(selected)) return null;
+            string id = Rules.ObjectId(selected);
+            string item = Name(id);
+            if (item == id) return null;
+            links.UnionWith(ItemLinks(id));
+            if (id.StartsWith("(O)")) links.Add("fish:" + id[3..]);
+            return item;
+        }
+        string? ReadText(string? raw) => string.IsNullOrWhiteSpace(raw) ? null :
+            Orders.Resolve(SpecialOrder.MakeLocalizationReplacements(raw), ChosenItem, Selected);
+        string? title = ReadText(order.questName.Value);
+        string boardName = type == "Qi" ? "Qi's Walnut Room" : EventPlace(place);
+        string text = board ? $"Review the offer in {boardName}. Accepting one closes the other on this board.\n" : "";
+        bool done = order.questState.Value == SpecialOrderStatus.Complete;
+        bool failed = order.questState.Value == SpecialOrderStatus.Failed;
+        bool timed = Orders.Timed(key, Mod("FlashShifter.SVECode"), Mod("Rafseazz.RidgesideVillage"));
+        int days = done || failed || !timed ? 0 : order.dueDate.Value - WorldDate.GetDaysPlayed(Game1.year, Game1.season, day);
+        string duration = timed ? Conditions.Duration(days) : "No time limit";
+        bool uncertain = title == null || order.objectives.Count == 0;
+        string check = "", locked = "";
+        var routes = new HashSet<string>();
+        if (failed) text += "This order failed. Its counters are historical.\n";
+        else if (!done)
+        {
+            text += (board ? "Posted timing • " : "") + duration + "\n";
+            if (!board && timed && days <= 0) locked = "This order's deadline has passed.";
+        }
+        if (done) text += "Completed. Check your journal for rewards.\n";
+        string taskId = "order:" + key + "." + order.generationSeed.Value;
+        if (board) offerIds.Add(taskId);
+        long remaining = 0;
+        var needs = new List<Requirement>();
+        if (days > 0) limits[taskId] = days;
+        foreach (var objective in order.objectives)
+        {
+            if (!done && !failed && !objective.failOnCompletion.Value &&
+                objective.currentCount.Value < objective.maxCount.Value)
+            {
+                if (OrderItem(objective) is { } need)
+                {
+                    needs.Add(need);
+                    links.UnionWith(ItemLinks(need.Id));
+                    text += need.Fresh ? $"\nNew collection required • {need.Label} x{need.Quantity}.\n" :
+                        "\n" + Need(need.Id, need.Quantity) + "\n";
+                }
+                else
+                {
+                    remaining += (long)objective.maxCount.Value - objective.currentCount.Value;
+                    if (objective is ReachMineFloorObjective floor)
+                    {
+                        if (floor.skullCave.Value && !Has("HasUnlockedSkullDoor"))
+                            locked = "Unlock the desert cave first.";
+                        else if (!PickaxeObserved || p.deepestMineLevel == 0)
+                            check = "Check mine access and equipment first.";
+                    }
+                    else check = "The remaining objective has unverified requirements.";
+                }
+                if (objective is DonateObjective donation)
+                {
+                    string map = donation.dropBoxGameLocation.Value ?? "";
+                    if (map == "Trailer" && Game1.MasterPlayer.hasOrWillReceiveMail("pamHouseUpgrade"))
+                        map = "Trailer_Big";
+                    if (map == "Custom_Ridgeside_PikaHouse")
+                    {
+                        bool inside = Game1.currentLocation?.Name == map;
+                        int points = p.friendshipData.TryGetValue("Pika", out var pika) ? pika.Points : 0;
+                        string reason = Orders.HouseGate(points, season == "winter", inside, Has("HasTownKey"), time);
+                        if (reason != "") locked = reason;
+                        routes.Add("Pika's house • 8 am to 8 pm. Two hearts needed outside winter.");
+                    }
+                    else if (!Familiar(map))
+                        check = "Drop box access unconfirmed.";
+                    else
+                    {
+                        string label = map == "Custom_AuroraVineyard" ? "Aurora Vineyard" : EventPlace(map);
+                        var tile = donation.dropBoxTileLocation.Value;
+                        string at = tile.X > 0 && tile.Y > 0 ? $" near [{(int)tile.X}, {(int)tile.Y}]" : "";
+                        routes.Add($"Use the drop box in {label}{at}.");
+                    }
+                    if (!board && Familiar(map)) place = map;
+                }
+                if (objective is DeliverObjective delivery)
+                {
+                    string recipient = delivery.targetName.Value ?? "";
+                    string map = RecipientMap(recipient);
+                    if (map == "") check = "Recipient location or access unconfirmed.";
+                    else
+                    {
+                        if (!board) place = map;
+                        routes.Add($"{recipient} was last seen at {EventPlace(map)}.");
+                        links.Add("person:" + recipient);
+                    }
+                }
+            }
+            string? instruction = ReadText(objective.description.Value);
+            if (instruction == null) uncertain = true;
+            text += "\n" + Orders.Counter(objective.currentCount.Value, objective.maxCount.Value,
+                instruction ?? (board ? "Read the board for exact terms." : "Check the journal for exact terms."),
+                objective.failOnCompletion.Value) + "\n";
+        }
+        bool needsRod = !hasRod && order.objectives.Any(o => o is FishObjective &&
+            !o.failOnCompletion.Value && o.currentCount.Value < o.maxCount.Value);
+        if (needsRod) check = "No fishing rod found in checked storage.";
+        if (uncertain && !done && !failed && check == "") check = "Confirm the order requirements in game.";
+        if (!board && !done && !failed && needs.Count == 0 && remaining == 0)
+            check = "Confirm the final step in your journal.";
+        foreach (string route in routes) text += "\n" + route;
+        if (needs.Any(n => n.Missing > 0 && n.Id is "(O)Rafseazz.RSVCP_Paradise_Rangpur" or "(O)Rafseazz.RSVCP_Tropi_Ugli_Fruit"))
+            text += "\nCheck mature summer fruit trees or other sources. New saplings take longer than this order allows.";
+        // The verified action on a board is inspecting the posting, never
+        // a promise that the eventual collection or delivery is possible.
+        if (board)
+        {
+            if (locked != "" || check != "") text += "\nBefore accepting • " + (locked != "" ? locked : check);
+            text += "\nCheck the deadline and supplies before choosing.";
+            locked = check = "";
+        }
+        if (locked != "") check = "";
+        var (state, history) = Orders.Status(done, failed, !board && (uncertain || locked != "" || check != ""));
+        string pack = StoryRules.OrderPack(key, type);
+        bool prior = p.team.completedSpecialOrders.Contains(key);
+        bool optional = StoryRules.OptionalOrder(key, type, data?.RequiredTags, data?.Repeatable == true);
+        if (prior && !done)
+        {
+            text += "\nThe team already completed this order. These counters describe a later attempt.";
+            history = History.Complete;
+        }
+        // The board copies the generation seed into the accepted order. The due date can change.
+        journalOrders[key] = taskId;
+        Add(taskId, Subject.Journal,
+            (board ? "Board • " : "") + (title ?? "Special order"), text, state,
+            history, place, links: links.ToArray(), source: pack,
+            action: board ? "Review " + (title ?? "the offer") : title ?? "Special order",
+            hint: board ? boardName : done || failed ? "Order record" : duration,
+            days: !board && days == 1 ? 0 : null,
+            priorCompletion: prior, remaining: remaining,
+            needs: needs.Count == 0 ? null : needs.ToArray(),
+            guideOnly: failed, uncertain: done || failed ? "" : check, locked: done || failed ? "" : locked,
+            pack: pack, catalogue: !optional || done || prior);
+    }
+}

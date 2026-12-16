@@ -1,0 +1,90 @@
+# Verification and release checks
+
+These are planned tests. Results belong in [STATUS.md](STATUS.md). Use invented fixtures for workspace tests, never a bundled personal save. Record the exact command, environment, observed result and limitations. Mark anything that requires play as **pending owner test** until the owner confirms it.
+
+## First checks
+
+### T01
+
+**Resources and timing.** Use a fictional delivery of ten beets, an open destination from 09:00 until 17:00 exclusive, and one accessible chest. Hold all other conditions constant.
+
+| Time | Carried | Stored | Expected answer |
+| --- | ---: | ---: | --- |
+| 14:00 | 2 | 8 | Retrieve eight from the named chest before delivery. |
+| 14:00 | 10 | 0 | Deliver now. |
+| 14:00 | 2 | 5 | Three still missing after retrieval. Do not claim the request can be completed yet. |
+| 17:00 | 10 | 0 | Closed. Give the next verified window or state it is unknown. |
+| 14:00 | 2 | Unknown | Eight more must be carried. Do not claim they are absent from storage. |
+
+Repeat with an ineligible quality, an inaccessible chest and unknown destination access. The page must explain which requirement cannot be confirmed.
+
+### T02
+
+**Evidence and alternatives.** Check all-of and any-of requirements involving successes, failures and unknowns. A known failure settles an all-of group. A known success settles an any-of group. A missing fact alone proves neither failure nor completion. Test a removed quest, an explicit completion marker, a repeatable task and a dependency cycle. A cycle must terminate without inventing a route.
+
+### T03
+
+**Spoiler boundary.** Create a hidden page with a unique sentinel in its title, body, location, alias and linked item. Check search, snippets, counts, filters, pins, restore lists, HUD, related pages, messages and diagnostics before reveal. Only explicitly requested information may appear after reveal. Closing the save clears reveal state. A text match or old pin must not reveal the page. Test each surface as it becomes available.
+
+## Workspace regression matrix
+
+| ID | Scenario | Required result |
+| --- | --- | --- |
+| T04 | Audit compiled references, entry point, startup, read paths and allowed writes. Use test doubles that detect changes to copied state, game callbacks or randomness. | No deployed files, network requests, save serializers, progression mutations, console game actions, patching or unaudited side-effecting getters. Only companion preferences may persist at runtime. |
+| T05 | Load an existing farm, switch player or save, return to title, reload the same save and invalidate content during a scan. | First scan needs no new day. No false “new” alerts, stale references, duplicate listeners, previous pins or partial results presented as complete. |
+| T06 | Active journal, timed request, special order with multiple counters, completed reward, expired entry and inaccessible board. | Show correct progress and deadlines. Never accept, mark viewed, regenerate, claim or complete a quest. |
+| T07 | Search and clear, combine filters, open and return, pin and restore, reveal, toggle HUD, rebind controls, deny preference writes. | Stable navigation, no input conflicts in the model, no data loss on write failure, neutral order and consistent results. Real rendering and key conflicts still require T17. |
+| T08 | Shared container seen twice, off-farm chest, oversized fridge, grabber, automated transfer, shipping bin, machine output, mixed qualities and locked contents. | Count each accessible stored stack once. Keep carried items, outputs and unavailable inventory distinct. Express partial coverage. |
+| T09 | Day and season changes, rain in another context, missing forecast, festival, gift limits, birthday and friendship changes without conversation. | Recompute only affected conditions. Identify the relevant calendar and location. Never initialize weather or predict unsupported friendship decay. |
+| T10 | Patched six-of-seven bundle, gold quality, prior donations, money requirement and alternate story route. | Count valid donated slots, distinguish achievable from already donated, and avoid recommending obsolete route goals. |
+| T11 | Outdoor crop planted on the last viable day and one day late, protected crop, duplicate animal IDs, occupied building and conditional upgrade. | Correct harvest window when known. No duplicated animals or assumed construction access. Label unmodeled growth modifiers. |
+| T12 | Qualified and unqualified item IDs, learned versus made recipes, alternate ingredients, seasonal fish, museum, shipping, achievements, skills, tools and team counters. | Check collection eligibility before progress. Match records by the correct identifiers and scope. No double-spending ingredients or counting undiscovered content as known missing. |
+| T13 | Seen event, alternative keys, multiple prerequisites, excluded season, missing weather, random gate, mail trigger and unknown custom condition. | Use only supported pure checks. No script execution or random draw. Suppress hidden triggers. Distinguish blocked from unknown. |
+| T14 | Replay [expansion scenarios](EVIDENCE.md#expansion-coverage), then remove each pack and change a relevant setting in synthetic inputs. | Scope rules to the applicable version and active data. Degrade gracefully with missing IDs. Record actual coverage separately for each pack and utility interaction. |
+| T15 | Synthetic world around 300 locations, 900 crops, hundreds of entries and repeated automation changes. Instrument initial scan, work per tick, refresh lag, allocations and search time. | Measure and record results on the tested hardware. No full scan during drawing, unbounded rescans, retained live iterators or stale results after cancellation. Flag frame-time impact for owner verification. |
+
+## Additional checks for P19
+
+For 0.6.0 use the [reachability review](PREREQUISITES.md) for the expected inventory and the startup comparison. The normal suite includes [expansion keys and active quest routes](../Tests/ExpansionEvents.ps1), [entry checks](../Tests/EventEligibilityChecks.cs), [equipment, relationships and facilities](../Tests/EligibilityChecks.cs), [material and state transitions](../Tests/PrerequisiteChecks.cs) and [F8 click tests](../Tests/ConfigInteractionChecks.cs). The replay also compares the relevant subset of learned recipes to the full matched set, including protected harvest estimates and stock-covered donation choices.
+
+Run `pwsh -NoProfile -File .\Build.ps1 -Package` for the ordinary suite, installed content checks, [reader audit](SAFETY.md) and package inspection. Check [effort examples](../Tests/EffortChecks.cs) for a bulk resource versus a rare single item, the reversal when the item becomes available, fresh requirements, shared ingredients, multilevel yields and cycle limits. Check [secret tasks](../Tests/SecretChecks.cs) and [expansion rules](../Tests/ExpansionSecretChecks.cs) with the reveal disabled, enabled and reset. Verify all three installed pack inputs were found when checking this installation.
+
+The optional local replay is independent of building. With owner authorization to inspect the current farm, run `pwsh -NoProfile -File .\Tests\SaveAudit.ps1` in PowerShell 7.5 or later after building. By default this developer script selects the most recently modified main XML in the usual Saves directory. Use `-SaveRoot` for a different parent directory. It compares hashes, checks saved bundle definitions with simulated pre-unlock visibility, compares default and opt-in recipe categories, and independently checks observed stock, supported ingredient totals, readiness, ordering and spoiler controls. It omits live patches, locations, kitchen access and several task types. Never store farm-specific input or output as fixtures.
+
+## T16
+
+**Vortex candidate inspection.** Use a fresh output folder inside the workspace. Verify the actual compiled assembly contains an entry point derived from SMAPI's mod base and that the manifest names the matching DLL. Check version and stable identity. Extract the ZIP to a separate workspace directory and inspect **every** entry.
+
+- Expect a single top-level `StardewCompanion/` directory with its manifest and mod DLL together, plus only runtime files the mod really needs.
+- Exclude `Mods/Mods`, nested duplicate folders, SDK caches, source, symbols, test tools, other mods, game binaries, credentials, saves, logs and personal preferences.
+- Reject absolute or parent-traversing paths. Record filename, version, SHA-256 and the checks performed. Never package the empty reference-check build.
+
+## Owner testing
+
+### T17
+
+On 0.6.0 compare player control and panel timing separately. Try F8 → Hidden at normal and compact UI scale. Restore one dismissal and one seasonal hide. Show a Check, then hide it again. A Locked row should have no action. Check off categories and disable Secrets to verify that concealed entries stay out of both tabs. Confirm one newly available expansion task appears after the gate clears. Test a real board posting before and after acceptance. The diagnostic trace also identifies the first full index if it starts after the initial two panel scans.
+
+**Reserved for the owner after a candidate exists.** Give the owner this checklist with the ZIP. Start with a recoverable backup and a disposable farm or copy. Keep the only copy of an important save out of testing.
+
+1. Install the candidate through Vortex. Verify SMAPI loads it once, with no new errors. Keep the tested version and relevant, redacted error lines.
+2. Load an existing mid-game test farm. Check one active quest, one storage location, one friendship and an expansion gate against the game. Confirm the guide works immediately without sleeping.
+3. Check the following interactions at two UI scales alongside existing overlays.
+   - On a fresh profile, confirm only Quests, Community and Unlocks are checked. On an established farm, compare the previous category choices. F8 → Defaults should restore exactly those three without deleting tracked IDs. Check All, reload and confirm an intentional All sticks. No routine animal care, watering, daily harvesting or machine pickups should appear in Upcoming even with All.
+   - In F8 → Choose people, check a single met NPC. Verify the Relationships switch, conversation or gift readiness, and that a different person's delivery can still appear. Try Enable all and Disable all, including entries below the first screen. Verify the selection across reloads, hidden names and new introductions. Check birthdays with Calendar and heart events with Events.
+   - Compare Help Wanted and two open special order boards to Upcoming. Tracking has no acceptance effect. When the game accepts one posting, its competitor should disappear while the other board remains available. Recheck at the next board refresh.
+   - On a disposable new farm there should be no Community donation tasks before the introduction or while waiting to read the scrolls, even after a guide reveal. Verify the next opening step on an eligible day, the tablet, the letter, the tower and each room threshold. Compare previously donated items and the alternative development path on existing farms.
+   - The left panel appears automatically after loading. F9 or the minus button folds it. The small header restores it.
+   - Drag the six dots on both the open and folded header. Release at the edges, open the gear, resize the game window and reload. Check position persistence and F8 **Reset position**. No tool should fire or toolbar slot change during panel interactions.
+   - Clicking an Upcoming title has no effect. Double-click its right-hand dot. The row should leave Upcoming once, Active should gain one task and Upcoming should stay selected. Verify a local ready handoff precedes a similar request needing a pickup.
+   - In Active, expand a row, page through its steps and collapse it. Click the filled dot on a collapsed and an expanded row. An eligible task returns to Upcoming once. Finish a tracked objective, wait for a scan, untrack it if it still shows Done, then reload. Confirm it stays out of Upcoming. Tracking should never change the game's actual quest log.
+   - When the test calendar permits, compare an ordinary off-season fish, a request for a fresh catch and a delivery already in stock. Check days 25–28, the forecast limit, growth time and the season change. On an off-season Active row, toggle the eye twice to undo. Mark it again, fold the panel and check it stays hidden across reloads. Check automatic return in season and F8 **Restore all**.
+   - Add another task. Open the gear, verify the checklist extends upward, uncheck that category, and check both tabs. Re-enable it in F8 settings and confirm the selection is restored. Check that Secrets starts unchecked after loading older settings. All must leave it off. If spoilers are wanted, check Secrets explicitly, track an eligible secret and turn it off again. Verify the row and count disappear without revealing the guide. Verify the checkbox resets after leaving the farm.
+   - With Experience Bars, try the default placement and a dragged position. Test with empty hands first. Check wheel paging both ways in F8, arrow paging, chat focus and another overlay. Check a known NPC with and without a visible map marker.
+   - Change the forecast and row count in F8. Check persistence after a reload. Follow Field guide to test search, scrolling, links, pins, dismissal, restore and intentional reveal. Hide spoilers before resuming play.
+4. Transfer an item, let automation run, move between locations and cross a time window. Look for a change from retrieval to delivery on an expanded task. Compare one stock-covered bulk request against a missing single item and verify a nested recipe's total quantities. Check for stale counts, repeated notices, slow frames and incorrect availability. The first two published scans write timing summaries to the local SMAPI trace log. Compare them to visible frame behavior.
+5. Return to title and switch test farms. Check for leaked search results or preferences. Test QuickSave reload only on a disposable copy with the owner's usual backup precautions.
+6. For a controlled read-only check, compare test save files before and after opening the guide and exiting **without a game save**. Account for any other mod that saves automatically. An unchanged hash supports file integrity for that run only. It cannot rule out an in-memory mutation.
+7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
+
+A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.

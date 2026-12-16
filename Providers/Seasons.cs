@@ -1,0 +1,224 @@
+using StardewValley;
+using StardewValley.GameData.Crops;
+using StardewValley.SpecialOrders.Objectives;
+
+namespace StardewCompanion;
+
+internal sealed partial class Scanner
+{
+    private readonly Dictionary<string, int> limits = new();
+    private readonly Dictionary<string, List<(string Id, bool Fresh)>> requests = new();
+    private readonly Dictionary<string, int> forageSeasons = new();
+    private readonly HashSet<string> soldThisSeason = new();
+    private readonly Dictionary<string, bool> ordinaryCalendar = new();
+    private readonly Dictionary<string, List<CropData>> harvests = new();
+    private readonly Dictionary<string, string> tagItems = new(StringComparer.OrdinalIgnoreCase);
+    private readonly int seasonNumber = (int)Game1.season;
+
+    // GameLocation.GetSeason() can reload a map. Inspect loaded fields only,
+    // including overrides inherited from a parent or a location context.
+    private bool OrdinarySeasons(string map)
+    {
+        if (ordinaryCalendar.TryGetValue(map, out bool known)) return known;
+        ordinaryCalendar[map] = false;
+        var location = locations.FirstOrDefault(l => l.Name == map);
+        if (location?.map == null && !TownMaps.Contains(map)) return false;
+        string? context = location?.locationContextId;
+        if (location?.map is { } live)
+        {
+            if (live.Properties.ContainsKey("SeasonOverride")) return false;
+            if (context == null && live.Properties.TryGetValue("LocationContext", out var field))
+                context = field?.ToString();
+        }
+        if (Game1.locationContextData.TryGetValue(context ?? "Default", out var data) && data.SeasonOverride != null)
+            return false;
+        if (location?.parentLocationName.Value is { Length: > 0 } parent && !OrdinarySeasons(parent)) return false;
+        return ordinaryCalendar[map] = true;
+    }
+
+    private static int SourceMask(Season? season, string? condition)
+    {
+        int mask = season.HasValue ? 1 << (int)season.Value : 15;
+        if (string.IsNullOrEmpty(condition)) return mask;
+        foreach (string clause in condition.Split(',', StringSplitOptions.TrimEntries))
+        {
+            string[] parts = clause.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2) continue;
+            if (parts[0].Equals("YEAR", StringComparison.OrdinalIgnoreCase) && int.TryParse(parts[1], out int year))
+            {
+                if (year > Game1.year) return 0;
+                continue;
+            }
+            int allowed = 0;
+            foreach (string value in parts.Skip(1))
+                if (Enum.TryParse<Season>(value, true, out var s)) allowed |= 1 << (int)s;
+            mask &= allowed;
+        }
+        return mask;
+    }
+
+    private void SeasonalRequest(string taskId, string id, bool fresh)
+    {
+        if (!requests.TryGetValue(taskId, out var items)) requests[taskId] = items = new();
+        items.Add((Rules.ObjectId(id), fresh));
+    }
+
+    // Only use unambiguous, already-resolved objective tags. Never generate an
+    // order or construct items to evaluate a pack's arbitrary tag expressions.
+    private Requirement? OrderItem(OrderObjective objective)
+    {
+        var tags = objective switch
+        {
+            FishObjective o => o.acceptableContextTagSets,
+            CollectObjective o => o.acceptableContextTagSets,
+            DeliverObjective o => o.acceptableContextTagSets,
+            DonateObjective o => o.acceptableContextTagSets,
+            ShipObjective o => o.acceptableContextTagSets,
+            _ => null
+        };
+        if (tags == null || tags.Count != 1) return null;
+        string tag = tags[0]?.Trim() ?? "";
+        if (tag.Length == 0 || tag.IndexOfAny(new[] { ',', '/', '!', '{' }) >= 0) return null;
+        if (tagItems.Count == 0)
+        {
+            foreach (var (key, data) in Game1.objectData)
+            {
+                tagItems["id_o_" + key] = key;
+                tagItems["id_(o)" + key] = key;
+                if (!string.IsNullOrEmpty(data.Name))
+                {
+                    string name = "item_" + ItemContextTagManager.SanitizeContextTag(data.Name);
+                    if (!tagItems.TryAdd(name, key)) tagItems[name] = "";
+                }
+            }
+        }
+        if (!tagItems.TryGetValue(tag, out var id) || string.IsNullOrEmpty(id)) return null;
+        bool fresh = objective is FishObjective or CollectObjective;
+        int remaining = objective.maxCount.Value - objective.currentCount.Value;
+        return fresh ? new Requirement(Rules.ObjectId(id), Name(id), remaining, 0, 0, "", Fresh: true)
+            : ForTask(id, remaining);
+    }
+
+    private SeasonWindow? CropWindow(CropData crop)
+    {
+        int mask = 0;
+        foreach (Season value in crop.Seasons) mask |= 1 << (int)value;
+        return SeasonWindow.FromMask(mask, seasonNumber, day, crop.DaysInPhase.Sum());
+    }
+
+    private SeasonWindow? SourceWindow(string id, bool fresh)
+    {
+        if (!fresh && soldThisSeason.Contains(id)) return null;
+        if (FishWindow(id) is { } fish) return fish;
+        if (!id.StartsWith("(O)", StringComparison.Ordinal)) return null;
+        string raw = id[3..];
+        // An existing plant in a greenhouse or on a protected map can supply
+        // this crop even when the standard outdoor planting season has ended.
+        if (crops.TryGetValue(raw, out var patches) && patches.Any(x => x.Days.HasValue)) return null;
+        var routes = new List<SeasonWindow?>();
+        if (harvests.TryGetValue(id, out var seeds))
+            foreach (var crop in seeds) routes.Add(CropWindow(crop));
+        if (forageSeasons.TryGetValue(id, out var forageMask))
+            routes.Add(SeasonWindow.FromMask(forageMask, seasonNumber, day));
+        return SeasonWindow.Combine(routes, alternatives: true);
+    }
+
+    private SeasonWindow? FindWindow(Page page)
+    {
+        if (page.History == History.Complete) return null;
+        if (page.Seasonal != null) return page.Seasonal;
+        if (page.Id.StartsWith("seed:", StringComparison.Ordinal) &&
+            Game1.cropData.TryGetValue(page.Id[5..], out var crop)) return CropWindow(crop);
+
+        SeasonWindow? window = null;
+        if (requests.TryGetValue(page.Id, out var requested))
+            window = SeasonWindow.Combine(requested.Select(r => SourceWindow(r.Id, r.Fresh)), alternatives: false);
+        else if (page.Needs is { Length: > 0 })
+            window = SeasonWindow.Combine(page.Needs.Select(n => SeasonWindow.NeedsSource(n.Fresh, n.Missing == 0) ? SourceWindow(n.Id, n.Fresh) : null),
+                alternatives: page.Subject == Subject.Bundles);
+        if (window != null)
+            return limits.TryGetValue(page.Id, out int left) ? window.WithDeadline(left) : window;
+        return SeasonWindow.Dated(seasonNumber, day, page.Days);
+    }
+
+    private SupplyRoute Source(Requirement need)
+    {
+        string id = need.Id;
+        if (!need.Fresh && need.Quality == 0 && readyOutputs.GetValueOrDefault(id) > 0) return new();
+        // Fishing data is evaluated even for previously caught species.
+        // Stock and equipment cannot satisfy a fresh-catch requirement.
+        if (IsFish(id))
+        {
+            var (locked, check) = FishGate(id);
+            if (locked != "") return new(Locked: locked);
+            if (check != "") return new(Check: check);
+            return new(Window: FishWindow(id));
+        }
+        if (!id.StartsWith("(O)", StringComparison.Ordinal)) return SupplyRoute.Unknown;
+        if (id == "(O)388" && toolLevels.Keys.Any(k => k.EndsWith("Axe", StringComparison.Ordinal)) ||
+            id == "(O)390" && PickaxeObserved) return new();
+        if (crops.TryGetValue(id[3..], out var plots))
+        {
+            int? harvest = plots.Min(plot => plot.Days);
+            if (harvest != null) return new(Wait: harvest.Value);
+        }
+        if (forageSeasons.TryGetValue(id, out int mask) && mask != 0)
+        {
+            var when = SeasonWindow.FromMask(mask, seasonNumber, day);
+            if (when == null) return new();
+            if (!cropSeeds.ContainsKey(id)) return new(Window: when);
+        }
+        if (cropSeeds.TryGetValue(id, out var seed) && Game1.cropData.TryGetValue(seed, out var crop) &&
+            crop.Seasons?.Count > 0 && crop.DaysInPhase?.Count > 0 && stock.Count(seed) > 0 &&
+            toolLevels.Keys.Any(k => k.EndsWith("Hoe", StringComparison.Ordinal)))
+            return new(Window: CropWindow(crop), Duration: crop.DaysInPhase.Sum());
+        // A catalogue listing, a shipment record or a season match alone
+        // doesn't prove shop access, a learned recipe or an obtainable item.
+        return SupplyRoute.Unknown;
+    }
+
+    private IEnumerable<int> ApplySeasons()
+    {
+        // Quest readers run before the item catalogue. Wait until all providers
+        // have supplied their routes and the complete stock snapshot is available.
+        foreach (var crop in Game1.cropData.Values)
+        {
+            if (string.IsNullOrEmpty(crop.HarvestItemId) || crop.Seasons == null || crop.DaysInPhase == null) continue;
+            string id = Rules.ObjectId(crop.HarvestItemId);
+            if (!harvests.TryGetValue(id, out var seeds)) harvests[id] = seeds = new();
+            seeds.Add(crop);
+        }
+        var gate = new MaterialGate(Pages, Source);
+        for (int i = 0; i < Pages.Count; i++)
+        {
+            Page page = Pages[i];
+            try
+            {
+                bool posted = offerIds.Contains(page.Id);
+                page = Pages[i] = gate.Apply(page, posted, limits.GetValueOrDefault(page.Id));
+                if (FindWindow(page) is { Wait: > 0 } window)
+                {
+                    // A posted offer is actionable at the board now, even if
+                    // the standard outdoor source will miss its deadline.
+                    string reminder = window.Explain();
+                    if (limits.TryGetValue(page.Id, out int left) && left > 0 && window.Finish >= left)
+                        reminder += " The standard route misses the deadline.";
+                    Pages[i] = page with
+                    {
+                        Seasonal = posted ? null : window, State = posted ? page.State : State.Blocked,
+                        Hint = posted ? "Board / check seasonal timing" : page.Hint,
+                        Steps = posted && page.Steps != null ? page.Steps.Prepend(reminder).ToArray() : page.Steps,
+                        Body = page.Body.Contains(reminder, StringComparison.Ordinal) ? page.Body : reminder + "\n\n" + page.Body
+                    };
+                }
+            }
+            catch (Exception ex)
+            {
+                Error("seasonal conditions", ex);
+                if (!offerIds.Contains(page.Id) && page.Locked == "")
+                    Pages[i] = page with { Uncertain = "Timing or material checks incomplete." };
+            }
+            if (i % 80 == 79) yield return 0;
+        }
+    }
+}

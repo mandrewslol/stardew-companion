@@ -1,0 +1,302 @@
+using StardewValley;
+using StardewModdingAPI;
+
+namespace StardewCompanion;
+
+internal sealed partial class Scanner
+{
+    private IEnumerable<int> Events()
+    {
+        // A repaired minecart or boat doesn't grant access to every map in that region.
+        bool Visited(string map) => p.locationsVisited.Contains(map) || Game1.currentLocation?.Name == map;
+        bool sve = Mod("FlashShifter.StardewValleyExpandedCP");
+        bool rsv = Mod("Rafseazz.RSVCP");
+        bool age = Mod("supert.adventureguildexpanded");
+        var activeQuests = p.questLog.Where(q => q != null && !q.destroy.Value && !q.completed.Value)
+            .Select(q => q.id.Value).ToHashSet(StringComparer.Ordinal);
+        var festivalDates = Strings("Festivals/FestivalDates");
+        var currentMaps = locations.Where(l => !string.IsNullOrWhiteSpace(l.Name)).GroupBy(l => l.Name)
+            .ToDictionary(g => g.Key, g => g.First());
+        // GetLocationContextId and GetWeather may load a map or add net fields.
+        // Follow the already loaded map and parent references only.
+        (bool? Rain, bool? Green) Weather(string name)
+        {
+            for (int n = 0; n < 8 && currentMaps.TryGetValue(name, out var map); n++)
+            {
+                string? context = map.locationContextId;
+                if (context == null)
+                {
+                    if (map.map?.Properties.TryGetValue("LocationContext", out var value) == true)
+                        context = value?.ToString();
+                    else if (map.parentLocationName.Value is { Length: > 0 } parent)
+                    {
+                        name = parent;
+                        continue;
+                    }
+                    else if (map.map != null || TownMaps.Contains(name)) context = "Default";
+                }
+                if (context != null && Game1.netWorldState.Value.LocationWeather.TryGetValue(context, out var weather))
+                    return (weather.IsRaining, weather.IsRaining && weather.IsGreenRain);
+                break;
+            }
+            return (null, null);
+        }
+        var facts = new EventFacts(Game1.year, season, day, time, p.stats.DaysPlayed, p.totalMoneyEarned, funds,
+            Context.IsMainPlayer, p.spouse, p.eventsSeen.Contains, Has,
+            who => p.friendshipData.TryGetValue(who, out var f) ? f.Points : null, id => stock.Bag(id), Name,
+            id => p.basicShipped.TryGetValue(id, out int qty) ? qty : 0, Game1.MasterPlayer.mailReceived.Contains,
+            Game1.MasterPlayer.eventsSeen.Contains("191393") || Game1.MasterPlayer.eventsSeen.Contains("502261") ||
+            Game1.MasterPlayer.hasCompletedCommunityCenter())
+        {
+            FreeSlots = Math.Max(0, p.MaxItems - p.Items.Count(i => i != null)),
+            MineTrips = p.timesReachedMineBottom,
+            HouseLevel = p.homeLocation.Value == "FarmHouse" ? p.HouseUpgradeLevel : null,
+            Walnuts = Game1.netWorldState.Value.GoldenWalnutsFound,
+            Joja = Utility.hasFinishedJojaRoute(),
+            Festival = festivalDates.ContainsKey(season + day),
+            FestivalOn = (s, d) => festivalDates.ContainsKey(s + d),
+            Dating = who => p.friendshipData.TryGetValue(who, out var f) && f.IsDating(),
+            Answered = p.DialogueQuestionsAnswered.Contains,
+            Dialogue = p.activeDialogueEvents.ContainsKey,
+            Note = p.secretNotesSeen.Contains,
+            ActiveQuest = activeQuests.Contains,
+            WednesdayShopping = Utility.HasAnyPlayerSeenEvent("191393"),
+            Present = (map, who) => currentMaps.TryGetValue(map, out var location)
+                ? location.characters.Any(npc => npc?.Name == who && !npc.IsInvisible) : null,
+            StockSummary = id => stock.Summary(id),
+            EventLabel = id => EventName(id, sve, rsv, age).Name
+        };
+        var routes = new Dictionary<string, List<Route>>();
+        foreach (string map in currentMaps.Keys)
+        {
+            Try("event assets", () =>
+            {
+                if (!eventCache.ContainsKey(map))
+                {
+                    var asset = helper.GameContent.ParseAssetName("Data/Events/" + map);
+                    eventCache[map] = helper.GameContent.DoesAssetExist<Dictionary<string, string>>(asset)
+                        ? helper.GameContent.Load<Dictionary<string, string>>(asset).Keys.Where(EventRules.IsEntryKey).ToArray()
+                        : Array.Empty<string>();
+                }
+            });
+            if (!eventCache.TryGetValue(map, out var keys) || keys.Length == 0) { yield return 0; continue; }
+            var (rain, green) = Weather(map);
+            var queue = new EventQueue();
+            int n = 0;
+            foreach (string key in keys)
+            {
+                Try("event conditions", () =>
+                {
+                    var pieces = Event.SplitPreconditions(key);
+                    if (pieces.Length == 0 || string.IsNullOrEmpty(pieces[0])) return;
+                    string id = pieces[0];
+                    // Repeatable cable car transitions and scripted, manually triggered
+                    // scenes with impossible mail flags are not destination objectives.
+                    if (rsv && (id is "75160193" or "75160403" or "75160060" or "75160404" or "75160175" or "75160176"
+                        || pieces.Any(s => s is "n InexistentMailFlag" or "n RSVnonexistentMailFlag" or "n RSVnonexistentMailFlagUndreya"))) return;
+                    var route = EventRules.Read(facts, map, pieces.Skip(1).ToArray(), rain);
+                    if (route == null) return;
+                    if (!facts.Seen(id))
+                    {
+                        route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
+                        if (Game1.eventsSeenSinceLastLocationChange.Contains(id) && route.State is State.Now or State.Today)
+                            route = EventEntry.Check(route, "Leave the area before checking this scene again.");
+                        else route = queue.Consider(id, route, time);
+                    }
+                    if (!routes.TryGetValue(id, out var variants)) routes[id] = variants = new();
+                    variants.Add(route);
+                });
+                if (++n % 20 == 0) yield return 0;
+            }
+            yield return 0;
+        }
+        int i = 0;
+        foreach (var (id, variants) in routes)
+        {
+            bool seen = p.eventsSeen.Contains(id);
+            bool safe = variants.All(r => r.Safe && Visited(r.Map));
+            var best = EventRules.Best(variants, Visited, (int)Game1.season);
+            if (!seen && best.Uncertain == "" && best.Locked == "" && best.HasProgressGate &&
+                best.State is State.Check or State.Now or State.Today)
+            {
+                if (!Visited(best.Map)) best = EventEntry.Check(best, "Area access unconfirmed.");
+                else if (best.State == State.Check)
+                    best = EventEntry.Check(best, "An event condition needs confirmation.");
+            }
+            // Hidden can review only otherwise actionable trips. A reveal must
+            // not turn an unknown script, repeat or duplicate into a new task.
+            bool review = best.Locked != "" || best.Uncertain != "";
+            bool task = EventRules.Suggest(facts, id, review
+                    ? best with { State = State.Now, Days = 0, Locked = "", Uncertain = "" } : best,
+                review || Visited(best.Map), sve, rsv, age);
+            if (JournalRoutes.Duplicates(id, activeQuests.Contains)) task = false;
+            var state = seen ? State.Reference : best.State;
+            var (name, origin) = EventName(id, sve, rsv, age);
+            StorySources.Events.TryGetValue(id, out var scene);
+            string pack = scene?.Pack ?? origin ?? StoryRules.EventPack(id);
+            if (scene?.Script == true) task = false;
+            bool optional = scene?.Optional == true;
+            bool uncertainRoute = scene == null || optional || best.State == State.Check ||
+                best.Uncertain != "" || !best.HasProgressGate && !task;
+            History history = seen ? History.Complete : uncertainRoute ? History.Unknown : History.Incomplete;
+            // Only show ordinary friendship windows in familiar places by default.
+            // Even a simple key can sit behind a pack-specific story patch.
+            if (name != null) safe = false;
+            string title = (name ?? best.Person ?? "Event " + id) + " • " + EventPlace(best.Map);
+            string body = (seen ? "Recorded as seen. The entry conditions below reflect your current farm." :
+                "Unseen. Enter the location when the conditions match. Opening hours, festivals or another event can prevent entry.") +
+                "\n\n" + string.Join("\n\nOR\n\n", variants.OrderByDescending(r => r.Map == best.Map && r.State == best.State)
+                    .Select(r => $"Enter {EventPlace(r.Map)}." + (Visited(r.Map) ? "" : " Access unconfirmed.") +
+                        (r.Description.Length > 0 ? "\n" + r.Description : "")));
+            if (!seen && optional)
+                body += "\n\nConditional route. Earlier choices, relationship paths or settings can exclude this scene. It is not required for the total.";
+            else if (!seen && uncertainRoute)
+                body += "\n\nThe entry route needs confirmation before this counts as missing.";
+            var links = variants.SelectMany(r => r.Links).Distinct().ToList();
+            if (age && id == "9280008")
+            {
+                links.Insert(0, "quest:9280006");
+                body += "\n\nTake a Slime Soul into the research wing inside the Adventurer's Guild. Check the crafting page for Life Essence and Slime Gems.";
+            }
+            if (sve && id == "6951319")
+                body += "\n\nReach the caldera at the top of the Volcano Dungeon on Ginger Island.";
+            if (sve && id == "908070") links.Insert(0, "sve:grove");
+            if (!safe) body += "\n\nEvent ID • " + id;
+            string destination = EventPlace(best.Map);
+            string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
+            var steps = new List<string>();
+            if (best.Task != "") steps.Add(best.Task);
+            if (best.Days is > 0)
+            {
+                body += best.Days == 1 ? "\n\nNext matching date tomorrow, assuming other conditions hold." :
+                    $"\n\nNext matching date in {best.Days} days, assuming other conditions hold.";
+                steps.Add(best.Days == 1 ? "Try tomorrow" : $"Try in {best.Days} days");
+            }
+            if (best.Window != "") steps.Add(best.Window);
+            if (state is State.Check or State.Blocked && best.Days == null)
+            {
+                if (!Visited(best.Map)) steps.Add("Confirm access first");
+                steps.AddRange(best.Description.Split('\n').Where(x =>
+                    x.StartsWith("Check   ") || x.StartsWith("Needed   ")).Take(3));
+            }
+            steps.Add("Enter " + destination);
+            Add("event:" + id, Subject.Events, title, body, state, history,
+                seen ? "" : EventRules.ActivePlaces(variants, Visited), !safe,
+                links.ToArray(), source: pack, action: seen ? "" : action,
+                hint: best.Task != "" || best.Person != null ? destination : best.Window != "" ? best.Window : name ?? destination,
+                days: seen ? null : best.Days, steps: seen ? null : steps.ToArray(),
+                seasonal: seen ? null : EventRules.Seasonal(variants, best, (int)Game1.season, day),
+                guideOnly: !task, relationships: best.Relationships,
+                uncertain: seen ? "" : best.Uncertain, locked: seen ? "" : best.Locked,
+                pack: pack, catalogue: scene?.Script != true);
+            if (++i % 25 == 0) yield return 0;
+        }
+        if (sve && !p.eventsSeen.Contains("908070"))
+        {
+            string[] ids = { "7502582", "8050109", "6951319" };
+            string text = "Known prerequisites for the grove introduction.\n" +
+                (Has("galaxySword") ? "Met" : "Needed") + " • Galaxy discovery\n" +
+                string.Join("\n", ids.Select(id => (p.eventsSeen.Contains(id) ? "Met" : "Needed") + " • " + EventName(id, sve, rsv, age).Name)) +
+                "\n\nAfter all four steps, enter the farm between 6 and 9 am on a regular morning. If married to the Wizard, use the farmhouse instead. Check for special days and other events.";
+            Add("sve:grove", Subject.Unlocks, "Enchanted Grove", text,
+                EventRules.Grove(p.eventsSeen.Contains, Has) ? State.Check : State.Blocked, History.Incomplete, hidden: true,
+                links: ids.Append("908070").Select(x => "event:" + x).ToArray(), source: "SVE", guideOnly: true);
+        }
+        foreach (string id in p.eventsSeen.ToArray())
+            if (!routes.ContainsKey(id) && id != "-1" && !string.IsNullOrWhiteSpace(id))
+            {
+                var (label, source) = EventName(id, sve, rsv, age);
+                StorySources.Events.TryGetValue(id, out var archived);
+                string pack = archived?.Pack ?? source ?? StoryRules.EventPack(id);
+                Add("event:" + id, Subject.Events, label ?? StorySceneTitle(id, archived),
+                    $"The save marks event {id} as seen. No active entry route was found." +
+                    (archived?.Script == false ? "\n\n" + StoryLocation(archived) :
+                        "\n\nThis may be a script marker or a repeated transition. It is excluded from completion totals."),
+                    history: History.Complete, hidden: true, source: pack, guideOnly: true,
+                    pack: pack, catalogue: archived?.Script == false);
+                if (++i % 25 == 0) yield return 0;
+            }
+    }
+
+    private static string EventPlace(string map) => map switch
+    {
+        "Custom_GE_MonsterResearchWing" => "Monster Research Wing",
+        "Custom_Ridgeside_RidgesideVillage" => "Ridgeside Village",
+        "Custom_Ridgeside_RSVNinjaHouse" => "Ninja House",
+        "Custom_Ridgeside_RidgeForest" => "Ridge Forest",
+        "Custom_AdventurerSummit" => "Adventurer Summit",
+        "Custom_GrandpasShedRuins" => "Grandpa's Shed ruins",
+        "Custom_GrandpasShed" => "Grandpa's Shed",
+        "ScienceHouse" => "Robin's carpenter shop",
+        "ManorHouse" => "Mayor Lewis' manor",
+        "AnimalShop" => "Marnie's ranch",
+        "SamHouse" => "Jodi's house",
+        "BoatTunnel" => "Back room of Willy's shop",
+        "Mine" => "Mountain mine",
+        "ArchaeologyHouse" => "Museum",
+        "AdventureGuild" => "Adventurer's Guild",
+        "WizardHouse" => "Wizard's Tower",
+        "FarmHouse" => "Farmhouse",
+        "SeedShop" => "Pierre's store",
+        "BusStop" => "Bus Stop",
+        "CommunityCenter" => "Community Center",
+        "JojaMart" => "JojaMart",
+        "Caldera" => "Volcano Caldera",
+        _ => Place(map)
+    };
+
+    private static (string? Name, string? Pack) EventName(string id, bool sve, bool rsv, bool age)
+    {
+        if (age && (id.StartsWith("92800") || id.StartsWith("82800")))
+            return (id switch
+            {
+                "9280001" => "Guild expansion",
+                "9280002" => "Guild visit",
+                "9280004" => "Guild introduction",
+                "9280005" => "Research wing introduction",
+                "9280006" => "Slime Gem research",
+                "9280007" => "Research follow-up",
+                "9280008" => "Slime Soul research",
+                "9280011" or "9280012" => "The Wizard's help",
+                "9280020" => "True Slime Energy",
+                _ => null
+            }, "AGE");
+        if (rsv && (id.StartsWith("7516") || id.StartsWith("9462")))
+            return (id switch
+            {
+                "75160186" => "Ridgeside introduction",
+                "75160187" => "Ridge Forest introduction",
+                "75160189" => "Yuuma's minecart request",
+                "75160190" => "Minecart repairs",
+                "75160191" => "Minecart follow-up",
+                "75160207" => "Village order board",
+                "75160254" => "Daia's introduction",
+                "75160255" => "Daia's request follow-up",
+                "75160258" => "Seven crystals",
+                "75160264" => "Ninja order board",
+                _ => null
+            }, "RSV");
+        if (!sve) return (null, null);
+        if (EventEntry.FollowUps.TryGetValue(id, out var follow)) return (follow.Title, "SVE");
+        string? topic = id switch
+        {
+            "1000034" => "Meet Marlon at the guild",
+            "7502582" => "Meet Alesia at the guild",
+            "8050107" => "Railroad boulder",
+            "8050108" => "Discuss the boulder with Clint",
+            "8050109" => "Railroad repair follow-up at home",
+            "6951319" => "Meet Lance at the volcano summit",
+            "908070" => "Enchanted Grove introduction",
+            "908071" => "Grove visit with the Wizard",
+            "908072" => "Grove entrance",
+            "8402752" => "Winery",
+            "2554901" => "Explore Grandpa's Shed",
+            "2554902" => "Shed inspection",
+            "2554903" => "Shed repairs",
+            _ => null
+        };
+        return topic != null || id.StartsWith("653601") || id.StartsWith("818529") || id.StartsWith("90807")
+            || id.StartsWith("321987") || id.StartsWith("777600") || id.StartsWith("369137") || id.StartsWith("59789")
+            ? (topic, "SVE") : (null, null);
+    }
+}

@@ -1,0 +1,304 @@
+# Run under PowerShell 7 against a built release. No game startup, save, log,
+# event action or Content Patcher evaluation. Only report counts and fixture IDs.
+param(
+    [Parameter(Mandatory)][string] $GamePath,
+    [Parameter(Mandatory)][string] $Output
+)
+$ErrorActionPreference = 'Stop'
+foreach ($file in @('MonoGame.Framework','StardewValley.GameData','xTile','smapi-internal\SMAPI.Toolkit.CoreInterfaces','StardewModdingAPI','Stardew Valley')) {
+    [void][Reflection.Assembly]::LoadFrom((Join-Path $GamePath "$file.dll"))
+}
+$dll = [Reflection.Assembly]::LoadFrom((Join-Path $Output 'StardewCompanion.dll'))
+$factType = $dll.GetType('StardewCompanion.EventFacts')
+$rules = $dll.GetType('StardewCompanion.EventRules')
+$read = $rules.GetMethod('Read')
+$suggest = $rules.GetMethod('Suggest')
+$apply = $dll.GetType('StardewCompanion.EventEntry').GetMethod('Apply')
+$isEntry = $rules.GetMethod('IsEntryKey')
+$roots = [ordered]@{
+    AGE = "[CP] Adventurer's Guild Expanded for 1.6"
+    RSV = 'Ridgeside Village\[CP] Ridgeside Village'
+    SVE = 'Stardew Valley Expanded\[CP] Stardew Valley Expanded'
+}
+$installed = @{}
+$definitions = [Collections.Generic.List[object]]::new()
+$rows = foreach ($pack in $roots.Keys) {
+    $folder = Join-Path $GamePath ('Mods\' + $roots[$pack])
+    $installed[$pack] = [bool](Test-Path -LiteralPath $folder -PathType Container)
+    if (!$installed[$pack]) { Write-Warning "$pack unavailable. Skipping its event checks."; continue }
+    foreach ($file in Get-ChildItem -LiteralPath $folder -Recurse -File -Filter '*.json') {
+        if ($file.FullName -match '[\\/]i18n[\\/]' -or $file.Name -eq 'CutContent.json') { continue }
+        $raw = [IO.File]::ReadAllText($file.FullName)
+        if ($raw -notmatch 'data/(events/|quests|specialorders|secretnotes|bundles)' -or $raw -notmatch '"Entries"') { continue }
+        $doc = [Newtonsoft.Json.Linq.JToken]::Parse($raw)
+        foreach ($target in $doc.SelectTokens('$..Target')) {
+            if ($target.ToString() -match '^data/(quests|specialorders|secretnotes|bundles)$') {
+                $kind = $Matches[1]
+                $entries = $target.Parent.Parent['Entries']
+                if ($entries -is [Newtonsoft.Json.Linq.JObject]) {
+                    foreach ($prop in $entries.Properties()) {
+                        if ($prop.Value.Type -eq 'Null') { continue }
+                        $definitions.Add([pscustomobject]@{ Pack=$pack; Kind=$kind; Id=$prop.Name; Data=$prop.Value })
+                    }
+                }
+            }
+            if ($target.ToString() -notmatch '^data/events/(.+)$') { continue }
+            $map = $Matches[1]
+            if ($map -eq 'Farm') { $map = 'Farm' }
+            if ($map -eq 'FarmHouse') { $map = 'FarmHouse' }
+            if ($map -eq 'AdventureGuild') { $map = 'AdventureGuild' }
+            if ($map -eq 'Saloon') { $map = 'Saloon' }
+            if ($map -eq 'Caldera') { $map = 'Caldera' }
+            if ($map -eq 'WizardHouse') { $map = 'WizardHouse' }
+            if ($map -eq 'JojaMart') { $map = 'JojaMart' }
+            if ($map -eq 'SeedShop') { $map = 'SeedShop' }
+            if ($map -eq 'Hospital') { $map = 'Hospital' }
+            if ($map -eq 'Blacksmith') { $map = 'Blacksmith' }
+            if ($map -eq 'ScienceHouse') { $map = 'ScienceHouse' }
+            if ($map -eq 'SamHouse') { $map = 'SamHouse' }
+            $patch = $target.Parent.Parent
+            if ($patch['Entries'] -isnot [Newtonsoft.Json.Linq.JObject]) { continue }
+            foreach ($property in $patch['Entries'].Properties()) {
+                $key = $property.Name
+                if (!$isEntry.Invoke($null, @($key)) -or $property.Value.Type -eq 'Null') { continue }
+                $when = if ($null -ne $patch['When']) { $patch['When'].ToString([Newtonsoft.Json.Formatting]::None) } else { '' }
+                [pscustomobject]@{ Pack=$pack; Map=$map; Key=$key; Id=$key.Split('/')[0]; When=$when }
+            }
+        }
+    }
+}
+
+function Reset-EventFixture {
+    $script:seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $script:flags = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $script:quests = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $script:dating = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $script:bag = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $script:points = @{}
+    $script:green = $false
+    $saw = [Func[string,bool]]{param($id) $script:seen.Contains($id)}
+    $mail = [Func[string,bool]]{param($id) $script:flags.Contains($id)}
+    $friends = [Func[string,Nullable[int]]]{param($who) $script:points[$who]}
+    $carry = [Func[string,int]]{param($item) [int]$script:bag.Contains($item)}
+    $label = [Func[string,string]]{param($item) $item}
+    $zero = [Func[string,int]]{param($item) 0}
+    $script:facts = $factType.GetConstructors()[0].Invoke([object[]]@(
+        2, 'summer', 14, 1300, [uint32]155, [uint32]10000, 1200, $true, $null,
+        $saw, $mail, $friends, $carry, $label, $zero, $mail, $false))
+    $facts.ActiveQuest = [Func[string,bool]]{param($id) $script:quests.Contains($id)}
+    $facts.Festival = $false
+    $facts.FestivalOn = [Func[string,int,bool]]{param($s,$d) $false}
+    $facts.Dating = [Func[string,bool]]{param($name) $script:dating.Contains($name)}
+    $facts.Present = [Func[string,string,Nullable[bool]]]{param($map,$name) $false}
+    $facts.FreeSlots = 5
+    $facts.MineTrips = 0
+    $facts.HouseLevel = 2
+    $facts.Walnuts = 10
+    $facts.Joja = $false
+    $facts.WednesdayShopping = $false
+}
+function Read-EventFixture($row) {
+    $conditions = [string[]]@([StardewValley.Event]::SplitPreconditions($row.Key) | Select-Object -Skip 1)
+    $route = $read.Invoke($null, [object[]]@($facts, $row.Map, $conditions, $green))
+    if ($null -ne $route) {
+        $apply.Invoke($null, [object[]]@($facts, $row.Id, $route, $green, $installed.SVE, $installed.RSV, $installed.AGE))
+    }
+}
+function Test-EventSuggestion($row, $route) {
+    $suggest.Invoke($null,[object[]]@($facts,$row.Id,$route,$true,$installed.SVE,$installed.RSV,$installed.AGE))
+}
+
+# These are raw pack alternatives. A matching key is not proof its outer patch
+# is active. Classify one synthetic snapshot, including intended exclusions.
+Reset-EventFixture
+$points.Yuuma = 500
+$flags.Add('guildMember') | Out-Null
+$seen.UnionWith([string[]]@('1000034','75160263','15389722','9280004'))
+foreach ($pack in $roots.Keys) {
+    if (!$installed[$pack]) { continue }
+    $items = @($rows | Where-Object Pack -eq $pack)
+    if (!$items.Count) { throw "Missing $pack event keys" }
+    $external = 0
+    $counts = [ordered]@{ Dynamic=0; Excluded=0; Unverified=0; Blocked=0; Guide=0; Eligible=0 }
+    foreach ($item in $items) {
+        if ($item.When) { $external++ }
+        if ($item.Key.Contains('{{')) { $counts.Dynamic++; continue }
+        if ($item.Key -match 'InexistentMailFlag|RSVnonexistentMailFlag' -or
+            $item.Id -in '75160193','75160403','75160060','75160404','75160175','75160176') { $counts.Excluded++; continue }
+        $route = Read-EventFixture $item
+        if (!$route) { $counts.Excluded++ }
+        elseif ($route.Description -match 'Check   ') { $counts.Unverified++ }
+        elseif (Test-EventSuggestion $item $route) { $counts.Eligible++ }
+        elseif ($route.State -eq 'Blocked') { $counts.Blocked++ }
+        else { $counts.Guide++ }
+    }
+    $summary = ($counts.Keys | ForEach-Object { "$_=$($counts[$_])" }) -join ', '
+    Write-Output "$pack raw event alternatives $($items.Count) ($external with outer conditions). Synthetic snapshot $summary."
+}
+
+# Assert exact transitions separately, including known When gates. An all-off
+# implementation must fail the positive cases even if parsing never throws.
+$assertions = 0
+function Confirm-Event([string] $id, [bool] $expected, [string] $state, [string] $when = '') {
+    $row = $rows | Where-Object Id -eq $id | Select-Object -First 1
+    if (!$row -or ($when -and $row.When -notmatch $when)) { throw "Recheck installed patch for event $id" }
+    $route = Read-EventFixture $row
+    if (!$route -or $route.State -ne $state -or (Test-EventSuggestion $row $route) -ne $expected) {
+        throw "Event $id expected state $state and eligibility $expected"
+    }
+    $script:assertions++
+}
+if ($installed.AGE) {
+    Reset-EventFixture
+    $null = $bag.Add('supert_SlimeGem')
+    Confirm-Event 9280006 $false Blocked 'HasActiveQuest.*9280005'
+    $null = $quests.Add('9280005')
+    Confirm-Event 9280006 $true Now
+    $null = $seen.Add('9280006')
+    Confirm-Event 9280006 $false Now
+    Confirm-Event 9280008 $false Blocked
+    $null = $bag.Add('supert_SlimeSoul')
+    Confirm-Event 9280008 $true Now
+    $null = $quests.Add('9280006')
+    Confirm-Event 9280008 $false Now
+}
+if ($installed.RSV) {
+    Reset-EventFixture
+    Confirm-Event 75160264 $false Blocked
+    $null = $seen.Add('75160263')
+    Confirm-Event 75160264 $true Now
+    $green = $true
+    Confirm-Event 75160264 $false Blocked
+    $green = $false
+    $facts.Day = 3
+    $points.Yuuma = 500
+    Confirm-Event 75160110 $false Blocked
+    $facts.WednesdayShopping = $true
+    Confirm-Event 75160110 $true Now
+}
+if ($installed.SVE) {
+    Reset-EventFixture
+    $facts.Time = 700
+    $null = $flags.Add('galaxySword')
+    $seen.UnionWith([string[]]@('8050109','7502582'))
+    Confirm-Event 908070 $false Blocked '6951319'
+    $null = $seen.Add('6951319')
+    Confirm-Event 908070 $true Now
+    $green = $true
+    Confirm-Event 908070 $false Blocked
+    Reset-EventFixture
+    $facts.Time = 1000
+    $null = $seen.Add('1000034')
+    Confirm-Event 7502582 $true Today
+    $facts.Time = 1200
+    Confirm-Event 7502582 $true Now
+    $null = $bag.Add('446')
+    Confirm-Event 6469705 $false Blocked 'Relationship:Victor'
+    $dating.UnionWith([string[]]@('Victor','Olivia'))
+    Confirm-Event 6469705 $true Now
+    Reset-EventFixture
+    Confirm-Event 8050107 $false Blocked 'SkullKey'
+    $null = $flags.Add('HasSkullKey')
+    Confirm-Event 8050107 $true Now
+    Confirm-Event 8050109 $false Blocked 'RailroadBoulderRemoved'
+    $null = $flags.Add('RailroadBoulderRemoved')
+    Confirm-Event 8050109 $true Now
+    Confirm-Event 2554901 $true Now
+    Confirm-Event 2554902 $false Blocked '2554901'
+    $null = $seen.Add('2554901')
+    Confirm-Event 2554902 $true Now
+
+    # Compare the shipped gate table against the external patch itself and
+    # prove both sides. The synthetic clock is inside each listed scene.
+    $table = $dll.GetType('StardewCompanion.EventEntry').GetField('FollowUps', 'Static,NonPublic').GetValue($null)
+    if ($table.Count -lt 19) { throw 'Expansion follow-up coverage dropped.' }
+    foreach ($entry in $table.GetEnumerator()) {
+        Reset-EventFixture
+        $id = $entry.Key
+        if ($id -eq '3219876') { $facts.Time = 1400 }
+        $gate = $entry.Value.Gate
+        $condition = if ($entry.Value.Mail) { 'HasFlag' } else { 'HasSeenEvent' }
+        Confirm-Event $id $false Blocked ($condition + '.*' + [regex]::Escape($gate))
+        if ($entry.Value.Mail) { $null = $flags.Add($gate) } else { $null = $seen.Add($gate) }
+        Confirm-Event $id $true Now
+    }
+
+    # Two mutually exclusive keys can match a single arrival. Check that
+    # consuming the earlier variant doesn't also promise its alternative.
+    Reset-EventFixture
+    $seen.UnionWith([string[]]@('911526','528052','9581348','43','384882','233104'))
+    foreach ($person in 'Victor','Shane','Sebastian','Sam','Harvey','Alex','Elliott') {
+        $points[$person] = 2500
+        $null = $dating.Add($person)
+    }
+    $null = $bag.Add('446')
+    $pair = @($rows | Where-Object { $_.Id -in '195099','195013' -and $_.When -match 'Relationship:Victor":' })
+    if ($pair.Count -ne 2) { throw 'Recheck the installed pair of mutually exclusive saloon events.' }
+    $queue = [Activator]::CreateInstance($dll.GetType('StardewCompanion.EventQueue'))
+    $first = $queue.Consider($pair[0].Id, (Read-EventFixture $pair[0]), $facts.Time)
+    $next = $queue.Consider($pair[1].Id, (Read-EventFixture $pair[1]), $facts.Time)
+    if (!(Test-EventSuggestion $pair[0] $first) -or (Test-EventSuggestion $pair[1] $next) -or !$next.Uncertain) {
+        throw 'Conflicting event alternatives were not distinguished.'
+    }
+    $assertions++
+}
+Write-Output "Verified $assertions before/after event eligibility cases in the release assembly."
+
+# Check the installed definition inventory, including explicit exceptions.
+# Templates are never treated as evidence that an order is actually posted.
+$nextScene = $dll.GetType('StardewCompanion.JournalRoutes').GetMethod('Next')
+$offer = $dll.GetType('StardewCompanion.Orders').GetMethod('Offer')
+$gate = $dll.GetType('StardewCompanion.Conditions').GetMethod('BundleGate')
+$closed = [Func[string,bool]]{ param($id) $false }
+$open = [Func[string,bool]]{ param($id) $true }
+foreach ($pack in $roots.Keys) {
+    if (!$installed[$pack]) { continue }
+    $list = @($definitions | Where-Object Pack -eq $pack)
+    $visits = $deferred = $typed = $public = $scripted = $bundles = 0
+    $testedKeys = [Collections.Generic.HashSet[string]]::new()
+    foreach ($entry in $list) {
+        switch ($entry.Kind) {
+            'Quests' {
+                $type = $entry.Data.ToString().Split('/')[0]
+                if ($type -in 'LostItem','Location','Monster','ItemDelivery') { $typed++; continue }
+                if ($type -ne 'Basic') { throw "Review new $pack quest class $type" }
+                if ($entry.Id -in '928000111','72860003') { $deferred++; continue }
+                foreach ($branch in @($closed, $open)) {
+                    $scene = $nextScene.Invoke($null, @($entry.Id,$branch,$branch))
+                    if (!$scene) { throw "Unmapped $pack Basic quest $($entry.Id)" }
+                    if (!$testedKeys.Add($scene.Map + '/' + $scene.Key)) { continue }
+                    $matchesForScene = @($rows | Where-Object { $_.Pack -eq $pack -and
+                        $_.Key -ceq $scene.Key -and $_.Map -eq $scene.Map })
+                    if (!$matchesForScene.Count) { throw "Missing $pack event route for $($entry.Id)" }
+                }
+                $visits++
+            }
+            'SpecialOrders' {
+                $type = $entry.Data['OrderType'].ToString()
+                $visible = $type -in '','RSVTownSO','RSVNinjaSO','Qi'
+                if (!$visible -and $type -notin 'StardewValleyExpanded','QF:RSVDaiaBook','RSVNonexistent','QF:RSVNonexistent') {
+                    throw "Review custom board $type"
+                }
+                if ($offer.Invoke($null, @($type,0,$false,$false,[long]1,0,$closed)) -or
+                    $offer.Invoke($null, @($type,0,$false,$false,[long]200,110,$open)) -ne $visible -or
+                    $offer.Invoke($null, @($type,1,$true,$false,[long]200,110,$open)) -or
+                    $offer.Invoke($null, @($type,0,$false,$true,[long]200,110,$open))) {
+                    throw "Incorrect eligibility for $pack order $($entry.Id)"
+                }
+                if ($visible) { $public++ } else { $scripted++ }
+            }
+            'Bundles' {
+                $room = $entry.Id.Split('/')[0]
+                if ($room -ne 'Abandoned Joja Mart' -and $null -eq $gate.Invoke($null, @($room))) {
+                    throw "No understood threshold for $room"
+                }
+                $bundles++
+            }
+        }
+    }
+    $notes = @($list | Where-Object Kind -eq 'SecretNotes' | Select-Object -ExpandProperty Id -Unique)
+    if ($pack -eq 'AGE' -and ($visits -ne 15 -or $deferred -ne 1 -or $notes.Count -ne 5) -or
+        $pack -eq 'RSV' -and ($visits -ne 6 -or $deferred -ne 1 -or $notes.Count -ne 3) -or
+        $pack -eq 'SVE' -and (!$bundles -or !$typed)) { throw "Re-audit changed $pack definitions" }
+    Write-Output "$pack definitions. Typed quests $typed, story visits $visits ($($testedKeys.Count) map/key pairs), manual checks $deferred, board orders $public, scripted orders $scripted, bundle variants $bundles, distinct notes $($notes.Count)."
+}

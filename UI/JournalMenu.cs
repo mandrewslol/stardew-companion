@@ -1,0 +1,443 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using StardewModdingAPI;
+using StardewValley;
+using StardewValley.Menus;
+
+namespace StardewCompanion;
+
+internal sealed class JournalMenu : IClickableMenu, IDisposable
+{
+    private static readonly Color Ink = new(83, 42, 27), Rust = new(153, 64, 32), Leaf = new(49, 98, 65),
+        Paper = new(255, 239, 195), Sand = new(248, 208, 138), Edge = new(183, 111, 58);
+    private static readonly string[] categories = new[] { "All subjects" }.Concat(Enum.GetNames<Subject>()).ToArray();
+    private static readonly string[] filters = Enum.GetNames<View>();
+    private readonly Session s;
+    private readonly SButton key;
+    private readonly CompletionSelection? selection;
+    private readonly TextBox input = new(null, null, Game1.smallFont, Ink) { limitWidth = false, textLimit = 70 };
+    private readonly List<(Rectangle Box, Action Click)> buttons = new();
+    private readonly Stack<(string Id, int Offset)> trail = new();
+    private Index? lastBook;
+    private string lastQuery = "";
+    private Page[] results = Array.Empty<Page>();
+    private Page? page;
+    private int subject, view, first, offset, maxOffset, selected, popup, visibleRows, dropFirst;
+    private bool reading, confirm;
+    private Rectangle detail, list;
+    private string[] lines = Array.Empty<string>();
+    private Page[] links = Array.Empty<Page>();
+    private Page? wrapped;
+    private readonly Dictionary<string, (Texture2D Texture, Rectangle Source)?> icons = new();
+    private int wrapWidth;
+    private int Left => xPositionOnScreen + 32;
+    private int Top => yPositionOnScreen + 30;
+    private int Inner => width - 64;
+    private bool Narrow => Inner < 840;
+    private static SpriteFont Font => Game1.smallFont;
+    private const int Row = 60;
+
+    public JournalMenu(Session session, SButton key, CompletionSelection? selection = null)
+    {
+        s = session;
+        this.key = key;
+        this.selection = selection;
+        if (selection?.Group is Subject group) subject = (int)group + 1;
+        if (selection is { Criterion: null }) view = (int)View.Outstanding;
+        Resize();
+        Filter(true);
+        if (selection != null)
+        {
+            if (results.Length == 0 && view != 0) { view = 0; Filter(true); }
+            if (selection.Criterion != null && results.Length > 0) reading = true;
+        }
+    }
+    private void Resize()
+    {
+        width = Math.Min(Game1.uiViewport.Width - 8, 1280);
+        height = Math.Min(Game1.uiViewport.Height - 8, 850);
+        xPositionOnScreen = (Game1.uiViewport.Width - width) / 2;
+        yPositionOnScreen = (Game1.uiViewport.Height - height) / 2;
+        int start = Top + 112, tall = Math.Max(90, height - 222);
+        int column = Narrow ? Inner : (int)(Inner * 0.43f);
+        list = new(Left, start, column, tall);
+        detail = new(Narrow ? Left : list.Right + 14, start, Narrow ? Inner : Inner - column - 14, tall);
+        visibleRows = Math.Max(1, list.Height / Row);
+        first = Math.Clamp(first, 0, Math.Max(0, results.Length - visibleRows));
+    }
+    public override void gameWindowSizeChanged(Rectangle oldBounds, Rectangle newBounds) => Resize();
+    private void Filter(bool reset)
+    {
+        if (lastBook != s.Book) icons.Clear();
+        wrapped = null;
+        lastBook = s.Book;
+        lastQuery = input.Text;
+        Subject? filter = subject == 0 ? null : (Subject)(subject - 1);
+        results = (selection?.Filter(s.Book, s.Prefs, (View)view, filter, input.Text, s.Here) ??
+            s.Book.Filter(s.Prefs, (View)view, filter, input.Text, s.Here)).ToArray();
+        if (reset)
+        {
+            trail.Clear();
+            reading = false;
+            selected = first = offset = 0;
+            page = results.FirstOrDefault();
+        }
+        else
+        {
+            if (page != null && s.Book.Pages.TryGetValue(page.Id, out var newer))
+            {
+                page = newer;
+                int index = Array.FindIndex(results, p => p.Id == newer.Id);
+                if (index >= 0 && trail.Count == 0) selected = index;
+                else if (trail.Count == 0)
+                {
+                    selected = Math.Clamp(selected, 0, Math.Max(0, results.Length - 1));
+                    page = results.ElementAtOrDefault(selected);
+                    offset = 0;
+                }
+            }
+            else { page = results.FirstOrDefault(); trail.Clear(); selected = first = offset = 0; }
+            if (page == null) reading = false;
+            selected = Math.Clamp(selected, 0, Math.Max(0, results.Length - 1));
+            first = Math.Clamp(first, 0, Math.Max(0, results.Length - visibleRows));
+        }
+    }
+    public override void update(GameTime time)
+    {
+        if (!CanInteract) return;
+        base.update(time);
+        if (!s.Current) { exitThisMenu(); return; }
+        if (lastQuery != input.Text || lastBook != s.Book) Filter(lastQuery != input.Text);
+    }
+    private void Select(int index, bool read = true)
+    {
+        if (results.Length == 0) return;
+        selected = Math.Clamp(index, 0, results.Length - 1);
+        first = Math.Clamp(first, Math.Max(0, selected - visibleRows + 1), selected);
+        page = results[selected];
+        reading = read;
+        offset = 0;
+        trail.Clear();
+    }
+    private void Back()
+    {
+        if (!CanInteract) return;
+        if (confirm) confirm = false;
+        else if (popup != 0) popup = 0;
+        else if (input.Selected) input.Selected = false;
+        else if (trail.Count > 0)
+        {
+            while (trail.TryPop(out var prev))
+                if (s.Book.Pages.TryGetValue(prev.Id, out page)) { offset = prev.Offset; return; }
+            Filter(true);
+        }
+        else if (Narrow && reading) reading = false;
+        else OpenConfig();
+    }
+    private void OpenConfig()
+    {
+        input.Selected = false;
+        Game1.activeClickableMenu = new CompanionConfig(s, key, selection);
+    }
+    public override void receiveKeyPress(Keys k)
+    {
+        if (!CanInteract) return;
+        if (k == Keys.Escape) { Back(); return; }
+        if (input.Selected) { if (k == Keys.Enter || k == Keys.Tab) input.Selected = false; return; }
+        if (confirm || popup != 0) return;
+        if (k.ToString() == key.ToString()) { exitThisMenu(); return; }
+        switch (k)
+        {
+            case Keys.Tab: case Keys.OemQuestion: input.Selected = true; break;
+            case Keys.Up: Select(selected - 1, false); break;
+            case Keys.Down: Select(selected + 1, false); break;
+            case Keys.Enter: Select(selected); break;
+            case Keys.Back: Back(); break;
+            case Keys.PageUp: ScrollDetail(-5); break;
+            case Keys.PageDown: ScrollDetail(5); break;
+            case Keys.Left: subject = (subject + categories.Length - 1) % categories.Length; Filter(true); break;
+            case Keys.Right: subject = (subject + 1) % categories.Length; Filter(true); break;
+        }
+    }
+    private bool CanInteract => ModEntry.Live && ReferenceEquals(Game1.activeClickableMenu, this);
+    public void Dispose()
+    {
+        if (ReferenceEquals(Game1.keyboardDispatcher?.Subscriber, input)) input.Selected = false;
+    }
+    protected override void cleanupBeforeExit() { Dispose(); base.cleanupBeforeExit(); }
+    public override void receiveRightClick(int x, int y, bool playSound = true) => Back();
+    public override void receiveLeftClick(int x, int y, bool playSound = true)
+    {
+        if (!CanInteract || !s.Current) return;
+        input.Selected = false;
+        for (int i = buttons.Count - 1; i >= 0; i--)
+            if (buttons[i].Box.Contains(x, y)) { buttons[i].Click(); return; }
+        popup = 0;
+    }
+    private void ScrollDetail(int delta) => offset = Math.Clamp(offset + delta, 0, maxOffset);
+    private void ScrollList(int delta) => first = Math.Clamp(first + delta, 0, Math.Max(0, results.Length - visibleRows));
+    public override void receiveScrollWheelAction(int direction)
+    {
+        int delta = direction < 0 ? 1 : -1;
+        if (confirm) return;
+        if (popup != 0) { dropFirst = Math.Max(0, dropFirst + delta); return; }
+        if (Narrow ? reading : detail.Contains(Game1.getMousePosition())) ScrollDetail(delta * 3);
+        else ScrollList(delta * 2);
+    }
+    private static void Fill(SpriteBatch b, Rectangle r, Color c) => b.Draw(Game1.staminaRect, r, c);
+    private static void Panel(SpriteBatch b, Rectangle r, Color c)
+    {
+        Fill(b, r, Edge);
+        r.Inflate(-2, -2);
+        Fill(b, r, c);
+    }
+    internal static string Fit(string text, int w, float scale)
+    {
+        if (w < 12) return "";
+        if (Font.MeasureString(text).X * scale <= w) return text;
+        int lo = 0, hi = text.Length;
+        while (lo < hi)
+        {
+            int mid = (lo + hi + 1) / 2;
+            if (Font.MeasureString(text[..mid] + "...").X * scale <= w) lo = mid;
+            else hi = mid - 1;
+        }
+        return text[..lo] + "...";
+    }
+    private static void Text(SpriteBatch b, string text, int x, int y, int w, Color color, float scale = 1)
+    {
+        text = Fit(text.Replace('\n', ' ').Replace('•', '-'), w, scale);
+        b.DrawString(Font, text, new Vector2(x, y), color, 0, Vector2.Zero, scale, SpriteEffects.None, 1f);
+    }
+    private int Icon(SpriteBatch b, Page p, int x, int y, int size)
+    {
+        if (string.IsNullOrEmpty(p.Item)) return 0;
+        if (!icons.TryGetValue(p.Item, out var icon))
+        {
+            try
+            {
+                // Use a sheet and sprite index directly. Registry item parsers
+                // can invoke arbitrary token handlers while resolving an icon.
+                void Sheet(Texture2D texture, int index, int height)
+                {
+                    int columns = texture.Width / 16;
+                    if (columns > 0 && index >= 0 && index / columns < texture.Height / height)
+                        icon = (texture, new Rectangle(index % columns * 16, index / columns * height, 16, height));
+                }
+                if (p.Item.StartsWith("(O)") && Game1.objectData.TryGetValue(p.Item[3..], out var obj))
+                {
+                    if (string.IsNullOrEmpty(obj.Texture)) Sheet(Game1.objectSpriteSheet, obj.SpriteIndex, 16);
+                    else if (obj.Texture == "TileSheets\\Objects_2") Sheet(Game1.objectSpriteSheet_2, obj.SpriteIndex, 16);
+                    else Sheet(Game1.content.Load<Texture2D>(obj.Texture), obj.SpriteIndex, 16);
+                }
+                else if (p.Item.StartsWith("(BC)") && Game1.bigCraftableData.TryGetValue(p.Item[4..], out var big))
+                    Sheet(string.IsNullOrEmpty(big.Texture) ? Game1.bigCraftableSpriteSheet :
+                        Game1.content.Load<Texture2D>(big.Texture), big.SpriteIndex, 32);
+            }
+            catch { icon = null; } // Missing optional art must never prevent reading a page.
+            icons[p.Item] = icon;
+        }
+        if (icon is not { } data || data.Texture.IsDisposed || data.Source.Width < 1 || data.Source.Height < 1) return 0;
+        float scale = (float)size / Math.Max(data.Source.Width, data.Source.Height);
+        int w = (int)(data.Source.Width * scale), h = (int)(data.Source.Height * scale);
+        b.Draw(data.Texture, new Rectangle(x + (size - w) / 2, y + (size - h) / 2, w, h), data.Source, Color.White);
+        return size + 9;
+    }
+    private void Button(SpriteBatch b, Rectangle r, string label, Action click, bool active = false)
+    {
+        bool hot = r.Contains(Game1.getMousePosition());
+        Panel(b, r, hot ? new Color(255, 250, 223) : active ? Leaf : Sand);
+        float scale = r.Width < 90 ? .83f : .93f;
+        label = Fit(label, r.Width - 10, scale);
+        var size = Font.MeasureString(label) * scale;
+        Text(b, label, r.X + (int)((r.Width - size.X) / 2), r.Y + (int)((r.Height - size.Y) / 2), r.Width - 6,
+            active && !hot ? Color.White : Ink, scale);
+        buttons.Add((r, click));
+    }
+    private void Drop(int kind) { popup = kind; dropFirst = 0; buttons.Clear(); }
+    private void ShowDrop(SpriteBatch b)
+    {
+        buttons.Clear();
+        string[] choices = popup == 1 ? categories : filters;
+        int count = Math.Max(1, (list.Height - 10) / 36);
+        int cols = (choices.Length + count - 1) / count;
+        int colWidth = Math.Min(196, Inner / cols);
+        int x = Left + (popup == 1 ? 0 : Math.Min(196, Inner - colWidth * cols));
+        if (colWidth < 124) { cols = Math.Max(1, Inner / 140); colWidth = Inner / cols; }
+        dropFirst = Math.Clamp(dropFirst, 0, Math.Max(0, choices.Length - cols * count));
+        Fill(b, new(Left, list.Y, Inner, list.Height), Ink * .56f);
+        for (int j = 0; j < Math.Min(choices.Length - dropFirst, count * cols); j++)
+        {
+            int n = dropFirst + j;
+            Button(b, new(x + j / count * colWidth, list.Y + (j % count) * 36, colWidth, 36), choices[n], () =>
+            {
+                if (popup == 1) subject = n; else view = n;
+                popup = 0; Filter(true);
+            }, n == (popup == 1 ? subject : view));
+        }
+    }
+    private void ToggleReveal(Subject? only = null)
+    {
+        confirm = false;
+        buttons.Clear();
+        s.Reveal(!s.Revealed, only);
+        Filter(true);
+    }
+    public override void draw(SpriteBatch b)
+    {
+        buttons.Clear();
+        Fill(b, new(0, 0, Game1.uiViewport.Width, Game1.uiViewport.Height), Color.Black * .58f);
+        drawTextureBox(b, xPositionOnScreen, yPositionOnScreen, width, height, Color.White);
+        int x = Left, y = Top, w = Inner;
+        int titleWidth = Math.Min(235, w / 3);
+        string heading = selection?.Pack switch
+        {
+            null => "Field guide", "All" => "Completion", "Official" => "Perfection", "Base" => "Base game", var pack => pack
+        };
+        Text(b, heading, x, y + 4, titleWidth, Rust, 1.25f);
+        int search = x + titleWidth;
+        var field = new Rectangle(search, y, w - titleWidth - 104, 43);
+        Panel(b, field, input.Selected ? Color.White : Paper);
+        string query = input.Text.Length == 0 && !input.Selected ? "Search or ask a question   [Tab]" : input.Text + (input.Selected ? "|" : "");
+        if (input.Selected && Font.MeasureString(query).X > field.Width - 18)
+            while (query.Length > 1 && Font.MeasureString(query).X > field.Width - 18) query = query[1..];
+        Text(b, query, search + 12, y + 9, field.Width - 18, Ink);
+        buttons.Add((field, () => input.Selected = true));
+        Button(b, new(field.Right + 5, y, 48, 43), "CLR", () => { input.Text = ""; Filter(true); });
+        Button(b, new(x + w - 44, y, 44, 43), "X", () => exitThisMenu());
+        y += 54;
+        int cw = (w - 18) / 4;
+        Button(b, new(x, y, cw, 42), categories[subject] + "  +", () => Drop(1), subject != 0);
+        Button(b, new(x + cw + 6, y, cw, 42), filters[view] + "  +", () => Drop(2), view != 0);
+        Button(b, new(x + 2 * (cw + 6), y, cw, 42), s.Prefs.Collapsed ? "Show tasks" : "Fold tasks", s.CycleHud);
+        Button(b, new(x + 3 * (cw + 6), y, cw, 42), s.Revealed ? "Hide " + (s.Only?.ToString() ?? "secrets") : "Secrets off", () =>
+        { if (s.Revealed) ToggleReveal(); else { confirm = true; buttons.Clear(); } }, s.Revealed);
+        if (!Narrow || !reading) DrawList(b);
+        if (!Narrow || reading) DrawDetail(b);
+        int bottom = list.Bottom + 9;
+        if (Narrow && reading || trail.Count > 0) Button(b, new(x, bottom, 80, 36), "Back", Back);
+        else
+        {
+            Button(b, new(x, bottom, 44, 36), "<", () => ScrollList(-visibleRows));
+            Button(b, new(x + 48, bottom, 44, 36), ">", () => ScrollList(visibleRows));
+        }
+        int right = x + w;
+        Button(b, new(right - 150, bottom, 150, 36), selection == null ? "Settings" : "Completion", OpenConfig);
+        string note = s.Notice.Length > 0 ? s.Notice : $"{Game1.season} {Game1.dayOfMonth}, Y{Game1.year}   {Rules.Time(Game1.timeOfDay)}";
+        Text(b, $"{results.Length} results   /   {note}", x + 104, bottom + 7, w - 265, Ink, .86f);
+        if (popup != 0) ShowDrop(b);
+        if (confirm)
+        {
+            buttons.Clear();
+            Fill(b, new(x, Top, w, height - 60), Color.Black * .54f);
+            int bw = Math.Min(600, w);
+            var r = new Rectangle(x + (w - bw) / 2, Top + height / 2 - 155, bw, 236);
+            Panel(b, r, Paper);
+            Text(b, "Reveal hidden pages for this session?", r.X + 18, r.Y + 20, bw - 36, Rust, 1.07f);
+            Text(b, "Pages may reveal story details and unknown items.", r.X + 18, r.Y + 61, bw - 36, Ink, .9f);
+            if (subject == 0)
+                Text(b, "Choose a subject first to reveal just its pages.", r.X + 18, r.Y + 117, bw - 36, Ink, .87f);
+            else
+                Button(b, new(r.X + 18, r.Y + 106, bw - 36, 43), "Reveal only " + categories[subject],
+                    () => ToggleReveal((Subject)(subject - 1)));
+            Button(b, new(r.X + 18, r.Bottom - 65, bw / 2 - 24, 43), "Keep hidden", () => { confirm = false; buttons.Clear(); }, true);
+            Button(b, new(r.X + bw / 2 + 6, r.Bottom - 65, bw / 2 - 24, 43), "Reveal all", () => ToggleReveal());
+        }
+        drawMouse(b);
+    }
+    private void DrawList(SpriteBatch b)
+    {
+        Panel(b, list, Sand);
+        if (results.Length == 0) Text(b, s.Notice.Length > 0 ? s.Notice : "No matches. Try All or clear search.", list.X + 14, list.Y + 16, list.Width - 26, Ink, .88f);
+        for (int i = 0; i < visibleRows && first + i < results.Length; i++)
+        {
+            int n = first + i;
+            var entry = results[n];
+            Rectangle row = new(list.X + 3, list.Y + 3 + i * Row, list.Width - 6, Row - 3);
+            bool active = entry.Id == page?.Id;
+            Fill(b, row, row.Contains(Game1.getMousePosition()) ? Color.White : active ? new Color(229, 240, 187) : Paper);
+            Fill(b, new(row.X, row.Y, 5, row.Height), active ? Leaf : Edge);
+            int x = row.X + 14;
+            x += Icon(b, entry, x, row.Y + 10, 36);
+            Text(b, (s.Prefs.Pins.Contains(entry.Id) ? "* " : "") + entry.Title, x, row.Y + 4, row.Right - x - 10, Ink);
+            Text(b, $"{entry.Subject}   /   {entry.Label}   /   {entry.Source}", x, row.Y + 31, row.Right - x - 10, entry.Active ? Leaf : Rust, .79f);
+            buttons.Add((row, () => Select(n)));
+        }
+    }
+    internal static IEnumerable<string> Wrap(string body, int width)
+    {
+        foreach (var part in body.Split('\n'))
+        {
+            string line = "";
+            foreach (string word in part.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                string next = line.Length == 0 ? word : line + " " + word;
+                if (Font.MeasureString(next).X * .94f > width)
+                {
+                    if (line.Length > 0) yield return line;
+                    line = word;
+                    while (line.Length > 1 && Font.MeasureString(line).X * .94f > width)
+                    {
+                        int n = Math.Max(1, Fit(line, width, .94f).Length - 3);
+                        yield return line[..n]; line = line[n..];
+                    }
+                }
+                else line = next;
+            }
+            yield return line;
+        }
+    }
+    private void DrawDetail(SpriteBatch b)
+    {
+        Panel(b, detail, Paper);
+        if (page == null) return;
+        var p = page;
+        int x = detail.X + 16, w = detail.Width - 32, y = detail.Y + 12;
+        int pad = Icon(b, p, x, y, 52);
+        Text(b, p.Title, x + pad, y, w - pad, Rust, 1.1f);
+        string place = p.Place.Replace('|', ',').Replace("Custom_", "").Replace('_', ' ');
+        Text(b, $"{p.Subject}   /   {p.Label}   {place}", x + pad, y + 31, w - pad, Leaf, .85f);
+        Fill(b, new(x, y + 60, w, 2), Edge);
+        if (wrapped != p || wrapWidth != w)
+        {
+            wrapped = p; wrapWidth = w;
+            links = s.Book.Neighbors(p.Id, s.Prefs, selection != null).ToArray();
+            string lead = p.Locked.Length > 0 ? p.Locked : p.Uncertain;
+            string body = p.Body;
+            if (lead.Length > 0 && !body.Contains(lead)) body = lead + "\n\n" + body;
+            if (selection != null && p.History == History.Unknown)
+                body = "Review manually. Completion is unconfirmed.\n\n" + body;
+            lines = Wrap(body.Replace('•', '-'), w - 12).ToArray();
+        }
+        int rows = Math.Max(1, (detail.Height - 135) / 30);
+        int total = lines.Length + (links.Length == 0 ? 0 : 1 + links.Length);
+        maxOffset = Math.Max(0, total - rows);
+        offset = Math.Clamp(offset, 0, maxOffset);
+        for (int n = 0; n < rows && offset + n < total; n++)
+        {
+            int j = n + offset, top = y + 70 + n * 30;
+            if (j < lines.Length) Text(b, lines[j], x, top, w, Ink, .94f);
+            else if (j == lines.Length) Text(b, "Related pages", x, top, w, Rust, .87f);
+            else
+            {
+                var next = links[j - lines.Length - 1];
+                Rectangle link = new(x, top, w, 29);
+                if (link.Contains(Game1.getMousePosition())) Fill(b, link, Sand);
+                Text(b, $"> {next.Subject}  /  {next.Title}", x, top, w, Leaf, .9f);
+                buttons.Add((link, () => { trail.Push((p.Id, offset)); page = next; offset = 0; reading = true; }));
+            }
+        }
+        y = detail.Bottom - 49;
+        int bw = (w - 96) / 2;
+        Button(b, new(x, y, bw, 38), s.Prefs.Pins.Contains(p.Id) ? "Unpin" : "Pin", () => { s.Prefs.Pin(p.Id); s.Save(); Filter(false); });
+        if (selection != null && s.Board.Upcoming.Any(t => t.Id == p.Id))
+            Button(b, new(x + bw + 6, y, bw, 38), "Add to Active", () => { if (s.Board.TrackUpcoming(p.Id)) s.Persist(); }, true);
+        else if (selection != null && s.Board.Contains(p.Id))
+            Text(b, "In Active", x + bw + 12, y + 6, bw - 12, Leaf);
+        else
+            Button(b, new(x + bw + 6, y, bw, 38), s.Prefs.Dismissed.Contains(p.Id) ? "Restore" : "Dismiss", () => { s.Prefs.Dismiss(p.Id); s.Save(); Filter(true); });
+        Button(b, new(x + w - 84, y, 39, 38), "^", () => ScrollDetail(-rows), offset > 0);
+        Button(b, new(x + w - 40, y, 40, 38), "v", () => ScrollDetail(rows), offset < maxOffset);
+    }
+}

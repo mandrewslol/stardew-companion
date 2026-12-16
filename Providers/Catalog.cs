@@ -1,0 +1,516 @@
+using StardewValley;
+using StardewValley.GameData.Objects;
+
+namespace StardewCompanion;
+
+internal sealed partial class Scanner
+{
+    private sealed record FishingSpot(string Map, string? Season, string Condition, int Skill,
+        bool IgnoreFishData, bool MagicBait, string Area, int CatchLimit, bool? CanUseTrainingRod);
+    private readonly Dictionary<string, List<string>> offers = new(), recipeShops = new(), forage = new(), geodes = new();
+    private readonly Dictionary<string, List<FishingSpot>> spawns = new();
+    private readonly Dictionary<string, SeasonWindow> fishWindows = new();
+    private readonly Dictionary<string, (string Locked, string Uncertain)> fishGates = new();
+    private bool IsFish(string id) => fishGates.ContainsKey(Rules.ObjectId(id));
+    private (string Locked, string Uncertain) FishGate(string id) =>
+        fishGates.GetValueOrDefault(Rules.ObjectId(id), ("", ""));
+    private SeasonWindow? FishWindow(string id) => fishWindows.GetValueOrDefault(Rules.ObjectId(id));
+    private readonly Dictionary<string, List<string>> products = new();
+    private readonly Dictionary<string, int> shopUnits = new();
+    private readonly HashSet<string> knownItems = new();
+    private readonly Dictionary<string, (int done, int total)> totals = new();
+    private void Track(string group, bool done)
+    {
+        var counts = totals.GetValueOrDefault(group);
+        totals[group] = (counts.done + (done ? 1 : 0), counts.total + 1);
+    }
+    private static string Output(string[] fields, bool cooking)
+    {
+        string id = fields[2].Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
+        return id.StartsWith('(') ? id : !cooking && bool.TryParse(fields.ElementAtOrDefault(3), out var big) && big
+            ? "(BC)" + id : Rules.ObjectId(id);
+    }
+    private static void Record<T>(Dictionary<string, List<T>> index, string item, T value)
+    {
+        if (string.IsNullOrWhiteSpace(item) || item.Contains(' ')) return;
+        string id = Rules.ObjectId(item);
+        if (!index.TryGetValue(id, out var rows)) index[id] = rows = new();
+        if (!rows.Contains(value)) rows.Add(value);
+    }
+    private bool FamiliarShop(string key) => key is "SeedShop" or "FishShop" or "AnimalShop" or "Blacksmith" or "Saloon" or "Carpenter"
+        || key == "Sandy" && Has("ccVault") || key == "ShadowShop" && Has("OpenedSewer")
+        || key == "AdventureShop" && Has("guildMember");
+
+    private IEnumerable<int> Collections()
+    {
+        foreach (var (key, shop) in DataLoader.Shops(Game1.content).ToArray())
+        {
+            bool familiar = FamiliarShop(key);
+            if (!familiar || shop.Items == null || shop.Currency != 0) continue;
+            foreach (var sale in shop.Items)
+            {
+                if (sale.AvailableStock == 0 || !string.IsNullOrEmpty(sale.TradeItemId) || !string.IsNullOrEmpty(sale.PerItemCondition)) continue;
+                string? terms = CatalogRules.ShopTerms(sale.Condition ?? "");
+                if (terms == null) continue;
+                if (!sale.IsRecipe && !string.IsNullOrWhiteSpace(sale.ItemId) &&
+                    (SourceMask(null, sale.Condition) & (1 << seasonNumber)) != 0)
+                {
+                    string id = Rules.ObjectId(sale.ItemId);
+                    soldThisSeason.Add(id);
+                    if (sale.Price > 0 && funds is > 0 && sale.PriceModifiers?.Count is not > 0 &&
+                        sale.AvailableStockModifiers?.Count is not > 0 && sale.AvailableStock != 0)
+                    {
+                        int units = funds.Value / sale.Price;
+                        if (sale.AvailableStock > 0) units = Math.Min(units, sale.AvailableStock);
+                        shopUnits[id] = Math.Max(shopUnits.GetValueOrDefault(id), units);
+                    }
+                }
+                Record(sale.IsRecipe ? recipeShops : offers, sale.ItemId, ShopName(key) +
+                    (sale.Price > 0 ? $" • base {sale.Price}g" : "") + (terms.Length > 0 ? " • " + terms : ""));
+            }
+            yield return 0;
+        }
+        foreach (var (key, l) in Game1.locationData.ToArray())
+        {
+            if (l.Forage != null && (full || Familiar(key)))
+                foreach (var spawn in l.Forage)
+                {
+                    string condition = (spawn.Condition ?? "").Replace("LOCATION_SEASON Here ", "SEASON ", StringComparison.OrdinalIgnoreCase);
+                    string? terms = CatalogRules.ShopTerms(condition);
+                    if (!Familiar(key) || terms == null || !string.IsNullOrEmpty(spawn.PerItemCondition))
+                    {
+                        if (full && key is not ("Default" or "Temp"))
+                            OriginHint(spawn.ItemId, $"Look for forage at {EventPlace(key)}" +
+                                (spawn.Season is { } season ? $" in {season}" : "") + ". Check local conditions.", true);
+                        continue;
+                    }
+                    if (!string.IsNullOrWhiteSpace(spawn.ItemId) && OrdinarySeasons(key))
+                    {
+                        string id = Rules.ObjectId(spawn.ItemId);
+                        forageSeasons[id] = forageSeasons.GetValueOrDefault(id) | SourceMask(spawn.Season, condition);
+                    }
+                    Record(forage, spawn.ItemId, Place(key) + (spawn.Season is { } sn ? " • " + sn : "") +
+                        (terms.Length > 0 ? " • " + terms : ""));
+                }
+            if (l.Fish == null) continue;
+            foreach (var spawn in l.Fish)
+            {
+                if (spawn.Chance <= 0 || key is "Default" or "Temp" or "fishingGame") continue;
+                string area = spawn.FishAreaId is "Lake" or "River" or "Ocean" or "Freshwater" ? " • " + spawn.FishAreaId : "";
+                if (spawn.PlayerPosition is { } pos) area += $" • stand near tile {pos.X},{pos.Y} ({pos.Width}x{pos.Height} area)";
+                if (spawn.BobberPosition is { } bob) area += $" • cast near tile {bob.X},{bob.Y} ({bob.Width}x{bob.Height} area)";
+                if (spawn.MinDistanceFromShore > 0) area += $" • at least {spawn.MinDistanceFromShore} tiles offshore";
+                if (spawn.MaxDistanceFromShore >= 0) area += $" • within {spawn.MaxDistanceFromShore} tiles of shore";
+                string conditions = spawn.Condition ?? "";
+                if (!string.IsNullOrEmpty(spawn.PerItemCondition)) conditions += ", unverified";
+                var spot = new FishingSpot(key, spawn.Season?.ToString(), conditions,
+                    spawn.MinFishingLevel, spawn.IgnoreFishDataRequirements, spawn.RequireMagicBait, area, spawn.CatchLimit,
+                    spawn.CanUseTrainingRod);
+                Record(spawns, spawn.ItemId, spot);
+                if (spawn.RandomItemId != null)
+                    foreach (var choice in spawn.RandomItemId) Record(spawns, choice, spot);
+            }
+            yield return 0;
+        }
+        int indexed = 0;
+        var inputs = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (bool cooking in new[] { false, true })
+        {
+            var recipes = cooking ? DataLoader.CookingRecipes(Game1.content) : DataLoader.CraftingRecipes(Game1.content);
+            foreach (var (key, value) in recipes.ToArray())
+            {
+                if (++indexed % 40 == 0) yield return 0;
+                if (string.IsNullOrWhiteSpace(value)) continue;
+                var fields = value.Split('/');
+                if (fields.Length < 3 || string.IsNullOrWhiteSpace(fields[2])) continue;
+                string result = Output(fields, cooking);
+                if (!products.TryGetValue(result, out var ids)) products[result] = ids = new();
+                ids.Add((cooking ? "cook:" : "craft:") + key);
+                if (!(cooking ? p.cookingRecipes : p.craftingRecipes).ContainsKey(key)) continue;
+                knownItems.Add(result);
+                if (!full)
+                {
+                    if (!inputs.TryGetValue(result, out var parts)) inputs[result] = parts = new();
+                    var words = CatalogRules.RecipeInputs(key, fields[0], !cooking && p.professions.Contains(7))
+                        .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    for (int i = 0; i < words.Length; i += 2) parts.Add(Rules.ObjectId(words[i]));
+                }
+            }
+        }
+        if (!full)
+            requiredItems = ScanScope.Required(Pages, requests.Values.SelectMany(group => group.Select(r => r.Id)), inputs);
+        var objects = full ? Game1.objectData.ToArray() :
+            Game1.objectData.Where(pair => requiredItems.Contains(Rules.ObjectId(pair.Key))).ToArray();
+        foreach (var (key, obj) in objects)
+        {
+            if (++indexed % 100 == 0) yield return 0;
+            if (obj.GeodeDrops == null || !(key is "275" or "535" or "536" or "537" or "749" || stock.Count(key) > 0)) continue;
+            foreach (var drop in obj.GeodeDrops)
+            {
+                if (!string.IsNullOrEmpty(drop.Condition) || !string.IsNullOrEmpty(drop.PerItemCondition)) continue;
+                Record(geodes, drop.ItemId, key);
+                if (drop.RandomItemId != null)
+                    foreach (var choice in drop.RandomItemId) Record(geodes, choice, key);
+            }
+        }
+        foreach (var (seed, crop) in Game1.cropData.ToArray())
+        {
+            if (++indexed % 20 == 0) yield return 0;
+            if (string.IsNullOrEmpty(crop.HarvestItemId)) continue;
+            var harvest = Rules.ObjectId(crop.HarvestItemId);
+            if (!full && !requiredItems.Contains(harvest)) continue;
+            cropSeeds[harvest] = seed;
+            bool held = stock.Count(seed) > 0;
+            if (!held) continue;
+            knownItems.Add(harvest);
+            int days = crop.DaysInPhase.Sum();
+            bool next = crop.Seasons.Contains((Season)(((int)Game1.season + 1) % 4));
+            bool current = crop.Seasons.Contains(Game1.season);
+            bool valid = current && !Conditions.TooLate(day, days, false, next);
+            int? window = WorldRules.PlantingDays(day, days, current, next,
+                crop.Seasons.Contains((Season)(((int)Game1.season + 2) % 4)));
+            string when = window == null ? "Farm • in season" : current ? "Last day at base speed" : "First day next season";
+            var planting = new List<string>();
+            if (stock.Bag(seed) == 0) planting.Add("Retrieve " + Name(seed) + " from storage.");
+            if (window.HasValue) planting.Add(current ? $"Plant by day {28 - days} at base speed." : "Wait for next season.");
+            planting.Add("Till a patch and plant the seeds.");
+            if (crop.NeedsWatering) planting.Add("Keep the soil watered.");
+            Add("seed:" + seed, Subject.Farm, "Plant " + Name(seed),
+                $"Produces {Name(harvest)} in {days} base growing days. Seasons • {string.Join(", ", crop.Seasons)}." +
+                (crop.RegrowDays > 0 ? $" Regrows in {crop.RegrowDays} days." : "") +
+                (!current ? " Outside the standard outdoor growing season." : next ? " Survives the season change." :
+                    days >= 28 ? " Cannot mature this season at base speed." : $" Last standard planting day this season • {28 - days}.") +
+                (valid ? "" : " Check protected growing space or growth bonuses.") + "\n\n" + stock.Summary(seed),
+                valid ? State.Today : State.Blocked, place: "Farm", links: ItemLinks(harvest).Concat(ItemLinks(seed)).ToArray(),
+                action: valid || window.HasValue ? "Plant " + Name(seed) : "", hint: valid || window.HasValue ? when : "",
+                days: window, steps: valid || window.HasValue ? planting.ToArray() : null,
+                needs: new[] { ForTask(seed, 1) }, guideOnly: true);
+        }
+        // A malformed optional source should not suppress the collection itself.
+        if (full)
+        {
+            using var extra = AdditionalSources().GetEnumerator();
+            while (true)
+            {
+                try { if (!extra.MoveNext()) break; }
+                catch (Exception ex) { Error("acquisition sources", ex); break; }
+                yield return 0;
+            }
+        }
+        var fish = Strings("Fish");
+        int n = 0;
+        foreach (var (key, obj) in objects)
+        {
+            Try("catalog", () => ItemPage(key, obj, fish.GetValueOrDefault(key)));
+            if (++n % 20 == 0) yield return 0;
+        }
+    }
+    private static string ShopName(string shop) => shop switch
+    {
+        "SeedShop" => "Pierre's",
+        "FishShop" => "Willy's",
+        "ScienceHouse" or "Carpenter" => "Robin's",
+        "Sandy" => "Sandy's Oasis in the desert",
+        "ShadowShop" => "Krobus in the sewers",
+        "AnimalShop" => "Marnie's",
+        "Blacksmith" => "Clint's",
+        "Saloon" => "Gus at the Stardrop Saloon",
+        "AdventureShop" => "Adventurer's Guild",
+        "Traveler" => "Traveling Cart in Cindersap Forest",
+        "Dwarf" => "Dwarf in the Mines",
+        "IslandTrade" => "Island Trader",
+        "DesertTrade" => "Desert Trader",
+        "VolcanoShop" => "Dwarf on floor 5 of the volcano",
+        "ResortBar" => "Gus at the island resort bar",
+        "QiGemShop" => "Qi's Walnut Room",
+        "Festival_FlowerDance_Pierre" => "Pierre at the Flower Dance",
+        "Festival_SpiritsEve_Pierre" => "Pierre at Spirit's Eve",
+        "RSVPikaShop" or "RSVPikaRecipes" => "Pika's counter in Ridgeside Village",
+        "RSVMalayaShop" or "RSVMalayaRecipes" => "Malaya at the Log Cabin Hotel",
+        "RSVJericShop" => "Jeric's farm in Ridgeside",
+        "RSVLolaShop" => "Lola's shed in Ridgeside",
+        "RSVKimpoiShop" => "Kimpoi's counter in Alissa's shed in Ridgeside",
+        "FlashShifter.StardewValleyExpandedCP_BearVendor" => "Bear's shop in Forest West",
+        "FlashShifter.StardewValleyExpandedCP_SophiaLedger" => "Sophia's ledger at Blue Moon Vineyard",
+        _ => Place(shop.Replace("FlashShifter.StardewValleyExpandedCP_", "").Replace("Vendor", " vendor"))
+    };
+    private void ItemPage(string key, ObjectData obj, string? fish)
+    {
+        string id = Rules.ObjectId(key);
+        string pack = AcquisitionGuide.Pack(key);
+        bool shippable = obj.Category is not (-7 or -2) && StardewValley.Object.isPotentialBasicShipped(key, obj.Category, obj.Type);
+        if (obj.Type == "Litter" && !shippable && stock.Count(id) == 0) return;
+        int held = stock.Count(id);
+        bool shipped = p.basicShipped.TryGetValue(key, out int sent) && sent > 0;
+        bool caught = p.fishCaught.TryGetValue(id, out var record);
+        bool donatedHere = donated.Contains(id);
+        bool seen = held > 0 || shipped || caught || donatedHere || knownItems.Contains(id);
+        string title = Label(obj.DisplayName, obj.Name ?? key);
+        bool shopKnown = offers.TryGetValue(id, out var sellers);
+        var links = new List<string> { "stock:" + id };
+        if (products.TryGetValue(id, out var made)) links.AddRange(made);
+        bool vanilla = int.TryParse(key, out int number) && number < 800;
+        bool ordinary = vanilla && (obj.Category is -75 or -79 or -80 or -74 or -6 or -5 or -2 ||
+            obj.Type is "Minerals" or "Arch" || obj.Type == "Fish" && number <= 723 && number is not (159 or 160 or 163 or 682));
+        bool hidden = !seen && !ordinary && !shopKnown;
+        string body = $"{obj.Type}   /   Base value {obj.Price}g\n" + stock.Summary(id);
+        string description = Label(obj.Description, "");
+        if (description.Length > 0) body += "\n\n" + description;
+        if (lovedBy.TryGetValue(id, out var people))
+        {
+            body += "\n\nPersonal favorite of " + string.Join(", ", people) + ".";
+            links.AddRange(people.Select(n => "person:" + n));
+        }
+        string? method = key switch
+        {
+            "334" or "335" or "336" or "337" => "Smelt five matching ores and one coal in a furnace.",
+            "348" => "Process fruit in a keg. Age the wine in a cellar cask for higher quality.",
+            "709" => "Chop large stumps with a copper axe or better, or harvest mature mahogany trees.",
+            "787" => "Check charged lightning rods the day after a storm.",
+            "72" => "Look for diamond nodes in the mines. A crystalarium can replicate an existing diamond.",
+            "422" => "Gather purple mushrooms in deeper mine levels or from mushroom-growing equipment.",
+            _ => AcquisitionGuide.Resource(key)
+        };
+        var acquisition = new List<string>();
+        if (method != null) acquisition.Add(method);
+        if ((pack == "RSV" && rsvForage || pack == "SVE" && sveForage) &&
+            AcquisitionGuide.Forage(pack, obj.Name ?? "") is { } wild && (hidden || Familiar(wild.Map)))
+            acquisition.Add(wild.Text);
+        if (sellers?.Count > 0) acquisition.Add("Check " + sellers[0] + " for " + title + ".");
+        if (key == "348") links.AddRange(new[] { "craft:Keg", "craft:Cask" });
+        if (key == "787") links.Add("craft:Lightning Rod");
+        if (key is "334" or "335" or "336" or "337") links.Add("craft:Furnace");
+        if (sellers != null) body += "\n\nListed at\n" + string.Join("\n", sellers) + "\nCheck opening hours and current stock.";
+        if (forage.TryGetValue(id, out var patches))
+        {
+            body += "\n\nLook for forage at\n" + string.Join("\n", patches);
+            acquisition.Add("Forage for " + title + " at " + patches[0] + ".");
+        }
+        if (obj.ArtifactSpotChances != null)
+        {
+            var spots = obj.ArtifactSpotChances.Where(x => x.Value > 0 && Familiar(x.Key)).Select(x => Place(x.Key)).ToArray();
+            if (spots.Length > 0) acquisition.Add("Hoe artifact spots in " + string.Join(", ", spots) + ".");
+        }
+        if (geodes.TryGetValue(id, out var containers))
+        {
+            acquisition.Add("Have Clint open " + string.Join(", ", containers.Select(Name)) + " for a chance at this find.");
+            links.AddRange(containers.Select(k => "item:" + Rules.ObjectId(k)));
+        }
+        if (cropSeeds.TryGetValue(id, out var seed) && Game1.cropData.TryGetValue(seed, out var crop))
+        {
+            string seedId = Rules.ObjectId(seed);
+            string buy = offers.TryGetValue(seedId, out var vendors) ? " Check " + vendors[0] + " for seeds." :
+                acquisitionHints.TryGetValue(seedId, out var stores) && AcquisitionGuide.Pick(stores, hidden) is { } shop
+                ? " " + shop : "";
+            acquisition.Add($"Plant {Name(seed)} in {string.Join("/", crop.Seasons)}. Allow {crop.DaysInPhase.Sum()} days." +
+                (crop.NeedsWatering ? " Keep the soil watered." : "") + buy);
+            links.Add("item:" + Rules.ObjectId(seed));
+        }
+        if (Game1.cropData.TryGetValue(key, out var fromSeed) && !string.IsNullOrEmpty(fromSeed.HarvestItemId))
+        {
+            body += $"\n\nGrows {Name(fromSeed.HarvestItemId)} in {fromSeed.DaysInPhase.Sum()} days. {string.Join(", ", fromSeed.Seasons)}.";
+            links.Add("item:" + Rules.ObjectId(fromSeed.HarvestItemId));
+        }
+        bool fishingSupply = false;
+        if (made != null)
+            acquisition.Add("See the linked " + (made.Any(m => m.StartsWith("cook:")) ? "cooking" : "crafting") +
+                " recipe for the ingredients and how to learn it.");
+        if (acquisitionHints.TryGetValue(id, out var routes))
+            foreach (var source in routes.Where(h => !h.Restricted || hidden).Take(8))
+            {
+                acquisition.Add(source.Text);
+                links.AddRange(source.Links);
+            }
+        if (obj.Type == "Fish")
+        {
+            // Also collect routes for previously caught species. A catch record
+            // doesn't prove a fresh request can be filled today.
+            var result = FishingWindows(id, fish, hidden, record?.FirstOrDefault() ?? 0);
+            var gate = FishGate(id);
+            fishingSupply = result.State is State.Now or State.Today && gate.Locked == "" && gate.Uncertain == "";
+            if (!obj.ExcludeFromFishingCollection)
+            {
+                Track("Fishing", caught);
+                string detail = caught ? $"Caught {record?.FirstOrDefault() ?? 1}." : "No recorded catch.";
+                bool trap = fish?.Split('/').ElementAtOrDefault(1) == "trap";
+                var state = caught ? State.Reference : gate.Locked != "" ? State.Blocked :
+                    gate.Uncertain != "" ? State.Check : result.State;
+                string reason = gate.Locked != "" ? gate.Locked : gate.Uncertain;
+                string equipment = trap ? "Use a crab pot. Craft one or check Willy's shop." :
+                    $"Use a fishing rod. Base Fishing level • {p.GetUnmodifiedSkillLevel(1)}. Check Willy's shop for rods.";
+                var fishLinks = ItemLinks(id).Concat(trap ? new[] { "craft:Crab Pot", "item:(O)710", "craft:Bait" } :
+                    new[] { "skill:1" }).ToArray();
+                Add("fish:" + key, Subject.Fishing, title, detail + "\n" + equipment + result.Detail +
+                    (!caught && reason != "" ? "\n\n" + reason : ""), state,
+                    caught ? History.Complete : History.Incomplete, result.Maps, hidden, fishLinks, id,
+                    action: caught ? "" : (trap ? "Set a pot for " : "Fish for ") + title,
+                    hint: trap ? "Check tomorrow" : Place(result.Maps.Split('|')[0]) + (result.State == State.Today ? " • later today" : ""),
+                    steps: caught ? null : result.Steps, seasonal: caught ? null : FishWindow(id),
+                    locked: caught ? "" : gate.Locked, uncertain: caught ? "" : gate.Uncertain,
+                    pack: pack, current: caught ? 1 : 0, target: 1, catalogue: true);
+                links.Add("fish:" + key);
+                acquisition.Insert(0, trap ? result.Steps![0] :
+                    result.Steps is { Length: > 1 } ? "Fish with a rod. " + result.Steps[1] :
+                    "Check the Fishing entry for the required map, season and time.");
+                body += "\n\nFishing" + result.Detail;
+            }
+        }
+        if (full && acquisition.Count > 0) firstSource[id] = new(acquisition[0], Array.Empty<string>(), hidden);
+        string how = acquisition.Count > 0 ? "\n\nHow to get it\n" + string.Join("\n", acquisition.Distinct()) :
+            "\n\nNo acquisition route confirmed in the available data.";
+        if (full) body += how;
+        string[] sourceLinks = ItemLinks(id).Concat(links).Distinct().ToArray();
+        if (shippable)
+        {
+            Track("Shipping", shipped);
+            bool ready = !shipped && (held > 0 || readyOutputs.GetValueOrDefault(id) > 0);
+            string collect = held == 0 ? "Collect the finished " + title + " from its machine." :
+                stock.Bag(id) > 0 ? "Take one from your bag." : "Retrieve one from storage.";
+            Add("ship:" + key, Subject.Shipping, title, (shipped ? $"Recorded shipments • {sent}." : "Ship one using a shipping bin. Check after the day ends.\n\n" + stock.Summary(id)) + how,
+                ready ? State.Today : State.Reference, shipped ? History.Complete : History.Incomplete, "Farm", hidden, sourceLinks, id,
+                action: ready ? "Ship " + title : "", hint: "Farm shipping bin",
+                steps: ready ? new[] { collect, "Place it in a shipping bin.", "Check tomorrow's record." } : null,
+                needs: ready ? new[] { ForTask(id, 1) } : null,
+                pack: pack, current: shipped ? 1 : 0, target: 1, catalogue: true);
+            links.Add("ship:" + key);
+        }
+        if ((obj.Type is "Arch" or "Minerals" || obj.ContextTags?.Contains("museum_donatable") == true)
+            && obj.ContextTags?.Contains("not_museum_donatable") != true)
+        {
+            Track("Museum", donatedHere);
+            bool found = p.archaeologyFound.ContainsKey(key) || p.mineralsFound.ContainsKey(key);
+            string evidence = found ? "Your personal collection records this find.\n" : "";
+            Add("museum:" + key, Subject.Museum, title, evidence + (donatedHere ? "In the museum collection." : "Bring one to the museum donation counter.\n\n" + stock.Summary(id)) + how,
+                !donatedHere && held > 0 ? State.Today : State.Reference, donatedHere ? History.Complete : History.Incomplete,
+                "ArchaeologyHouse", hidden, sourceLinks, id,
+                action: !donatedHere && held > 0 ? "Donate " + title : "", hint: "Museum • Gunther",
+                steps: !donatedHere && held > 0 ? new[] { stock.Bag(id) > 0 ? "Bring one to the museum." : "Retrieve one from storage.",
+                    "Visit Gunther at the counter.", "Place the item on display." } : null,
+                needs: !donatedHere && held > 0 ? new[] { ForTask(id, 1) } : null,
+                pack: pack, current: donatedHere ? 1 : 0, target: 1, catalogue: true);
+            links.Add("museum:" + key);
+        }
+        int ripe = readyOutputs.GetValueOrDefault(id), growing = 0, duration = 0;
+        if (crops.TryGetValue(key, out var plots))
+            foreach (var plot in plots)
+            {
+                if (plot.Verb == "Harvest") ripe += plot.Count;
+                else if (plot.Days is > 0) { growing += plot.Count; duration = Math.Max(duration, plot.Days.Value); }
+            }
+        bool growable = false;
+        if (seed != null && Game1.cropData.TryGetValue(seed, out var planting) && planting.Seasons.Contains(Game1.season))
+        {
+            int growth = planting.DaysInPhase.Sum();
+            growable = !Conditions.TooLate(day, growth, false, planting.Seasons.Contains((Season)((seasonNumber + 1) % 4)));
+            if (growing == 0) duration = growth;
+        }
+        var supply = new Supply(ripe, growing, duration, shopUnits.GetValueOrDefault(id),
+            fishingSupply,
+            (forageSeasons.GetValueOrDefault(id) & (1 << seasonNumber)) != 0, growable);
+        Add("item:" + id, Subject.Items, title, body, hidden: hidden, links: links.ToArray(), item: id, source: Origin(key),
+            steps: acquisition.Count > 0 ? acquisition.ToArray() : null, supply: supply);
+    }
+
+    private (State State, string Detail, string Maps, string[]? Steps) FishingWindows(string id, string? fish, bool hidden, int caught)
+    {
+        string[] f = (fish ?? "").Split('/');
+        bool trap = f.Length > 4 && f[1] == "trap";
+        bool luremaster = trap && p.professions.Contains(11);
+        var gear = TaskAccess.FishingEquipment(trap, hasRod, trap && stock.Count("710") > 0, trap && stock.Count("-21") > 0,
+            luremaster, stock.Complete);
+        fishGates[id] = gear;
+        if (trap)
+        {
+            string how = f[4] == "ocean" ? "Set a crab pot in the ocean at the Beach." :
+                f[4] == "freshwater" ? "Set a crab pot in the town river or mountain lake." : $"Set a crab pot in {f[4]}.";
+            string bait = luremaster ? "Luremasters need no bait." : "Add bait.";
+            return (State.Today, $"\n{how} {bait} Check tomorrow.\nCrab pots • " + stock.Summary("710"), "",
+                new[] { how, bait, "Check the pot tomorrow." });
+        }
+        int level = p.GetUnmodifiedSkillLevel(1);
+        var routes = new List<(string Map, State State, string Detail, string Where, string Terms, FishSeasons Dates)>();
+        bool seenRoute = false, allExhausted = true, allRodBlocked = true, allSkillBlocked = true;
+        if (spawns.TryGetValue(id, out var spots))
+        {
+            foreach (var spot in spots)
+            {
+                bool familiar = Familiar(spot.Map);
+                if (!familiar && !hidden) continue;
+                string? context = locations.FirstOrDefault(l => l.Name == spot.Map)?.locationContextId;
+                if (string.IsNullOrEmpty(context) && TownMaps.Contains(spot.Map)) context = "Default";
+                var weather = context != null && Game1.netWorldState.Value.LocationWeather.TryGetValue(context, out var w) ? w : null;
+                bool ordinary = OrdinarySeasons(spot.Map);
+                bool exhausted = spot.CatchLimit >= 0 && caught >= spot.CatchLimit;
+                bool? rodAllowed = TaskAccess.TrainingRod(!hasRod || hasStandardRod, spot.CanUseTrainingRod, f);
+                bool lowSkill = level < spot.Skill || !spot.IgnoreFishData &&
+                    int.TryParse(f.ElementAtOrDefault(12), out int skill) && level < skill;
+                if (familiar)
+                {
+                    seenRoute = true;
+                    allExhausted &= exhausted;
+                    allRodBlocked &= exhausted || rodAllowed == false;
+                    allSkillBlocked &= exhausted || lowSkill;
+                }
+                var result = CatalogRules.Fishing(f, spot.Season, spot.Skill, spot.Condition, spot.IgnoreFishData,
+                    spot.MagicBait, season, ordinary ? season : null, time, level,
+                    weather?.IsRaining, weather?.Weather);
+                var dates = FishSeasons.Route(spot.Season, spot.Condition, ordinary, familiar && !exhausted,
+                    spot.MagicBait, f, spot.IgnoreFishData, spot.Skill, level).WithRod(rodAllowed);
+                var state = exhausted || rodAllowed == false ? State.Blocked :
+                    (!familiar || rodAllowed == null) && result.State != State.Blocked ? State.Check : result.State;
+                string label = exhausted ? "Catch limit reached" : rodAllowed == false ? "Training rod not accepted" :
+                    state switch { State.Now => "Open window", State.Today => "Later today",
+                    State.Blocked => "Outside requirements", _ => "Check conditions" };
+                string where = Place(spot.Map) + spot.Area;
+                routes.Add((spot.Map, state, where + " • " + label +
+                    (result.Detail.Length > 0 ? " • " + result.Detail : ""), where, result.Detail, dates));
+            }
+        }
+        string detail = "";
+        if (id is "(O)158" or "(O)161" or "(O)162")
+        {
+            string floor = id == "(O)158" ? "20" : id == "(O)161" ? "60" : "100";
+            detail += $"\nFish in the Mines on floor {floor}. Check floor access.";
+        }
+        if (routes.Count == 0 && detail.Length == 0) detail = "\nNo verified fishing spot in the available guide data.";
+        foreach (string route in routes.Select(r => r.Detail).Distinct()) detail += "\n\n" + route;
+        detail += "\n\nChecks base skill only. Buffs, gear, special bait and events can change catches. Confirm access and casting position.";
+        State best = routes.Any(r => r.State == State.Now) ? State.Now : routes.Any(r => r.State == State.Today) ? State.Today
+            : routes.Count == 0 || routes.Any(r => r.State == State.Check) || id == "(O)162" ? State.Check : State.Blocked;
+        var maps = routes.Where(r => best is not (State.Now or State.Today) || r.State == best).Select(r => r.Map).Distinct();
+        string[]? steps = null;
+        if (best is State.Now or State.Today)
+        {
+            var first = routes.First(r => r.State == best);
+            steps = new[] { "Bring a fishing rod.", first.Detail, "Cast in the listed window." };
+        }
+        else if (id is not ("(O)158" or "(O)161" or "(O)162"))
+        {
+            // Mine floors have a separate picker. Other fish can have routes in different
+            // seasons, so only give directions for a map in the earliest returning season.
+            var (window, index) = FishSeasons.Forecast(routes.Select(r => r.Dates).ToArray(), seasonNumber, day);
+            if (window != null && index >= 0)
+            {
+                fishWindows[id] = window;
+                var first = routes[index];
+                maps = maps.Prepend(first.Map).Distinct();
+                steps = new[] { "Bring a rod to " + first.Where + ".", "Check local weather and time.",
+                    first.Terms, window.Preview ? "Cast when conditions match." : "Confirm skill and other requirements." };
+                detail = "\n" + window.Explain() + " Check local conditions that day." + detail;
+            }
+        }
+        if (gear == ("", "") && best is not (State.Now or State.Today) && FishWindow(id)?.Preview != true)
+        {
+            int floor = id switch { "(O)158" => 20, "(O)161" => 60, "(O)162" => 100, _ => 0 };
+            fishGates[id] = floor > 0 ? p.deepestMineLevel < floor ? ($"Reach mine floor {floor} first.", "") :
+                ("", $"Confirm access to mine floor {floor}.") :
+                !seenRoute ? ("", "No available fishing spot confirmed.") :
+                allExhausted ? ("Catch limit reached.", "") :
+                allRodBlocked ? ("A different fishing rod is needed.", "") :
+                allSkillBlocked ? ("Higher fishing skill is needed.", "") :
+                best == State.Check || FishWindow(id) != null ? ("", "Check fishing conditions and access.") :
+                ("No open fishing window left today.", "");
+        }
+        return (best, detail, string.Join("|", maps), steps);
+    }
+}

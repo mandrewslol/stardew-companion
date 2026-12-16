@@ -1,0 +1,125 @@
+using StardewModdingAPI;
+using StardewValley;
+
+namespace StardewCompanion;
+
+internal sealed partial class Scanner
+{
+    private readonly IModHelper helper;
+    private readonly Farmer p;
+    private readonly HashSet<string> tracked;
+    private readonly bool full;
+    private HashSet<string> requiredItems = new(StringComparer.Ordinal);
+    private bool Tracked(string id) => tracked.Contains(id);
+    // Farmer.Money calls FarmerTeam.GetMoney, which may create a multiplayer wallet.
+    private readonly int? funds;
+    private readonly Dictionary<string, string[]> eventCache;
+    private readonly Action<string, Exception> warn;
+    private readonly List<GameLocation> locations = new();
+    private readonly int time = Game1.timeOfDay, day = Game1.dayOfMonth;
+    private readonly string season = Game1.currentSeason;
+    public readonly List<Page> Pages = new();
+    public bool Partial { get; private set; }
+
+    public Scanner(IModHelper helper, Farmer p, Dictionary<string, string[]> eventCache, Action<string, Exception> warn,
+        IEnumerable<string> trackedIds, bool full)
+    {
+        this.full = full;
+        tracked = trackedIds.ToHashSet(StringComparer.Ordinal);
+        this.helper = helper;
+        this.p = p;
+        funds = !p.team.useSeparateWallets.Value ? p.team.money.Value :
+            p.team.individualMoney.TryGetValue(p.UniqueMultiplayerID, out var wallet) ? wallet.Value : null;
+        this.eventCache = eventCache;
+        this.warn = warn;
+    }
+    private void Error(string section, Exception e)
+    {
+        Partial = true;
+        warn(section, e);
+    }
+    private void Try(string section, Action action)
+    {
+        try { action(); }
+        catch (Exception e) { Error(section, e); }
+    }
+    private T Data<T>(string key) where T : notnull => helper.GameContent.Load<T>("Data/" + key);
+    private Dictionary<string, string> Strings(string key) => Data<Dictionary<string, string>>(key);
+    private bool Has(string mail) => p.mailReceived.Contains(mail);
+    private string Balance => funds is int gold ? $"{gold:N0}g" : "unknown funds";
+    private bool Mod(string id) => helper.ModRegistry.IsLoaded(id);
+    private static string Label(string? text, string fallback)
+    {
+        try { return DisplayText.Read(text, fallback, key => Game1.content.LoadString(key)); }
+        catch { return fallback; }
+    }
+    private static string Name(string id)
+    {
+        string q = Rules.ObjectId(id);
+        if (q.StartsWith("(O)") && Game1.objectData.TryGetValue(q[3..], out var obj))
+            return Label(obj.DisplayName, obj.Name ?? id);
+        if (q.StartsWith("(BC)") && Game1.bigCraftableData.TryGetValue(q[4..], out var big))
+            return Label(big.DisplayName, big.Name ?? id);
+        if (q.StartsWith("(T)") && Game1.toolData.TryGetValue(q[3..], out var tool))
+            return Label(tool.DisplayName, tool.Name ?? id);
+        if (q.StartsWith("(W)") && Game1.weaponData.TryGetValue(q[3..], out var weapon))
+            return Label(weapon.DisplayName, weapon.Name ?? id);
+        return id;
+    }
+    private static string Origin(string key)
+    {
+        if (key.Contains("FlashShifter", StringComparison.OrdinalIgnoreCase) || key.Contains("SVE_")) return "SVE";
+        if (key.Contains("Ridgeside", StringComparison.OrdinalIgnoreCase) || key.Contains("RSV") || key.Contains("Rafseazz")) return "RSV";
+        if (key.StartsWith("supert", StringComparison.OrdinalIgnoreCase) || key.StartsWith("928000")) return "AGE";
+        return "Game data";
+    }
+    private static string Clean(string? s) => (s ?? "").Replace('^', ' ').Replace('\r', ' ').Trim();
+    private static string Place(string location) => location.Replace("Custom_Ridgeside_", "").Replace("Custom_", "").Replace('_', ' ');
+    private void Add(string id, Subject subject, string title, string body, State state = State.Reference,
+        History history = History.Unknown, string place = "", bool hidden = false, string[]? links = null,
+        string item = "", string? source = null, string action = "", string hint = "",
+        int? days = null, string[]? steps = null, Requirement[]? needs = null, int options = 0,
+        SeasonWindow? seasonal = null, bool priorCompletion = false, long remaining = 0,
+        int yieldCount = 1, Supply? supply = null, int? distance = null, bool guideOnly = false,
+        string[]? relationships = null, string uncertain = "", string locked = "", bool recipeAccess = true,
+        string pack = "", int? current = null, int? target = null, int? weight = null, bool catalogue = false)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return;
+        Pages.Add(new(id, subject, Clean(title), Clean(body), state, history, place, source ?? Origin(id.Split(':', 2).Last()),
+            hidden, links, item, action, hint, days, steps, needs, options, seasonal, priorCompletion, remaining,
+            yieldCount, supply, distance, guideOnly, relationships, uncertain, locked, recipeAccess,
+            pack, current, target, weight, catalogue));
+    }
+    public IEnumerable<int> Run()
+    {
+        // Traverse only existing references. Don't ask a building to resolve or load an interior.
+        var visited = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
+        void Include(GameLocation? location)
+        {
+            if (location != null && visited.Add(location)) locations.Add(location);
+        }
+        Include(Game1.currentLocation);
+        foreach (var location in Game1.locations) Include(location);
+        for (int i = 0; i < locations.Count; i++)
+            foreach (var building in locations[i].buildings) Include(building.indoors.Value);
+        IEnumerable<int> PanelUnlocks()
+        {
+            Milestones();
+            yield return 0;
+        }
+        var providers = full
+            ? new Func<IEnumerable<int>>[] { World, Journal, Calendar, People, Bundles, Buildings, Collections, Recipes,
+                Events, Progress, ExpansionSecrets, Secrets, StoryCatalogue, Walnuts, Perfection, ApplySeasons }
+            : new Func<IEnumerable<int>>[] { World, Journal, Bundles, PanelUnlocks, Collections, Recipes, ApplySeasons };
+        foreach (var provider in providers)
+        {
+            using var work = provider().GetEnumerator();
+            while (true)
+            {
+                try { if (!work.MoveNext()) break; }
+                catch (Exception ex) { Error(provider.Method.Name, ex); break; }
+                yield return 0;
+            }
+        }
+    }
+}
