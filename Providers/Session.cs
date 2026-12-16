@@ -3,12 +3,14 @@ using StardewValley;
 
 namespace StardewCompanion;
 
-internal sealed class Session
+internal sealed class Session : IDisposable
 {
     private readonly IModHelper helper;
     private readonly IMonitor log;
     private readonly Farmer player = Game1.player;
     private readonly ulong farm = Game1.uniqueIDForThisGame;
+    private readonly long farmerId = Game1.player.UniqueMultiplayerID;
+    private readonly int screen = Context.ScreenId;
     private readonly HashSet<string> warnings = new();
     private readonly string path;
     private readonly Dictionary<string, string[]> eventCache = new();
@@ -28,17 +30,18 @@ internal sealed class Session
     private bool loggedFull;
     private int visibilityRevision;
     private Page[] pages = Array.Empty<Page>();
-    private bool readOnly;
+    private bool readOnly, writing;
     public bool Closed { get; private set; }
     public Preferences Prefs { get; private set; } = new();
     public Index Book { get; private set; } = new(Array.Empty<Page>(), false);
     public bool Revealed { get; private set; }
     public Subject? Only { get; private set; }
-    public bool Current => !Closed && ReferenceEquals(player, Game1.player) && farm == Game1.uniqueIDForThisGame;
+    public bool Current => !Closed && ModEntry.Live && Context.ScreenId == screen &&
+        ReferenceEquals(player, Game1.player) && farm == Game1.uniqueIDForThisGame && farmerId == player.UniqueMultiplayerID;
     public string Here => Game1.currentLocation?.Name ?? "";
     public bool Partial { get; private set; }
     public bool Indexed => indexed;
-    public bool RouteReady => indexed && published && !dirty && !invalidated && !modeChanged && !job.Running && !Closed;
+    public bool RouteReady => indexed && published && !dirty && !invalidated && !modeChanged && !job.Running && Current;
     public string Notice => readOnly ? "Preferences in memory only" : full && !indexed ? "Reading the full guide..." : Partial ? "Partial coverage" :
         pages.Length == 0 ? "Reading your farm..." : job.Running ? "Refreshing..." : "";
     public TaskBoard Board { get; }
@@ -49,7 +52,7 @@ internal sealed class Session
     {
         this.helper = helper;
         this.log = log;
-        path = PreferenceFiles.For(farm, player.UniqueMultiplayerID);
+        path = PreferenceFiles.For(farm, farmerId);
         try
         {
             var value = helper.Data.ReadJsonFile<Preferences>(path);
@@ -80,16 +83,23 @@ internal sealed class Session
         }
         Refresh();
     }
-    public void Close()
+    public void Suspend()
     {
-        Closed = true;
         Drag.Cancel();
+        Overlay.Hide();
+        published = false;
+        Invalidate(false);
         job.Dispose();
+    }
+    public void Dispose()
+    {
+        if (Closed) return;
+        Closed = true;
+        Suspend();
         Revealed = false;
         Only = null;
         eventCache.Clear();
         storyCache.Clear();
-        cart.Clear();
     }
     public void Invalidate(bool day)
     {
@@ -119,11 +129,14 @@ internal sealed class Session
     }
     public void Persist()
     {
+        if (!Current || writing) return;
         Refresh();
         if (!full && ScanScope.Full(Board)) OpenSettings();
-        if (readOnly || !ModEntry.Live || !Current) return;
+        if (readOnly || !Current) return;
+        writing = true;
         try { helper.Data.WriteJsonFile(path, Prefs); }
         catch { readOnly = true; }
+        finally { writing = false; }
     }
     private void UpdateHud() => Board.Sync(Book);
     private void Warn(string section, Exception ex)
@@ -133,6 +146,7 @@ internal sealed class Session
     }
     public void Tick(uint tick)
     {
+        if (!Current) { Suspend(); return; }
         bool guide = Game1.activeClickableMenu is CompanionConfig or JournalMenu;
         if (full && !guide && checkedRevision != Board.Revision)
         {
@@ -195,7 +209,7 @@ internal sealed class Session
         {
             if (job.Advance(traces == 0 ? 1.0 : 1.6))
             {
-                lastScan = tick;
+                lastScan = published && !invalidated ? tick : 0;
                 if (published && (traces < 2 || indexed && !loggedFull))
                 {
                     traces++;
@@ -219,10 +233,13 @@ internal sealed class Session
     private IEnumerable<int> Scan()
     {
         var scanner = new Scanner(helper, player, eventCache, Warn, Prefs, full, cart, storyCache);
-        foreach (int step in scanner.Run())
+        using (var steps = scanner.Run().GetEnumerator())
         {
-            if (invalidated) yield break;
-            yield return step;
+            while (Current && !invalidated && steps.MoveNext())
+            {
+                if (!Current || invalidated) yield break;
+                yield return steps.Current;
+            }
         }
         if (!Current || invalidated) yield break;
         var snapshot = scanner.Pages.ToArray();
@@ -233,12 +250,14 @@ internal sealed class Session
         yield return 0;
         if (revision != visibilityRevision) { dirty = true; yield break; }
         if (!Current || invalidated) yield break;
+        var travel = scanner.Travel(next.Here);
+        if (!Current || invalidated) yield break;
         pages = snapshot;
         indexed = full;
         Partial = scanner.Partial;
         Book = next;
         baseline = Partial;
-        Board.Publish(next, scanner.Travel(next.Here));
+        Board.Publish(next, travel);
         published = true;
     }
 }

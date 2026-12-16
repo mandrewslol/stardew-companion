@@ -4,17 +4,25 @@
 | --- | --- |
 | Mode | **P22–P25 authorized.** In order, release 1.0.1 optimization, 1.0.2 bug fixes, 1.0.3 save safety and 1.0.4 stability. Keep Vortex ZIPs and snapshots local, push reviewed source and tags to private GitHub. Afterward gather grouping research only. The owner controls Vortex and T17. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.0.2 (`dist/StardewCompanion-1.0.2-AF1DEBAE.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `AF1DEBAEB3D35867790A7D815BBA2F5B0C3336CCDB11DC0AA076FEC33BB836D1` |
+| Release | Stardew Companion 1.0.3 (`dist/StardewCompanion-1.0.3-6329863E.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `6329863E38CAE22C604595EB13704A21BFE0AFBBD76DC8483957184DD2847D9A` |
 | Next action | See the [owner tests](TESTS.md#owner-testing) and [coverage](COMPLETION.md). Keep installation and game testing owner-controlled. |
 
-**Test 1.0.2 only** with a disposable copy and independent backup. Earlier candidates are historical. The owner reported slower loading in an older version. Capture a comparable live timing before attributing a change to these optimizations. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+**Test 1.0.3 only** with a disposable copy and independent backup. Earlier candidates are historical. The owner reported slower loading in an older version. Capture a comparable live timing before attributing a change to these optimizations. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
 
 ## P21 • Repository
 
 [mandrewslol/stardew-companion](https://github.com/mandrewslol/stardew-companion) is the private source repository. The default branch is `main`. The annotated tags above each historical source commit cover `v0.7.0`, `v0.8.0`, `v0.9.0` and `v1.0.0`. The import checked 120, 132, 134 and 147 files respectively against the reviewed source archives. Personal farm statistics were removed from the imported notes. All runtime source files match the corresponding snapshots.
 
 The original Vortex packages, source archives and `dist/RELEASES.md` remain local. The hashes below identify those Vortex packages. See [build instructions](../README.md#rebuild-and-verify) to create a fresh package. Verify remote refs with `git ls-remote origin` against `git show-ref --head --dereference`. No installation or live test was performed for P21.
+
+## 1.0.3 • Save safety and session isolation
+
+P24 binds each session to its screen, player object, farm and farmer IDs. Saving and reloading stop scans and close the preference write path. The [session tests](../Tests/Lifecycle/Program.cs) passed 69 assertions with 20 interrupted scans. The compiled reader review followed 319 methods or signatures, including game interface dispatch. The independent review covered 293 signatures. Both detected their unsafe controls. SMAPI isolated 70 preference paths and 16 fields. The separate read-only replay passed and all 38 files compared equal to the pre-maintenance hashes. [Safety boundaries](SAFETY.md) describe the five manifest logging calls and runtime limitations.
+
+The fresh Release build passed 1237 checks with zero warnings or errors. The preference isolation checks, compiled reader audits, installed game checks, all three expansion inputs and 64 event transitions passed. T16 verified both packaged files. T17 remains with the owner.
+
+[Source tag v1.0.3](https://github.com/mandrewslol/stardew-companion/tree/v1.0.3) · Local `StardewCompanion-1.0.3-6329863E.zip` · SHA-256 `6329863E38CAE22C604595EB13704A21BFE0AFBBD76DC8483957184DD2847D9A`
 
 ## 1.0.2 • Quest, cart, event and menu fixes
 

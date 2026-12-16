@@ -4,16 +4,14 @@ using StardewValley;
 
 namespace StardewCompanion;
 
-public sealed class ModEntry : Mod
+public sealed partial class ModEntry : Mod
 {
-    // QuickSave's reload enters load mode without setting IsSaving.
-    internal static bool Live => Context.IsWorldReady && Game1.gameMode == Game1.playingGameMode &&
-        Game1.player != null && !Game1.game1.IsSaving && !Game1.showingEndOfNightStuff;
     private readonly PerScreen<Session?> sessions = new(() => null);
     private Settings settings = new();
 
     public override void Entry(IModHelper helper)
     {
+        ArgumentNullException.ThrowIfNull(helper);
         try { settings = helper.Data.ReadJsonFile<Settings>("config.json") ?? new Settings(); }
         catch { Monitor.Log("Using default keys. Could not read config.json.", LogLevel.Warn); }
 
@@ -26,7 +24,7 @@ public sealed class ModEntry : Mod
             Utility.ModifyCoordinatesForUIScale(cursor.ScreenPixels).ToPoint();
         void Reset()
         {
-            sessions.Value?.Close();
+            sessions.Value?.Dispose();
             sessions.Value = null;
         }
         events.GameLoop.SaveLoaded += (_, _) => Reset();
@@ -44,19 +42,19 @@ public sealed class ModEntry : Mod
         {
             if (!Live)
             {
-                sessions.Value?.Drag.Cancel();
-                sessions.Value?.Invalidate(false);
+                sessions.Value?.Suspend();
                 return;
             }
             var session = sessions.Value;
             if (session == null || !session.Current)
             {
-                session?.Close();
+                session?.Dispose();
                 // Wait for control to return after loading, transitions and cutscenes.
                 if (!Context.CanPlayerMove || Game1.eventUp || Game1.activeClickableMenu != null) return;
                 sessions.Value = session = new Session(helper, Monitor);
             }
             if (!Game1.eventUp) session.Tick(e.Ticks);
+            if (!session.Current) return;
             if (session.Drag.Dragging)
             {
                 if (!ShowPanel() || !session.Prefs.PanelVisible) { session.Drag.Cancel(); return; }

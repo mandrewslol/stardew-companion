@@ -18,6 +18,7 @@ var ops = types.SelectMany(t => t.Methods).Where(m => m.HasBody)
 var violations = new HashSet<string>();
 int jsonWrites = 0, pathWrites = 0, menuWrites = 0, configReads = 0, prefReads = 0;
 var privateReads = new HashSet<string>(StringComparer.Ordinal);
+var subscriptions = new HashSet<string>(StringComparer.Ordinal);
 var events = new HashSet<string>(StringComparer.Ordinal)
 {
     "IGameLoopEvents.add_DayStarted", "IGameLoopEvents.add_TimeChanged", "IGameLoopEvents.add_UpdateTicked",
@@ -27,6 +28,33 @@ var events = new HashSet<string>(StringComparer.Ordinal)
 };
 static bool Game(TypeReference type) => type.Scope.Name is
     "Stardew Valley" or "Stardew Valley.dll" or "StardewValley.GameData" or "StardewValley.GameData.dll";
+static bool Netcode(TypeReference type) => type.GetElementType().FullName.StartsWith("Netcode.", StringComparison.Ordinal);
+static bool Mutator(MethodReference method) =>
+    Regex.IsMatch(method.Name, @"^(set_|Add$|Remove|Insert|Clear$|TryAdd$|CopyFrom|Set$|Increment|TryRemove|UnionWith|ExceptWith|IntersectWith|Enqueue|Dequeue|Pop$|Push$|Poll$|CancelInterpolation|Sort$|AddRange|RemoveAll|SymmetricExceptWith|Reverse$|Exchange|CompareExchange|MarkDirty|MarkClean|Fire$|SetDirty|SetParent|Tick$)") ||
+    Netcode(method.DeclaringType) && Regex.IsMatch(method.Name, @"^(Read|Write|add_|remove_|[Ss]et|[Cc]lean|[Rr]eset|[Tt]ick|[Cc]opy|[Ff]ire)");
+static bool CollectionWrite(MethodReference method) =>
+    method.DeclaringType.Namespace.StartsWith("System.Collections", StringComparison.Ordinal) &&
+    method.DeclaringType.Name.StartsWith("I", StringComparison.Ordinal) && Mutator(method);
+// Also recognize a concrete collection loaded straight from a game field or
+// getter, followed by zero or more simple arguments. This is not alias analysis.
+static bool DirectGameCollection(Instruction op, MethodReference method)
+{
+    if (!method.HasThis || !method.DeclaringType.Namespace.StartsWith("System.Collections", StringComparison.Ordinal)
+        || !Mutator(method)) return false;
+    var receiver = op.Previous;
+    for (int i = 0; i < method.Parameters.Count; i++)
+    {
+        if (receiver == null || receiver.OpCode.StackBehaviourPop != StackBehaviour.Pop0 ||
+            receiver.OpCode.StackBehaviourPush is StackBehaviour.Push0 or StackBehaviour.Varpush) return false;
+        receiver = receiver.Previous;
+    }
+    return receiver?.Operand switch
+    {
+        FieldReference source => Game(source.DeclaringType),
+        MethodReference source => Game(source.DeclaringType) && source.Name.StartsWith("get_", StringComparison.Ordinal),
+        _ => false
+    };
+}
 static bool MenuOperation(MethodReference method) => method.DeclaringType.Namespace == "StardewValley.Menus" &&
     (method.DeclaringType.Name, method.Name) is
         ("IClickableMenu", ".ctor" or "update" or "cleanupBeforeExit" or "drawTextureBox" or "drawMouse" or "exitThisMenu") or
@@ -59,8 +87,12 @@ foreach (var (caller, instruction) in ops)
         violations.Add("Unreviewed indirect or native operation at " + owner);
     if (instruction.Operand is FieldReference field)
     {
+        if (Boundary.Smapi(field.DeclaringType)) violations.Add("Unexpected SMAPI field " + field.FullName);
         if (Game(field.DeclaringType))
         {
+            if (field.FieldType.Namespace == "System" && field.FieldType.Name is "Delegate" or "MulticastDelegate" or "Action" ||
+                field.FieldType.FullName.StartsWith("System.Action`") || field.FieldType.FullName.StartsWith("System.Func`"))
+                violations.Add("Game callback field " + field.FullName);
             if (instruction.OpCode.Code is Code.Stfld or Code.Stsfld && !MenuStore(caller, field))
                 violations.Add("Game field write " + field.FullName);
             if (instruction.OpCode.Code is Code.Ldflda or Code.Ldsflda && !ReadAddress(field, instruction))
@@ -80,6 +112,25 @@ foreach (var (caller, instruction) in ops)
     if (instruction.Operand is not MethodReference call) continue;
     var host = call.DeclaringType;
     string name = call.Name;
+    if (Boundary.Smapi(host) && !Boundary.ApprovedApi(call, events))
+        violations.Add("Unreviewed SMAPI call " + call.FullName);
+    if (Netcode(host) && !Boundary.NetReader(call))
+        violations.Add("Unreviewed Netcode call " + call.FullName);
+    if (CollectionWrite(call) || DirectGameCollection(instruction, call))
+        violations.Add("Unreviewed collection mutation " + call.FullName);
+    if (host.Name == "IInputHelper" && name is "Suppress" or "SuppressScrollWheel" &&
+        caller.DeclaringType.DeclaringType?.FullName != "StardewCompanion.ModEntry")
+        violations.Add("Unreviewed input suppression " + owner);
+    if (host.Namespace == "System" && (host.Name is "Activator" or "AppDomain" ||
+        host.Name == "Type" && name is not ("get_Assembly" or "GetTypeFromHandle" or "op_Equality") ||
+        host.Name is "Delegate" or "MulticastDelegate" && name != "get_Method"))
+        violations.Add("Unreviewed runtime dispatch " + call.FullName);
+    if (instruction.OpCode.Code is Code.Ldftn or Code.Ldvirtftn &&
+        (Boundary.Smapi(host) || Game(host) && (MenuOperation(call) || name == "set_activeClickableMenu")))
+        violations.Add("Indirect API or menu operation " + call.FullName);
+    if (host.Namespace == "StardewModdingAPI.Events" && name.StartsWith("add_") &&
+        (owner != "ModEntry.Entry" || !subscriptions.Add(host.Name + "." + name)))
+        violations.Add("Unexpected subscription site " + owner + " for " + name);
     if (Regex.IsMatch(host.Namespace, @"^(System\.(IO|Net|Threading|Runtime\.InteropServices)|Microsoft\.Win32|HarmonyLib)(\.|$)") ||
         host.Namespace.StartsWith("System.Reflection") && (host.Name, name) is not
             (("MemberInfo", "get_Name") or ("Assembly", "GetName") or ("AssemblyName", "get_Version")) ||
@@ -134,7 +185,7 @@ foreach (var (caller, instruction) in ops)
     }
 }
 if (jsonWrites != 1 || pathWrites != 1 || prefReads != 1 || configReads != 1 || privateReads.Count != 2 ||
-    menuWrites != 3 || types.SelectMany(t => t.Methods).Any(m => m.IsPInvokeImpl))
+    menuWrites != 3 || !subscriptions.SetEquals(events) || types.SelectMany(t => t.Methods).Any(m => m.IsPInvokeImpl))
     violations.Add("Unexpected read, write, reflection, menu or native API surface");
 foreach (string violation in violations) Console.WriteLine("Unexpected boundary: " + violation);
 bool Reader(MethodReference m) => Game(m.DeclaringType) && !MenuOperation(m) && m.Name != "set_activeClickableMenu";
@@ -142,6 +193,8 @@ var roots = refs.Where(Reader).Select(m => m.Resolve() ?? throw new Exception("U
 var allTypes = roots.Select(r => r.Module).Distinct().SelectMany(m => m.GetTypes()).ToArray();
 var overrides = allTypes.SelectMany(t => t.Methods).Where(m => m.IsVirtual && !m.IsNewSlot)
     .ToLookup(m => (m.Name, m.Parameters.Count));
+var implementations = allTypes.SelectMany(t => t.Interfaces.Select(i => (Contract: i.InterfaceType.GetElementType().FullName, Type: t)))
+    .ToLookup(i => i.Contract, i => i.Type);
 static bool Derives(TypeDefinition t, TypeDefinition ancestor)
 {
     for (var parent = t.BaseType; parent?.Scope.Name is "Stardew Valley.dll" or "StardewValley.GameData.dll" or "Stardew Valley" or "StardewValley.GameData"; parent = parent.Resolve()?.BaseType)
@@ -151,18 +204,30 @@ static bool Derives(TypeDefinition t, TypeDefinition ancestor)
 var visited = new HashSet<MethodDefinition>();
 var queue = new Queue<(MethodDefinition Method,string Chain,int Depth)>();
 var issues = new Dictionary<string,string>();
-int depth = 0, dispatch = 0;
+int depth = 0, dispatch = 0, interfaces = 0, diagnostics = 0;
+int delegates = ops.Count(pair => pair.i.OpCode.Code is Code.Ldftn or Code.Ldvirtftn &&
+    pair.i.Operand is MethodReference member && Reader(member));
 void Enqueue(MethodDefinition method, string chain, int level)
 {
     if (!visited.Add(method)) return;
     queue.Enqueue((method, chain + method.DeclaringType.Name + "." + method.Name + " > ", level));
-    // CreateRandomSeed and the traveling cart go through the game's hash interface.
-    // Follow its installed implementation too, including its private byte-array helper.
-    if (method.DeclaringType.FullName == "StardewValley.Hashing.IHashUtility")
-        foreach (var implementation in allTypes.Where(t => t.Interfaces.Any(i => i.InterfaceType.FullName == method.DeclaringType.FullName)))
-            foreach (var target in implementation.Methods.Where(m => m.Name == method.Name &&
-                m.Parameters.Select(p => p.ParameterType.FullName).SequenceEqual(method.Parameters.Select(p => p.ParameterType.FullName))))
-                Enqueue(target, chain, level);
+    // Follow concrete game implementations, including explicit implementations
+    // and inherited methods. Matching by name and arity errs toward extra review.
+    if (method.DeclaringType.IsInterface)
+    {
+        bool found = false;
+        foreach (var implementation in implementations[method.DeclaringType.FullName])
+            for (var t = implementation; t != null; t = t.BaseType is { } parent && Game(parent) ? parent.Resolve() : null)
+                foreach (var target in t.Methods.Where(m => m.Parameters.Count == method.Parameters.Count &&
+                    (m.Name == method.Name || m.Overrides.Any(o => o.Name == method.Name &&
+                        o.DeclaringType.GetElementType().FullName == method.DeclaringType.FullName))))
+                {
+                    found = true;
+                    interfaces++;
+                    Enqueue(target, chain, level);
+                }
+        if (!found) issues.TryAdd("unresolved game interface " + method.FullName, chain);
+    }
     if (method.IsVirtual && !method.IsFinal)
         foreach (var alt in overrides[(method.Name, method.Parameters.Count)])
             if (Derives(alt.DeclaringType, method.DeclaringType))
@@ -186,6 +251,8 @@ void Walk(IEnumerable<MethodDefinition> entries, int limit = int.MaxValue)
         if (!method.HasBody || level > limit) continue;
         foreach (var op in method.Body.Instructions)
         {
+            if (op.OpCode.Code is Code.Calli or Code.Cpblk or Code.Initblk)
+                issues.TryAdd("indirect operation " + method.FullName, chain);
             if (op.Operand is FieldReference field)
             {
                 if (op.OpCode.Code is Code.Stfld or Code.Stsfld && !field.DeclaringType.Name.StartsWith("<"))
@@ -195,18 +262,34 @@ void Walk(IEnumerable<MethodDefinition> entries, int limit = int.MaxValue)
             }
             if (op.Operand is not MethodReference called) continue;
             var type = called.DeclaringType;
-            if (type.Name == "SaveGame" || type.Namespace.StartsWith("System.IO") ||
-                Regex.IsMatch(called.Name, @"^(set_|Add$|Remove|Insert|Clear$|TryAdd$|CopyFrom|Set$|Increment|TryRemove|UnionWith|ExceptWith|IntersectWith|Enqueue|Dequeue|Pop$|Push$|Poll$|CancelInterpolation|Sort$|AddRange|RemoveAll)"))
+            if (type.Name == "SaveGame" || type.Namespace.StartsWith("System.IO") || Mutator(called) ||
+                called.Name is "Invoke" or "DynamicInvoke" or "BeginInvoke")
                 issues.TryAdd("call " + method.DeclaringType.Name + "." + method.Name + " -> " + type.Name + "." + called.Name, chain);
             if (!Game(type)) continue;
             if (type.IsArray) continue;
+            // Only the manifest loader's four diagnostic signatures are an
+            // external sink. SMAPI can replace the logger. Enumerating every
+            // logger for these sites would also follow unrelated chat loggers
+            // and the stock logger's disk and platform setup. A direct mod
+            // reference or any other caller still traverses implementations.
+            if (op.OpCode.Code == Code.Callvirt && method.DeclaringType.FullName == "StardewValley.LocalizedContentManager" &&
+                type.FullName == "StardewValley.Logging.IGameLogger" &&
+                (method.Name, called.Name, called.Parameters.Count) is
+                    ("EnsureManifestInitialized", "Verbose", 1) or
+                    ("PlatformEnsureManifestInitialized", "Warn" or "Verbose", 1) or
+                    ("PlatformEnsureManifestInitialized", "Error", 2))
+            {
+                diagnostics++;
+                continue;
+            }
+            if (op.OpCode.Code is Code.Ldftn or Code.Ldvirtftn) delegates++;
             var next = called.Resolve() ?? throw new Exception("Unresolved " + called);
             Enqueue(next, chain, level+1);
         }
     }
 }
 Walk(roots);
-Console.WriteLine($"Read closure: {roots.Length} roots, {visited.Count} method bodies/signatures, depth {depth}, {dispatch} virtual targets, {issues.Count} review points.");
+Console.WriteLine($"Read closure: {roots.Length} roots, {visited.Count} method bodies/signatures, depth {depth}, {dispatch} virtual targets, {interfaces} interface targets, {delegates} delegate references, {diagnostics} manifest log calls at boundary, {issues.Count} review points.");
 // Exact effects on temporary parsers, collection iterators, lists and asset
 // caches reviewed on 1.6.15. Unknown writes and mutation calls fail the build.
 var reviewed = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "ReviewedEffects.txt")).ToHashSet();
@@ -217,7 +300,8 @@ if (unknown.Length != 0 || violations.Count != 0) return 1;
 // instructions, never invoke the game methods. A control must be unreviewed.
 void Detect(string type, string method, string marker)
 {
-    var root = allTypes.Single(t => t.FullName == "StardewValley." + type).Methods.Single(m => m.Name == method);
+    var fullName = type.StartsWith("Netcode.") ? type : "StardewValley." + type;
+    var root = allTypes.Single(t => t.FullName == fullName).Methods.Single(m => m.Name == method);
     Walk(new[] { root }, 5);
     if (!issues.Keys.Any(key => key.Contains(marker, StringComparison.Ordinal) && !reviewed.Contains(key)))
         throw new InvalidOperationException($"Missing safety control {type}.{method} ({marker}).");
@@ -227,5 +311,24 @@ Detect("Character", "get_currentLocation", "NetLocationRef.");
 Detect("Character", "get_displayName", "game RNG");
 Detect("Farmer", "get_Money", "GetMoney ->");
 Detect("Utility", "getFarmerItemsShippedPercent", "recentlyDiscoveredMissingBasicShippedItem");
-Console.WriteLine("Verified preference paths, restricted reflection and menu operations. Detected all five unsafe reader controls.");
+Detect("Item", "get_DisplayName", "write StardewValley.Object.displayName");
+Detect("IKeyboardSubscriber", "set_Selected", "write StardewValley.Menus.TextBox._selected");
+Detect("Netcode.AbstractNetSerializable", "MarkDirty", "SetDirtySooner");
+Detect("Netcode.AbstractNetSerializable", "SetChildParents", "<SetChildParents>b__");
+var clear = allTypes.Single(t => t.FullName == "Netcode.NetHashSet`1").Methods.Single(m => m.Name == "Clear");
+if (!Netcode(clear.DeclaringType) || Boundary.NetReader(clear))
+    throw new InvalidOperationException("Netcode collection mutation escaped the read allowlist.");
+using var core = ModuleDefinition.ReadModule(typeof(List<>).Assembly.Location, options);
+var collection = core.GetType("System.Collections.Generic.ICollection`1");
+if (!CollectionWrite(collection.Methods.Single(m => m.Name == "Clear")))
+    throw new InvalidOperationException("Collection interface mutation escaped review.");
+using var smapi = ModuleDefinition.ReadModule(Path.Combine(args[0], "StardewModdingAPI.dll"), options);
+foreach (var (type, name) in new[] { ("IDataHelper", "WriteSaveData"), ("IGameContentHelper", "InvalidateCache"),
+                                     ("IMultiplayerHelper", "SendMessage") })
+{
+    var examples = smapi.GetType("StardewModdingAPI." + type).Methods.Where(m => m.Name == name).ToArray();
+    if (examples.Length == 0 || examples.Any(m => !Boundary.Smapi(m.DeclaringType) || Boundary.ApprovedApi(m, events)))
+        throw new InvalidOperationException("Missing SMAPI control " + name);
+}
+Console.WriteLine("Verified preference paths, reflection and menu operations. Detected five unsafe readers, virtual, interface, net and delegate mutations, and three SMAPI controls.");
 return 0;

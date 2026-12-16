@@ -1,0 +1,229 @@
+using StardewCompanion;
+using StardewModdingAPI;
+using StardewValley;
+
+// Run the production session, scheduler and live-world guard against isolated
+// identities, scripted transitions and an in-memory preference store.
+int assertions = 0;
+void Check(bool condition, string name)
+{
+    if (!condition) throw new InvalidOperationException(name);
+    assertions++;
+}
+IModHelper Reset()
+{
+    Game1.player = new();
+    Game1.game1 = new();
+    Game1.gameMode = Game1.playingGameMode;
+    Game1.activeClickableMenu = null;
+    Game1.uniqueIDForThisGame = 123;
+    Game1.showingEndOfNightStuff = false;
+    Context.IsWorldReady = true;
+    Context.ScreenId = 0;
+    Scanner.Reset();
+    return new();
+}
+
+Action[] transitions =
+{
+    () => Game1.game1.IsSaving = true,
+    () => Game1.gameMode = 6,
+    () => Game1.showingEndOfNightStuff = true,
+    () => Context.IsWorldReady = false,
+    () => Game1.player = null!,
+    () => Game1.game1 = null!,
+    () => Game1.uniqueIDForThisGame++,
+    () => Game1.player.UniqueMultiplayerID++,
+    () => Game1.player = new Farmer(),
+    () => Context.ScreenId++
+};
+foreach (var change in transitions)
+{
+    var store = Reset();
+    using var session = new Session(store, new());
+    var before = session.Book;
+    Check(session.Current && store.Path == "preferences/123-42.json", "initial identity");
+    Scanner.First = change;
+    for (uint i = 1; i <= 5; i++) session.Tick(i);
+    session.Persist();
+    Check(!session.Current && !session.RouteReady, "live guard");
+    Check(Scanner.Reads == 1 && Scanner.Releases == 1, "no extra provider work");
+    Check(ReferenceEquals(before, session.Book) && store.Writes == 0, "no stale publication or writes");
+
+    store = Reset();
+    using var late = new Session(store, new());
+    before = late.Book;
+    Scanner.Finish = change;
+    for (uint i = 1; i < 10; i++) late.Tick(i);
+    late.Persist();
+    Check(!late.Current && ReferenceEquals(before, late.Book) && store.Writes == 0, "transition before publication");
+}
+{
+    var store = Reset();
+    using var session = new Session(store, new());
+    var before = session.Book;
+    Scanner.First = () => session.Invalidate(true);
+    session.Tick(1);
+    Check(ReferenceEquals(before, session.Book) && Scanner.Reads == 1, "mid-scan invalidation");
+    Scanner.Reset();
+    for (uint i = 2; i < 20; i++) session.Tick(i);
+    Check(!ReferenceEquals(before, session.Book) && Scanner.Releases == 1, "recovery");
+    session.Suspend();
+    Check(!session.RouteReady && !session.Drag.Dragging && store.Writes == 0, "suspension is read only");
+    session.Dispose();
+    session.Dispose();
+    session.Persist();
+    session.Tick(25);
+    Check(session.Closed && !session.Current && store.Writes == 0 && Scanner.Releases == 1, "idempotent teardown");
+}
+{
+    var store = Reset();
+    using var session = new Session(store, new());
+    session.OpenSettings();
+    Game1.activeClickableMenu = new CompanionConfig();
+    for (uint i = 1; i < 10; i++) session.Tick(i);
+    Check(session.RouteReady, "published guide");
+    Game1.game1.IsSaving = true;
+    Check(!session.RouteReady, "immediate suspension before update");
+    session.Tick(10);
+    Game1.game1.IsSaving = false;
+    Check(!session.RouteReady && store.Writes == 0, "pre-save routes stay disabled");
+    for (uint i = 11; i < 50; i++) session.Tick(i);
+    Check(session.RouteReady && store.Writes == 0, "successful read-only refresh");
+}
+foreach (var damage in new Action<IModHelper>[] {
+    h => h.ReadFailure = true, h => h.Value = new() { TaskIds = null! },
+    h => h.Value = new() { Pins = null! }, h => h.Value = new() { HiddenSubjects = null! },
+    h => h.Value = new() { Snoozed = null! }, h => h.Value = new() { FocusedPeople = null! },
+    h => h.Value = new() { Dismissed = null! }, h => h.Value = new() { ShownChecks = null! } })
+{
+    var store = Reset();
+    damage(store);
+    using var session = new Session(store, new());
+    session.CycleHud();
+    session.Persist();
+    Check(session.Notice.Contains("memory only") && store.Writes == 0, "damaged preferences preserved");
+}
+{
+    var store = Reset();
+    using var session = new Session(store, new());
+    store.OnWrite = session.Persist;
+    session.Persist();
+    Check(store.Writes == 1 && ReferenceEquals(session.Prefs, store.Value), "no nested writes");
+    store.WriteFailure = true;
+    session.Persist();
+    session.Persist();
+    Check(store.Writes == 2 && session.Notice.Contains("memory only"), "failure disables writes");
+    Game1.player.UniqueMultiplayerID = 43;
+    using var next = new Session(store = new(), new());
+    next.Persist();
+    session.Persist();
+    Check(store.Writes == 1 && store.Path == "preferences/123-43.json", "fresh identity");
+}
+Console.WriteLine($"Session lifecycle passed {assertions} assertions including {transitions.Length * 2} interrupted scans.");
+
+namespace StardewModdingAPI
+{
+    internal static class Context
+    {
+        public static int ScreenId;
+        public static bool IsWorldReady;
+        public static bool IsMultiplayer => false;
+    }
+    internal enum LogLevel { Trace, Warn }
+    internal sealed class IMonitor { public void Log(string message, LogLevel level) { } }
+    internal sealed class IModHelper
+    {
+        public IModHelper Data => this;
+        public IModHelper ModRegistry => this;
+        public bool IsLoaded(string id) => false;
+        public string Path = "";
+        public int Writes;
+        public bool ReadFailure, WriteFailure;
+        public Action? OnWrite;
+        public Preferences? Value;
+        public T? ReadJsonFile<T>(string path) where T : class
+        {
+            Path = path;
+            return ReadFailure ? throw new InvalidDataException() : Value as T;
+        }
+        public void WriteJsonFile(string path, Preferences value)
+        {
+            if (Path != path || ++Writes > 4) { Writes = 99; throw new InvalidOperationException(); }
+            if (WriteFailure) throw new IOException();
+            OnWrite?.Invoke();
+            Value = value;
+        }
+    }
+}
+namespace StardewValley
+{
+    internal sealed class Game1
+    {
+        public const int playingGameMode = 3;
+        public static int gameMode;
+        public static Game1 game1 = new();
+        public bool IsSaving;
+        public static Farmer player = new();
+        public static ulong uniqueIDForThisGame;
+        public static bool showingEndOfNightStuff;
+        public static object? activeClickableMenu;
+        public static Game1? currentLocation => game1;
+        public string Name => "Farm";
+        public static int dayOfMonth => 2;
+        public static int timeOfDay => 700;
+    }
+    internal sealed class Farmer
+    {
+        public long UniqueMultiplayerID = 42;
+        public Farmer team => this;
+        public Farmer acceptedDailyQuest => this;
+        public bool Value => false;
+        public List<int> questLog = new(), acceptedSpecialOrderTypes = new(), availableSpecialOrders = new(),
+            eventsSeen = new(), mailReceived = new(), specialOrders = new();
+    }
+}
+namespace StardewCompanion
+{
+    internal sealed class CompanionConfig { }
+    internal sealed class JournalMenu { }
+    internal sealed class TaskOverlay
+    {
+        public TaskOverlay(Session session) { }
+        public void Hide() { }
+    }
+    internal sealed class CartStock
+    {
+        public void Clear() { }
+        public bool Observe(uint tick) => false;
+    }
+    internal sealed class Scanner
+    {
+        public Scanner(IModHelper helper, Farmer player, Dictionary<string, string[]> cache, Action<string, Exception> warn,
+            Preferences prefs, bool full, CartStock cart, StoryCache storyCache) { }
+        public static int? Wallet(Farmer player) => 100;
+        public static int Reads, Releases;
+        public static Action? First, Finish;
+        public static void Reset() { Reads = Releases = 0; First = Finish = null; }
+        public List<Page> Pages { get; } = new();
+        public bool Partial => false;
+        public IEnumerable<int> Run()
+        {
+            try
+            {
+                Reads++;
+                First?.Invoke();
+                yield return 0;
+                Reads++;
+                Pages.Add(new("test", Subject.Journal, "Test", "Test"));
+                yield return 1;
+            }
+            finally { Releases++; }
+        }
+        public TravelState Travel(string map)
+        {
+            Finish?.Invoke();
+            return new(map, 700, 2, new(), 100);
+        }
+    }
+}

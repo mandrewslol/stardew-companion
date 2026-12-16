@@ -51,6 +51,10 @@ Run `pwsh -NoProfile -File .\Build.ps1 -Package` for the ordinary suite, install
 
 The optional local replay is independent of building. With owner authorization to inspect the current farm, run `pwsh -NoProfile -File .\Tests\SaveAudit.ps1` in PowerShell 7.5 or later after building. By default this developer script selects the most recently modified main XML in the usual Saves directory. Use `-SaveRoot` for a different parent directory. It compares hashes, checks saved bundle definitions with simulated pre-unlock visibility, compares default and opt-in recipe categories, and independently checks observed stock, supported ingredient totals, readiness, ordering and spoiler controls. It omits live patches, locations, kitchen access and several task types. Never store farm-specific input or output as fixtures.
 
+## Session isolation
+
+Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use the normal build. Keep the production guard and session in this project. Interrupt on a reader step and again just before publication for saving, loading, overnight, world readiness, missing game or farmer, farm or farmer ID changes, player replacement and split-screen changes. A stale session must never persist or publish. Verify that a healthy resumed scan can publish and failed preferences stay untouched. The compiled read-path checks run against the real mod separately.
+
 ## T16
 
 **Vortex candidate inspection.** Use a fresh output folder inside the workspace. Verify the actual compiled assembly contains an entry point derived from SMAPI's mod base and that the manifest names the matching DLL. Check version and stable identity. Extract the ZIP to a separate workspace directory and inspect **every** entry.

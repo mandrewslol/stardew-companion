@@ -2,6 +2,10 @@ call ArgUtility.SplitQuoteAware -> List`1.Add
 call ArgUtility.SplitQuoteAware -> List`1.AddRange
 call ArgUtility.SplitQuoteAware -> List`1.RemoveAt
 call ArgUtility.SplitQuoteAware -> List`1.set_Item
+call CHArray.Parse -> List`1.Add
+call CHArray.Parse -> List`1.Clear
+call CHNumber.Parse -> StringBuilder.Clear
+call CHObject.Parse -> Dictionary`2.set_Item
 call ContentHashParser.ParseFromFile -> File.ReadAllText
 call LocalizedContentManager.GetContentRoot -> Path.Combine
 call LocalizedContentManager.Load -> Dictionary`2.set_Item
@@ -12,10 +16,14 @@ call LocalizedContentManager.PlatformEnsureManifestInitialized -> Path.Combine
 call SpecialOrder.MakeLocalizationReplacements -> String.Insert
 call SpecialOrder.MakeLocalizationReplacements -> String.Remove
 call Utility.getDaysOfBooksellerThisSeason -> List`1.Add
+write ContentManifest.Internal.CHArray.Elements
+write ContentManifest.Internal.CHBoolean.RawBoolean
 write ContentManifest.Internal.CHElement.Value
 write ContentManifest.Internal.CHJson.Element
 write ContentManifest.Internal.CHJsonParserContext.JsonText
 write ContentManifest.Internal.CHJsonParserContext.ReadHead
+write ContentManifest.Internal.CHNumber.DoubleSb
+write ContentManifest.Internal.CHNumber.RawDouble
 write ContentManifest.Internal.CHObject.Members
 write ContentManifest.Internal.CHString.RawString
 write ContentManifest.Internal.CHValue.ValueType

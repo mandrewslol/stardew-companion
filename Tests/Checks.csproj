@@ -8,7 +8,7 @@
     <RestoreSources>$(MSBuildThisFileDirectory)</RestoreSources>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="Safety/**/*.cs" />
+    <Compile Remove="Safety/**/*.cs;Lifecycle/**/*.cs" />
     <Compile Include="../Core/**/*.cs" />
     <Compile Include="../UI/TaskOverlay.cs" />
     <Compile Include="../UI/CompanionConfig.cs" />

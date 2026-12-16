@@ -15,6 +15,8 @@ $work=Join-Path $PSScriptRoot "obj\verify-$run"
 $output=Join-Path $work 'build'
 dotnet run --project (Join-Path $PSScriptRoot 'Tests\Checks.csproj') -c Release -p:UseSharedCompilation=false
 if ($LASTEXITCODE) { throw 'Offline checks failed' }
+dotnet run --project (Join-Path $PSScriptRoot 'Tests\Lifecycle\Lifecycle.csproj') -c Release -p:UseSharedCompilation=false
+if ($LASTEXITCODE) { throw 'Session lifecycle checks failed' }
 dotnet build (Join-Path $PSScriptRoot 'StardewCompanion.csproj') -c Release -t:Rebuild --nologo "-p:GamePath=$GamePath" -p:UseSharedCompilation=false -o $output
 if ($LASTEXITCODE) { throw 'Mod build failed' }
 dotnet run --project (Join-Path $PSScriptRoot 'Tests\Safety\Safety.csproj') -c Release -p:UseSharedCompilation=false "-p:GamePath=$GamePath" -- $GamePath (Join-Path $output 'StardewCompanion.dll')
