@@ -255,6 +255,10 @@ internal sealed partial class Scanner
                 "Enter the back room.", part },
             needs: supplied ? null : next == null ? parts : new[] { next },
             guideOnly: !invited, locked: gate);
+        // The counter can close before the cart. Stock for future repairs
+        // remains useful once invited, including parts beyond the next visit.
+        if (invited && !repaired && !supplied)
+            shopping["unlock:boat"] = Pages[^1] with { Needs = parts, Locked = "" };
         Goal("greenhouse", "Greenhouse", Has("ccPantry"), "Finish the Pantry or its development project. Check the farm after repairs.", "Farm", !Has("canReadJunimoText") && !Has("JojaMember"));
         Goal("minecarts", "Minecarts", Has("ccBoilerRoom"), "Complete the Boiler Room or the development project.", "BusStop", !Has("canReadJunimoText") && !Has("JojaMember"));
     }

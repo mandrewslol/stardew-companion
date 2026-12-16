@@ -1,8 +1,8 @@
 {
   "Name": "Stardew Companion",
   "Author": "Stardew Companion",
-  "Version": "0.9.0",
-  "Description": "Draggable offline task panel with seasonal forecasts, easy tasks first, step-by-step directions and a searchable field guide.",
+  "Version": "1.0.0",
+  "Description": "Offline task panel with grouped routes, Traveling Cart alerts, completion checklists and a searchable field guide.",
   "UniqueID": "Local.StardewCompanion",
   "EntryDll": "StardewCompanion.dll",
   "MinimumApiVersion": "4.5.2",

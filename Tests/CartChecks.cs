@@ -52,8 +52,27 @@ internal static class CartChecks
         check(Find(quest with { Hidden = true }) == null && Find(quest with { History = History.Complete }) == null &&
             Find(quest with { Locked = "early" }) == null && Find(quest with { GuideOnly = true }) == null,
             "cart cannot announce secret or unavailable objectives");
+        var dish = quest with { Needs = new[] { need with { Id = "(O)227", Label = "Sashimi" } } };
+        var cooked = new Page("cook:Sashimi", Subject.Cooking, "Sashimi", "", History: History.Complete, Item: "(O)227",
+            Needs: new[] { new Requirement("-4", "Fish", 1, 1, 0, "") });
+        CartMatch? Ingredient(Page goal, Page recipe) => CartRules.Match(new[] { goal }, "(O)137", -4, null,
+            _ => false, _ => 0, 0, new[] { recipe }.ToLookup(r => r.Item));
+        check(Ingredient(dish, cooked) is { IngredientFor: "Sashimi", Need.Missing: 1 } ingredient &&
+            ingredient.Goal == dish && Ingredient(dish, cooked with { Yield = 2 }) == null,
+            "cart covers a learned quest ingredient after first cook and respects stock and batches");
+        check(Ingredient(dish, cooked with { Hidden = true }) == null &&
+            Ingredient(dish, cooked with { RecipeAccess = false }) == null &&
+            Ingredient(dish with { Needs = new[] { dish.Needs![0] with { Fresh = true } } }, cooked) == null,
+            "no recipe alert for hidden, unusable or fresh-only paths");
         var row = new CartListing("(O)24", 300, 1, "RandomObjects");
         var alert = CartRules.Alert(visit, row, 1, 900, "Parsnip", "Bundle", Subject.Bundles, "bundle:1", 2, 600);
+        var partial = CartRules.Alert(visit, row with { Units = 5 }, 1, 900, "Parsnip", "Bundle",
+            Subject.Bundles, "bundle:1", 5, 400);
+        check(partial.Trip?.Cost == 300 && partial.Locked == "" && partial.Body.Contains("1 of 5"),
+            "wallet limits a multi-unit purchase without suppressing useful partial stock");
+        var posting = CartRules.Alert(visit, row, 1, 900, "Parsnip", "Help Wanted", Subject.Journal, "board:1", 1, 600, posted: true);
+        check(posting.Trip == null && posting.Hint.Contains("Unaccepted") && posting.Body.Contains("before buying"),
+            "optional board purchases stay out of routes until accepted");
         var prefs = new Preferences();
         var board = new TaskBoard(prefs);
         var book = new Index(new[] { alert, quest }, false);

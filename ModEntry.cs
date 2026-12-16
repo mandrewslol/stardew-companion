@@ -66,6 +66,12 @@ public sealed class ModEntry : Mod
                     session.Persist();
             }
         };
+        void OpenConfig(Session session, bool routes)
+        {
+            session.Drag.Cancel();
+            session.OpenSettings();
+            Game1.activeClickableMenu = new CompanionConfig(session, settings.OpenGuide, routes: routes);
+        }
         events.Input.ButtonPressed += (_, e) =>
         {
             if (!Live || sessions.Value is not { Current: true } s ||
@@ -76,14 +82,13 @@ public sealed class ModEntry : Mod
             {
                 helper.Input.Suppress(e.Button);
                 var point = UiPoint(e.Cursor);
-                if (e.Button == SButton.MouseLeft && !s.Overlay.Grab(point)) s.Overlay.Click(point);
+                if (e.Button == SButton.MouseLeft && s.Overlay.RoutesAt(point)) OpenConfig(s, true);
+                else if (e.Button == SButton.MouseLeft && !s.Overlay.Grab(point)) s.Overlay.Click(point);
             }
             else if (e.Button == settings.OpenGuide)
             {
                 helper.Input.Suppress(e.Button);
-                s.Drag.Cancel();
-                s.OpenSettings();
-                Game1.activeClickableMenu = new CompanionConfig(s, settings.OpenGuide);
+                OpenConfig(s, false);
             }
             else if (e.Button == settings.ToggleHud)
             {

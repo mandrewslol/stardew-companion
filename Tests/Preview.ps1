@@ -1,13 +1,15 @@
 # Windows PowerShell 7. Render the production panel's recorded calls with a local test font.
 param(
     [string]$Assembly = (Join-Path $PSScriptRoot 'bin/Release/net10.0/Checks.dll'),
-    [System.IO.Stream]$OutputStream
+    [System.IO.Stream]$OutputStream,
+    [switch]$Routes
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $dll = [Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $Assembly).Path)
-$frames = $dll.GetType('StardewCompanion.PanelPreview', $true).GetMethod('Capture').Invoke($null, @())
-$image = [Drawing.Bitmap]::new(1212, 860)
+$capture = if ($Routes) { 'CaptureRoutes' } else { 'Capture' }
+$frames = $dll.GetType('StardewCompanion.PanelPreview', $true).GetMethod($capture).Invoke($null, @())
+$image = if ($Routes) { [Drawing.Bitmap]::new(946, 908) } else { [Drawing.Bitmap]::new(1212, 860) }
 $g = [Drawing.Graphics]::FromImage($image)
 $g.TextRenderingHint = [Drawing.Text.TextRenderingHint]::AntiAliasGridFit
 $format = [Drawing.StringFormat]::GenericTypographic
@@ -42,6 +44,14 @@ try {
     $g.Clear([Drawing.Color]::FromArgb(237,235,220))
     $pine = [Drawing.Color]::FromArgb(42,71,55)
     $olive = [Drawing.Color]::FromArgb(89,98,74)
+    if ($Routes) {
+        Write-PreviewLabel 'STARDEW COMPANION     /     F8     /     ROUTES' 28 24 15 $pine
+        Write-PreviewLabel 'Sample tasks, substitute font and menu background' 558 25 14 $olive 'Segoe UI'
+        Show-PreviewFrame $frames[0] 28 65
+        if ($OutputStream) { $image.Save($OutputStream, [Drawing.Imaging.ImageFormat]::Png) }
+        else { $image.Save((Join-Path $PSScriptRoot '../docs/Route-preview.png'), [Drawing.Imaging.ImageFormat]::Png) }
+        return
+    }
     Write-PreviewLabel 'STARDEW COMPANION' 48 23 14 $olive
     Write-PreviewLabel 'The daily task panel' 46 43 33 $pine 'Georgia'
     Write-PreviewLabel 'Click an empty dot to start tracking' 48 101 17 $pine

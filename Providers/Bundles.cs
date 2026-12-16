@@ -32,6 +32,14 @@ internal sealed partial class Scanner
         // Later milestones must not resurrect an old, already fulfilled selection.
         string key = step is CommunityStep.Celebration or CommunityStep.JojaCelebration or CommunityStep.Store
             ? "community:" + step : "community:next";
+        if (state is State.Now or State.Today)
+            RouteHint(key, step switch
+            {
+                CommunityStep.Introduction => new("Town", 800, 1300, 20, "event:Town", Note: "Enter town from the Bus Stop."),
+                CommunityStep.Celebration or CommunityStep.JojaCelebration =>
+                    new("Town", Minutes: 20, Choice: "event:Town", Note: RouteFacts.Scene),
+                _ => new(place)
+            });
         Add(key, Subject.Bundles, action, directions, state, History.Incomplete, place,
             links: link == "" ? null : new[] { link }, action: action, hint: hint, days: waiting ? 1 : null,
             steps: directions.Split('\n'), guideOnly: state == State.Blocked);
@@ -77,6 +85,8 @@ internal sealed partial class Scanner
                     farmers.Any(f => f.hasOrWillReceiveMail(flag)));
                 bool available = status.state == State.Today && !projectsDone && !p.eventsSeen.Contains("502261") &&
                     CommunityProgress.CanOrder(Has("JojaMember"), busy, funds, price, time, festival);
+                if (available) RouteHint("project:" + flag,
+                    new("JojaMart", 1000, 2200, 10, "joja", price, "One development project at a time."));
                 string advice = status.state != State.Today ? status.detail : available ?
                     "Speak to Morris at JojaMart and choose the project on the development form." :
                     busy ? "A project is already processing. Check again tomorrow." : "Confirm access to the development form.";
@@ -91,6 +101,7 @@ internal sealed partial class Scanner
             if (p.eventsSeen.Contains("502261") && !theater)
             {
                 bool available = CommunityProgress.CanOrder(Has("JojaMember"), busy, funds, 500000, time, festival);
+                if (available) RouteHint("project:theater", new("JojaMart", 1000, 2200, 10, "joja", 500000));
                 Add("project:theater", Subject.Bundles, "Movie theater", $"Talk to Morris at JojaMart. Base price 500,000g. Balance • {Balance}.",
                     available ? State.Today : State.Blocked, History.Incomplete, "JojaMart",
                     action: "Fund the movie theater", hint: "JojaMart / 500,000g", guideOnly: !available);
@@ -125,7 +136,7 @@ internal sealed partial class Scanner
                 var links = new List<string>();
                 var needs = new List<Requirement>();
                 var steps = new List<string>();
-                int ready = 0;
+                int ready = 0, payments = 0, price = 0;
                 string body = parts[0] + (known ? $" • {Math.Min(done, need)}/{need} donated." : " • progress unknown.");
                 if (!complete)
                 {
@@ -143,6 +154,8 @@ internal sealed partial class Scanner
                         if (id == "-1")
                         {
                             int cost = Math.Max(quantity, quality);
+                            payments++;
+                            price = cost;
                             if (funds >= cost) ready++;
                             body += $"\n\nPay {cost:N0}g. Balance • {Balance}.";
                             steps.Add($"Pay {cost:N0}g. Balance • {Balance}.");
@@ -160,6 +173,10 @@ internal sealed partial class Scanner
                     if (needs.Count > 0) steps.Add($"Donate {Math.Max(0, need - done)} more options to the {fields[0]} bundle.");
                 }
                 else steps.Add("Donations complete. Check for any unclaimed reward.");
+                if (accessible && !complete && ready > 0 &&
+                    (payments == 0 && needs.Count > 0 || payments == 1 && price > 0 && needs.Count == 0))
+                    RouteHint("bundle:" + n, new(extra ? "AbandonedJojaMart" : "CommunityCenter",
+                        Minutes: 10, Cost: price, Note: payments == 0 ? "Donate the selected items." : "Pay at the bundle plaque."));
                 Add("bundle:" + n, Subject.Bundles, fields[0] + " bundle", body,
                     !known ? State.Check : complete ? State.Reference : threshold > finished ? State.Blocked :
                         !accessible ? State.Check : ready > 0 ? State.Today : !stock.Complete || funds == null ? State.Check : State.Blocked,

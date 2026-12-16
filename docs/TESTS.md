@@ -63,7 +63,14 @@ The optional local replay is independent of building. With owner authorization t
 
 ### T17
 
-On 0.6.0 compare player control and panel timing separately. Try F8 → Hidden at normal and compact UI scale. Restore one dismissal and one seasonal hide. Show a Check, then hide it again. A Locked row should have no action. Check off categories and disable Secrets to verify that concealed entries stay out of both tabs. Confirm one newly available expansion task appears after the gate clears. Test a real board posting before and after acceptance. The diagnostic trace also identifies the first full index if it starts after the initial two panel scans.
+Use only the latest candidate on a disposable copy with an independent backup. Check these 1.0.0 features first.
+
+- **Routes** — Open from both the panel and F8. Preview before starting. Check that selected members move into Active together, that inventories and the real journal remain unchanged, and that no competing offers share a trip. Verify a multi-bundle choice, two stops needing the same item, a purchase with a tight wallet and a closing shop. Follow a town route and a route in an expansion. Compare real in-game time with the walking estimate. Check the numbered stops after changing maps, moving supplies, finishing a task, missing a window, skipping, switching or ending. Reload and cross a day boundary to confirm individual tracking persists while routing resets.
+- **Cart** — On a visit day, compare the first Upcoming forecast against the opened stock, including prices and quantities. Check remaining stock after a purchase. Try a selected person's loved gift, an unfinished bundle, a quest needing an ingredient and a fresh collection requirement. Verify the gift and alert switches, disabled categories, occupied board and seasonal change. Compare festival stock when possible.
+- **Completion** — Follow a known Perfection criterion into its checklist and back. Compare with the in-game tracker at the same day boundary. Try one task per expansion, review unknown history, test Add to Active and check that spoiler data stays hidden on first load.
+- **Startup** — Compare the same test farm with and without the mod, with identical remaining mods. Record process start, time to control, first task panel and time to a usable full F8 screen separately. Check trace timings for partial scans and unusually long updates.
+
+Also compare player control and panel timing separately. Try F8 → Hidden at normal and compact UI scale. Restore one dismissal and one seasonal hide. Show a Check, then hide it again. A Locked row should have no action. Check off categories and disable Secrets to verify that concealed entries stay out of both tabs. Confirm one newly available expansion task appears after the gate clears. Test a real board posting before and after acceptance. The diagnostic trace also identifies the first full index if it starts after the initial two panel scans.
 
 **Reserved for the owner after a candidate exists.** Give the owner this checklist with the ZIP. Start with a recoverable backup and a disposable farm or copy. Keep the only copy of an important save out of testing.
 
@@ -88,7 +95,12 @@ On 0.6.0 compare player control and panel timing separately. Try F8 → Hidden a
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
-# 0.9.0 performance and integrity pass
+
+## 1.0.0 route checks
+
+See [Routes](ROUTES.md#implementation-and-verification). The harness covers route construction and UI at 520×440 and 1280×720, including rejection of a stale preview. Generate the test graphics after an offline build with `pwsh -NoProfile -File Tests/Preview.ps1` and again with `-Routes`. No game assets are in either preview.
+
+## 0.9.0 performance and integrity pass
 
 The [mixed benchmark](../Tests/PerformanceChecks.cs) builds a 4,500-page index, switches spoiler scope twice, groups the base checklist and follows 20 sets of links. Nine measured iterations follow three warmups. The same test against the preserved 0.8.0 source gave 14.20 ms median with 7,368,884 allocated bytes per iteration. The 0.9.0 packaging run measured 7.53 ms and 1,652,658 bytes. Both runs used the local .NET 10 harness. This tests indexing and navigation with invented data. It excludes game startup, asset loading, rendering and live provider costs.
 

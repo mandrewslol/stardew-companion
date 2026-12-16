@@ -96,6 +96,9 @@ internal sealed partial class Scanner
 {
     private readonly CartStock cart;
     private readonly Preferences prefs;
+    // Some actions describe only one ready handoff. Keep the wider collection
+    // goal private so buying evidence never grants access to a destination.
+    private readonly Dictionary<string, Page> shopping = new(StringComparer.Ordinal);
     private IEnumerable<int> TravelingCart()
     {
         if (!prefs.CartAlerts || time >= 2600) yield break;
@@ -110,7 +113,11 @@ internal sealed partial class Scanner
         yield return 0;
         bool Enabled(Subject s) => !prefs.HiddenSubjects.Contains(s.ToString());
         var goals = Pages.Where(g => g.Needs?.Length > 0 && Enabled(g.Subject) && !g.Hidden && g.Relationships == null)
-            .OrderByDescending(g => Tracked(g.Id)).ThenBy(g => limits.GetValueOrDefault(g.Id, int.MaxValue)).ToArray();
+            .Select(g => shopping.GetValueOrDefault(g.Id, g))
+            .OrderByDescending(g => Tracked(g.Id)).ThenBy(g => limits.GetValueOrDefault(g.Id, int.MaxValue))
+            .ToLookup(g => offerIds.Contains(g.Id));
+        var recipes = Pages.Where(g => g.Subject is Subject.Cooking or Subject.Crafting && g.Needs?.Length > 0)
+            .ToLookup(g => g.Item, StringComparer.Ordinal);
         var people = Pages.Where(g => g.Subject == Subject.People && g.Id.StartsWith("person:") && !g.Hidden &&
             g.Locked == "" && g.History == History.Incomplete && g.Id.Length > 7 && prefs.FocusedPeople.Contains(g.Id[7..]) &&
             !prefs.Dismissed.Contains(g.Id)).ToDictionary(g => g.Id[7..], StringComparer.Ordinal);
@@ -129,12 +136,14 @@ internal sealed partial class Scanner
             }
             void Alert(string reason, Subject subject, string link, int quantity, string? person = null) =>
                 Pages.Add(CartRules.Alert(visit, row, (int)p.stats.DaysPlayed, time, Name(key), reason,
-                    subject, link, quantity, funds, person));
-            var match = CartRules.Match(goals, row.Item, obj.Category, harvest, prefs.Dismissed.Contains,
-                id => limits.GetValueOrDefault(id), days);
+                    subject, link, quantity, funds, person, offerIds.Contains(link)));
+            CartMatch? Match(bool posted) => CartRules.Match(goals[posted], row.Item, obj.Category, harvest,
+                prefs.Dismissed.Contains, id => limits.GetValueOrDefault(id), days, recipes);
+            var match = Match(false) ?? Match(true);
             if (match != null)
             {
-                string reason = (match.Grow ? $"Grow {match.Need.Label} in {days} days for " : "") + match.Goal.Title;
+                string reason = (match.Grow ? $"Grow {match.Need.Label} in {days} days for " :
+                    match.IngredientFor != "" ? $"Make {match.IngredientFor} for " : "") + match.Goal.Title;
                 Alert(reason, match.Goal.Subject, match.Goal.Id, match.Need.Missing);
             }
             else if (owned == 0 && obj.CanBeGivenAsGift && Enabled(Subject.People) &&

@@ -71,6 +71,12 @@ These are leads from inspection of the installed version. Review each call path 
 
 No amount of inspection can establish zero risk in every combination of mods. Require [independent checks](TESTS.md) and describe their limits.
 
+## Evidence for 0.7.0 through 1.0.0
+
+See [Completion](COMPLETION.md) for the definition inventory, acquisition sources and remaining gaps. [StoryAudit](../Tests/StoryAudit.ps1) compares pack inputs, game assets and known script hooks. [Verify](../Tests/Verify.ps1) checks the installed Traveler query and a seeded ten-item fixture. The [cart tests](../Tests/CartChecks.cs) also exercise synthetic sequences, shared stock, board offers, meal ingredients, availability and gift consent. A generated fixture cannot establish today's stock in a deployed game.
+
+The [route rules](../Core/RouteFacts.cs) use access and time windows from the installed maps and observed flags. [Walking estimates](../Core/RouteTravel.cs) are assumptions between entrance areas. Named doors and connections can change when a pack is updated. Verify ordinary hours, festival replacements, one-way access and actual travel before adjusting estimates. Keep conditional scripts out of the scanner.
+
 ## Progression references
 
 - The [Community Center opening](https://stardewvalleywiki.com/Community_Center) and [bundle rules](https://stardewvalleywiki.com/Bundles) agree with the installed introduction and room checks. In 1.6.15 the host opens the building. Read the host's door flag separately from the current player's note, summons and language. The installed Junimo menu tests received or pending language mail. Use the actual saved bundle options, including SVE changes.

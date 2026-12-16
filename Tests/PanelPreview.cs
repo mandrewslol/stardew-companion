@@ -7,6 +7,34 @@ namespace StardewCompanion;
 // The actual overlay draws into the recording batch used in the headless checks.
 internal static class PanelPreview
 {
+    public static SpriteBatch[] CaptureRoutes()
+    {
+        Game1.uiViewport = (890, 810);
+        var stock = new Stock();
+        stock.Add(new("(O)24", 1, 0, -75, "Parsnip", "Farm", "Red farm chest", false));
+        var need = Acquisition.FromStock(stock, "24", "Parsnip", 1, 0);
+        var session = new Session(new Page[]
+        {
+            new("offer", Subject.Journal, "Help Wanted", "", State.Today, History.Incomplete,
+                Action: "Read the Help Wanted board", Trip: new("Town", Choice: "board:Town", Note: RouteFacts.Board)),
+            new("room", Subject.Bundles, "Spring Crops", "", State.Today, History.Incomplete,
+                Action: "Donate to Spring Crops", Needs: new[] { need }, Options: 1, Trip: new("CommunityCenter")),
+            new("delivery", Subject.Journal, "Town errand", "", State.Today, History.Incomplete,
+                Action: "Talk to Lewis in town", Trip: new("Town", 800, 1500, Note: RouteFacts.Moving))
+        });
+        session.Board.Publish(session.Book, new("Farm", 930, 12, stock, 1000));
+        var menu = new CompanionConfig(session, StardewModdingAPI.SButton.F8, routes: true);
+        Game1.activeClickableMenu = menu;
+        var list = new SpriteBatch();
+        menu.draw(list);
+        var button = list.Labels.First(x => x.Text == "Preview").At;
+        menu.receiveLeftClick((int)button.X + 5, (int)button.Y + 6);
+        var preview = new SpriteBatch();
+        menu.draw(preview);
+        Game1.activeClickableMenu = null;
+        return new[] { preview };
+    }
+
     public static SpriteBatch[] Capture()
     {
         Game1.uiViewport = (1280, 720);

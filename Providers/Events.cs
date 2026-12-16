@@ -67,6 +67,9 @@ internal sealed partial class Scanner
             EventLabel = id => EventName(id, sve, rsv, age).Name
         };
         var routes = new Dictionary<string, List<Route>>(512, StringComparer.Ordinal);
+        // The group planner cannot reserve an entry fee, a required carried
+        // object or an empty slot for a generic event with no material page.
+        var extraRequirements = new HashSet<string>(StringComparer.Ordinal);
         Func<string, string[]> split = Event.SplitPreconditions;
         Func<string, bool> visited = Visited;
         Func<string, bool> activeQuest = activeQuests.Contains;
@@ -95,6 +98,8 @@ internal sealed partial class Scanner
                 if (string.IsNullOrEmpty(id) || sve && entry.Placeholder || rsv && entry.Script) return;
                 var route = EventRules.ReadParsed(facts, map, entry.Conditions, rain);
                 if (route == null) return;
+                if (entry.Conditions.Any(c => c.Command is "i" or "HasItem" or "M" or "HasMoney" or
+                    "c" or "FreeInventorySlots" or "HasFreeInventorySlots")) extraRequirements.Add(id);
                 if (!facts.Seen(id))
                 {
                     route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
@@ -194,6 +199,9 @@ internal sealed partial class Scanner
                     x.StartsWith("Check   ") || x.StartsWith("Needed   ")).Take(3));
             }
             steps.Add("Enter " + destination);
+            if (task && !review && best.State is State.Now or State.Today && !extraRequirements.Contains(id))
+                RouteHint("event:" + id, new(best.Map, best.Opens, best.Closes, 20, "event:" + best.Map,
+                    Note: best.RequiresPresence ? RouteFacts.Moving : RouteFacts.Scene));
             Add("event:" + id, Subject.Events, title, body, state, history,
                 EventRules.ActivePlaces(variants, visited), !safe,
                 links, source: pack, action: action,

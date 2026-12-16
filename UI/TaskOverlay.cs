@@ -54,6 +54,14 @@ internal sealed class TaskOverlay
     // An expanded task always occupies the top row, even on later pages of its steps.
     private Suggestion? ActiveRow(int slot) => Board.Expanded ?? Board.Active.ElementAtOrDefault(activePage * layout.Capacity + slot);
     private bool HasEye(int slot) => ActiveRow(slot) is { } row && Board.CanSnooze(row.Id);
+    public bool RoutesAt(Point point) => Over(point) && !picking && !layout.Folded &&
+        revision == Board.Revision && Board.Expanded == null && layout.Caption.Contains(point.X, point.Y);
+    public void StartRoute()
+    {
+        picking = false;
+        activePage = stepsPage = 0;
+        movedDot = default;
+    }
 
     public void Click(Point point)
     {
@@ -207,10 +215,9 @@ internal sealed class TaskOverlay
         }
 
         string caption = Board.Expanded != null ? "Remove task" :
-            Board.InActive ? "Select for steps" : "Click dot to add";
-        if (Board.Expanded == null)
-            Center(b, layout.Caption, caption, Ink, .79f);
-        else Key(b, layout.Caption, caption, false, Hot(layout.Caption));
+            Board.CurrentTrip is { } route ? $"Route  /  {route.Path.Order.Length} left" :
+            Board.HasTrip ? "Route paused" : "Routes";
+        Key(b, layout.Caption, caption, Board.Expanded == null && Board.HasTrip, Hot(layout.Caption));
         Key(b, layout.Previous, "<", false, Hot(layout.Previous) && Page > 0, Page == 0);
         Key(b, layout.Next, ">", false, Hot(layout.Next) && Page + 1 < pages, Page + 1 >= pages);
         Center(b, new(layout.Previous.Right, layout.Footer.Y, 71, 40), $"{Page + 1}/{pages}", Ink, .79f);

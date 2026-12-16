@@ -25,6 +25,9 @@ internal sealed partial class Scanner
             if (quest >= 0)
             {
                 var page = Pages[quest];
+                // Keep the journal's prerequisite checks for a cart purchase.
+                // The repair itself still requires the full stack.
+                if (fallen && !repaired && wood.Missing > 0) shopping[page.Id] = page;
                 if (page.History != History.Complete && !repaired)
                     Pages[quest] = page with { Body = page.Body + "\n\n" + text, Place = "Forest", Action = action, Steps = instructions,
                         Needs = new[] { wood }, Locked = gate, GuideOnly = false, Uncertain = "",

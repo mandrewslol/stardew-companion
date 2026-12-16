@@ -1,0 +1,99 @@
+namespace StardewCompanion;
+
+// Clock values are HHMM. Visits must fit both the task window and the
+// destination's ordinary hours. A previous visit alone is not a door rule.
+internal static class RouteFacts
+{
+    internal const string Moving = "Last seen here. Check the map before leaving.";
+    internal const string Board = "Review only. Acceptance and fulfillment are separate.";
+    internal const string Scene = "Enter from outside. Another scene may play first.";
+    internal static bool Candidate(Page page)
+    {
+        if (page.Action.Length == 0 || page.GuideOnly || page.Locked != "" || page.Uncertain != "" ||
+            page.PriorCompletion || page.History == History.Complete || page.Days > 0) return false;
+        // Inspecting a live offer doesn't require growing or gathering its eventual delivery.
+        if (page.Subject == Subject.Journal && page.Trip?.Choice.StartsWith("board:", StringComparison.Ordinal) == true)
+            return page.Active;
+        if (page.Remaining != 0 || page.Seasonal is { Wait: > 0 }) return false;
+        // An unavailable handoff should not consume a search slot. Bundles
+        // can advance with one complete option even if others are missing.
+        if (page.Needs is { Length: > 0 } needs)
+        {
+            static bool Ready(Requirement n) => n.Missing == 0 && !n.Fresh && n.Quantity > 0;
+            if (page.Options > 0 ? !needs.Any(Ready) : !needs.All(Ready)) return false;
+        }
+        return page.Active || page.State == State.Check &&
+            (page.Needs is { Length: > 0 } && page.Subject is Subject.Journal or Subject.Unlocks ||
+                page.Subject == Subject.Unlocks && page.Id is "unlock:skull" or "unlock:guild");
+    }
+
+    internal static bool Fits(Trip trip, int time, int? wallet)
+    {
+        static bool Valid(int value) => value >= 600 && value <= 2600 && value % 100 < 60;
+        static int Minutes(int value) => value / 100 * 60 + value % 100;
+        return trip.Map.Length > 0 && !trip.Map.Contains('|') && Valid(trip.Open) && Valid(trip.Close) && Valid(time) &&
+            trip.Minutes is > 0 and <= 120 && trip.Cost >= 0 && (trip.Cost == 0 || wallet >= trip.Cost) &&
+            Minutes(Math.Max(time, trip.Open)) + trip.Minutes <= Minutes(trip.Close);
+    }
+
+    internal static Trip? Access(Trip trip, bool expanded, bool earlyShop, bool visited, bool atMap,
+        bool festival, bool shoppingWednesday, int day, bool restrictedAccess)
+    {
+        string map = trip.Map;
+        if (festival && map is not ("Farm" or "FarmHouse")) return null;
+        if (map == "SeedShop" && day % 7 == 3 && !shoppingWednesday) return null;
+        if (map is "Railroad" or "Mine" or "SkullCave" or "MasteryCave" or "QiNutRoom" or "Desert" ||
+            map.StartsWith("Custom_", StringComparison.Ordinal))
+        {
+            if (!visited && !atMap && !restrictedAccess) return null;
+        }
+        if (!restrictedAccess && !atMap && map is "CommunityCenter" or "WizardHouse" or "BoatTunnel" or
+            "AdventureGuild" or "Custom_GE_MonsterResearchWing" or "ElliottHouse" or "LeahHouse" or
+            "Sewer" or "AbandonedJojaMart" or "Custom_Ridgeside_PikaHouse" or "Custom_Ridgeside_BlairHouse" or
+            "Custom_Ridgeside_EzekielHouse" or "Custom_Ridgeside_LolaShed" or "Custom_Ridgeside_MaddieHouse") return null;
+
+        // LockedDoorWarp metadata from the installed valley maps and
+        // expansion maps. Use narrower hours where seasonal edits differ.
+        var (open, close) = map switch
+        {
+            "Town" or "Farm" or "FarmHouse" or "Mountain" or "Backwoods" or "Forest" or "Beach" or "BusStop" or
+                "CommunityCenter" or "AbandonedJojaMart" or "Sewer" or "Railroad" or "Mine" or "MasteryCave" or
+                "Custom_Ridgeside_RidgesideVillage" or "Custom_Ridgeside_Ridge" or "Custom_Ridgeside_RidgeForest" or
+                "Custom_Ridgeside_RidgeFalls" or "Custom_Ridgeside_RSVTheHike" or "Custom_GrandpasShedRuins" or
+                "Custom_AdventurerSummit" or "Custom_ForestWest" or "Custom_BlueMoonVineyard" => (600, 2600),
+            "ArchaeologyHouse" => (800, 1800),
+            "ManorHouse" => (830, 2200),
+            "SeedShop" => (900, 2100),
+            "Hospital" => (900, 1500),
+            "Saloon" => (1200, 2400),
+            "AnimalShop" => (900, 1800),
+            "Blacksmith" => (900, 1600),
+            "ScienceHouse" or "SamHouse" or "HaleyHouse" or "Trailer" or "Trailer_Big" => (900, 2000),
+            "JoshHouse" => (800, 2000),
+            "FishShop" or "BoatTunnel" => (earlyShop ? 800 : 900, 1700),
+            "AdventureGuild" or "Custom_GE_MonsterResearchWing" => (expanded ? 1200 : 1400, 2600),
+            "WizardHouse" => (600, 2300),
+            "JojaMart" => (expanded ? 1000 : 900, expanded ? 2200 : 2300),
+            "LeahHouse" or "ElliottHouse" => (1000, 1800),
+            "Custom_SusanHouse" => (700, 2100),
+            "Custom_AndyHouse" or "Custom_JojaEmporium" => (800, 2200),
+            "Custom_SophiaHouse" => (800, 2100),
+            "Custom_JenkinsHouse" => (900, 2200),
+            "Custom_MarnieShed" => (900, 1800),
+            "Custom_Ridgeside_LogCabinHotelLobby" => (700, 2400),
+            "Custom_Ridgeside_3Bros" or "Custom_Ridgeside_JericHouse" => (900, 2000),
+            "Custom_Ridgeside_LennyHouse" or "Custom_Ridgeside_BertHouse" or "Custom_Ridgeside_PaulaClinic" or
+                "Custom_Ridgeside_ShiroHouse" or "Custom_Ridgeside_AguarLab" or "Custom_Ridgeside_BlairHouse" or
+                "Custom_Ridgeside_PurpleMansion" or "Custom_Ridgeside_MaddieHouse" or "Custom_Ridgeside_PikaHouse" or
+                "Custom_Ridgeside_EzekielHouse" or "Custom_Ridgeside_AlissaHouse" or "Custom_Ridgeside_RSVNinjaHouse" or
+                "Custom_Ridgeside_FreddieHouse" or "Custom_Ridgeside_IanHouse" or "Custom_Ridgeside_KennethHouse" or
+                "Custom_Ridgeside_LolaShed" or "Custom_Ridgeside_FayeHouse" => (800, 2000),
+            // Island and desert stops require the player to have reached
+            // the actual destination. Do not presume a free bus or boat.
+            "Desert" or "SkullCave" or "QiNutRoom" or "IslandWest" or "IslandSouth" when atMap => (600, 2600),
+            _ => (0, 0)
+        };
+        if (open == 0 || open >= trip.Close || trip.Open >= close) return null;
+        return trip with { Open = Math.Max(open, trip.Open), Close = Math.Min(close, trip.Close) };
+    }
+}

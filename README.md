@@ -2,7 +2,7 @@
 
 An offline task panel and searchable field guide for existing Stardew Valley farms. You choose what to work on.
 
-**[Installable Vortex candidate 0.9.0](dist/StardewCompanion-0.9.0-DE44C67E.zip)** · [Verification record and hash](docs/STATUS.md) · [Coverage limits](docs/COVERAGE.md)
+**[Installable Vortex candidate 1.0.0](dist/StardewCompanion-1.0.0-3963E988.zip)** · [Verification record and hash](docs/STATUS.md) · [Coverage limits](docs/COVERAGE.md)
 
 Companion reads the loaded farm and keeps its own preferences beside the mod. It does not accept quests, move items or save the game. See the [save and compatibility audit](docs/SAFETY.md) before testing.
 
@@ -14,7 +14,9 @@ Companion reads the loaded farm and keeps its own preferences beside the mod. It
 4. An out-of-season Active task has an **eye**. Click it to mark the task for hiding, or click again to undo. Fold the steps, leave Active or fold the panel to apply the choice. The task returns automatically when its seasonal restriction clears. Use **F8 → Restore all** to bring seasonal tasks back early.
 5. Open **F8 → Hidden** to review tasks. **Restore** brings back an entry you dismissed or hid for its season. **Show** lets an uncertain task appear as **Check**. **Hide** withdraws that exception. A confirmed **Locked** task waits for its prerequisite. Your category and spoiler choices still apply.
 6. Open **F8 → Completion** to explore [Perfection, expansion goals and instructions](docs/COMPLETION.md). Reveal spoilers only when ready.
-7. Try the [owner checklist](docs/TESTS.md#owner-testing). The preview uses the panel's drawing code with invented tasks and a substitute font. Actual SMAPI rendering and input still need live testing.
+7. **Traveling Cart alerts** start enabled. Check Upcoming for a price and the task a purchase helps. **Cart forecast** appears without opening the shop. **Cart stock** comes from the shop window. See [how it works](docs/COMPLETION.md#traveling-cart).
+8. Click **Routes → Preview → Add to Active** to track a compatible group of two to five tasks. Use **F8 → Routes** if the panel is folded. Review supplies, timing and stops before leaving. [Follow, skip or change a route](docs/ROUTES.md).
+9. Try the [owner checklist](docs/TESTS.md#owner-testing). The preview uses the panel's drawing code with invented tasks and a substitute font. Actual SMAPI rendering and input still need live testing.
 
 The panel waits until you can move. With the default categories, opening F8 or enabling another category starts the full guide scan. Allow a moment for the roster and guide to populate. [See the prerequisite and loading review](docs/PREREQUISITES.md).
 
@@ -24,6 +26,7 @@ The panel waits until you can move. With the default categories, opening F8 or e
 
 | Control | Action |
 | --- | --- |
+| Routes or F8 → Routes | Preview a group or check your current route. **Skip** and **End route** keep your tasks tracked. |
 | F8 → Traveling Cart alerts | On by default. See [useful purchases](docs/COMPLETION.md#traveling-cart) near the top of Upcoming. A forecast uses local shop rules. Check the label before making the trip. |
 | Gear | Open the category checklist upward. It filters both tabs. Unchecking a category hides selected tasks without deleting them. **Secrets** starts unchecked on every load. Check it explicitly to see eligible secret tasks on both tabs. For concealed scenes or fish also enable Events or Fishing. **All** leaves it off if unchecked. |
 | Six-dot grip | Drag with the left mouse button. The position is saved per farmer and farm on release. F8 → Reset position returns to the configured default. |
@@ -48,7 +51,7 @@ Active IDs, category choices, panel settings, pins and dismissals are kept per f
 - **Unlocks** includes milestones such as the next mine checkpoint once a run is underway. Routine farm work such as petting, watering, harvesting and emptying machines stays in the field guide even with all categories enabled.
 - **Relationships** starts empty. The category switch and the list of selected people apply to both tabs. Enabling all categories leaves the person list unchanged. Delivery quests still appear for people you haven't selected.
 
-Ready tasks come first. Upcoming estimates the work from your backpack, storage stops, ready outputs, growing crops, shop affordability, recipe yields, objective counters and approximate distance on the same map. A stack of 40 wood can rank ahead of a single item with no known source. Get that item and the order can flip. Estimates consider each task separately. Active stays in selection order.
+When present, useful cart alerts appear above ordinary tasks. For other suggestions, ready tasks come first. Upcoming estimates the work from your backpack, storage stops, ready outputs, growing crops, shop affordability, recipe yields, objective counters and approximate distance on the same map. A stack of 40 wood can rank ahead of a single item with no known source. Get that item and the order can flip. Upcoming estimates each task separately. A route shares materials and gold across all its stops. Active stays in selection order unless you choose a route, which temporarily puts numbered stops first.
 
 NPC Map Locations is optional. When installed, some friendship and handoff steps point you to its markers. Companion uses its own observations of loaded maps and leaves the map mod alone.
 
@@ -66,7 +69,7 @@ Recorded completions stay out of Upcoming, even if you uncheck a Done task. The 
 | Integrity | The companion must leave save data and progression untouched. Removing it must require no save repair or migration. |
 | Delivery | Build against the local Windows Steam installation. Produce a standalone ZIP in this workspace for the owner to install and test through Vortex. |
 | Connectivity | The original offline requirement stands. The owner raised conversational AI as an idea. No API, key, subscription, or transfer of game data has been approved. |
-| Long-term direction | Minimize wasted player travel and repeated errands. [P20 for 1.0](docs/PLAN.md#p20--optimized-routes-for-10) proposes optional groups of compatible quests and an ordered walkthrough. |
+| Efficient walkthroughs | Minimize repeated errands with [optional groups and walking directions](docs/ROUTES.md). Treat the times as estimates until tested on a farm. |
 
 The owner chose manual installation, a movable two-tab panel and F8 settings. Easier tasks come first without assigning category preferences or inferring a play style.
 
@@ -89,7 +92,7 @@ Active is the player's own task list. Guide pins are independent bookmarks. Dism
 | --- | --- |
 | Resume work consistently | [Agent instructions](AGENTS.md) and [current handoff](docs/STATUS.md) |
 | Choose the next bounded task | [Implementation plan](docs/PLAN.md) |
-| Understand data flow, uncertainty, and privacy | [Proposed design](docs/DESIGN.md) |
+| Understand data flow, uncertainty, and privacy | [Design](docs/DESIGN.md) |
 | Check local versions, settings, and risky APIs | [Local evidence](docs/EVIDENCE.md) |
 | Decide whether a feature is ready | [Verification and release checks](docs/TESTS.md) |
 

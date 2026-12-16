@@ -13,5 +13,6 @@
     <Compile Include="../UI/TaskOverlay.cs" />
     <Compile Include="../UI/CompanionConfig.cs" />
     <Compile Include="../UI/CompletionPanel.cs" />
+    <Compile Include="../UI/RoutePanel.cs" />
   </ItemGroup>
 </Project>

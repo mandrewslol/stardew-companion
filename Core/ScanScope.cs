@@ -1,7 +1,7 @@
 namespace StardewCompanion;
 
-// Keep the first pass focused on the default panel. The first F8 or
-// additional category requests the complete index for the rest of this session.
+// Keep the first pass focused on the default panel. F8 requests the complete
+// index while open. Non-default categories keep it available after closing.
 internal static class ScanScope
 {
     public static bool Due(uint tick, uint lastScan, bool dirty, bool pausedGuide, bool indexed)

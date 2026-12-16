@@ -90,11 +90,13 @@ The 0.5.0 follow-up narrows Upcoming. Use the [eligibility checks](../Tests/Task
 
 For the 0.6.0 follow-up, start with [the reachability review](PREREQUISITES.md). Run [expansion transitions](../Tests/ExpansionEvents.ps1) through the build, [material and visibility checks](../Tests/PrerequisiteChecks.cs), [equipment and NPC tests](../Tests/EligibilityChecks.cs) and the installed-definition inventory. Compare default and full scans on the same input. Retain a positive case for every new prerequisite.
 
+Further owner-approved releases were saved locally in order. Use [Completion](COMPLETION.md) for the 0.7.0 checklist and the 0.8.0 installed quest audit, Traveling Cart and world goals. The 0.9.0 pass compared guide performance and strengthened [save isolation](SAFETY.md). Preserve each verified Vortex archive with the same-version source. Keep live testing and deployment owner-controlled.
+
 **Exit** — The handoff distinguishes passed owner scenarios, outstanding limitations and pending checks. Changes after the tested artifact are retested or explicitly identified.
 
 ### P20 • Optimized routes for 1.0
 
-**High-priority owner direction, recorded during 0.7.0.** Make efficient walkthroughs a core feature. The owner cited WoW Pro Guides and RestedXP as references for an ordered, state-aware walkthrough. This is a future feature. The 0.7.0 approval covers the catalogue and Completion view.
+**High-priority owner direction, recorded during 0.7.0.** Make efficient walkthroughs a core feature. The owner cited WoW Pro Guides and RestedXP as references for an ordered, state-aware walkthrough. The owner subsequently approved implementation in 1.0.0. [Routes](ROUTES.md) records the shipped controls, search limits, assumptions and test locations. Live walking times, HUD interaction and savings remain owner checks.
 
 - Offer optional groups alongside single Upcoming tasks. Show the shared destination, the individual goals, what to bring and a proposed order. Let the player review the members and add the group to Active in one action. Never accept a quest or perform a game action.
 - Group compatible trips by location, route, opening hours, weather, season and deadlines. Account for unlocks, transport, the starting location and any detour to collect materials. Compare routes using time saved, fewer return trips and realistic arrival windows. Preserve single-task controls and the player's ability to change plans.

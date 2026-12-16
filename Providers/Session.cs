@@ -26,6 +26,7 @@ internal sealed class Session
     private (bool Daily, int Boards, int Offers, int Quests) lastBoards;
     private (int Day, int Time, string Map, int Scenes, int Mail, int Orders) lastProgress;
     private bool loggedFull;
+    private int visibilityRevision;
     private Page[] pages = Array.Empty<Page>();
     private bool readOnly;
     public bool Closed { get; private set; }
@@ -37,6 +38,7 @@ internal sealed class Session
     public string Here => Game1.currentLocation?.Name ?? "";
     public bool Partial { get; private set; }
     public bool Indexed => indexed;
+    public bool RouteReady => indexed && published && !dirty && !invalidated && !modeChanged && !job.Running && !Closed;
     public string Notice => readOnly ? "Preferences in memory only" : full && !indexed ? "Reading the full guide..." : Partial ? "Partial coverage" :
         pages.Length == 0 ? "Reading your farm..." : job.Running ? "Refreshing..." : "";
     public TaskBoard Board { get; }
@@ -97,6 +99,7 @@ internal sealed class Session
     }
     public void Reveal(bool show, Subject? only = null)
     {
+        visibilityRevision++;
         if (!show) Prefs.SecretsEnabled = false;
         Revealed = show;
         Only = show ? only : null;
@@ -208,6 +211,8 @@ internal sealed class Session
             job.Dispose();
             lastScan = tick;
             Partial = true;
+            dirty = true;
+            published = false;
             Warn("guide", e);
         }
     }
@@ -223,15 +228,17 @@ internal sealed class Session
         var snapshot = scanner.Pages.ToArray();
         yield return 0;
         if (!Current || invalidated) yield break;
+        int revision = visibilityRevision;
         var next = new Index(snapshot, Revealed, baseline || scanner.Partial ? null : Book, Only, dayOfMonth: Game1.dayOfMonth, here: Here);
         yield return 0;
+        if (revision != visibilityRevision) { dirty = true; yield break; }
         if (!Current || invalidated) yield break;
         pages = snapshot;
         indexed = full;
         Partial = scanner.Partial;
         Book = next;
         baseline = Partial;
-        UpdateHud();
+        Board.Publish(next, scanner.Travel(next.Here));
         published = true;
     }
 }

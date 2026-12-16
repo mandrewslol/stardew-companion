@@ -92,6 +92,8 @@ namespace StardewCompanion
         public TaskBoard Board { get; }
         public Index Book { get; private set; }
         public bool Indexed { get; set; } = true;
+        public bool RouteReady { get; set; } = true;
+        public TaskOverlay Overlay => new(this);
         public bool Partial { get; set; }
         private readonly Page[] all;
         public bool Current { get; set; } = true;
@@ -180,6 +182,8 @@ namespace StardewCompanion
             var dot = Center(panel.Dot(0));
             check(!overlay.Over(dot) && !overlay.Grab(Center(panel.Grip)), "an undrawn panel never captures input");
             var initial = Render(dot);
+            check(initial.Shows("Routes") && overlay.RoutesAt(Center(panel.Caption)) &&
+                !overlay.RoutesAt(dot), "routes button is distinct from dot tracking");
             check(overlay.Over(dot) && initial.Rectangles.Count > 0 && initial.Shows("Deliver pears") &&
                 initial.Shows("Donate a parsnip") && !initial.Shows("Hidden event"), "the panel draws visible suggestions and controls");
             check(!initial.Shows("Collect two pears") && initial.Shows("Add to Active"), "Upcoming offers tracking without task directions");

@@ -60,7 +60,7 @@ internal sealed record Suggestion(Page Page, string Title, string Cue)
 internal enum ReviewAction { Restore, Show, Hide, Locked }
 internal sealed record ReviewRow(string Id, string Title, string Reason, ReviewAction Action);
 
-internal sealed class TaskBoard
+internal sealed partial class TaskBoard
 {
     private readonly Preferences prefs;
     private readonly HashSet<string> pending = new(StringComparer.Ordinal);
@@ -284,6 +284,7 @@ internal sealed class TaskBoard
                 return Suggestion.From(page.Needs is { Length: > 0 } ?
                     page with { Steps = ProgressPaths.Steps(book, page, prefs).ToArray() } : page);
             }).ToArray();
+        UpdateTrip();
         if (Expanded != null) Expanded = Active.FirstOrDefault(t => t.Id == Expanded.Id);
         Revision++;
     }

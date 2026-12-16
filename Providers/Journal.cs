@@ -237,6 +237,9 @@ internal sealed partial class Scanner
                 else
                 {
                     place = "ScienceHouse";
+                    if (plan.BuildCost >= 0 && !pending.Any() && p.daysUntilHouseUpgrade.Value < 0 &&
+                        !Game1.IsThereABuildingUnderConstruction("Robin"))
+                        BuilderTrip("quest:" + id, place, plan.BuildCost);
                     materials = plan.BuildMaterials?.Select(m => ForTask(m.ItemId, m.Amount)).ToArray();
                     detail += $"\nRobin's price • {plan.BuildCost:N0}g. Balance • {Balance}.";
                     if (funds < plan.BuildCost && (materials == null || materials.All(m => m.Missing == 0)))
@@ -342,6 +345,22 @@ internal sealed partial class Scanner
             if (board || q.daysLeft.Value > 0) limits[key] = board ? 2 : q.daysLeft.Value;
         }
         string pack = StoryRules.QuestPack(id);
+        if (board)
+            RouteHint(key, new("Town", Choice: "board:daily", Note: RouteFacts.Board));
+        else if (!q.completed.Value && locked == "" && uncertain == "" && remaining == 0)
+        {
+            if (target.Length > 0 && place != "" && RecipientMap(target) == place)
+                RouteHint(key, new(place, Note: RouteFacts.Moving));
+            else if (id == "21" && p.eventsSeen.Contains("91") && !p.eventsSeen.Contains("92"))
+                RouteHint(key, new("AnimalShop", 900, 1700, 20, "event:AnimalShop", Note: RouteFacts.Scene));
+            else if (id == "22" && p.eventsSeen.Contains("93") && !p.eventsSeen.Contains("94") && !p.eventsSeen.Contains("95"))
+                RouteHint(key, new("SamHouse", 1800, 1950, 20, "event:SamHouse", Note: RouteFacts.Scene));
+            else if (id == "13" && !p.eventsSeen.Contains("739330"))
+                RouteHint(key, new("Beach", 600, 1700, 20, "event:Beach", Note: RouteFacts.Scene));
+            else if (id == "134" && need != null) RouteHint(key, new("Forest", Minutes: 20));
+            else if (q is GoSomewhereQuest && place != "" && id is "16" or "23")
+                RouteHint(key, new(place, Minutes: 10, Note: "Check the journal on arrival."));
+        }
         Add(key, Subject.Journal, title, detail, state, q.completed.Value ? History.Complete : History.Incomplete,
             place, links: links.ToArray(), item: item.Length > 0 ? Rules.ObjectId(item) : "", source: pack,
             action: action, hint: hint, days: !board && q.daysLeft.Value == 1 ? 0 : null, steps: steps.ToArray(),
@@ -452,6 +471,13 @@ internal sealed partial class Scanner
         }
         if (done) text += "Completed. Check your journal for rewards.\n";
         string taskId = "order:" + key + "." + order.generationSeed.Value;
+        string? orderMap = null;
+        bool moving = false, oneStop = true;
+        void AddStop(string map)
+        {
+            if (map == "" || orderMap != null && orderMap != map) oneStop = false;
+            orderMap = map;
+        }
         if (board) offerIds.Add(taskId);
         long remaining = 0;
         var needs = new List<Requirement>();
@@ -480,11 +506,13 @@ internal sealed partial class Scanner
                     }
                     else check = "The remaining objective has unverified requirements.";
                 }
+                if (objective is not (DonateObjective or DeliverObjective)) oneStop = false;
                 if (objective is DonateObjective donation)
                 {
                     string map = donation.dropBoxGameLocation.Value ?? "";
                     if (map == "Trailer" && Game1.MasterPlayer.hasOrWillReceiveMail("pamHouseUpgrade"))
                         map = "Trailer_Big";
+                    AddStop(map);
                     if (map == "Custom_Ridgeside_PikaHouse")
                     {
                         bool inside = Game1.currentLocation?.Name == map;
@@ -508,6 +536,8 @@ internal sealed partial class Scanner
                 {
                     string recipient = delivery.targetName.Value ?? "";
                     string map = RecipientMap(recipient);
+                    moving = true;
+                    AddStop(map);
                     if (map == "") check = "Recipient location or access unconfirmed.";
                     else
                     {
@@ -552,6 +582,12 @@ internal sealed partial class Scanner
         }
         // The board copies the generation seed into the accepted order. The due date can change.
         journalOrders[key] = taskId;
+        if (board && place.Length > 0)
+            RouteHint(taskId, new(place, Choice: "board:" + (type == "" ? "town" : type), Note: RouteFacts.Board));
+        else if (!board && !done && !failed && !prior && (!timed || days > 0) && oneStop && orderMap != null &&
+            needs.Count > 0 && needs.All(n => !n.Fresh && n.Missing == 0))
+            RouteHint(taskId, new(orderMap, Minutes: 10 + Math.Min(30, (needs.Count - 1) * 10),
+                Note: moving ? RouteFacts.Moving : "Use the order's drop box."));
         Add(taskId, Subject.Journal,
             (board ? "Board • " : "") + (title ?? "Special order"), text, state,
             history, place, links: links.ToArray(), source: pack,

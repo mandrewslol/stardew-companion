@@ -1,4 +1,4 @@
-# Save safety and mod compatibility for 0.9.0
+# Save safety and mod compatibility for 1.0.0
 
 **Scope** — Windows, Stardew Valley 1.6.15 and SMAPI 4.5.2. See the [current candidate and hash](STATUS.md) for the latest verified build. The review uses compiled code, installed assembly metadata and isolated tests. Live behavior still needs checking in the owner's game.
 
@@ -21,6 +21,12 @@ SMAPI distinguishes JSON files relative to a mod from data attached to a save. C
 4. The compiled analyzer uses the same traversal for five unsafe reader controls. NPC position, location and display-name getters can apply pending network state, cache a location or consume game randomness. The money getter can create a farmhand wallet. The shipping percentage helper creates an item and updates a static field. The test inspects these methods without executing them. Companion reads existing positions, map membership, plain labels, balances and shipment records directly.
 5. [PreferenceSafety.ps1](../Tests/PreferenceSafety.ps1) uses the installed SMAPI data helper and serializer in a disposable workspace fixture. It checks 24 numeric paths under a modified culture, absent preferences, repeated writes, legacy and malformed JSON, session-only secrets and three rejected path escapes. The tests compare hashes and modification times for two mock saves, a mock config, another farmer's preferences and a second farm's preferences. A malformed input must remain unchanged after a failed read.
 6. The optional replay opens a main save read-only with external XML resolution disabled. A separate earlier before-and-after comparison matched every file inspected in the live Saves directory. This checks the offline audit itself. Only the [owner test](TESTS.md#owner-testing) can evaluate the running game with the deployed mods.
+
+## 1.0.0 routing boundary
+
+Only the [route facts reader](../Providers/RouteFacts.cs) checks live access metadata. [Grouping](../Core/RoutePlanner.cs) consumes a published snapshot. Before publication, the stock reader clears the sets of game object references used to prevent double counting. The planner computes quantities, arrival times, costs and paths in memory. It cannot transfer inventory, pay, initiate a scene or accept an offer. Adding a group uses the existing preference path for the individual selections. Skipping and ending a trip leave those choices intact. No route or shopping history is attached to the save.
+
+The 1.0.0 compiled review reached 313 method bodies or signatures from 196 reader roots, including 53 virtual targets and 42 review points. The independent three-level audit checked 293 signatures. Both detected every positive control. The checks cover the inspected local assemblies. Runtime patches, abnormal filesystem redirection and behavior in a deployed game remain outside this proof.
 
 ## Recent progression readers
 

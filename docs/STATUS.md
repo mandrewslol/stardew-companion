@@ -2,11 +2,23 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **P19–P20 authorized workspace implementation**. Owner approved sequential 0.7.0 completion, 0.8.0 quest audit, 0.9.0 save safety and performance, 1.0.0 optimized groups. Keep each ZIP and source snapshot local. Keep live game, deployment and saves read-only. |
-| Checkpoint | 2026-12-15 local time. [Prerequisite and startup review](PREREQUISITES.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | [Stardew Companion 0.9.0](../dist/StardewCompanion-0.9.0-DE44C67E.zip) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `DE44C67E71F324D3750EA7BF354017B63ED1958DDF155C7BEAAB4991AAD332CC` |
+| Mode | **Planning only.** P19 and P20 implementation concluded. All four local Vortex ZIPs have matching source snapshots. No Git push, launch, installation or deployment. The owner controls Vortex and T17. |
+| Checkpoint | 2026-12-15 local time. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
+| Release | [Stardew Companion 1.0.0](../dist/StardewCompanion-1.0.0-3963E988.zip) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `3963E988A271EA9397CB464CC7C6081437813C9F0B33B99C806A3FB9ECB2730D` |
 | Next action | See the [owner tests](TESTS.md#owner-testing) and [coverage](COMPLETION.md). Keep installation and game testing owner-controlled. |
+
+**Test 1.0.0 only** with a disposable copy and independent backup. Earlier candidates are historical. The owner reported slower loading in an older version. Capture a comparable live timing before attributing a change to these optimizations. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.0.0
+
+**P20** — The [route walkthrough](ROUTES.md) covers grouped Upcoming and Active tasks, preview, directions, shared supplies, budget, arrival times and controls. Individual selections persist in preferences. Current routing is temporary. The [cart](COMPLETION.md#traveling-cart) checks affordable quantities, outstanding repair needs and ingredients for accessible recipes. A posted offer cannot create a purchase stop before acceptance.
+
+**Verification** — `pwsh -NoProfile -File .\Build.ps1 -Package` passed 1,156 checks. A clean .NET 6 build had no warnings or errors. T16 matched both extracted files byte for byte. The [safety checks](SAFETY.md) covered 2,027 member references, 196 reader roots, 313 method bodies or signatures, all five compiled and all three independent unsafe controls, and the isolated SMAPI preference fixtures. All three expansion inputs and 64 before/after transitions passed. The installed story inventory matched 130 quest IDs and 83 order definitions. The standard cart query and ten synthetic stock slots passed. `pwsh -NoProfile -File Tests/SaveAudit.ps1` passed on local read-only data. The separate comparison across Saves matched all 38 files against their original SHA-256 values.
+
+**Measurements and limits** — In the local .NET 10 harness, the mixed 4,500-page workload measured 8.04 ms median and 1,652,754 allocated bytes. Planning 900 synthetic candidates produced eight groups in 0.58 ms. See [tests](TESTS.md) for the benchmark and earlier releases. Synthetic workloads cannot establish live frame time, startup latency or actual walking savings. The owner still needs to check T17, including QuickSave, cart forecasts, NPC schedules, real mouse input and coexisting overlays. Seven script hooks lack matching order definitions. Some learned crafting definitions did not match the offline replay. No claim of universal expansion completion or zero risk.
+
+[Vortex ZIP](../dist/StardewCompanion-1.0.0-3963E988.zip) · [Matching source](../dist/StardewCompanion-1.0.0-3963E988-source.zip) · SHA-256 `3963E988A271EA9397CB464CC7C6081437813C9F0B33B99C806A3FB9ECB2730D`
 
 ## 0.7.0
 
@@ -16,7 +28,7 @@ F8 Completion adds scoped search, history review, linked steps, all 11 Perfectio
 
 ## 0.8.0
 
-Added automatic Traveling Cart forecasts and observed-stock checks, quest handoffs, cross-pack accomplishments, forest and island objectives and corrected the 0.7.0 recipe display. [Detailed verification](COMPLETION.md#080-quest-audit). 1,048 checks passed. Zero build warnings or errors. Compiled read audit followed 194 roots to 308 method signatures with 43 reviewed effects. The installed query and ten synthetic stock slots passed alongside 64 event transitions and the new quest inventory. No live gameplay or real cart comparison. Next is the 0.9.0 performance and save-safety pass.
+Added automatic Traveling Cart forecasts and observed-stock checks, quest handoffs, cross-pack accomplishments, forest and island objectives and corrected the 0.7.0 recipe display. [Detailed verification](COMPLETION.md#080-quest-audit). 1,048 checks passed. Zero build warnings or errors. Compiled read audit followed 194 roots to 308 method signatures with 43 reviewed effects. The installed query and ten synthetic stock slots passed alongside 64 event transitions and the new quest inventory. No live gameplay or real cart comparison. Use 1.0.0 for quantity limits, priority over unaccepted offers and wider ingredient and repair matching. Next is the 0.9.0 performance and save-safety pass.
 
 [Vortex ZIP](../dist/StardewCompanion-0.8.0-E27AE4C7.zip) · [Matching source](../dist/StardewCompanion-0.8.0-E27AE4C7-source.zip) · SHA-256 `E27AE4C7BE4AD6BBAC7F565F66B26224F3DB085ABA8728787C1A46C1DF126E3F`
 
@@ -42,6 +54,7 @@ The owner tested 0.1.0 and requested a redesign. The deployed DLL matched that p
 
 ## Where the work lives
 
+- [Completion](../Core/Completion.cs), [cart matching](../Core/CartRules.cs), [route grouping](../Core/RoutePlanner.cs), [F8 Completion](../UI/CompletionPanel.cs) and [F8 Routes](../UI/RoutePanel.cs) implement the 0.7.0–1.0.0 additions. [Current workflow](../AGENTS.md) applies after approval. The local source archive is produced by [Snapshot.ps1](../Snapshot.ps1) with the full verified Vortex SHA-256.
 - [Workflow](../AGENTS.md), [product decisions](../README.md#product-decisions), [plan](PLAN.md), [design](DESIGN.md), [evidence](EVIDENCE.md), [tests](TESTS.md) and [coverage](COVERAGE.md).
 - [ModEntry](../ModEntry.cs) handles input and SMAPI events. [Session](../Providers/Session.cs) owns the per-screen snapshot, publication, timing and separate preferences. [Scanner](../Providers/Scanner.cs) runs the live readers.
 - [TaskBoard](../Core/TaskBoard.cs) selects visible suggestions and tracks IDs independently of pins. [ProgressPaths](../Core/ProgressPaths.cs) resolves stock, items and recipes. [PanelLayout](../Core/PanelLayout.cs) shares geometry with [TaskOverlay](../UI/TaskOverlay.cs). [Settings](../UI/CompanionConfig.cs) leads to the [field guide](../UI/JournalMenu.cs).

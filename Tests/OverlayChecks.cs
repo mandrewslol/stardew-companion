@@ -60,7 +60,7 @@ internal static class OverlayChecks
         check(expand == new Target(Hit.Expand, 0) && board.Expand(board.Rows[expand.Slot].Id) &&
             board.Expanded!.Directions().SequenceEqual(new[] { "Go to the greenhouse.", "Check growth." }), "structured steps");
         check(Tap(layout.Row(1)).Hit == Hit.Surface && Tap(layout.Caption).Hit == Hit.Remove, "expanded directions are inert");
-        check(board.Expand(crop.Id) && board.Expanded == null && Tap(layout.Caption).Hit == Hit.Surface, "collapse removes delete target");
+        check(board.Expand(crop.Id) && board.Expanded == null && Tap(layout.Caption).Hit == Hit.Routes, "collapse replaces delete target with routes");
         check(board.Expand(quest.Id) && board.Expanded!.Directions().SequenceEqual(new[] { "Retrieve eight.", "Deliver ten." }),
             "body fallback trims blank steps");
         check(Tap(layout.Upcoming).Hit == Hit.Upcoming, "upcoming tab remains reachable during expansion");

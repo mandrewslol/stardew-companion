@@ -33,10 +33,12 @@ internal sealed partial class CompanionConfig : IClickableMenu
     private int Bottom => yPositionOnScreen + height - 29;
     private bool Compact => Inner < 525;
 
-    public CompanionConfig(Session session, SButton key, CompletionSelection? selection = null)
+    public CompanionConfig(Session session, SButton key, CompletionSelection? selection = null, bool routes = false)
     {
         this.session = session;
         this.key = key;
+        routing = routes;
+        following = routes && session.Board.HasTrip;
         if (selection != null)
         {
             completion = selection.Pack;
@@ -60,12 +62,13 @@ internal sealed partial class CompanionConfig : IClickableMenu
             completionBook = session.Book;
             checklist = session.Indexed ? CompletionCatalogue.Rows(completionBook, completion) : Array.Empty<CompletionRow>();
         }
-        total = completion != null ? Math.Max(1, checklist.Length) : reviewing ? Math.Max(1, hidden.Length) :
+        if (routing) RebuildRoutes();
+        total = routing ? routeRows.Count : completion != null ? Math.Max(1, checklist.Length) : reviewing ? Math.Max(1, hidden.Length) :
             choosingPeople ? Math.Max(1, (roster.Length + columns - 1) / columns) :
             11 + (TaskBoard.Categories.Length + columns - 1) / columns;
         int room = Game1.uiViewport.Height - 12;
         rowHeight = room < 610 ? 44 : Math.Clamp((room - 172) / total, 46, 50);
-        if (reviewing) rowHeight = 64;
+        if (reviewing || routing) rowHeight = 64;
         if (completion != null) rowHeight = 72;
         height = Math.Min(room, Math.Max(4, total) * rowHeight + 172);
         yPositionOnScreen = (Game1.uiViewport.Height - height) / 2;
@@ -81,6 +84,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
         if (!CanInteract) return;
         base.update(time);
         if (!session.Current) { exitThisMenu(); return; }
+        if (routing && (routeRevision != session.Board.Revision || routeReady != session.RouteReady)) Resize();
         if (completion != null && completionBook != session.Book) Resize();
         if (reviewing && !ReferenceEquals(hidden, session.Board.Hidden)) Resize();
         if (!ReferenceEquals(roster, session.Board.People))
@@ -114,6 +118,13 @@ internal sealed partial class CompanionConfig : IClickableMenu
     {
         if (!CanInteract) return;
         if (confirming) { confirming = false; targets.Clear(); }
+        else if (routing)
+        {
+            if (preview != null || following) { preview = null; following = false; first = routesScroll; }
+            else { routing = false; first = settingsScroll; }
+            routeNotice = "";
+            Resize();
+        }
         else if (completion != null)
         {
             completion = completion == "" ? null : "";
@@ -128,6 +139,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
     public override void receiveLeftClick(int x, int y, bool playSound = true)
     {
         if (!CanInteract || !session.Current) return;
+        if (routing && (routeRevision != session.Board.Revision || routeReady != session.RouteReady)) { Resize(); return; }
         if (!confirming && Last > 0 && track.Contains(x, y))
         {
             if (thumb.Contains(x, y)) grab = y - thumb.Top;
@@ -206,10 +218,11 @@ internal sealed partial class CompanionConfig : IClickableMenu
     {
         var prefs = session.Prefs;
         var board = session.Board;
-        bool heading = completion == null && !choosingPeople && !reviewing && row is 0 or 9;
+        bool heading = !routing && completion == null && !choosingPeople && !reviewing && row is 0 or 9;
         Fill(b, r, heading ? Parchment : row % 2 == 1 ? Cream : new Color(255, 244, 208));
         Fill(b, new(r.X, r.Bottom - 2, r.Width, 2), Bark * .23f);
         var caption = new Rectangle(r.X + 14, r.Y, r.Width - 28, r.Height);
+        if (routing) { DrawRouteRow(b, r, row); return; }
         if (completion != null) { DrawCompletionRow(b, r, row); return; }
         if (reviewing)
         {
@@ -371,7 +384,8 @@ internal sealed partial class CompanionConfig : IClickableMenu
         var screen = new Rectangle(0, 0, Game1.uiViewport.Width, Game1.uiViewport.Height);
         Fill(b, screen, Color.Black * .55f);
         drawTextureBox(b, xPositionOnScreen, yPositionOnScreen, width, height, Color.White);
-        if (completion != null) DrawCompletionTitle(b);
+        if (routing) DrawRouteTitle(b);
+        else if (completion != null) DrawCompletionTitle(b);
         else if (reviewing)
         {
             Text(b, new(Left, Top, Inner, 44), "Hidden tasks", Bark, 1.18f);
@@ -390,11 +404,22 @@ internal sealed partial class CompanionConfig : IClickableMenu
         }
         else
         {
-            int guide = Math.Min(146, Inner / 4);
-            int review = Math.Min(110, Inner / 5);
-            int size = Math.Min(158, Inner * 27 / 100);
+            int guide = Math.Min(136, Inner * 26 / 100);
+            int review = Math.Min(100, Inner / 5);
+            int size = Math.Min(146, Inner * 27 / 100);
+            int routes = Math.Min(106, Inner / 5);
             int start = Left + Inner - guide - review - size - 16;
-            Text(b, new(Left, Top, start - Left - 4, 44), Compact ? "Settings" : "Companion settings", Bark, 1.18f);
+            int routeX = start - routes - 8;
+            if (routeX - Left >= 106)
+                Text(b, new(Left, Top, routeX - Left - 4, 44),
+                    routeX - Left >= 216 ? "Companion settings" : "Settings", Bark, 1.18f);
+            Button(b, new(routeX, Top, routes, 44), "Routes", () =>
+            {
+                settingsScroll = first;
+                routing = true;
+                first = 0;
+                Resize();
+            });
             Button(b, new(start, Top, size, 44), "Completion", () =>
             {
                 settingsScroll = first;
@@ -429,15 +454,17 @@ internal sealed partial class CompanionConfig : IClickableMenu
         string info = session.Notice;
         if (info == "") info = Last > 0 ? "Scroll with the wheel or Page Up / Down" : "Changes apply immediately";
         Text(b, new(Left, Bottom - 48, textWidth, 24),
+            routing ? RouteStatus() :
             completion != null ? CompletionStatus() :
             reviewing ? "Show adds an uncertain task as Check." :
             choosingPeople ? "Selecting someone turns on Relationships." : $"v{Version}    {key} / Esc to close", Ink, .87f);
         Text(b, new(Left, Bottom - 23, textWidth, 24),
+            routing ? "Estimated times. Check the map for moving villagers." :
             completion != null ? completion == "Official" ? "Select a goal for steps and related pages." :
                 "Counts exclude unverified goals in Review." :
             reviewing ? "Restore clears your dismissal or seasonal hide. Filters still apply." :
             choosingPeople ? "Birthdays also need Calendar. Heart scenes need Events." : info, Bark, .8f);
-        Button(b, new(Left + Inner - done, Bottom - 44, done, 44), choosingPeople || reviewing || completion != null ? "Back" : "Done", Back, true);
+        Button(b, new(Left + Inner - done, Bottom - 44, done, 44), routing || choosingPeople || reviewing || completion != null ? "Back" : "Done", Back, true);
         if (confirming) DrawConfirmation(b, screen);
         drawMouse(b);
     }

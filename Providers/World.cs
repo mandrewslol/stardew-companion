@@ -388,6 +388,7 @@ internal sealed partial class Scanner
                 "Check unobserved storage for materials.";
             if (state == State.Today)
             {
+                BuilderTrip("build:" + key, wizard ? "WizardHouse" : "ScienceHouse", d.BuildCost);
                 string builder = wizard ? "the construction book in the Wizard's Tower" : "Robin's carpenter shop in the mountains";
                 body += $"\n\nKnown costs covered. Bring materials to {builder}. Check hours and space.";
                 steps.Add($"Take {d.BuildCost:N0}g to {builder}.");
@@ -418,6 +419,7 @@ internal sealed partial class Scanner
             level >= 3 ? "Check renovations at Robin's." :
             $"Next upgrade at Robin's shop in the mountains • {cost:N0}g of {Balance} available, 3 days." +
             (quantity > 0 ? "\n" + Need(item, quantity) : "") + (robinBusy ? "\nWait for Robin's current job to finish." : "");
+        if (home == State.Today) BuilderTrip("home", "ScienceHouse", cost);
         Add("home", Subject.Buildings, Game1.IsMasterGame ? "Farmhouse" : "Cabin", $"Upgrade level {level}.\n" + detail,
             home, level >= 3 ? History.Complete : History.Incomplete, "ScienceHouse",
             links: quantity > 0 && waiting < 0 ? ItemLinks(item) : null,

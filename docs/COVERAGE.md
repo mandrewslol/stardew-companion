@@ -1,6 +1,8 @@
-# Coverage of 0.6.0
+# Coverage of 1.0.0
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
+
+Read the [Completion and Traveling Cart notes](COMPLETION.md) for the quest, order, recipe and secret inventories. Read [Routes](ROUTES.md) for grouping requirements. The installed definition audit has 130 quest IDs and 83 order IDs. Seven more scripted hooks had no matching definition. A found definition is not proof of a reachable or completed path. Exclusive choices, dynamic patches and private quest data limit any claim of complete coverage.
 
 ## How to read a page
 
@@ -43,7 +45,9 @@ The gear controls both tabs. Disabling a category preserves selections. Field gu
 | Cooking and crafting | Patched recipes, recipe sales, TV schedules, learned and made records, Trapper inputs and allocation of exact ingredients before broad categories | Custom substitutions, random outputs, some unlock sources and workstation access need confirmation. |
 | Collections | Shipping eligibility, fish and possible map entries, weather, times, museum donations, achievements and monster targets | Fishing depth, bait, conditional spawn rules, modded collection exclusions and some recipe/shop sources need confirmation. |
 | Unseen events | Keys in active location assets, seen IDs, alternate routes, basic heart, season, time, weather, mail, item, shipment and prerequisite checks | Does not run scripts. Random or unfamiliar conditions remain uncertain. Patches inactive until a later milestone and maps outside the loaded world may be absent. |
-| Completion | Base skills, professions, observed tools, notes, mastery, travel and island milestones, selected unlocks and component counts | No exact overall perfection percentage or exhaustive solution for every secret. Reveal-dependent pages can expose story information. |
+| Completion | All 11 game Perfection criteria, estimated score, waivers, subject and pack checklists, story, island and walnut progress | Unknown history is listed separately. No verified universal expansion score. |
+| Traveling Cart | Useful purchases, with forecasts distinguished from observed shop listings | Custom scripts, shared sales, stock inaccessible to this scan and other players can affect matches. |
+| Routes | Groups of two to five, shared packing and gold, door hours, estimated walking paths and missed stops | No guaranteed optimal day, exact tile path or future NPC position. |
 | Interface | Draggable two-tab panel, reversible dots, seasonal hiding, upward checklist, settings, English guide text, item icons, keyboard and mouse navigation, pins, dismissal and local queries | No general conversational model, dedicated controller navigation or full localization. Real layouts, input suppression and hotkeys need owner testing. |
 
 ## Installed mods

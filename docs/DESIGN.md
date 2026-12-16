@@ -1,4 +1,4 @@
-# Proposed design
+# Design
 
 The [owner's product decisions](../README.md#product-decisions) are fixed unless the owner changes them. This page records design intent. See [coverage](COVERAGE.md) for the implemented subset and verification limits.
 
@@ -62,7 +62,7 @@ The guide and task panel require explicit reveals, reset when leaving the save. 
 
 ## Interface
 
-Show a small collapsible panel on the left by default. Its only tabs are **Upcoming** and **Active**. The right-hand empty dot moves a task out of Upcoming into Active, leaving the tab unchanged. Only an Active row expands inline. The filled dot stops tracking in either row state and recomputes eligibility. Ignore the second click at a newly shifted dot for 500 ms. A task can occupy at most one tab. Active preserves selection order.
+Show a small collapsible panel on the left by default. Its only tabs are **Upcoming** and **Active**. The right-hand empty dot moves a task out of Upcoming into Active, leaving the tab unchanged. Only an Active row expands inline. The filled dot stops tracking in either row state and recomputes eligibility. Ignore the second click at a newly shifted dot for 500 ms. A task can occupy at most one tab. Active preserves selection order except during a chosen route, when the current stops temporarily come first.
 
 Use the six-dot header grip even when folded. Capture its offset in UI pixels, suppress the press, follow the pointer while SMAPI reports down or suppressed, then clamp the released position. Write the changed coordinates once to companion preferences. Cancel interrupted drags. Bounds changes and room for the upward picker affect rendering only. F8 resets the override to the configured position.
 
@@ -83,6 +83,12 @@ Compute seasonal windows after reading inventory, journal and item sources. A he
 Use a native menu with keyboard and mouse navigation, a search box, subject and status filters, a list, and a readable detail page. On a small viewport, switch to list and detail views with Back preserving query, selection and scroll. On larger viewports, show both together. Prefer built-in UI elements available at runtime. Keep the close action and pin, dismiss, restore and reveal controls discoverable.
 
 Order ordinary results alphabetically with a stable tie-breaker. Offer explicit time, location, newly available, pinned and completed views. Present prerequisites in dependency order. No hidden preference score. The HUD can collapse or be disabled and should avoid conflicting with chat, menus, events, text entry and existing overlays.
+
+## Completion, shop alerts and trips
+
+Use [Completion](COMPLETION.md) to keep known history separate from goals requiring review. The checklist and journal share a filtered index. Only an eligible suggestion can be added from the guide. A [Traveling Cart](../Providers/TravelingCart.cs) alert uses the goal's own category, today's stock evidence and the per-player wallet. Perform matching before alternate seasonal sources would hide a useful purchase. Keep shop construction, event evaluation with side effects and synchronization calls outside the reader.
+
+[Routes](ROUTES.md) use detached stock and published facts. Compute groups on demand. Validate a preview against the same board revision before accepting its member IDs in one preference update. Route order and estimates stay in memory. Drop stale previews and suspend or adjust an active plan when prerequisites change. Keep the default panel scan small after closing F8.
 
 ## Conversational assistance
 

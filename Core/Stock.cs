@@ -19,6 +19,12 @@ internal sealed class Stock
     private readonly Counts empty = new();
     public bool Complete = true;
     public IEnumerable<string> Ids => lots.Keys.Where(k => k.StartsWith('('));
+    // Once scanning ends, retain only value snapshots for the route planner.
+    internal void Detach()
+    {
+        containers.Clear();
+        stacks.Clear();
+    }
     public bool Visit(object container) => containers.Add(container);
     public void Observe(object stack, Lot lot)
     {

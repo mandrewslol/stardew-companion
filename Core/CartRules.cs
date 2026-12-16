@@ -3,7 +3,7 @@ namespace StardewCompanion;
 internal readonly record struct CartObject(string Key, int Price, int Category, string? Type, bool Excluded);
 internal sealed record CartListing(string Item, int Price, int Units, string Sync, bool Observed = false);
 internal sealed record CartVisit(string Map, string Spot, int Open, int Close);
-internal sealed record CartMatch(Page Goal, Requirement Need, bool Grow);
+internal sealed record CartMatch(Page Goal, Requirement Need, bool Grow, string IngredientFor = "");
 
 // Mirror the first object query with a fresh, isolated daily seed. The real shop
 // resolver creates objects, runs arbitrary queries and synchronizes mutable stock.
@@ -54,9 +54,10 @@ internal static class CartRules
     }
 
     public static CartMatch? Match(IEnumerable<Page> pages, string item, int category, string? harvest,
-        Func<string, bool> dismissed, Func<string, int> deadline, int growDays)
+        Func<string, bool> dismissed, Func<string, int> deadline, int growDays, ILookup<string, Page>? recipes = null)
     {
         CartMatch? best = null;
+        bool Matches(string id) => id == item || category < 0 && id == category.ToString();
         foreach (var page in pages)
         {
             if (page.Hidden || page.GuideOnly || page.History != History.Incomplete || page.PriorCompletion ||
@@ -67,26 +68,48 @@ internal static class CartRules
             {
                 if (need.Missing == 0 || need.Fresh || need.Quality > 0) continue;
                 if (page.Needs.Any(n => n.Id == need.Id && n.Fresh)) continue;
-                if (need.Id == item || category < 0 && need.Id == category.ToString()) return new(page, need, false);
+                if (Matches(need.Id)) return new(page, need, false);
                 if (harvest != null && need.Id == harvest && growDays > 0 &&
                     (deadline(page.Id) <= 0 || deadline(page.Id) > growDays))
                     best ??= new(page, need, true);
+                // The task owns this recommendation. Cooking the dish once
+                // doesn't supply a new request or require Cooking in the HUD.
+                if (best != null || recipes == null ||
+                    page.Subject is not (Subject.Journal or Subject.Bundles or Subject.Unlocks)) continue;
+                foreach (var recipe in recipes[need.Id])
+                {
+                    if (recipe.Subject is not (Subject.Cooking or Subject.Crafting) ||
+                        recipe.Hidden || !recipe.RecipeAccess || recipe.GuideOnly || recipe.Needs == null ||
+                        recipe.Locked != "" || recipe.Uncertain != "" || dismissed(recipe.Id)) continue;
+                    int batches = 1 + (need.Missing - 1) / Math.Max(1, recipe.Yield);
+                    foreach (var part in recipe.Needs)
+                    {
+                        if (part.Fresh || part.Quality > 0 || !Matches(part.Id)) continue;
+                        int quantity = (int)Math.Min(int.MaxValue, (long)part.Quantity * batches);
+                        var scaled = part with { Quantity = quantity };
+                        if (scaled.Missing > 0) best ??= new(page, scaled, false, recipe.Title);
+                    }
+                }
             }
         }
         return best;
     }
 
     public static Page Alert(CartVisit visit, CartListing row, int day, int time, string name, string reason,
-        Subject subject, string link, int wanted, int? gold, string? person = null)
+        Subject subject, string link, int wanted, int? gold, string? person = null, bool posted = false)
     {
         int units = Math.Min(row.Units, wanted);
+        // Retain the one-item price for the Hidden explanation when even one
+        // is out of reach. Otherwise never recommend exceeding the wallet.
+        if (gold.HasValue) units = Math.Min(units, Math.Max(1, gold.Value / row.Price));
         int cost = units * row.Price;
         string source = row.Observed ? "Cart stock" : "Cart forecast";
         string hours = Rules.Time(visit.Open) + " to " + Rules.Time(visit.Close);
         string balance = gold.HasValue ? $"You have {gold:N0}g." : "Check your balance.";
         string more = wanted > units ? $" This covers up to {units} of {wanted} needed." : "";
+        if (posted) reason = "Unaccepted offer • " + reason;
         string[] steps = {
-            $"{source} • {name}. {reason}.",
+            $"{source} • {name}. {reason}." + (posted ? " Check the board and accept the offer before buying for it." : ""),
             $"Visit the Traveling Cart at {visit.Spot}, {hours}.",
             $"Look for {units} at {row.Price:N0}g each. Budget {cost:N0}g. {balance}{more}",
             row.Observed ? "Recheck remaining stock before purchasing." :
@@ -96,6 +119,8 @@ internal static class CartRules
             time >= visit.Open ? State.Now : State.Today, History.Incomplete, visit.Map, source, Links: new[] { link, "item:" + row.Item },
             Item: row.Item, Action: $"{source} • {name}", Hint: $"{row.Price:N0}g / {reason}", Days: 0, Steps: steps,
             Relationships: person == null ? null : new[] { person }, Locked: gold < row.Price ? $"Need {row.Price:N0}g for one. {balance}" : "",
-            Uncertain: !gold.HasValue ? "Wallet unconfirmed." : "", CartFor: link);
+            Uncertain: !gold.HasValue ? "Wallet unconfirmed." : "", CartFor: link,
+            Trip: posted ? null : new(visit.Map, visit.Open, visit.Close, Choice: "cart:" + row.Item, Cost: cost,
+                Note: row.Observed ? "Check remaining stock." : "Forecast. Check actual stock before buying."));
     }
 }

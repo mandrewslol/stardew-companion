@@ -7,7 +7,7 @@ internal readonly record struct Box(int X, int Y, int Width, int Height)
     public bool Contains(int x, int y) => x >= X && x < Right && y >= Y && y < Bottom;
 }
 
-internal enum Hit { Outside, Surface, Grip, Fold, Upcoming, Active, Add, Untrack, Expand, Eye, Previous, Next, Gear, Subject, All, None, Remove }
+internal enum Hit { Outside, Surface, Grip, Fold, Upcoming, Active, Add, Untrack, Expand, Eye, Previous, Next, Gear, Subject, All, None, Remove, Routes }
 internal readonly record struct Target(Hit Hit, int Slot = -1);
 
 // Drawing and input use the very same rectangles, in UI pixels.
@@ -70,7 +70,7 @@ internal readonly record struct PanelLayout(Box Frame, int Capacity, bool Folded
         if (selecting) return new(Hit.Gear);
         if (Previous.Contains(x, y)) return new(Hit.Previous);
         if (Next.Contains(x, y)) return new(Hit.Next);
-        if (Caption.Contains(x, y)) return new(expanded ? Hit.Remove : Hit.Surface);
+        if (Caption.Contains(x, y)) return new(expanded ? Hit.Remove : Hit.Routes);
         if (List.Contains(x, y))
         {
             int slot = (y - List.Y) / RowHeight;

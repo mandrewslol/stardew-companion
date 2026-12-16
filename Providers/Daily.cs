@@ -88,6 +88,9 @@ internal sealed partial class Scanner
                 nextSeason = (nextSeason + 1) % 4;
             string date = f.StartDay == f.EndDay ? $"{(Season)nextSeason} {f.StartDay}" :
                 $"{(Season)nextSeason} {f.StartDay} to {f.EndDay}";
+            if (active && !conditional && place != "")
+                RouteHint("passive:" + key, new(place, f.StartTime, 2400,
+                    20, Note: "Visit only. Purchases are separate."));
             Add("passive:" + key, Subject.Calendar, name, $"{date}. {start}." +
                 (conditional ? " Confirm availability on the calendar." : ""),
                 active ? conditional ? State.Check : State.Today : State.Reference, hidden: conditional,
@@ -245,6 +248,8 @@ internal sealed partial class Scanner
                     !talk ? $"Talk to {title}" : canGive ? $"Bring {title} a gift" : "";
                 string hint = canGive && favorite != null ? "Loves " + favorite : location;
                 // A birthday is a separate calendar opportunity even at maximum hearts.
+                if (met && located && !capped && (offerGift || !talk))
+                    RouteHint("person:" + key, new(loc, Choice: "social:" + key, Note: RouteFacts.Moving));
                 Add("person:" + key, Subject.People, title, info, capped ? State.Reference : state,
                     capped ? History.Complete : History.Incomplete, loc, !met, links.ToArray(),
                     action: capped ? "" : action, hint: capped ? "" : hint,
@@ -263,12 +268,15 @@ internal sealed partial class Scanner
                 if (giftable) plan.Add(giftStep);
                 if (birthday && loc != "") plan.Add("Last seen at " + location);
                 plan.Add(giftable ? "Give the gift to " + title : "Talk to " + title);
+                if (met && birthday && located && !done && (!giftable || offerGift))
+                    RouteHint("birthday:" + key, new(loc, Choice: "social:" + key, Note: RouteFacts.Moving));
                 Add("birthday:" + key, Subject.Calendar, $"{title} • {birthdayDate}", info,
                     birthday && !done ? state : State.Reference, done ? History.Complete : History.Unknown,
                     place: birthday ? loc : "", hidden: !met, links: new[] { "person:" + key },
                     action: done ? "" : birthdayAction, hint: giftable && favorite != null ? "Loves " + favorite : birthdayDate,
                     days: done ? null : until, steps: done ? null : plan.ToArray(),
                     seasonal: EventRules.CalendarWindow((int)Game1.season, day, (int)born, data.BirthDay),
+                    needs: birthday && !done && offerGift ? new[] { ForTask(gift!, 1) } : null,
                     guideOnly: !met, locked: gate.Locked, uncertain: gate.Uncertain);
             });
             yield return 0;

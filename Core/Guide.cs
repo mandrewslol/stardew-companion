@@ -17,7 +17,7 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     Supply? Supply = null, int? Distance = null, bool GuideOnly = false, string[]? Relationships = null,
     string Uncertain = "", string Locked = "", bool RecipeAccess = true,
     string Pack = "", int? Current = null, int? Target = null, int? Weight = null, bool Catalogue = false,
-    string CartFor = "")
+    string CartFor = "", Trip? Trip = null)
 {
     public bool Active => Locked == "" && Uncertain == "" && State is State.Now or State.Today;
     public string Label => History == History.Complete && !Active ? "Done" :

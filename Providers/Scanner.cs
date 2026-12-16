@@ -100,6 +100,11 @@ internal sealed partial class Scanner
             yieldCount, supply, distance, guideOnly, relationships, uncertain, locked, recipeAccess,
             pack, current, target, weight, catalogue));
     }
+    public TravelState Travel(string origin)
+    {
+        stock.Detach();
+        return new(RouteTravel.Origin(origin), time, day, stock, funds, Mod("FlashShifter.StardewValleyExpandedCP"));
+    }
     public IEnumerable<int> Run()
     {
         // Traverse only existing references. Don't ask a building to resolve or load an interior.
@@ -119,8 +124,8 @@ internal sealed partial class Scanner
         }
         var providers = full
             ? new Func<IEnumerable<int>>[] { World, Journal, Calendar, People, Bundles, Buildings, Collections, Recipes,
-                Events, Progress, ExpansionSecrets, Secrets, StoryCatalogue, PackGoals, Walnuts, WorldGoals, Perfection, TravelingCart, ApplySeasons }
-            : new Func<IEnumerable<int>>[] { World, Journal, Bundles, PanelUnlocks, Collections, Recipes, TravelingCart, ApplySeasons };
+                Events, Progress, ExpansionSecrets, Secrets, StoryCatalogue, PackGoals, Walnuts, WorldGoals, Perfection, TravelingCart, ApplySeasons, Routes }
+            : new Func<IEnumerable<int>>[] { World, Journal, Bundles, PanelUnlocks, Collections, Recipes, TravelingCart, ApplySeasons, Routes };
         foreach (var provider in providers)
         {
             using var work = provider().GetEnumerator();
