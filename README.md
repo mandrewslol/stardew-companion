@@ -2,7 +2,7 @@
 
 An offline task panel and searchable field guide for existing Stardew Valley farms. You choose what to work on.
 
-**[Installable Vortex candidate 1.0.0](dist/StardewCompanion-1.0.0-3963E988.zip)** · [Verification record and hash](docs/STATUS.md) · [Coverage limits](docs/COVERAGE.md)
+**[Build the 1.0.0 Vortex ZIP](#rebuild-and-verify)** · [Verification record and hash](docs/STATUS.md) · [Coverage limits](docs/COVERAGE.md)
 
 Companion reads the loaded farm and keeps its own preferences beside the mod. It does not accept quests, move items or save the game. See the [save and compatibility audit](docs/SAFETY.md) before testing.
 
@@ -97,6 +97,14 @@ Active is the player's own task list. Guide pins are independent bookmarks. Dism
 | Decide whether a feature is ready | [Verification and release checks](docs/TESTS.md) |
 
 ## Rebuild and verify
+
+Git tags `v0.7.0` through `v1.0.0` contain the source for each milestone. Keep the Vortex packages in the local `dist/` folder. To generate an installable ZIP from a checkout, run the following from the project root in PowerShell 7.
+
+```powershell
+pwsh -NoProfile -File .\Build.ps1 -Package
+```
+
+Use the ZIP path printed by the build. GitHub's source archive contains the project files and cannot be installed directly in Vortex. A new build can produce a different archive hash.
 
 From the workspace in PowerShell 7, run `pwsh -NoProfile -File .\Build.ps1` to run the offline checks and a fresh Release build. Add `-Package` to produce a verified ZIP in `dist/`. Pass `-GamePath` if Steam uses another library. The local SDK is .NET 10. The mod targets the game's .NET 6 runtime. The tests use invented facts and read local game and pack data without launching a game.
 

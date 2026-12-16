@@ -2,13 +2,19 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Planning only.** P19 and P20 implementation concluded. All four local Vortex ZIPs have matching source snapshots. No Git push, launch, installation or deployment. The owner controls Vortex and T17. |
+| Mode | **Planning only.** P19–P21 cover the local releases and initial GitHub push. Future implementation and publishing require owner direction. The owner controls Vortex and T17. |
 | Checkpoint | 2026-12-15 local time. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | [Stardew Companion 1.0.0](../dist/StardewCompanion-1.0.0-3963E988.zip) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| Release | Stardew Companion 1.0.0 (`dist/StardewCompanion-1.0.0-3963E988.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
 | SHA-256 | `3963E988A271EA9397CB464CC7C6081437813C9F0B33B99C806A3FB9ECB2730D` |
 | Next action | See the [owner tests](TESTS.md#owner-testing) and [coverage](COMPLETION.md). Keep installation and game testing owner-controlled. |
 
 **Test 1.0.0 only** with a disposable copy and independent backup. Earlier candidates are historical. The owner reported slower loading in an older version. Capture a comparable live timing before attributing a change to these optimizations. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## P21 • Repository
+
+[mandrewslol/stardew-companion](https://github.com/mandrewslol/stardew-companion) is the private source repository. The default branch is `main`. The annotated tags above each historical source commit cover `v0.7.0`, `v0.8.0`, `v0.9.0` and `v1.0.0`. The import checked 120, 132, 134 and 147 files respectively against the reviewed source archives. Personal farm statistics were removed from the imported notes. All runtime source files match the corresponding snapshots.
+
+The original Vortex packages, source archives and `dist/RELEASES.md` remain local. The hashes below identify those Vortex packages. See [build instructions](../README.md#rebuild-and-verify) to create a fresh package. Verify remote refs with `git ls-remote origin` against `git show-ref --head --dereference`. No installation or live test was performed for P21.
 
 ## 1.0.0
 
@@ -18,35 +24,35 @@
 
 **Measurements and limits** — In the local .NET 10 harness, the mixed 4,500-page workload measured 8.04 ms median and 1,652,754 allocated bytes. Planning 900 synthetic candidates produced eight groups in 0.58 ms. See [tests](TESTS.md) for the benchmark and earlier releases. Synthetic workloads cannot establish live frame time, startup latency or actual walking savings. The owner still needs to check T17, including QuickSave, cart forecasts, NPC schedules, real mouse input and coexisting overlays. Seven script hooks lack matching order definitions. Some learned crafting definitions did not match the offline replay. No claim of universal expansion completion or zero risk.
 
-[Vortex ZIP](../dist/StardewCompanion-1.0.0-3963E988.zip) · [Matching source](../dist/StardewCompanion-1.0.0-3963E988-source.zip) · SHA-256 `3963E988A271EA9397CB464CC7C6081437813C9F0B33B99C806A3FB9ECB2730D`
+[Source tag v1.0.0](https://github.com/mandrewslol/stardew-companion/tree/v1.0.0) · Local `StardewCompanion-1.0.0-3963E988.zip` · SHA-256 `3963E988A271EA9397CB464CC7C6081437813C9F0B33B99C806A3FB9ECB2730D`
 
 ## 0.7.0
 
 F8 Completion adds scoped search, history review, linked steps, all 11 Perfection criteria, acquisition guidance and 69 walnut sources. [Coverage and caveats](COMPLETION.md). The packaged build passed 939 checks with zero build warnings or errors, 180 game reader roots reaching 294 signatures, the preference isolation test, installed pack checks and the 64 event transitions. No live testing. Follow with 0.8.0 quest checks and Traveling Cart guidance.
 
-[Vortex ZIP](../dist/StardewCompanion-0.7.0-96583C4D.zip) · [Matching source](../dist/StardewCompanion-0.7.0-96583C4D-source.zip) · SHA-256 `96583C4D15CC17503C2434E60C771AB24C2CC62D9243724B5EE2FAA7624CD7F9`
+[Source tag v0.7.0](https://github.com/mandrewslol/stardew-companion/tree/v0.7.0) · Local `StardewCompanion-0.7.0-96583C4D.zip` · SHA-256 `96583C4D15CC17503C2434E60C771AB24C2CC62D9243724B5EE2FAA7624CD7F9`
 
 ## 0.8.0
 
 Added automatic Traveling Cart forecasts and observed-stock checks, quest handoffs, cross-pack accomplishments, forest and island objectives and corrected the 0.7.0 recipe display. [Detailed verification](COMPLETION.md#080-quest-audit). 1,048 checks passed. Zero build warnings or errors. Compiled read audit followed 194 roots to 308 method signatures with 43 reviewed effects. The installed query and ten synthetic stock slots passed alongside 64 event transitions and the new quest inventory. No live gameplay or real cart comparison. Use 1.0.0 for quantity limits, priority over unaccepted offers and wider ingredient and repair matching. Next is the 0.9.0 performance and save-safety pass.
 
-[Vortex ZIP](../dist/StardewCompanion-0.8.0-E27AE4C7.zip) · [Matching source](../dist/StardewCompanion-0.8.0-E27AE4C7-source.zip) · SHA-256 `E27AE4C7BE4AD6BBAC7F565F66B26224F3DB085ABA8728787C1A46C1DF126E3F`
+[Source tag v0.8.0](https://github.com/mandrewslol/stardew-companion/tree/v0.8.0) · Local `StardewCompanion-0.8.0-E27AE4C7.zip` · SHA-256 `E27AE4C7BE4AD6BBAC7F565F66B26224F3DB085ABA8728787C1A46C1DF126E3F`
 
 ## 0.9.0
 
 Strengthened compiled call checks and isolated preference tests. Optimized panel scope, stock and guide indices, bounded order text resolution and reused parsed event syntax. [Safety](SAFETY.md) and [measurements](TESTS.md). 1,064 checks passed with zero build warnings or errors. The compiled guard checked 196 roots and 313 signatures and detected five known unsafe controls. The independent audit checked 293 signatures. All 38 original save files matched before and after read-only replay. No SMAPI startup or live farm timing. Next is the 1.0.0 groups and route pass.
 
-[Vortex ZIP](../dist/StardewCompanion-0.9.0-DE44C67E.zip) · [Matching source](../dist/StardewCompanion-0.9.0-DE44C67E-source.zip) · SHA-256 `DE44C67E71F324D3750EA7BF354017B63ED1958DDF155C7BEAAB4991AAD332CC`
+[Source tag v0.9.0](https://github.com/mandrewslol/stardew-companion/tree/v0.9.0) · Local `StardewCompanion-0.9.0-DE44C67E.zip` · SHA-256 `DE44C67E71F324D3750EA7BF354017B63ED1958DDF155C7BEAAB4991AAD332CC`
 
 ## Prior candidates
 
-[0.6.0](../dist/StardewCompanion-0.6.0-65932AF2.zip) added the Hidden tab and reduced default scans.
+0.6.0 added the Hidden tab and reduced default scans.
 
-[0.5.0](../dist/StardewCompanion-0.5.0-7862CF0F.zip) introduced the three default categories, F8 people picker, broader board reads and Community checks. The 0.4.0 log had a 334.3 ms first scan across 56 updates and a 34.7 ms second scan across 15 updates. The owner reported slower loading. The cause and relative startup timings remain unverified.
+0.5.0 introduced the three default categories, F8 people picker, broader board reads and Community checks. The 0.4.0 log had a 334.3 ms first scan across 56 updates and a 34.7 ms second scan across 15 updates. The owner reported slower loading. The cause and relative startup timings remain unverified.
 
-[0.4.0](../dist/StardewCompanion-0.4.0-17F1B053.zip) introduced per-session secret tasks, deeper safety checks, safer NPC observations and scaled recipe effort. [0.3.0](../dist/StardewCompanion-0.3.0-0C566650.zip) introduced draggable positioning, reversible task selection and seasonal hiding. Both 0.2.0 and 0.3.0 used NPC accessors with possible side effects. No evidence established save damage. The installed copy was left unchanged.
+0.4.0 introduced per-session secret tasks, deeper safety checks, safer NPC observations and scaled recipe effort. 0.3.0 introduced draggable positioning, reversible task selection and seasonal hiding. Both 0.2.0 and 0.3.0 used NPC accessors with possible side effects. No evidence established save damage. The installed copy was left unchanged.
 
-The owner tested [0.2.0](../dist/StardewCompanion-0.2.0-0E3CC8C1.zip) and reported a positive result with requests for improvements. SMAPI reported 0.2.0 loaded and two published scans with no partial flag. The first took 298.2 ms across 45 updates, longest 32.5 ms. The second took 25.1 ms across 10 updates, longest 6.0 ms. These are individual samples from the older build. No live 0.3.0 timing or interaction is verified.
+The owner tested 0.2.0 and reported a positive result with requests for improvements. SMAPI reported 0.2.0 loaded and two published scans with no partial flag. The first took 298.2 ms across 45 updates, longest 32.5 ms. The second took 25.1 ms across 10 updates, longest 6.0 ms. These are individual samples from the older build. No live 0.3.0 timing or interaction is verified.
 
 The owner tested 0.1.0 and requested a redesign. The deployed DLL matched that package. SMAPI logged no Companion errors in the reviewed run, and the six original files matched their backup by SHA-256. This only supports file integrity for that run.
 

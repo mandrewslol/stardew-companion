@@ -104,3 +104,7 @@ Further owner-approved releases were saved locally in order. Use [Completion](CO
 - Before release, test routes on invented early, middle and late farms across all supported expansions. Compare the same goals with independent trips using travel time, repeated stops, reachable deadlines and completed goals. Include a day where a detour makes a group worse. Keep planning work bounded and measure scan time and frame impact separately from player time saved.
 
 **Exit** — The player can activate a feasible multi-stop walkthrough, follow ordered steps, skip a stop, and finish or revise the route. Save data stays untouched. Confirm efficiency on representative farms before advertising any time savings.
+
+### P21 • GitHub history
+
+Keep the private repository on `main`. Import the four historical source snapshots in release order with annotated version tags. Exclude personal farm observations, local settings, saved games, binaries and deployment archives. Keep the original ZIPs locally. Verify each tree against its reviewed snapshot and compare the branch and tags with GitHub after pushing.

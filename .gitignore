@@ -8,3 +8,21 @@ TestResults/
 config.json
 preferences/
 *.log
+
+# Local game data, backups and deployment files
+Saves/
+save-backups/
+SaveGameInfo
+SaveGameInfo_old
+steam_autocloud.vdf
+ErrorLogs/
+Mods/
+*.dll
+*.pdb
+*.zip
+
+# Local credentials
+.env
+.env.*
+*.pem
+*.key
