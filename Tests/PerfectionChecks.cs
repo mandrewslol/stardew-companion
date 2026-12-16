@@ -61,6 +61,11 @@ internal static class PerfectionChecks
             PerfectionDetails.MasteryRecipes.Length == 5, "Mastery advances across five cumulative thresholds");
         check(PerfectionDetails.Young(0, 10) == 0 && PerfectionDetails.Young(9, 6) == 7 &&
             PerfectionDetails.Young(9, 7) == 8, "Forest achievement waits for the new arrival after the ninth request");
+        const string repair = "PLAYER_HAS_MAIL Any HenchmanHouseFixed Any";
+        check(PerfectionDetails.RequiresHouseRepair("SVE_Henchman", repair) &&
+            !PerfectionDetails.RequiresHouseRepair("SVE_Henchman", "!" + repair) &&
+            !PerfectionDetails.RequiresHouseRepair("Other", repair),
+            "the SVE friendship prerequisite uses the character data key and a positive repair requirement");
         check(PerfectionDetails.SocialEvent("PLAYER_HAS_SEEN_EVENT Host abc") == ("The host", "abc") &&
             PerfectionDetails.SocialEvent("player_has_seen_event Any 1") == ("One farmer", "1") &&
             PerfectionDetails.SocialEvent("!PLAYER_HAS_SEEN_EVENT Current 1") == null &&

@@ -98,6 +98,17 @@ internal static class RoutePlannerChecks
         open.StartTrip(open.Trips.Single());
         open.Publish(new Index(new[] { purchase with { History = History.Complete } }, false), travel);
         check(!open.HasTrip, "when the sale disappears and the errand ends, the route ends too");
+        var offers = new TaskBoard(new Preferences());
+        var offered = a with { Id = "board:100", Trip = new("Town", Choice: "board:daily") };
+        var turnIn = b with { Id = "quest:14" };
+        offers.Publish(new Index(new[] { offered, turnIn }, false), travel);
+        check(offers.StartTrip(offers.Trips.Single()), "track a posting and a handoff together");
+        offers.Publish(new Index(Array.Empty<Page>(), false), travel with { Partial = true });
+        check(offers.HasTrip && offers.CurrentTrip == null, "a partial scan cannot retire unseen stops");
+        offers.Publish(new Index(new[] { turnIn }, false), travel);
+        check(offers.CurrentTrip?.Ids.Single() == turnIn.Id, "withdrawn offer leaves a feasible stop");
+        offers.Publish(new Index(Array.Empty<Page>(), false), travel);
+        check(!offers.HasTrip && offers.Contains(turnIn.Id), "vanished quest ends routing without erasing tracking");
         var shortages = Enumerable.Range(0, 65).Select(n => handoff with { Id = "missing" + n,
             Trip = new("Town", 800, 1500), Needs = new[] { need with { Stored = 0 } } });
         open.Publish(new Index(shortages.Append(a).Append(b), false), travel);
@@ -155,6 +166,10 @@ internal static class RoutePlannerChecks
                 menu = new CompanionConfig(session, SButton.F8, routes: true);
                 Game1.activeClickableMenu = menu;
                 Draw();
+                var label = frame.Labels.First(l => l.Text.StartsWith("1. ")).At;
+                menu.receiveLeftClick((int)label.X + 3, (int)label.Y + 4);
+                Draw();
+                check(session.Board.CurrentTrip?.Path.Order.Length == 2, "a route description cannot skip a stop");
                 Press("Skip");
                 check(session.Board.CurrentTrip?.Path.Order.Length == 1 && frame.Shows("End route"), "current route supports skipping");
                 Press("End route");

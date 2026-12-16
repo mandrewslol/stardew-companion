@@ -1,6 +1,7 @@
 namespace StardewCompanion;
 
-internal sealed record TravelState(string Origin, int Time, int Day, Stock Items, int? Gold, bool Summit = false);
+internal sealed record TravelState(string Origin, int Time, int Day, Stock Items, int? Gold, bool Summit = false,
+    bool Partial = false);
 internal sealed record RoutePlan(Journey Path, string[] Packing, bool Existing, string Origin, bool Summit)
 {
     public string[] Ids => Path.Order.Select(p => p.Id).ToArray();
@@ -170,8 +171,13 @@ internal sealed partial class TaskBoard
         var previous = CurrentTrip;
         CurrentTrip = null;
         if (travel == null || !HasTrip) return;
-        routeIds.RemoveAll(id => !Contains(id) || Active.Any(row => row.Id == id && row.Page.History == History.Complete) ||
-            id.StartsWith("cart:", StringComparison.Ordinal) && !book!.Pages.ContainsKey(id));
+        // Accepted and withdrawn postings, completed quests and purchased
+        // listings can vanish entirely. Only retire a missing transient stop
+        // after a complete scan. Keep the player's individual selections.
+        bool Withdrawn(string id) => !travel.Partial && !book!.Pages.ContainsKey(id) &&
+            (id.StartsWith("cart:", StringComparison.Ordinal) || id.StartsWith("board:", StringComparison.Ordinal) ||
+             id.StartsWith("order:", StringComparison.Ordinal) || id.StartsWith("quest:", StringComparison.Ordinal));
+        routeIds.RemoveAll(id => !Contains(id) || book!.Pages.GetValueOrDefault(id)?.History == History.Complete || Withdrawn(id));
         if (!HasTrip) { TripMessage = "No remaining tracked stops."; return; }
         var remaining = Active.Where(s => routeIds.Contains(s.Id) && RoutePlanner.Candidate(s.Page, prefs.SecretsEnabled))
             .Select(s => s.Page).ToArray();

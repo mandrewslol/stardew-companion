@@ -52,9 +52,33 @@ internal static class RouteFacts
             "Sewer" or "AbandonedJojaMart" or "Custom_Ridgeside_PikaHouse" or "Custom_Ridgeside_BlairHouse" or
             "Custom_Ridgeside_EzekielHouse" or "Custom_Ridgeside_LolaShed" or "Custom_Ridgeside_MaddieHouse") return null;
 
+        var (open, close) = Hours(map, expanded, earlyShop, atMap);
+        if (open == 0 || open >= trip.Close || trip.Open >= close) return null;
+        return trip with { Open = Math.Max(open, trip.Open), Close = Math.Min(close, trip.Close) };
+    }
+
+    // GameLocation.lockedDoorWarp checks friendship separately from the
+    // Town Key and skips that check in winter. Use the main front entrance.
+    internal static bool FriendlyDoor(string season, int points, int required) =>
+        season == "winter" || points >= required;
+
+    internal static (string Person, int Required)? DoorFriendship(string map) => map switch
+    {
+        "ElliottHouse" => ("Elliott", 500),
+        "LeahHouse" => ("Leah", 500),
+        "Custom_Ridgeside_PikaHouse" => ("Pika", 500),
+        "Custom_Ridgeside_BlairHouse" => ("Carmen", 500),
+        "Custom_Ridgeside_MaddieHouse" => ("Maddie", 500),
+        "Custom_Ridgeside_EzekielHouse" => ("Ezekiel", 500),
+        "Custom_Ridgeside_LolaShed" => ("Lola", 2000),
+        _ => null
+    };
+
+    internal static (int Open, int Close) Hours(string map, bool expanded, bool earlyShop, bool atMap)
+    {
         // LockedDoorWarp metadata from the installed valley maps and
         // expansion maps. Use narrower hours where seasonal edits differ.
-        var (open, close) = map switch
+        return map switch
         {
             "Town" or "Farm" or "FarmHouse" or "Mountain" or "Backwoods" or "Forest" or "Beach" or "BusStop" or
                 "CommunityCenter" or "AbandonedJojaMart" or "Sewer" or "Railroad" or "Mine" or "MasteryCave" or
@@ -93,7 +117,5 @@ internal static class RouteFacts
             "Desert" or "SkullCave" or "QiNutRoom" or "IslandWest" or "IslandSouth" when atMap => (600, 2600),
             _ => (0, 0)
         };
-        if (open == 0 || open >= trip.Close || trip.Open >= close) return null;
-        return trip with { Open = Math.Max(open, trip.Open), Close = Math.Min(close, trip.Close) };
     }
 }

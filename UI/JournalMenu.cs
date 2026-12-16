@@ -35,7 +35,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     private SpriteFont? measuredFont;
     private (string Text, bool Selected, int Width) queryKey;
     private string shownQuery = "";
-    private int taskRevision = -1;
+    private int taskRevision = -1, drawnRevision = -1;
     private string? taskPage;
     private bool upcoming, tracked;
     private int wrapWidth;
@@ -63,11 +63,12 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     }
     private void Resize()
     {
+        buttons.Clear();
         width = Math.Min(Game1.uiViewport.Width - 8, 1280);
         height = Math.Min(Game1.uiViewport.Height - 8, 850);
         xPositionOnScreen = (Game1.uiViewport.Width - width) / 2;
         yPositionOnScreen = (Game1.uiViewport.Height - height) / 2;
-        int start = Top + 112, tall = Math.Max(90, height - 222);
+        int start = Top + 112, tall = Math.Max(90, height - (height < 388 ? 191 : 222));
         int column = Narrow ? Inner : (int)(Inner * 0.43f);
         list = new(Left, start, column, tall);
         detail = new(Narrow ? Left : list.Right + 14, start, Narrow ? Inner : Inner - column - 14, tall);
@@ -77,6 +78,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     public override void gameWindowSizeChanged(Rectangle oldBounds, Rectangle newBounds) => Resize();
     private void Filter(bool reset)
     {
+        buttons.Clear();
         if (lastBook != s.Book) icons.Clear();
         wrapped = null;
         lastBook = s.Book;
@@ -130,7 +132,8 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     }
     private void Back()
     {
-        if (!CanInteract) return;
+        if (!CanInteract || !s.Current) return;
+        buttons.Clear();
         if (confirm) confirm = false;
         else if (popup != 0) popup = 0;
         else if (input.Selected) input.Selected = false;
@@ -150,7 +153,8 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     }
     public override void receiveKeyPress(Keys k)
     {
-        if (!CanInteract) return;
+        if (!CanInteract || !s.Current) return;
+        buttons.Clear();
         if (k == Keys.Escape) { Back(); return; }
         if (input.Selected) { if (k == Keys.Enter || k == Keys.Tab) input.Selected = false; return; }
         if (confirm || popup != 0) return;
@@ -177,18 +181,29 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     public override void receiveRightClick(int x, int y, bool playSound = true) => Back();
     public override void receiveLeftClick(int x, int y, bool playSound = true)
     {
-        if (!CanInteract || !s.Current) return;
+        // Callbacks capture the page or popup option that was actually drawn.
+        // A refresh, a changed query or a second click can invalidate them.
+        if (!CanInteract || !s.Current || buttons.Count == 0 || drawnRevision != s.Board.Revision ||
+            lastBook != s.Book || lastQuery != input.Text) return;
         input.Selected = false;
         for (int i = buttons.Count - 1; i >= 0; i--)
-            if (buttons[i].Box.Contains(x, y)) { buttons[i].Click(); return; }
+        {
+            var button = buttons[i];
+            if (!button.Box.Contains(x, y)) continue;
+            buttons.Clear();
+            button.Click();
+            return;
+        }
+        buttons.Clear();
         popup = 0;
     }
     private void ScrollDetail(int delta) => offset = Math.Clamp(offset + delta, 0, maxOffset);
     private void ScrollList(int delta) => first = Math.Clamp(first + delta, 0, Math.Max(0, results.Length - visibleRows));
     public override void receiveScrollWheelAction(int direction)
     {
+        if (!CanInteract || !s.Current || confirm || direction == 0) return;
+        buttons.Clear();
         int delta = direction < 0 ? 1 : -1;
-        if (confirm) return;
         if (popup != 0) { dropFirst = Math.Max(0, dropFirst + delta); return; }
         if (Narrow ? reading : detail.Contains(Game1.getMousePosition())) ScrollDetail(delta * 3);
         else ScrollList(delta * 2);
@@ -281,8 +296,8 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         int count = Math.Max(1, (list.Height - 10) / 36);
         int cols = (choices.Length + count - 1) / count;
         int colWidth = Math.Min(196, Inner / cols);
-        int x = Left + (popup == 1 ? 0 : Math.Min(196, Inner - colWidth * cols));
         if (colWidth < 124) { cols = Math.Max(1, Inner / 140); colWidth = Inner / cols; }
+        int x = Left + (popup == 1 ? 0 : Math.Min(196, Inner - colWidth * cols));
         dropFirst = Math.Clamp(dropFirst, 0, Math.Max(0, choices.Length - cols * count));
         Fill(b, new(Left, list.Y, Inner, list.Height), Ink * .56f);
         for (int j = 0; j < Math.Min(choices.Length - dropFirst, count * cols); j++)
@@ -304,6 +319,8 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     }
     public override void draw(SpriteBatch b)
     {
+        if (lastQuery != input.Text || lastBook != s.Book) Filter(lastQuery != input.Text);
+        drawnRevision = s.Board.Revision;
         if (!ReferenceEquals(measuredFont, Font))
         {
             measuredFont = Font;
@@ -426,11 +443,16 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         if (page == null) return;
         var p = page;
         int x = detail.X + 16, w = detail.Width - 32, y = detail.Y + 12;
-        int pad = Icon(b, p, x, y, 52);
-        Text(b, p.Title, x + pad, y, w - pad, Rust, 1.1f);
-        string place = p.Place.Replace('|', ',').Replace("Custom_", "").Replace('_', ' ');
-        Text(b, $"{p.Subject}   /   {p.Label}   {place}", x + pad, y + 31, w - pad, Leaf, .85f);
-        Fill(b, new(x, y + 60, w, 2), Edge);
+        bool compact = detail.Height < 165;
+        int pad = Icon(b, p, x, y, compact ? 28 : 52);
+        Text(b, compact ? p.Title + " / " + p.Label : p.Title, x + pad, y, w - pad, Rust, compact ? 1f : 1.1f);
+        if (!compact)
+        {
+            string place = p.Place.Replace('|', ',').Replace("Custom_", "").Replace('_', ' ');
+            Text(b, $"{p.Subject}   /   {p.Label}   {place}", x + pad, y + 31, w - pad, Leaf, .85f);
+        }
+        int bodyTop = y + (compact ? 35 : 70);
+        Fill(b, new(x, bodyTop - (compact ? 6 : 10), w, 2), Edge);
         if (wrapped != p || wrapWidth != w)
         {
             wrapped = p; wrapWidth = w;
@@ -442,13 +464,13 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
                 body = "Review manually. Completion is unconfirmed.\n\n" + body;
             lines = Wrap(body.Replace('•', '-'), w - 12).ToArray();
         }
-        int rows = Math.Max(1, (detail.Height - 135) / 30);
+        int rows = Math.Max(1, (detail.Bottom - 53 - bodyTop) / 30);
         int total = lines.Length + (links.Length == 0 ? 0 : 1 + links.Length);
         maxOffset = Math.Max(0, total - rows);
         offset = Math.Clamp(offset, 0, maxOffset);
         for (int n = 0; n < rows && offset + n < total; n++)
         {
-            int j = n + offset, top = y + 70 + n * 30;
+            int j = n + offset, top = bodyTop + n * 30;
             if (j < lines.Length) Text(b, lines[j], x, top, w, Ink, .94f);
             else if (j == lines.Length) Text(b, "Related pages", x, top, w, Rust, .87f);
             else

@@ -98,13 +98,20 @@ internal sealed partial class Scanner
                     guideOnly: !available);
                 yield return 0;
             }
-            if (p.eventsSeen.Contains("502261") && !theater)
+            if (CommunityProgress.Theater(p.eventsSeen.Contains("502261"),
+                host.mailReceived.Contains("ccMovieTheater") && !Queued(host, "ccMovieTheater"),
+                theater || p.hasOrWillReceiveMail("ccMovieTheater"), funds) is { } cinema)
             {
-                bool available = CommunityProgress.CanOrder(Has("JojaMember"), busy, funds, 500000, time, festival);
+                bool available = cinema.state == State.Today &&
+                    CommunityProgress.CanOrder(Has("JojaMember"), busy, funds, 500000, time, festival);
                 if (available) RouteHint("project:theater", new("JojaMart", 1000, 2200, 10, "joja", 500000));
-                Add("project:theater", Subject.Bundles, "Movie theater", $"Talk to Morris at JojaMart. Base price 500,000g. Balance • {Balance}.",
-                    available ? State.Today : State.Blocked, History.Incomplete, "JojaMart",
-                    action: "Fund the movie theater", hint: "JojaMart / 500,000g", guideOnly: !available);
+                bool offered = cinema.history == History.Incomplete;
+                string detail = !offered ? cinema.detail : $"Talk to Morris at JojaMart. Base price 500,000g. Balance • {Balance}." +
+                    (cinema.state == State.Today ? "" : "\n" + cinema.detail);
+                Add("project:theater", Subject.Bundles, "Movie theater", detail,
+                    !available && cinema.state == State.Today ? State.Blocked : cinema.state, cinema.history,
+                    offered ? "JojaMart" : "", action: offered ? "Fund the movie theater" : "",
+                    hint: offered ? "JojaMart / 500,000g" : "", guideOnly: !available);
             }
             yield break;
         }

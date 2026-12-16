@@ -132,25 +132,6 @@ internal static class EventEntry
         return r;
     }
 
-    // Standard front doors, from the installed base and SVE map actions.
-    // LockedDoorWarp has an exclusive closing time. A Town Key bypasses
-    // ordinary valley hours, but never the event's own clock or heart gate.
-    private static (int Open, int Close) Door(string map, bool sve, bool earlyFish) => map switch
-    {
-        "AdventureGuild" => (sve ? 1200 : 1400, 2600),
-        "Hospital" => (900, 1500), "Saloon" => (1200, 2400), "SeedShop" => (900, 2100),
-        "AnimalShop" => (900, 1800), "ArchaeologyHouse" => (800, 1800),
-        "Blacksmith" => (900, sve ? 1800 : 1600), "FishShop" => (earlyFish ? 800 : 900, 1700),
-        "JojaMart" => sve ? (1000, 2200) : (900, 2300),
-        "ScienceHouse" or "SamHouse" or "HaleyHouse" or "Trailer" => (900, 2000),
-        "ManorHouse" => (830, 2200), "JoshHouse" => (800, 2000), "WizardHouse" => (600, 2300),
-        "LeahHouse" or "ElliottHouse" => (1000, 1800),
-        "Custom_JenkinsHouse" when sve => (900, 2200),
-        "Custom_AndyHouse" when sve => (800, 2200),
-        "Custom_SophiaHouse" when sve => (800, 2100),
-        _ => (600, 2600)
-    };
-
     public static Route Apply(EventFacts facts, string id, Route route, bool? greenRain, bool sve, bool rsv, bool age)
     {
         if (facts.Seen(id)) return route;
@@ -160,13 +141,28 @@ internal static class EventEntry
         if (today && greenRain == true)
             return Wait(route, "Location events pause during green rain.");
         int target = facts.Day + route.Days.Value;
+        if (RouteFacts.DoorFriendship(route.Map) is { } door)
+        {
+            // Forecast dates span at most a week, so only one season can roll over.
+            string season = target <= 28 ? facts.Season : facts.Season == "fall" ? "winter" : "";
+            int? points = facts.Points(door.Person);
+            if (!RouteFacts.FriendlyDoor(season, points ?? 0, door.Required))
+                return Wait(route with { Safe = false }, points == null
+                    ? "The entrance requires friendship outside winter."
+                    : $"The entrance requires {door.Required / 250} hearts with {door.Person} outside winter.");
+        }
         if (!facts.Mail("HasTownKey"))
         {
             if (route.Map == "SeedShop" && target % 7 == 3 && facts.WednesdayShopping != true)
                 return facts.WednesdayShopping == false
                     ? Wait(route, "Pierre's front door is closed on Wednesday.")
                     : Check(route, "Confirm whether Pierre's opens on Wednesdays.");
-            var (open, close) = Door(route.Map, sve, facts.Mail("willyHours"));
+            // Use the same installed doors as grouped trips, including the
+            // guild entrance to the research wing. Unlisted maps keep their
+            // own event conditions and the existing visit/access checks.
+            var (open, close) = RouteFacts.Hours(route.Map, sve, facts.Mail("willyHours"), atMap: true);
+            if (open == 0) (open, close) = (600, 2600);
+            if (sve && route.Map == "Blacksmith") close = 1800;
             int first = Math.Max(open, route.Opens);
             // Stardew's clock ticks in ten-minute steps and rolls over at :60.
             int last = Math.Min(route.Closes, close % 100 == 0 ? close - 50 : close - 10);
@@ -200,10 +196,16 @@ internal sealed class EventQueue
     {
         if (route.State is not (State.Now or State.Today)) return route;
         int arrival = Math.Max(route.Opens, time);
+        // A scene blocked at its first possible arrival can still take
+        // precedence over another scene later in its own window.
+        bool conflict = false;
         foreach (var entry in prior)
             if (entry.Id != id && entry.Route.Opens <= arrival && arrival <= entry.Route.Closes)
-                return EventEntry.Check(route, "Another scene may play first. Recheck after leaving.");
+            {
+                conflict = true;
+                break;
+            }
         prior.Add((id, route));
-        return route;
+        return conflict ? EventEntry.Check(route, "Another scene may play first. Recheck after leaving.") : route;
     }
 }

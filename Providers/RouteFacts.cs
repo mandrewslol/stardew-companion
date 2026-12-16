@@ -26,7 +26,6 @@ internal sealed partial class Scanner
         bool wednesday = day % 7 != 3 || Utility.HasAnyPlayerSeenEvent("191393");
         string here = Game1.currentLocation?.Name ?? "";
         var maps = locations.Select(l => l.Name).ToHashSet(StringComparer.Ordinal);
-        bool Friends(string name, int points = 500) => p.friendshipData.TryGetValue(name, out var f) && f.Points >= points;
         bool HasAccess(string map, string id) => map switch
         {
             "CommunityCenter" => Game1.MasterPlayer.mailReceived.Contains("ccDoorUnlock") &&
@@ -37,19 +36,15 @@ internal sealed partial class Scanner
             "Sewer" => p.hasRustyKey,
             "AdventureGuild" => Has("guildMember") || id == "quest:16" && Has("guildQuest"),
             "Custom_GE_MonsterResearchWing" => Has("guildMember") && p.eventsSeen.Contains("9280002"),
-            "ElliottHouse" => Friends("Elliott"),
-            "LeahHouse" => Friends("Leah"),
             _ => false
         };
-        bool RsvDoor(string map) => map switch
+        bool FriendshipAccess(string map, bool visited)
         {
-            "Custom_Ridgeside_PikaHouse" => season == "winter" || Friends("Pika"),
-            "Custom_Ridgeside_BlairHouse" => Friends("Carmen"),
-            "Custom_Ridgeside_MaddieHouse" => Friends("Maddie"),
-            "Custom_Ridgeside_EzekielHouse" => Friends("Ezekiel"),
-            "Custom_Ridgeside_LolaShed" => Friends("Lola", 2000),
-            _ => false
-        };
+            if (RouteFacts.DoorFriendship(map) is not { } rule ||
+                !visited && map.StartsWith("Custom_", StringComparison.Ordinal)) return false;
+            int points = p.friendshipData.TryGetValue(rule.Person, out var f) ? f.Points : 0;
+            return RouteFacts.FriendlyDoor(season, points, rule.Required);
+        }
         for (int i = 0; i < Pages.Count; i++)
         {
             if (i % 100 == 99) yield return 0;
@@ -82,7 +77,7 @@ internal sealed partial class Scanner
             bool atMap = here == hint.Map;
             bool visited = JournalVisited(hint.Map);
             if (hint.Map == "FarmHouse" && p.homeLocation.Value != "FarmHouse" && !atMap) continue;
-            bool restricted = HasAccess(hint.Map, page.Id) || visited && RsvDoor(hint.Map);
+            bool restricted = HasAccess(hint.Map, page.Id) || FriendshipAccess(hint.Map, visited);
             var trip = RouteFacts.Access(hint, expanded, earlyShop, visited, atMap, festival, wednesday, day, restricted);
             if (trip == null || !RouteFacts.Fits(trip, time, funds)) continue;
             var routed = page with { Trip = trip };

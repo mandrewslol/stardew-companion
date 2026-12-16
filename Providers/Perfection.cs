@@ -166,7 +166,7 @@ internal sealed partial class Scanner
             "Krobus" => "Obtain the Rusty Key and enter the sewers from town or the forest.",
             "Sandy" => "Open desert access and visit the Oasis to see Sandy's introduction.",
             "MarlonFay" => "Enter the Adventurer's Guild after the first ten days and follow Marlon's introduction.",
-            "Henchman" when unlock?.Contains("HenchmanHouseFixed") == true => "Follow the house repair request. His arrival depends on a farmer completing the repairs.",
+            _ when PerfectionDetails.RequiresHouseRepair(name, unlock) => "Follow the house repair request. His arrival depends on a farmer completing the repairs.",
             _ when unlock?.Contains("FinishedGuild") == true => "Follow the guild expansion project. The host's guild completion letter triggers this arrival.",
             _ => ""
         };

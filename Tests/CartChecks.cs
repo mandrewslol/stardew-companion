@@ -43,6 +43,18 @@ internal static class CartChecks
             CartRules.Match(new[] { page }, id, -75, "(O)24", _ => false, _ => left, 4);
         check(Find(quest) is { Grow: false } && Find(quest, "(O)472", 6) is { Grow: true } &&
             Find(quest, "(O)472", 4) == null, "seeds must mature before deadline");
+        check(CartRules.CanGrow(24, 4, true, false) && !CartRules.CanGrow(25, 4, true, false) &&
+            CartRules.CanGrow(25, 4, true, true) && !CartRules.CanGrow(25, 4, false, true) &&
+            !CartRules.CanGrow(28, 29, true, true), "cart seeds can cross a season only when the crop survives it");
+        var wild = quest with { Needs = new[] { need with { Id = "-777" } } };
+        check(Find(wild, "(O)495") != null && Find(wild, "(O)498") != null && Find(wild, "(O)499") == null,
+            "the cart matches only the four wild seed items to the special recipe alias");
+        var fresh = need with { Fresh = true };
+        var vegetable = need with { Id = "-75" };
+        check(Find(quest with { Needs = new[] { fresh, vegetable } }) == null &&
+            Find(quest with { Needs = new[] { need, vegetable with { Fresh = true } } }) == null &&
+            Find(quest with { Needs = new[] { need, fresh with { Id = "-4" } } }) != null,
+            "a purchase cannot satisfy a simultaneous fresh counter through a category alias");
         check(Find(quest with { Needs = new[] { need with { Id = "-75" } } }) != null &&
             Find(quest with { Needs = new[] { need with { Quality = 2 } } }) == null &&
             Find(quest with { Needs = new[] { need with { Fresh = true } } }) == null &&
@@ -60,11 +72,21 @@ internal static class CartChecks
         check(Ingredient(dish, cooked) is { IngredientFor: "Sashimi", Need.Missing: 1 } ingredient &&
             ingredient.Goal == dish && Ingredient(dish, cooked with { Yield = 2 }) == null,
             "cart covers a learned quest ingredient after first cook and respects stock and batches");
+        var fish = quest with { Id = "quest:fish", Needs = new[] { need with { Id = "(O)137" } } };
+        CartMatch? Ranked(params Page[] pages) => CartRules.Match(pages, "(O)137", -4, null, _ => false, _ => 0,
+            0, new[] { cooked }.ToLookup(r => r.Item));
+        check(Ranked(dish, fish)?.Goal == dish && Ranked(fish, dish)?.Goal == fish &&
+            Ranked(dish with { Needs = dish.Needs!.Concat(fish.Needs!).ToArray() })?.Need.Id == "(O)137",
+            "higher-ranked goals keep their ingredient alerts and a direct hand-in wins within one goal");
         check(Ingredient(dish, cooked with { Hidden = true }) == null &&
             Ingredient(dish, cooked with { RecipeAccess = false }) == null &&
             Ingredient(dish with { Needs = new[] { dish.Needs![0] with { Fresh = true } } }, cooked) == null,
             "no recipe alert for hidden, unusable or fresh-only paths");
         var row = new CartListing("(O)24", 300, 1, "RandomObjects");
+        var personal = row with { Observed = true, PerPlayer = true };
+        check(row.StockKey(123) == "Traveler/Global/RandomObjects" && row.StockKey(456) == row.StockKey(123) &&
+            personal.StockKey(123) == "Traveler/123/RandomObjects" && personal.StockKey(456) != personal.StockKey(123),
+            "observed individual cart limits use the current farmer's stock key");
         var alert = CartRules.Alert(visit, row, 1, 900, "Parsnip", "Bundle", Subject.Bundles, "bundle:1", 2, 600);
         var partial = CartRules.Alert(visit, row with { Units = 5 }, 1, 900, "Parsnip", "Bundle",
             Subject.Bundles, "bundle:1", 5, 400);

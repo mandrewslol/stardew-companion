@@ -64,6 +64,10 @@ internal static class PerfectionDetails
         _ => "Check the guild board for this pack's target group. Its habitat is unconfirmed."
     };
 
+    public static bool RequiresHouseRepair(string name, string? unlock) =>
+        name is "SVE_Henchman" or "Henchman" &&
+        string.Equals(unlock?.Trim(), "PLAYER_HAS_MAIL Any HenchmanHouseFixed Any", StringComparison.OrdinalIgnoreCase);
+
     // Only a positive event requirement can be followed as a prerequisite.
     public static (string Who, string Event)? SocialEvent(string? condition)
     {

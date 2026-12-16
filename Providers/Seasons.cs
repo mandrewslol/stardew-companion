@@ -137,10 +137,14 @@ internal sealed partial class Scanner
         return SeasonWindow.Combine(routes, alternatives: true);
     }
 
-    private SeasonWindow? FindWindow(Page page)
+    private SeasonWindow? FindWindow(Page page, bool materialResolved)
     {
         if (page.History == History.Complete) return null;
         if (page.Seasonal != null) return page.Seasonal;
+        // The material resolver already considered every required input.
+        // A usable recipe or ready output can bypass the outdoor season
+        // of the finished item. Preserve explicit and dated forecasts.
+        if (materialResolved) return SeasonWindow.Dated(seasonNumber, day, page.Days);
         if (page.Id.StartsWith("seed:", StringComparison.Ordinal) &&
             Game1.cropData.TryGetValue(page.Id[5..], out var crop)) return CropWindow(crop);
 
@@ -158,7 +162,7 @@ internal sealed partial class Scanner
     private SupplyRoute Source(Requirement need)
     {
         string id = need.Id;
-        if (!need.Fresh && need.Quality == 0 && readyOutputs.GetValueOrDefault(id) > 0) return new();
+        if (!need.Fresh && need.Quality == 0 && readyOutputs.GetValueOrDefault(id) >= need.Missing) return new();
         // Fishing data is evaluated even for previously caught species.
         // Stock and equipment cannot satisfy a fresh-catch requirement.
         if (IsFish(id))
@@ -214,8 +218,8 @@ internal sealed partial class Scanner
             try
             {
                 bool posted = offerIds.Contains(page.Id);
-                page = Pages[i] = gate.Apply(page, posted, limits.GetValueOrDefault(page.Id));
-                if (FindWindow(page) is { Wait: > 0 } window)
+                page = Pages[i] = gate.Apply(page, posted, limits.GetValueOrDefault(page.Id), out bool resolved);
+                if (FindWindow(page, resolved) is { Wait: > 0 } window)
                 {
                     // A posted offer is actionable at the board now, even if
                     // the standard outdoor source will miss its deadline.

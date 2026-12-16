@@ -31,9 +31,9 @@ internal sealed class CartStock
         var seen = new List<CartListing>();
         foreach (var (item, info) in shop.itemPriceAndStock)
         {
-            if (info.Stock <= 0 || info.Price <= 0 || item is not StardewValley.Object obj ||
+            if (info.Stock <= 0 || info.Price <= 0 || !string.IsNullOrEmpty(info.TradeItem) || item is not StardewValley.Object obj ||
                 obj.bigCraftable.Value || obj.isRecipe.Value || obj.itemId.Value is not { Length: > 0 } id) continue;
-            seen.Add(new("(O)" + id, info.Price, info.Stock, info.SyncedKey ?? "", true));
+            seen.Add(new("(O)" + id, info.Price, info.Stock, info.SyncedKey ?? "", true, (int)info.LimitedStockMode != 0));
         }
         cache = seen.ToArray();
         observed = true;
@@ -63,9 +63,10 @@ internal sealed class CartStock
         {
             if (!DataLoader.Shops(Game1.content).TryGetValue("Traveler", out var shop) ||
                 shop.Items is not { Count: > 0 } items || shop.PriceModifiers?.Count > 0 ||
-                shop.ApplyProfitMargins != false || !Standard(items[0])) yield break;
+                shop.Currency != 0 || shop.ApplyProfitMargins != false || !Standard(items[0])) yield break;
             bool Sale(string id, int price, string condition) => items.Any(item => item.ItemId == id &&
-                item.Id == id && item.Price == price && item.Condition == condition && !item.IsRecipe);
+                item.Id == id && item.Price == price && item.Condition == condition && !item.IsRecipe &&
+                item.AvailableStock != 0 && (int)item.AvailableStockLimit == 0 && string.IsNullOrEmpty(item.TradeItemId));
             bool guarantee = Game1.netWorldState.Value.VisitsUntilY1Guarantee == 0 &&
                 Sale("(O)485", -1, "WORLD_STATE_FIELD VisitsUntilY1Guarantee 0 0");
             bool rare = Game1.season is Season.Spring or Season.Summer &&
@@ -85,7 +86,7 @@ internal sealed class CartStock
         foreach (var row in cache)
         {
             int count = row.Units;
-            if (synced.TryGetValue("Traveler/Global/" + row.Sync, out int left))
+            if (synced.TryGetValue(row.StockKey(farmer.UniqueMultiplayerID), out int left))
                 count = observed ? Math.Min(left, count) : left;
             if (count > 0) yield return row with { Units = count };
         }
@@ -129,10 +130,12 @@ internal sealed partial class Scanner
             string? harvest = null;
             int days = 0;
             if (Game1.cropData.TryGetValue(key, out var crop) && crop.DaysInPhase != null && crop.Seasons != null &&
-                !string.IsNullOrEmpty(crop.HarvestItemId) && crop.Seasons.Contains(Game1.season) && owned == 0)
+                !string.IsNullOrEmpty(crop.HarvestItemId) && owned == 0)
             {
                 days = crop.DaysInPhase.Sum();
-                if (day + days <= 28) harvest = Rules.ObjectId(crop.HarvestItemId);
+                if (CartRules.CanGrow(day, days, crop.Seasons.Contains(Game1.season),
+                    crop.Seasons.Contains((Season)((seasonNumber + 1) % 4))))
+                    harvest = Rules.ObjectId(crop.HarvestItemId);
             }
             void Alert(string reason, Subject subject, string link, int quantity, string? person = null) =>
                 Pages.Add(CartRules.Alert(visit, row, (int)p.stats.DaysPlayed, time, Name(key), reason,

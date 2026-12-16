@@ -68,6 +68,15 @@ internal static class CommunityChecks
         check(!Order(null) && !Order(14999) && Order(15000) && !Order(15000, true) &&
             !Order(15000, member: false) && !Order(15000, time: 2200), "known affordable project and no pending order");
 
+        check(CommunityProgress.Theater(false, false, false, 500000) == null &&
+            CommunityProgress.Theater(true, false, false, 499999)?.state == State.Blocked &&
+            CommunityProgress.Theater(true, false, false, 500000)?.state == State.Today,
+            "the final paid project requires the ceremony and the full price");
+        var queued = CommunityProgress.Theater(true, false, true, 500000);
+        var built = CommunityProgress.Theater(false, true, true, 0);
+        check(queued?.state == State.Reference && queued?.history == History.Unknown &&
+            built?.state == State.Reference && built?.history == History.Complete,
+            "a queued theater is never offered twice and farm completion stays visible after construction");
         var board = new TaskBoard(new Preferences());
         var locked = new Page("locked", Subject.Bundles, "Room", "", State.Today, History.Incomplete,
             Hidden: true, Days: 0, GuideOnly: true);

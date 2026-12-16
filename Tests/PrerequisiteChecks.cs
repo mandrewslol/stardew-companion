@@ -106,5 +106,19 @@ internal static class PrerequisiteChecks
         var planting = new MaterialGate(Array.Empty<Page>(), _ => new(Duration: 4));
         check(planting.Apply(quest, false, 4).Uncertain != "" &&
             planting.Apply(quest, false, 5).Uncertain == "", "planting now still requires growth before the deadline");
+        var quicker = new MaterialGate(new[] { recipe }, _ => new(Duration: 4));
+        check(quicker.Apply(quest, false, 1).Uncertain == "",
+            "a same-day recipe can beat a seed that will miss the deadline");
+        var unverified = new MaterialGate(new[] { recipe with { Uncertain = "Check the kitchen" } }, _ => SupplyRoute.Unknown);
+        check(unverified.Apply(quest, false, null).Uncertain != "",
+            "an uncertain recipe is not evidence that a quest is achievable");
+        var alternate = new MaterialGate(new[] { recipe }, _ => new(Window: preview));
+        var available = alternate.Apply(quest, false, 1, out bool resolved);
+        check(resolved && available.Seasonal == null && available.Uncertain == "",
+            "ready alternative is authoritative even when gathering the product outdoors must wait");
+        alternate.Apply(quest, true, 1, out bool posted);
+        var seasonal = alternate.Apply(quest with { Needs = new[] { missing with { Fresh = true } } }, false, 3, out bool freshOnly);
+        check(!posted && freshOnly && seasonal.Seasonal == preview,
+            "retain advisory windows on board offers and require fresh gathering in season");
     }
 }

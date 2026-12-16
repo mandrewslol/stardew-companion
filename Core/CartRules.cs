@@ -1,7 +1,10 @@
 namespace StardewCompanion;
 
 internal readonly record struct CartObject(string Key, int Price, int Category, string? Type, bool Excluded);
-internal sealed record CartListing(string Item, int Price, int Units, string Sync, bool Observed = false);
+internal sealed record CartListing(string Item, int Price, int Units, string Sync, bool Observed = false, bool PerPlayer = false)
+{
+    public string StockKey(long player) => PerPlayer ? $"Traveler/{player}/{Sync}" : "Traveler/Global/" + Sync;
+}
 internal sealed record CartVisit(string Map, string Spot, int Open, int Close);
 internal sealed record CartMatch(Page Goal, Requirement Need, bool Grow, string IngredientFor = "");
 
@@ -21,6 +24,9 @@ internal static class CartRules
     public static bool Eligible(CartObject data) => !data.Excluded && data.Price > 0 &&
         data.Category < 0 && data.Category != -999 && data.Type is not ("Quest" or "Minerals" or "Arch") &&
         int.TryParse(data.Key, out var id) && id is >= 2 and <= 789;
+
+    public static bool CanGrow(int day, int days, bool current, bool next) =>
+        current && days > 0 && days <= (next ? 56 : 28) - day;
 
     public static CartListing[] Predict(IEnumerable<CartObject> objects, Random rng, bool guarantee, bool rare,
         bool coffee, Func<string, int?> remaining)
@@ -56,14 +62,18 @@ internal static class CartRules
     public static CartMatch? Match(IEnumerable<Page> pages, string item, int category, string? harvest,
         Func<string, bool> dismissed, Func<string, int> deadline, int growDays, ILookup<string, Page>? recipes = null)
     {
-        CartMatch? best = null;
-        bool Matches(string id) => id == item || category < 0 && id == category.ToString();
+        bool Matches(string id) => id == item || category < 0 && id == category.ToString() ||
+            id == "-777" && item is "(O)495" or "(O)496" or "(O)497" or "(O)498";
         foreach (var page in pages)
         {
             if (page.Hidden || page.GuideOnly || page.History != History.Incomplete || page.PriorCompletion ||
                 page.Locked != "" || page.Uncertain != "" || page.Needs == null || dismissed(page.Id) ||
                 page.Subject is not (Subject.Journal or Subject.Bundles or Subject.Unlocks or Subject.Cooking or Subject.Crafting)) continue;
             if (page.Options > 0 && page.Needs.Count(n => n.Missing == 0) >= page.Options) continue;
+            // A hand-in and its fresh collection counter may use different
+            // aliases for the same item. A purchase cannot advance that counter.
+            if (page.Needs.Any(n => n.Fresh && Matches(n.Id))) continue;
+            CartMatch? best = null;
             foreach (var need in page.Needs)
             {
                 if (need.Missing == 0 || need.Fresh || need.Quality > 0) continue;
@@ -91,8 +101,11 @@ internal static class CartRules
                     }
                 }
             }
+            // Pages are already ordered by tracking and deadline. Prefer a
+            // direct purchase within a goal, without displacing an earlier goal.
+            if (best != null) return best;
         }
-        return best;
+        return null;
     }
 
     public static Page Alert(CartVisit visit, CartListing row, int day, int time, string name, string reason,

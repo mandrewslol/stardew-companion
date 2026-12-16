@@ -13,7 +13,7 @@ namespace Microsoft.Xna.Framework
 
 namespace Microsoft.Xna.Framework.Input
 {
-    internal enum Keys { Escape, F8, Home, End, Up, Down, PageUp, PageDown }
+    internal enum Keys { Escape, F8, Home, End, Up, Down, PageUp, PageDown, Left, Right, Tab, Enter, Back, OemQuestion }
 }
 
 namespace StardewModdingAPI
@@ -23,6 +23,23 @@ namespace StardewModdingAPI
 
 namespace StardewValley.Menus
 {
+    internal sealed class TextBox
+    {
+        public TextBox(object? background, object? caret, SpriteFont font, Color color) { }
+        public bool limitWidth { get; set; }
+        public int textLimit { get; set; }
+        public string Text { get; set; } = "";
+        public bool Selected
+        {
+            get => ReferenceEquals(Game1.keyboardDispatcher.Subscriber, this);
+            set
+            {
+                if (value) Game1.keyboardDispatcher.Subscriber = this;
+                else if (Selected) Game1.keyboardDispatcher.Subscriber = null;
+            }
+        }
+    }
+
     internal class IClickableMenu
     {
         protected int width, height, xPositionOnScreen, yPositionOnScreen;
@@ -35,8 +52,10 @@ namespace StardewValley.Menus
         public virtual void receiveRightClick(int x, int y, bool playSound = true) { }
         public virtual void leftClickHeld(int x, int y) { }
         public virtual void releaseLeftClick(int x, int y) { }
+        protected virtual void cleanupBeforeExit() { }
         protected void exitThisMenu()
         {
+            cleanupBeforeExit();
             if (ReferenceEquals(Game1.activeClickableMenu, this)) Game1.activeClickableMenu = null;
         }
         protected void drawMouse(SpriteBatch batch) { }
@@ -118,6 +137,12 @@ namespace StardewCompanion
                 check(names.SequenceEqual(new[] { "Alex", "Bea" }) && !Checked("Alex") && !Checked("Bea"),
                     "known names are displayed alphabetically with unchecked boxes");
                 int writes = session.Writes;
+                session.Board.Sync(new Index(pages.Where(p => p.Id != "person:Alex"), false));
+                Press("Alex");
+                check(session.Writes == writes && !frame.Shows("Alex"),
+                    "a stale roster click is discarded without writing preferences");
+                session.Board.Sync(session.Book);
+                Render();
                 ModEntry.Live = false;
                 Press("Alex");
                 ModEntry.Live = true;
@@ -209,11 +234,13 @@ namespace StardewCompanion
                 Press("Hide spoilers");
                 Press("Base game");
                 Press("Relationships");
-                check(Game1.activeClickableMenu is JournalMenu { Selection: { Pack: "Base", Group: Subject.People } picked },
+                var guide = (JournalMenu)Game1.activeClickableMenu!;
+                var scoped = new SpriteBatch();
+                guide.draw(scoped);
+                check(scoped.Shows("Base game") && scoped.Shows("Alex") && !scoped.Shows("Bea") && !scoped.Shows("Zoe"),
                     "completion opens a scoped search for the chosen pack and subject");
-                var selection = ((JournalMenu)Game1.activeClickableMenu!).Selection;
-                menu = new CompanionConfig(session, SButton.F8, selection);
-                Game1.activeClickableMenu = menu;
+                guide.receiveKeyPress(Keys.Escape);
+                menu = (CompanionConfig)Game1.activeClickableMenu!;
                 Render();
                 check(frame.Shows("Relationships") && frame.Shows("All subjects"), "return to the same subject list");
                 Press("Back");
@@ -224,6 +251,7 @@ namespace StardewCompanion
                 Press("Back");
                 menu.receiveKeyPress(Keys.Escape);
                 check(Game1.activeClickableMenu == null, "Escape closes the main settings menu");
+                JournalInteractionChecks.Run(check);
             }
             finally
             {

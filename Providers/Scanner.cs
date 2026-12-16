@@ -32,11 +32,13 @@ internal sealed partial class Scanner
         tracked = prefs.TaskIds.ToHashSet(StringComparer.Ordinal);
         this.helper = helper;
         this.p = p;
-        funds = !p.team.useSeparateWallets.Value ? p.team.money.Value :
-            p.team.individualMoney.TryGetValue(p.UniqueMultiplayerID, out var wallet) ? wallet.Value : null;
+        funds = Wallet(p);
         this.eventCache = eventCache;
         this.warn = warn;
     }
+    internal static int? Wallet(Farmer player) => !player.team.useSeparateWallets.Value ? player.team.money.Value :
+        player.team.individualMoney.TryGetValue(player.UniqueMultiplayerID, out var wallet) ? wallet.Value : null;
+
     private void Error(string section, Exception e)
     {
         Partial = true;
@@ -103,7 +105,7 @@ internal sealed partial class Scanner
     public TravelState Travel(string origin)
     {
         stock.Detach();
-        return new(RouteTravel.Origin(origin), time, day, stock, funds, Mod("FlashShifter.StardewValleyExpandedCP"));
+        return new(RouteTravel.Origin(origin), time, day, stock, funds, Mod("FlashShifter.StardewValleyExpandedCP"), Partial);
     }
     public IEnumerable<int> Run()
     {

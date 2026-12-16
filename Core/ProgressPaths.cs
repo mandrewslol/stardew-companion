@@ -35,7 +35,7 @@ internal static class ProgressPaths
                     {
                         var product = item!.Links?.Select(link => Visible(link, out var node) ? node : null)
                             .FirstOrDefault(r => r?.Item == need.Id && !r.GuideOnly && r.RecipeAccess &&
-                                r.Locked == "" && r.Subject is Subject.Crafting or Subject.Cooking);
+                                r.Locked == "" && r.Uncertain == "" && r.Subject is Subject.Crafting or Subject.Cooking);
                         if (!need.Fresh && need.Quality == 0 && product?.Needs is { Length: > 0 })
                         {
                             int batches = 1 + (need.Missing - 1) / Math.Max(1, product.Yield);

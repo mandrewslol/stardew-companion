@@ -24,7 +24,7 @@ internal sealed class TaskEffort
         if (recipes != null) return recipes;
         recipes = new(StringComparer.Ordinal);
         foreach (var p in index.Ordered)
-            if (!p.GuideOnly && p.RecipeAccess && p.Locked == "" && p.Subject is Subject.Crafting or Subject.Cooking && p.Item != "" && p.Needs is { Length: > 0 } &&
+            if (!p.GuideOnly && p.RecipeAccess && p.Locked == "" && p.Uncertain == "" && p.Subject is Subject.Crafting or Subject.Cooking && p.Item != "" && p.Needs is { Length: > 0 } &&
                 !prefs.Dismissed.Contains(p.Id))
                 recipes.TryAdd(p.Item, p);
         return recipes;

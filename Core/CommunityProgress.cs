@@ -48,4 +48,15 @@ internal static class CommunityProgress
 
     public static bool CanOrder(bool member, bool busy, int? money, int price, int time, bool festival) =>
         member && !busy && money >= price && time < 2200 && !festival;
+
+    // The development route's final purchase queues ccMovieTheater for the
+    // whole farm. The project remains in the catalogue after the offer ends.
+    public static (State state, History history, string detail)? Theater(bool sawCeremony, bool built,
+        bool ordered, int? funds)
+    {
+        if (built) return (State.Reference, History.Complete, "The movie theater is built.");
+        if (ordered) return (State.Reference, History.Unknown, "Already funded. Check after construction.");
+        if (!sawCeremony) return null;
+        return Conditions.Project(500000, funds, false, false);
+    }
 }

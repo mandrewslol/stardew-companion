@@ -86,10 +86,35 @@ internal static class EventEligibilityChecks
             Apply("Hospital", "e prior", facts with { Time = 1500 }).State == State.Blocked &&
             Apply("Hospital", "e prior/t 1600 1800").State == State.Blocked,
             "Entry windows intersect opening hours and exclude the closing tick");
+        const string ninja = "Custom_Ridgeside_RSVNinjaHouse";
+        check(Apply(ninja, "e prior", morning) is { State: State.Today, Opens: 800, Closes: 1950 } &&
+            Apply(ninja, "e prior", facts with { Time = 1950 }).State == State.Now &&
+            Apply(ninja, "e prior", facts with { Time = 2000 }).State == State.Blocked &&
+            Apply(ninja, "e prior/t 600 750", morning).State == State.Blocked &&
+            Apply("Custom_Ridgeside_3Bros", "e prior", morning).Opens == 900 &&
+            Apply("Custom_SusanHouse", "e prior", morning with { Time = 600 }).Opens == 700,
+            "Expansion events use the installed doors and exclude the exact closing time");
+        var wingFacts = morning with { Present = (_, _) => true };
+        check(Apply(wing, "e prior", morning) is { State: State.Today, Opens: 1200 } &&
+            EventEntry.Apply(morning, "fixture", EventRules.Read(morning, wing, new[] { "e prior" }, false)!,
+                false, false, false, true).Opens == 1400 &&
+            Apply(wing, "e prior/p Silly", wingFacts) is { State: State.Check, Uncertain.Length: > 0 } &&
+            Apply(wing, "e prior/p Silly", wingFacts with { Time = 1200 }).State == State.Now,
+            "The research wing uses the guild entrance before relying on NPC presence");
+        const string shed = "Custom_Ridgeside_LolaShed";
+        var friends = facts with { Points = who => who == "Lola" ? 1999 : null };
+        check(Apply(shed, "e prior", friends) is { State: State.Blocked, Safe: false } &&
+            Apply(shed, "e prior", friends with { Points = _ => 2000 }).State == State.Now &&
+            Apply(shed, "e prior/u 1", friends) is { Days: 1, Locked: "" } &&
+            Apply(shed, "e prior/u 1", friends with { Season = "winter" }) is { Days: null, Locked.Length: > 0 } &&
+            Apply("Custom_Ridgeside_BlairHouse", "e prior", facts with { Points = who => who == "Carmen" ? 500 : null })
+                .State == State.Now, "Friendship depends on the entrance and the season of the forecast");
         mail.Add("HasTownKey");
         check(Apply("SeedShop", "e prior", wed).State == State.Now &&
-            Apply("Hospital", "e prior/t 1600 1800").State == State.Today,
-            "Town Key bypasses the regular door hours but keeps the event's own time");
+            Apply("Hospital", "e prior/t 1600 1800").State == State.Today &&
+            Apply("LeahHouse", "e prior", morning).State == State.Blocked &&
+            Apply("LeahHouse", "e prior", morning with { Season = "winter" }).State == State.Now,
+            "Town Key bypasses hours but keeps the event clock and non-winter friendship requirement");
         mail.Remove("HasTownKey");
         check(Apply("FarmHouse", "e prior/p Neighbor/t 1700 2200",
             facts with { Present = (_, _) => true }).State == State.Check,
@@ -105,6 +130,13 @@ internal static class EventEligibilityChecks
             queue.Consider("other", early, 1300) is { State: State.Check, Uncertain.Length: > 0 } &&
             queue.Consider("evening", Apply("Town", "e prior/t 1700 2100"), 1300).State == State.Today,
             "Earlier entries can delay a different event, but allow a later window");
+        var overlapping = new EventQueue();
+        var nine = morning with { Time = 900 };
+        check(overlapping.Consider("a", Apply("Town", "e prior/t 900 1200", nine), 900).State == State.Now &&
+            overlapping.Consider("b", Apply("Town", "e prior/t 1000 1600", nine), 900).State == State.Check &&
+            overlapping.Consider("c", Apply("Town", "e prior/t 1400 1700", nine), 900).State == State.Check &&
+            overlapping.Consider("d", Apply("Town", "e prior/t 1710 1800", nine), 900).State == State.Today,
+            "A delayed scene still has priority over later entries in its own window");
         bag.Add("446");
         check(Apply("Custom_JenkinsHouse", "i 446", facts with { Dating = _ => false }, id: "6469705")
                 is { State: State.Blocked, Safe: false } &&

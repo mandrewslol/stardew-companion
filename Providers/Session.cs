@@ -24,7 +24,7 @@ internal sealed class Session
     private bool published;
     private uint lastScan;
     private (bool Daily, int Boards, int Offers, int Quests) lastBoards;
-    private (int Day, int Time, string Map, int Scenes, int Mail, int Orders) lastProgress;
+    private (int Day, int Time, string Map, int Scenes, int Mail, int Orders, int? Gold) lastProgress;
     private bool loggedFull;
     private int visibilityRevision;
     private Page[] pages = Array.Empty<Page>();
@@ -165,7 +165,7 @@ internal sealed class Session
         var boards = (player.acceptedDailyQuest.Value, player.team.acceptedSpecialOrderTypes.Count,
             player.team.availableSpecialOrders.Count, player.questLog.Count);
         var progress = (Game1.dayOfMonth, Game1.timeOfDay, Here, player.eventsSeen.Count,
-            player.mailReceived.Count, player.team.specialOrders.Count);
+            player.mailReceived.Count, player.team.specialOrders.Count, Scanner.Wallet(player));
         if (lastBoards != boards || lastProgress != progress)
         {
             lastBoards = boards;

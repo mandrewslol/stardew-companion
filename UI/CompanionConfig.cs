@@ -28,7 +28,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
     private ReviewRow[] hidden = Array.Empty<ReviewRow>();
     private int settingsScroll;
     private (string Key, string Title)[] roster = Array.Empty<(string, string)>();
-    private int rosterRevision = -1;
+    private int rosterRevision = -1, drawnRevision = -1;
     private string rosterCaption = "", rosterHeading = "";
     private Subject? scope;
     private int Last => Math.Max(0, total - visible);
@@ -91,6 +91,10 @@ internal sealed partial class CompanionConfig : IClickableMenu
         if (!CanInteract) return;
         base.update(time);
         if (!session.Current) { exitThisMenu(); return; }
+        RefreshContents();
+    }
+    private void RefreshContents()
+    {
         if (routing && (routeRevision != session.Board.Revision || routeReady != session.RouteReady)) Resize();
         if (completion != null && completionBook != session.Book) Resize();
         if (reviewing && !ReferenceEquals(hidden, session.Board.Hidden)) Resize();
@@ -103,7 +107,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
 
     private void ScrollTo(int next)
     {
-        if (confirming) return;
+        if (confirming || !CanInteract || !session.Current) return;
         first = Math.Clamp(next, 0, Last);
         targets.Clear();
     }
@@ -123,7 +127,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
     }
     private void Back()
     {
-        if (!CanInteract) return;
+        if (!CanInteract || !session.Current) return;
         if (confirming) { confirming = false; targets.Clear(); }
         else if (routing)
         {
@@ -145,7 +149,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
     public override void receiveRightClick(int x, int y, bool playSound = true) => Back();
     public override void receiveLeftClick(int x, int y, bool playSound = true)
     {
-        if (!CanInteract || !session.Current) return;
+        if (!CanInteract || !session.Current || targets.Count == 0 || drawnRevision != session.Board.Revision) return;
         if (routing && (routeRevision != session.Board.Revision || routeReady != session.RouteReady)) { Resize(); return; }
         if (!confirming && Last > 0 && track.Contains(x, y))
         {
@@ -404,6 +408,8 @@ internal sealed partial class CompanionConfig : IClickableMenu
 
     public override void draw(SpriteBatch b)
     {
+        RefreshContents();
+        drawnRevision = session.Board.Revision;
         if (!ReferenceEquals(measuredFont, Game1.smallFont))
         {
             measuredFont = Game1.smallFont;

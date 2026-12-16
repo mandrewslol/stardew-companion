@@ -137,7 +137,9 @@ internal static class OfferChecks
             foreach (string term in terms.Where(t => t.StartsWith("n "))) mail.Add(term[2..]);
             if (quest is "72860001" or "72860004") seen.Add("75160266");
             string? spouse = terms.FirstOrDefault(t => t.StartsWith("O "))?[2..];
-            check(Read(scene, facts with { Spouse = spouse }) is { State: State.Today or State.Now, Locked: "", Uncertain: "" },
+            // The research wing requires the guild to open before confirming a present NPC.
+            check(Read(scene, facts with { Spouse = spouse, Time = quest == "92800082" ? 1300 : facts.Time })
+                is { State: State.Today or State.Now, Locked: "", Uncertain: "" },
                 $"verified reachable expansion quest {quest}");
             seen.Add(scene.Event);
             check(Read(scene) == null, "retire completed quest scenes even if an old journal record remains");

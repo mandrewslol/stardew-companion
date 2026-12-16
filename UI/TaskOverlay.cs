@@ -16,7 +16,8 @@ internal sealed class TaskOverlay
     private long guardUntil;
     private TaskBoard Board => session.Board;
     private PanelLayout layout;
-    private bool picking, drawn;
+    private bool picking, drawn, drawnPicking;
+    private int drawnPage, drawnSubjects;
     private int upcomingPage, activePage, stepsPage, subjectPage, revision, pages;
     private int width, height;
     private readonly List<(string? Number, string Text)> lines = new();
@@ -38,8 +39,12 @@ internal sealed class TaskOverlay
 
     public void Hide() => drawn = false;
     public bool Over(Point p) => drawn && width == Game1.uiViewport.Width && height == Game1.uiViewport.Height &&
-        (layout.Frame.Contains(p.X, p.Y) || picking && !layout.Folded && layout.Popup.Contains(p.X, p.Y));
-    public bool Grab(Point p) => Over(p) && !picking && layout.Grip.Contains(p.X, p.Y) && session.Drag.Start(layout, p.X, p.Y);
+        (layout.Frame.Contains(p.X, p.Y) || drawnPicking && !layout.Folded && layout.Popup.Contains(p.X, p.Y));
+    // Keep consuming input over the drawn pixels, but wait for the new
+    // frame before dispatching actions to a different row or checklist.
+    private bool CurrentFrame => revision == Board.Revision && layout.Folded == session.Prefs.Collapsed &&
+        picking == drawnPicking && drawnPage == Page && (!picking || drawnSubjects == subjectPage);
+    public bool Grab(Point p) => Over(p) && CurrentFrame && !picking && layout.Grip.Contains(p.X, p.Y) && session.Drag.Start(layout, p.X, p.Y);
 
     private void Go(int number)
     {
@@ -50,7 +55,7 @@ internal sealed class TaskOverlay
     }
     public void Scroll(int direction)
     {
-        if (layout.Folded) return;
+        if (layout.Folded || !drawn || picking != drawnPicking || revision != Board.Revision || direction == 0) return;
         int step = direction < 0 ? 1 : -1;
         if (picking) subjectPage = Math.Clamp(subjectPage + step, 0, SubjectPages - 1);
         else Go(Page + step);
@@ -58,8 +63,8 @@ internal sealed class TaskOverlay
     // An expanded task always occupies the top row, even on later pages of its steps.
     private Suggestion? ActiveRow(int slot) => Board.Expanded ?? Board.Active.ElementAtOrDefault(activePage * layout.Capacity + slot);
     private bool HasEye(int slot) => ActiveRow(slot) is { } row && Board.CanSnooze(row.Id);
-    public bool RoutesAt(Point point) => Over(point) && !picking && !layout.Folded &&
-        revision == Board.Revision && Board.Expanded == null && layout.Caption.Contains(point.X, point.Y);
+    public bool RoutesAt(Point point) => Over(point) && CurrentFrame && !picking && !layout.Folded &&
+        Board.Expanded == null && layout.Caption.Contains(point.X, point.Y);
     public void StartRoute()
     {
         picking = false;
@@ -69,7 +74,7 @@ internal sealed class TaskOverlay
 
     public void Click(Point point)
     {
-        if (!Over(point) || revision != Board.Revision || layout.Folded != session.Prefs.Collapsed) return;
+        if (!Over(point) || !CurrentFrame) return;
         var target = layout.Locate(point.X, point.Y, Board.InActive, Board.Expanded != null, picking, HasEye);
         int i = Page * layout.Capacity + target.Slot;
         // Moving a task shifts the next row under the pointer. Ignore the second
@@ -171,6 +176,9 @@ internal sealed class TaskOverlay
         int size = Board.Expanded != null ? LinesPerPage : layout.Capacity;
         pages = Math.Max(1, (count + size - 1) / size);
         Go(Page);
+        drawnPage = Page;
+        drawnPicking = picking;
+        if (picking) drawnSubjects = subjectPage = Math.Clamp(subjectPage, 0, SubjectPages - 1);
         var f = layout.Frame;
         CutBox(b, new(f.X + 3, f.Y + 5, f.Width, f.Height), Color.Black * .34f);
         CutBox(b, f, Bark);
@@ -265,7 +273,6 @@ internal sealed class TaskOverlay
         CutBox(b, popup, Bark);
         CutBox(b, Inset(popup, 3), Wood);
         Fill(b, Inset(popup, 7), Paper);
-        subjectPage = Math.Clamp(subjectPage, 0, SubjectPages - 1);
         int size = layout.SubjectRows * 2;
         for (int i = 0; i < size && subjectPage * size + i < TaskBoard.Categories.Length; i++)
         {

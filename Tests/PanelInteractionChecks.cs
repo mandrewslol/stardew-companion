@@ -39,6 +39,12 @@ namespace Microsoft.Xna.Framework
 namespace Microsoft.Xna.Framework.Graphics
 {
     internal enum SpriteEffects { None }
+    internal sealed class Texture2D
+    {
+        public int Width => 128;
+        public int Height => 128;
+        public bool IsDisposed { get; set; }
+    }
     internal sealed class SpriteFont
     {
         public int Measurements { get; private set; }
@@ -82,9 +88,23 @@ namespace StardewValley
         public static readonly SpriteFont smallFont = new();
         public static readonly object staminaRect = new();
         public static readonly object mouseCursors = new();
+        public static readonly Texture2D objectSpriteSheet = new(), objectSpriteSheet_2 = new(), bigCraftableSpriteSheet = new();
+        public static readonly Dictionary<string, (string? Texture, int SpriteIndex)> objectData = new(), bigCraftableData = new();
+        public static readonly Content content = new();
+        public static readonly Dispatcher keyboardDispatcher = new();
+        public const string season = "spring";
+        public const int dayOfMonth = 1, year = 1, timeOfDay = 600;
         public static Menus.IClickableMenu? activeClickableMenu;
         public static Point getMousePosition() => new(-1, -1);
         public static (int Width, int Height) uiViewport;
+    }
+    internal sealed class Content
+    {
+        public T Load<T>(string name) => throw new InvalidOperationException("Optional art is missing.");
+    }
+    internal sealed class Dispatcher
+    {
+        public Menus.TextBox? Subscriber { get; set; }
     }
 }
 
@@ -96,6 +116,7 @@ namespace StardewCompanion
         public PanelDrag Drag { get; }
         public TaskBoard Board { get; }
         public Index Book { get; private set; }
+        public string Here => Book.Here;
         public bool Indexed { get; set; } = true;
         public bool RouteReady { get; set; } = true;
         public TaskOverlay Overlay => new(this);
@@ -135,20 +156,6 @@ namespace StardewCompanion
         public int HudX => 24;
         public int HudY => 180;
         public string OpenGuide => "F8";
-    }
-
-    internal sealed class JournalMenu : StardewValley.Menus.IClickableMenu
-    {
-        public CompletionSelection? Selection { get; }
-        public JournalMenu(Session session, StardewModdingAPI.SButton key, CompletionSelection? selection = null)
-            => Selection = selection;
-        public static string Fit(string text, int width, float scale)
-        {
-            int capacity = (int)(width / (9 * scale));
-            return text.Length <= capacity ? text : text[..Math.Max(0, capacity - 3)] + "...";
-        }
-        public static IEnumerable<string> Wrap(string text, int width) => text.Chunk(Math.Max(1, width / 9))
-            .Select(letters => new string(letters));
     }
 
     internal static class PanelInteractionChecks
@@ -309,6 +316,9 @@ namespace StardewCompanion
             var second = new TaskOverlay(paged);
             second.Draw(new SpriteBatch(), settings, default);
             second.Click(Center(panel.Next));
+            second.Click(dot);
+            check(paged.Prefs.TaskIds.Count == 0 && second.Over(dot),
+                "paging before redraw consumes the click without tracking an unseen row");
             var last = new SpriteBatch();
             second.Draw(last, settings, default);
             var final = paged.Board.Upcoming.Last();
@@ -317,6 +327,20 @@ namespace StardewCompanion
             second.Click(Center(panel.Dot(1)));
             second.Click(dot);
             check(paged.Prefs.TaskIds.SequenceEqual(new[] { final.Id }), "the last page dot acts on its displayed task only");
+            Game1.uiViewport = (520, 440);
+            var compactSession = new Session(Array.Empty<Page>());
+            var picker = new TaskOverlay(compactSession);
+            picker.Draw(new SpriteBatch(), settings, default);
+            picker.Click(Center(PanelLayout.At(520, 440, settings.HudX, settings.HudY, false).Gear));
+            picker.Draw(new SpriteBatch(), settings, default);
+            var mask = PanelLayout.At(520, 440, settings.HudX, settings.HudY, false, settings: true);
+            picker.Scroll(-1);
+            picker.Click(Center(mask.SubjectCell(0)));
+            check(compactSession.Writes == 0, "changing checklist pages cannot toggle an unseen category");
+            picker.Draw(new SpriteBatch(), settings, default);
+            picker.Click(Center(mask.SubjectCell(0)));
+            check(compactSession.Writes == 1, "checklist is usable after the new rows appear");
+            Game1.uiViewport = (1280, 720);
             foreach (bool compact in new[] { false, true })
             {
                 var movable = new Session(Array.Empty<Page>());

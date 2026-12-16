@@ -115,8 +115,13 @@ internal sealed partial class CompanionConfig
         int w = r.Width - 32 - side;
         if (entry.Select != null)
         {
-            if (r.Contains(mouse)) Fill(b, r, Glow);
-            targets.Add((r, entry.Select));
+            // A current stop has a Skip button. Reading its text must
+            // never silently remove a stop from the route.
+            if (!following)
+            {
+                if (r.Contains(mouse)) Fill(b, r, Glow);
+                targets.Add((r, entry.Select));
+            }
             Button(b, new(r.Right - side - 8, r.Center.Y - 21, side, 42), entry.Button, entry.Select, !following);
         }
         Text(b, new(r.X + 12, r.Y + 2, w, 30), entry.Heading, Ink);

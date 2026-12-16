@@ -49,11 +49,11 @@ internal sealed class MaterialGate
         if (!need.Fresh && need.Missing == 0) return new();
         if (need.Quantity <= 0 || ++visits > 96) return SupplyRoute.Unknown;
         var best = source(need);
-        if (best.Proven && best.Finish == 0 || need.Fresh || need.Quality != 0 ||
+        if (best.Proven && best.EarliestYield == 0 || need.Fresh || need.Quality != 0 ||
             !methods.TryGetValue(need.Id, out var recipes) || path.Count >= 3 || !path.Add(need.Id)) return best;
         foreach (var recipe in recipes)
         {
-            if (!recipe.RecipeAccess || recipe.GuideOnly || recipe.Locked != "") continue;
+            if (!recipe.RecipeAccess || recipe.GuideOnly || recipe.Locked != "" || recipe.Uncertain != "") continue;
             int batches = 1 + (need.Missing - 1) / Math.Max(1, recipe.Yield);
             var parts = new List<SupplyRoute>();
             foreach (var ingredient in recipe.Needs!)
@@ -62,15 +62,20 @@ internal sealed class MaterialGate
                 parts.Add(Resolve(ingredient with { Quantity = count }, path, ref visits));
             }
             var route = All(parts);
-            if (route.Proven && (!best.Proven || route.Finish < best.Finish)) best = route;
-            if (best.Proven && best.Finish == 0) break;
+            if (route.Proven && (!best.Proven || route.EarliestYield < best.EarliestYield ||
+                route.EarliestYield == best.EarliestYield && route.Finish < best.Finish)) best = route;
+            if (best.Proven && best.EarliestYield == 0) break;
         }
         path.Remove(need.Id);
         return best;
     }
 
     public Page Apply(Page page, bool posted, int? deadline)
+        => Apply(page, posted, deadline, out _);
+
+    public Page Apply(Page page, bool posted, int? deadline, out bool resolved)
     {
+        resolved = false;
         if (posted || page.GuideOnly || page.Locked != "" || page.History == History.Complete ||
             page.PriorCompletion || page.Needs is not { Length: > 0 } needs ||
             page.Subject is not (Subject.Journal or Subject.Bundles or Subject.Farm or Subject.Secrets)
@@ -95,6 +100,7 @@ internal sealed class MaterialGate
         if (page.Uncertain != "") return page;
         if (!evidence.Proven)
             return page with { State = State.Check, Uncertain = evidence.Check };
+        resolved = true;
         if (choices && page.Subject == Subject.Bundles)
         {
             // Only lead the player through obtainable options. The full saved
