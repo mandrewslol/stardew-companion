@@ -24,7 +24,7 @@ internal static class WalkthroughChecks
         check(!ScanScope.Full(board) && !board.Walkthrough && board.Active.Length == 0, "manual by default");
         check(board.Add(a.Id) && board.Trips.Single().Mixed && !board.Trips[0].Existing, "tracked and upcoming combined");
         board.SetWalkthrough(true);
-        check(ScanScope.Full(board) && board.InActive && board.Active.Length == 2 && board.Upcoming.Single().Id == future.Id
+        check(!ScanScope.Full(board) && board.InActive && board.Active.Length == 2 && board.Upcoming.Single().Id == future.Id
             && prefs.TaskIds.SequenceEqual(new[] { a.Id }) && writes == 1, "one opt-in, forecasts stay out");
         int first = board.GuideSequence;
         Publish(a, b, c);

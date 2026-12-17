@@ -77,8 +77,16 @@ internal sealed partial class Scanner
 
     private IEnumerable<int> Collections()
     {
+        // These are the only roots of ScanScope.Required. With none, avoid
+        // loading both recipe assets just to discover an empty closure.
+        if (!full && requests.Count == 0 &&
+            !Pages.Any(page => page.History != History.Complete && page.Needs is { Length: > 0 }))
+            yield break;
         foreach (var step in ReadRecipes()) yield return step;
         if (!full && requiredItems.Count == 0) yield break;
+        var panelObjects = full ? null : PanelObjects().ToArray();
+        // Include fish reached through a recipe, even when already caught.
+        bool needFish = panelObjects == null || panelObjects.Any(row => row.Value?.Type == "Fish");
         foreach (var (key, shop) in DataLoader.Shops(Game1.content).ToArray())
         {
             if (shop == null) { SkippedRecords = true; continue; }
@@ -143,7 +151,7 @@ internal sealed partial class Scanner
                     Record(forage, spawn.ItemId, Place(key) + (spawn.Season is { } sn ? " • " + sn : "") +
                         (terms.Length > 0 ? " • " + terms : ""));
                 }
-            if (l.Fish == null) continue;
+            if (!needFish || l.Fish == null) continue;
             foreach (var spawn in l.Fish)
             {
                 if (spawn == null) { Partial = true; continue; }
@@ -166,7 +174,7 @@ internal sealed partial class Scanner
             yield return 0;
         }
         int indexed = 0;
-        var objects = full ? Game1.objectData.ToArray() : PanelObjects().ToArray();
+        var objects = panelObjects ?? Game1.objectData.ToArray();
         foreach (var (key, obj) in objects)
         {
             if (++indexed % 100 == 0) yield return 0;
@@ -192,6 +200,7 @@ internal sealed partial class Scanner
             bool held = stock.Count(seed) > 0;
             if (!held) continue;
             knownItems.Add(harvest);
+            if (!full && !Tracked("seed:" + seed)) continue;
             bool next = crop.Seasons.Contains((Season)(((int)Game1.season + 1) % 4));
             bool current = crop.Seasons.Contains(Game1.season);
             bool valid = current && !Conditions.TooLate(day, days, false, next);
@@ -225,11 +234,11 @@ internal sealed partial class Scanner
                 yield return 0;
             }
         }
-        var fish = Strings("Fish");
+        var fish = needFish ? Strings("Fish") : null;
         int n = 0;
         foreach (var (key, obj) in objects)
         {
-            try { ItemPage(key, obj, fish.GetValueOrDefault(key)); }
+            try { ItemPage(key, obj, fish?.GetValueOrDefault(key)); }
             catch (Exception ex) { Error("catalog", ex); }
             if (++n % 20 == 0) yield return 0;
         }
@@ -304,8 +313,11 @@ internal sealed partial class Scanner
         bool hidden = !seen && !ordinary && !shopKnown;
         string summary = stock.Summary(id);
         string body = $"{obj.Type}   /   Base value {obj.Price}g\n" + summary;
-        string description = Label(obj.Description, "");
-        if (description.Length > 0) body += "\n\n" + description;
+        if (full)
+        {
+            string description = Label(obj.Description, "");
+            if (description.Length > 0) body += "\n\n" + description;
+        }
         if (lovedBy.TryGetValue(id, out var people))
         {
             body += "\n\nPersonal favorite of " + string.Join(", ", people) + ".";
@@ -330,10 +342,10 @@ internal sealed partial class Scanner
         if (key == "348") links.AddRange(new[] { "craft:Keg", "craft:Cask" });
         if (key == "787") links.Add("craft:Lightning Rod");
         if (key is "334" or "335" or "336" or "337") links.Add("craft:Furnace");
-        if (sellers != null) body += "\n\nListed at\n" + string.Join("\n", sellers) + "\nCheck opening hours and current stock.";
+        if (full && sellers != null) body += "\n\nListed at\n" + string.Join("\n", sellers) + "\nCheck opening hours and current stock.";
         if (forage.TryGetValue(id, out var patches))
         {
-            body += "\n\nLook for forage at\n" + string.Join("\n", patches);
+            if (full) body += "\n\nLook for forage at\n" + string.Join("\n", patches);
             acquisition.Add("Forage for " + title + " at " + patches[0] + ".");
         }
         if (obj.ArtifactSpotChances != null)
@@ -410,20 +422,26 @@ internal sealed partial class Scanner
                 acquisition.Insert(0, trap ? result.Steps?.FirstOrDefault() ?? "Confirm the crab pot location." :
                     result.Steps is { Length: > 1 } ? "Fish with a rod. " + result.Steps[1] :
                     "Check the Fishing entry for the required map, season and time.");
-                body += "\n\nFishing" + result.Detail;
+                if (full) body += "\n\nFishing" + result.Detail;
             }
         }
         if (full && acquisition.Count > 0) firstSource[id] = new(acquisition[0], Array.Empty<string>(), hidden);
-        string how = acquisition.Count > 0 ? "\n\nHow to get it\n" + string.Join("\n", acquisition.Distinct()) :
+        // The compact panel follows item links, raw acquisition steps and Supply.
+        // Preserve tracked rows for reconciliation without rendering every
+        // shipping and museum entry in a bundle's ingredient list.
+        bool shipping = shippable && (full || Tracked("ship:" + key));
+        bool donation = (full || Tracked("museum:" + key)) &&
+            (obj.Type is "Arch" or "Minerals" || obj.ContextTags?.Contains("museum_donatable") == true)
+            && obj.ContextTags?.Contains("not_museum_donatable") != true;
+        string how = !full && !shipping && !donation ? "" :
+            acquisition.Count > 0 ? "\n\nHow to get it\n" + string.Join("\n", acquisition.Distinct()) :
             "\n\nNo acquisition route confirmed in the available data.";
         if (full) body += how;
-        bool donation = (obj.Type is "Arch" or "Minerals" || obj.ContextTags?.Contains("museum_donatable") == true)
-            && obj.ContextTags?.Contains("not_museum_donatable") != true;
         // Every item already links to its stock. Only collection pages need
         // the extra item link, and plain entries have nothing to deduplicate.
-        string[] sourceLinks = !shippable && !donation ? Array.Empty<string>() :
+        string[] sourceLinks = !shipping && !donation ? Array.Empty<string>() :
             links.Count == 1 ? new[] { links[0], "item:" + id } : ItemLinks(id).Concat(links).Distinct().ToArray();
-        if (shippable)
+        if (shipping)
         {
             Track("Shipping", shipped);
             bool ready = !shipped && (held > 0 || readyOutputs.GetValueOrDefault(id) > 0);

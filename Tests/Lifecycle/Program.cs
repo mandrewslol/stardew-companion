@@ -27,6 +27,11 @@ IModHelper Reset()
     return new();
 }
 
+if (args is ["--loading", var profile])
+{
+    Loading.Measure(Reset(), profile);
+    return;
+}
 Action[] transitions =
 {
     () => Game1.game1.IsSaving = true,
@@ -275,6 +280,43 @@ foreach (Action<Session> change in new Action<Session>[] {
     Check(!session.Partial && session.Board.CurrentTrip?.Ids.Single() == "test" && store.Writes == 0,
         "missing step was never counted complete and returns once observed");
 }
+{
+    var store = Reset();
+    store.Value = new() { Walkthrough = true };
+    using var session = new Session(store, new());
+    for (uint i = 1; i < 12; i++) session.Tick(i);
+    Check(!session.Indexed && session.RouteReady && session.Board.HasTrip, "default walkthrough needs only the panel providers");
+    session.CycleHud();
+    session.CycleHud();
+    Check(session.RouteReady && store.Writes == 2, "layout edits do not discard the published route");
+    session.OpenSettings();
+    Game1.activeClickableMenu = new CompanionConfig();
+    for (uint i = 12; i <= 18; i++) session.Tick(i);
+    Check(session.Indexed && session.RouteReady && Scanner.Releases == 2, "F8 upgrades to the full guide without debounce");
+    Scanner.First = session.OpenSettings;
+    session.OpenSettings();
+    for (uint i = 19; i <= 22; i++) session.Tick(i);
+    Check(session.RouteReady && Scanner.Releases == 3, "an open request during a full scan keeps that work");
+}
+foreach (bool fail in new[] { false, true })
+{
+    var store = Reset();
+    using var session = new Session(store, new());
+    Scanner.Early = true;
+    Scanner.Fault = fail;
+    bool visible = false;
+    Scanner.AfterEarly = () =>
+    {
+        visible = session.Board.Rows.Length > 0;
+        Game1.player.questLog.Add(1);
+    };
+    for (uint i = 1; i < 7; i++) session.Tick(i);
+    Check(visible != fail && !session.Board.Rows.Any() && !session.RouteReady && store.Writes == 0,
+        "only healthy scans can offer early tasks and changed journals withdraw them");
+    Scanner.Reset();
+    for (uint i = 7; i < 15; i++) session.Tick(i);
+    Check(session.Board.Upcoming.Single().Id == "test", "fresh observation recovers the list");
+}
 Console.WriteLine($"Session lifecycle passed {assertions} assertions including {transitions.Length * 2} interrupted scans.");
 
 namespace StardewModdingAPI
@@ -370,11 +412,13 @@ namespace StardewCompanion
     }
     internal sealed class Scanner
     {
+        private readonly bool full;
         public Scanner(IModHelper helper, Farmer player, Dictionary<string, string[]> cache, Action<string, Exception> warn,
-            Preferences prefs, bool full, CartStock cart, StoryCache storyCache) { }
+            Preferences prefs, bool full, CartStock cart, StoryCache storyCache) { this.full = full; }
         public static int? Wallet(Farmer player) { Probe?.Invoke(); return Funds; }
         public static int Funds;
-        public static bool Fault, SkipOptional, Omit;
+        public static bool Fault, SkipOptional, Omit, Early;
+        public static Action? AfterEarly;
         public static int Reads, Releases;
         public static Action? First, Finish, Probe, Release;
         public static void Reset()
@@ -382,13 +426,21 @@ namespace StardewCompanion
             Reads = Releases = 0;
             First = Finish = Probe = Release = null;
             Funds = 100;
-            Fault = SkipOptional = Omit = false;
+            Fault = SkipOptional = Omit = Early = false;
+            AfterEarly = null;
         }
         public List<Page> Pages { get; } = new();
+        public bool FirstPanel { get; set; }
+        public IEnumerable<Page> ReadyRows() => Pages;
         public bool Partial => Fault;
         public bool SkippedRecords => SkipOptional;
         public IEnumerable<int> Run()
         {
+            if (Loading.Enabled)
+            {
+                foreach (int step in Loading.Farm(Pages, full)) yield return step;
+                yield break;
+            }
             try
             {
                 Reads++;
@@ -397,6 +449,11 @@ namespace StardewCompanion
                 Reads++;
                 if (!Omit) Pages.Add(new("test", Subject.Journal, "Test", "Test", State.Now, History.Incomplete,
                     Action: "Visit", Trip: new("Farm")));
+                if (Early && FirstPanel)
+                {
+                    yield return -1;
+                    AfterEarly?.Invoke();
+                }
                 yield return 1;
             }
             finally { Releases++; Release?.Invoke(); }

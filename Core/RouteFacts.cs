@@ -4,6 +4,12 @@ namespace StardewCompanion;
 // destination's ordinary hours. A previous visit alone is not a door rule.
 internal static class RouteFacts
 {
+    public static string Origin(string map) => map switch
+    {
+        "BeachNightMarket" => "Beach",
+        "DesertFestival" => "Desert",
+        _ => map
+    };
     internal const string Moving = "Last seen here. Check the map before leaving.";
     internal const string Board = "Review only. Acceptance and fulfillment are separate.";
     internal const string Scene = "Enter from outside. Another scene may play first.";

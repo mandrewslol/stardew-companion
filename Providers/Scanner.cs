@@ -109,12 +109,36 @@ internal sealed partial class Scanner
     public TravelState Travel(string origin)
     {
         stock.Detach();
-        var access = ReadTravelAccess();
-        return new(RouteTravel.Origin(origin), time, day, stock, funds, Mod("FlashShifter.StardewValleyExpandedCP"),
+        var access = full || prefs.Walkthrough ? ReadTravelAccess() : default;
+        return new(RouteFacts.Origin(origin), time, day, stock, funds, Mod("FlashShifter.StardewValleyExpandedCP"),
             Partial, access, season, Game1.year);
+    }
+    internal bool FirstPanel { get; set; }
+    private Page? earlyOffer;
+    internal IEnumerable<Page> ReadyRows()
+    {
+        if (earlyOffer != null) { yield return earlyOffer; yield break; }
+        foreach (var page in Pages)
+        {
+            if (offerIds.Contains(page.Id))
+            {
+                // Only the review is ready. Do not advise on the delivery
+                // before the inventory and seasonal checks are complete.
+                yield return page with { Needs = null, Remaining = 0, Steps = new[] {
+                    "Review the posting before accepting. Check its deadline and supplies." } };
+            }
+            else if (!requests.ContainsKey(page.Id) && !fishAttempts.ContainsKey(page.Id))
+                yield return page;
+        }
     }
     public IEnumerable<int> Run()
     {
+        if (FirstPanel)
+        {
+            Try("posting", () => earlyOffer = OpeningOffer());
+            if (earlyOffer != null) yield return ScanScope.ReadyRows;
+            earlyOffer = null;
+        }
         // Traverse only existing references. Don't ask a building to resolve or load an interior.
         var visited = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
         void Include(GameLocation? location)
@@ -138,10 +162,15 @@ internal sealed partial class Scanner
             Milestones();
             yield return 0;
         }
+        IEnumerable<int> PanelRoutes()
+        {
+            if (prefs.Walkthrough)
+                foreach (int step in Routes()) yield return step;
+        }
         var providers = full
             ? new Func<IEnumerable<int>>[] { World, Journal, Calendar, People, Bundles, Buildings, Collections, Recipes,
                 Events, Progress, ExpansionSecrets, Secrets, StoryCatalogue, PackGoals, Walnuts, WorldGoals, Perfection, TravelingCart, ApplySeasons, Routes }
-            : new Func<IEnumerable<int>>[] { World, Journal, Bundles, PanelUnlocks, Collections, Recipes, TravelingCart, ApplySeasons, Routes };
+            : new Func<IEnumerable<int>>[] { World, Journal, Bundles, PanelUnlocks, Collections, Recipes, TravelingCart, ApplySeasons, PanelRoutes };
         foreach (var provider in providers)
         {
             IEnumerator<int> work;
@@ -153,7 +182,7 @@ internal sealed partial class Scanner
                 {
                     try { if (!work.MoveNext()) break; }
                     catch (Exception ex) { Error(provider.Method.Name, ex); break; }
-                    yield return 0;
+                    yield return work.Current;
                 }
             }
             finally

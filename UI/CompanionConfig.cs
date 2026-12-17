@@ -351,7 +351,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
                 Text(b, new(caption.X, r.Y, r.Width - resetWidth - 26, r.Height),
                     Compact ? "Position" : "Panel position   /   Drag the six dots", Ink);
                 Button(b, new(r.Right - resetWidth - 6, r.Center.Y - 19, resetWidth, 38), "Reset position",
-                    () => { session.Drag.Reset(); session.Persist(); }, enabled: prefs.PanelX != null || prefs.PanelY != null);
+                    () => { session.Drag.Reset(); session.SaveLayout(); }, enabled: prefs.PanelX != null || prefs.PanelY != null);
                 break;
             case 7:
                 int picker = Math.Min(174, r.Width / 2);
@@ -369,7 +369,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
                 Check(b, r, "Scroll task panel with mouse wheel", prefs.WheelPaging, () =>
                 {
                     prefs.WheelPaging = !prefs.WheelPaging;
-                    session.Persist();
+                    session.SaveLayout();
                 });
                 break;
             case 9:

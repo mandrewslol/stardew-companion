@@ -67,6 +67,7 @@ internal sealed partial class Scanner
             host.mailReceived.Contains, host.eventsSeen.Contains, flag => flag == "canReadJunimoText" ? readable : Has(flag),
             flag => Queued(p, flag), flag => p.mailbox.Contains(flag), Quest);
         CommunityTask(step, festival);
+        if (step != CommunityStep.None) yield return ScanScope.ReadyRows;
         if (joining) yield break;
         if (member)
         {

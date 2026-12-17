@@ -89,6 +89,7 @@ internal sealed partial class Scanner
         }
         if (!p.acceptedDailyQuest.Value && Game1.questOfTheDay is { } daily)
             Try("daily board", () => ReadQuest(daily, quests, true));
+        yield return ScanScope.ReadyRows;
         var inProgress = new HashSet<string>();
         foreach (var order in p.team.specialOrders.ToArray())
         {
@@ -115,6 +116,7 @@ internal sealed partial class Scanner
                 Try("boards", () => ReadOrder(order, true));
             yield return 0;
         }
+        yield return ScanScope.ReadyRows;
         var orders = DataLoader.SpecialOrders(Game1.content);
         foreach (string key in p.team.completedSpecialOrders.ToArray())
         {
@@ -129,6 +131,43 @@ internal sealed partial class Scanner
             yield return 0;
         }
     }
+    private bool Posted(Quest q, string? description) =>
+        Orders.DailyOffer(p.acceptedDailyQuest.Value, q.completed.Value || q.destroy.Value, description, q switch
+        {
+            ItemDeliveryQuest deliveryQuest => deliveryQuest.parts.Count,
+            FishingQuest fishing => fishing.parts.Count,
+            ResourceCollectionQuest resource => resource.parts.Count,
+            SlayMonsterQuest slay => slay.parts.Count,
+            SocializeQuest social => social.parts.Count,
+            _ => 0
+        });
+
+    // A live daily posting can be read before searching storage. Offer only
+    // a visit to the board with the actual request, never a promise of stock.
+    private Page? OpeningOffer()
+    {
+        if (p.acceptedDailyQuest.Value || Game1.questOfTheDay is not { } q ||
+            !Posted(q, null) || JournalFestival) return null;
+        string? detail = q switch
+        {
+            ItemDeliveryQuest d when d.ItemId.Value is { Length: > 0 } item && d.number.Value > 0 &&
+                d.target.Value is { Length: > 0 } who => $"Bring {d.number.Value} {Name(item)} to {who}.",
+            FishingQuest f when f.ItemId.Value is { Length: > 0 } fish && f.numberToFish.Value > 0 =>
+                $"Catch {f.numberToFish.Value} {Name(fish)} after accepting.",
+            ResourceCollectionQuest r when r.ItemId.Value is { Length: > 0 } resource && r.number.Value > 0 =>
+                $"Gather {r.number.Value} {Name(resource)} after accepting.",
+            SlayMonsterQuest m when m.monsterName.Value is { Length: > 0 } monster && m.numberToKill.Value > 0 =>
+                $"Defeat {m.numberToKill.Value} {Place(monster)} after accepting.",
+            _ => null
+        };
+        if (detail == null) return null;
+        string id = "board:" + WorldDate.GetDaysPlayed(Game1.year, Game1.season, day);
+        return new(id, Subject.Journal, "Help wanted • " + detail, detail, State.Today, History.Incomplete, "Town",
+            Action: "Check the Help Wanted board", Hint: detail, Steps: new[] {
+                "Review today's request outside Pierre's in town.", detail,
+                "Check your supplies and the deadline before accepting." });
+    }
+
     private void ReadQuest(Quest q, Dictionary<string, string> definitions, bool board)
     {
         string id = q.id.Value ?? "";
@@ -144,15 +183,7 @@ internal sealed partial class Scanner
         }
         // CanAcceptDailyQuest calls a lazy getter. Inspect the five generated
         // quest classes' synchronized parts instead, including before first view.
-        if (board && !Orders.DailyOffer(p.acceptedDailyQuest.Value, q.completed.Value || q.destroy.Value, desc, q switch
-        {
-            ItemDeliveryQuest deliveryQuest => deliveryQuest.parts.Count,
-            FishingQuest fishing => fishing.parts.Count,
-            ResourceCollectionQuest resource => resource.parts.Count,
-            SlayMonsterQuest slay => slay.parts.Count,
-            SocializeQuest social => social.parts.Count,
-            _ => 0
-        })) return;
+        if (board && !Posted(q, desc)) return;
         string place = "", item = "", target = "";
         int quantity = 0;
         long remaining = 0;

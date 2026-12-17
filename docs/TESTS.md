@@ -112,6 +112,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.1.2 loading checks
+
+Run `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Rounds 9` in the Git checkout containing v1.1.1. [The script](../Tests/CompareLoading.ps1) exports only the old Core, Session and LiveWorld sources, builds both versions separately on disk and alternates fresh processes. [The fixture](../Tests/Lifecycle/Loading.cs) simulates an invented farm, uses the production session, scheduling, index and task code, and checks final task IDs and order. It has no game loader, SMAPI asset costs or real graphics. Each interval before the publication tick costs the longer of its measured work or one frame at 60 Hz. The last interval ends when the task is available. Compare first usable task, final list, total work and longest update separately.
+
+For live tests keep versions, categories, enabled mods and farm state comparable. Restart SMAPI for each cold run. Compare loader synchronization to player control separately from control to tasks. Earlier builds report only completed scan work and update counts. The new trace also reports the first interactive list. Record whether an opening task was available. A fresh task can appear before the automatic route and remaining guide data. Empty panels and loading notices do not count. SMAPI's whole-second timestamps cannot resolve small differences.
+
 ## 1.1.1 walkthrough checks
 
 Use the [file-based build](../Build.ps1). The [preflight](../Tests/FileBuild.ps1) searches project source and helpers for common prohibited execution patterns. Review commands and scripts independently before use, including delegated work.

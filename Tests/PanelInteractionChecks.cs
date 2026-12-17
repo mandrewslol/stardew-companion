@@ -136,6 +136,7 @@ namespace StardewCompanion
             Board.Sync(Book);
         }
         public void Persist() => Writes++;
+        public void SaveLayout() => Persist();
         public void Save() { Board.Sync(Book); Persist(); }
         public void Reveal(bool show, Subject? only = null)
         {

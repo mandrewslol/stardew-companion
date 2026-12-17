@@ -2,13 +2,19 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Planning only**. P28 implementation and offline checks are complete. The file-based execution rule in [AGENTS.md](../AGENTS.md) applies to every agent and subagent. |
+| Mode | **P30 authorized** for 1.2.0 after P29. Replace the picker with one adaptive Routes toggle, preserve manual tasks and show shared errands in Active. P29 live comparison awaits owner timing. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.1.1 (`dist/StardewCompanion-1.1.1-D4A7592B.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `D4A7592B5A232683753448E6CE7756375D81A9ED09AC1ED0F10A332C557FD887` |
+| Release | Stardew Companion 1.1.2 (`dist/StardewCompanion-1.1.2-0DA8C9D0.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `0DA8C9D0D12F9CDCBB59508F9DB229191727396773C48AF953B2866FD5093E4E` |
 | Next action | See the [owner tests](TESTS.md#owner-testing) and [coverage](COMPLETION.md). Keep installation and game testing owner-controlled. |
 
-**Test 1.1.1 only** with a disposable copy and independent backup. Earlier candidates are historical. The owner reported slower loading in an older version. Capture a comparable live timing before attributing a change to these optimizations. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+**Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.1.2 • First usable tasks
+
+P29 publishes independently actionable tasks during the scan, avoids unnecessary catalog work, keeps the default walkthrough compact and avoids restarting for layout changes. See [Session](../Providers/Session.cs), [Scanner](../Providers/Scanner.cs), [TaskBoard](../Core/TaskBoard.cs) and [the comparison harness](../Tests/CompareLoading.ps1). The Windows file-based package build passed 1,933 checks, 139 lifecycle assertions, the three expansion inputs, 64 event transitions, both rendering comparisons, the read-only audits and T16. No compiler warnings or errors. No installation or game launch by the developer.
+
+Nine alternating cold process pairs per profile reproduced the same final task IDs and order. Median estimated 60 Hz time to usable tasks changed from 96.51 to 33.71 ms on the ordinary panel, 172.74 to 33.91 ms in the default walkthrough and 170.03 to 35.62 ms with all categories. Corresponding full panel times were 96.51 to 75.58, 172.74 to 101.36 and 170.03 to 115.39 ms. The ordinary panel's longest update rose from 22.89 to 33.71 ms. These synthetic results exceed 2× for initial interaction only. They exclude the game loader. On the owner's 1.1.1 run, roughly 13 seconds elapsed before player control and the first panel took 19 updates with 294.4 ms of scan work. The mod starts scanning after control returns. No 2× farm-load result has been established.
 
 ## 1.1.1 • Walkthrough verification
 

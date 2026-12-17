@@ -6,6 +6,28 @@ internal static class PerformanceChecks
 {
     public static void Run(Action<bool, string> check)
     {
+        var initialPrefs = new Preferences { Walkthrough = true };
+        int writes = 0;
+        var first = new TaskBoard(initialPrefs, () => writes++);
+        var visit = new Page("quest:visit", Subject.Journal, "Visit", "Walk outside", State.Now,
+            History.Incomplete, Action: "Visit", Trip: new("Farm"));
+        var withheld = new[] { visit with { Locked = "Door" }, visit with { Hidden = true },
+            visit with { History = History.Complete }, visit with { Uncertain = "Check" },
+            visit with { PriorCompletion = true }, visit with { Relationships = new[] { "Person" } },
+            visit with { Days = 1 }, visit with { Remaining = 1 }, visit with { GuideOnly = true },
+            visit with { Subject = Subject.Secrets }, visit with { Needs = new[] { new Requirement("24", "Root", 1, 0, 0, "") } } };
+        check(!first.ShowFirst(withheld, 3, "Farm") && !first.HasTrip, "first view cannot reveal unchecked tasks or start a route");
+        initialPrefs.Dismissed.Add(visit.Id);
+        check(!first.ShowFirst(new[] { visit }, 3, "Farm"), "first view respects dismissals");
+        initialPrefs.Dismissed.Clear();
+        first.ToggleSubject(Subject.Journal);
+        check(!first.ShowFirst(new[] { visit }, 3, "Farm"), "first view respects categories");
+        first.ToggleSubject(Subject.Journal);
+        check(first.ShowFirst(new[] { visit }, 3, "Farm") && first.Upcoming.Single().Id == visit.Id &&
+            !first.HasTrip && first.Add(visit.Id), "first visible task is interactive before routing");
+        first.Publish(new Index(new[] { visit }, false), new("Farm", 600, 3, new(), 50));
+        check(first.Active.Single().Id == visit.Id && first.Upcoming.Length == 0 && first.CurrentTrip != null &&
+            writes == 0 && initialPrefs.TaskIds.Single() == visit.Id, "transition preserves tracking without duplicated tasks or a preference write");
         check(!ScanScope.Due(1000, 100, false, true, true) && ScanScope.Due(1000, 100, true, true, true)
             && ScanScope.Due(1000, 100, false, false, true) && ScanScope.Due(1000, 100, false, true, false),
             "skip idle paused guide rescans but never suppress a change or a first load");

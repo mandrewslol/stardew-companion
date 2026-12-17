@@ -171,6 +171,25 @@ internal sealed partial class TaskBoard
         persist?.Invoke();
     }
 
+    // Offer only already verified, independent journal steps while the
+    // scanner is still resolving supplies. No plan, progress or preference
+    // changes are produced from this first view.
+    internal bool ShowFirst(IEnumerable<Page> candidates, int day, string here)
+    {
+        var rows = candidates.Where(p => ScanScope.Early(p) && Enabled(p.Subject) &&
+            !prefs.Dismissed.Contains(p.Id) && !prefs.Snoozed.Contains(p.Id)).ToArray();
+        if (rows.Length == 0) return false;
+        source = book = new Index(rows, false, dayOfMonth: day, here: here);
+        var effort = new TaskEffort(book, prefs);
+        Upcoming = book.Pages.Values.Where(p => !Contains(p.Id)).OrderBy(p => effort.Estimate(p).Key)
+            .ThenBy(p => p.Title, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id, StringComparer.Ordinal)
+            .Select(Suggestion.From).ToArray();
+        Active = prefs.TaskIds.Where(book.Pages.ContainsKey).Select(id => Suggestion.From(book.Pages[id])).ToArray();
+        if (Upcoming.Length == 0 && Active.Length > 0) InActive = true;
+        Revision++;
+        return true;
+    }
+
     public void Sync(Index next)
     {
         if (!ReferenceEquals(next, book))

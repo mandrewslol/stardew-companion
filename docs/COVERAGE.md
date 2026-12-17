@@ -1,4 +1,4 @@
-# Coverage of 1.1.1
+# Coverage of 1.1.2
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -67,6 +67,6 @@ The gear controls both tabs. Disabling a category preserves selections. Field gu
 
 The mod has no save writer, progression commands, custom save objects, script execution, Harmony patches or network client. It reads an optional configuration and writes only per-farm, per-player preferences to the mod directory through SMAPI. See the [audit](SAFETY.md) for accepted effects and limits. Static inspection checks known risky references, direct field writes and selected nested calls in the installed game. It cannot certify all runtime behavior or other mods' patches. The original 0.1.0 build used a boosted fishing skill property that could refresh buffs. This replacement uses base skill and ignores temporary boosts.
 
-The default panel starts after control returns, deferring the full guide until F8 or another category. Game reads target 1.0 ms between yields at first publication and 1.6 ms afterward. A single large location, content load, index publication or UI operation can exceed that target. The guide refreshes on selected game events and periodically after about 600 update ticks. No measurements yet establish actual frame cost, refresh latency or memory impact during play.
+The default panel starts after control returns. The three default categories can use a focused scan even with the walkthrough running. F8 and additional categories request the full index. Eligible postings or independent journal visits can appear while the remaining supplies are checked. Automatic plans wait for publication. The initial scan targets 4 ms between updates, then 1.6 ms for ordinary refreshes and 6 ms in a paused single-player Companion menu. A single location, content load, index publication or UI operation can exceed that target. The guide refreshes on selected game events and periodically after about 600 update ticks. See the [test conditions](TESTS.md#112-loading-checks).
 
 Start with [the owner checklist](TESTS.md#owner-testing) before depending on the guide in a valuable save.

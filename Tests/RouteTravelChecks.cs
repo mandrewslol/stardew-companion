@@ -17,8 +17,8 @@ internal static class RouteTravelChecks
         check(RouteTravel.WalkFrom("Mountain","Mine",false) == "Mountain > Mines entrance" &&
             RouteTravel.WalkFrom("Mountain","Mine",true).Contains("Adventurer Summit"),
             "omit the expansion entrance from base-game walking instructions");
-        check(RouteTravel.Origin("BeachNightMarket") == "Beach" && RouteTravel.Origin("DesertFestival") == "Desert" &&
-            RouteTravel.Origin("OtherFestival") == "OtherFestival", "recognize only verified festival map replacements");
+        check(RouteFacts.Origin("BeachNightMarket") == "Beach" && RouteFacts.Origin("DesertFestival") == "Desert" &&
+            RouteFacts.Origin("OtherFestival") == "OtherFestival", "recognize only verified festival map replacements");
         var saloon = Stop("saloon", "Saloon", 1200, 2400);
         var smith = Stop("smith", "Blacksmith", 900, 1600);
         check(TripFrom("Town", 800) == null &&

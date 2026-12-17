@@ -1,5 +1,6 @@
 using StardewModdingAPI;
 using StardewValley;
+using System.Diagnostics;
 
 namespace StardewCompanion;
 
@@ -18,6 +19,9 @@ internal sealed class Session : IDisposable
     private readonly CartStock cart = new();
     private readonly StoryCache storyCache = new();
     private bool dirty = true, baseline = true, retryRouting;
+    private readonly long controlAt;
+    private bool earlyRows, reportedRows;
+    private int startupTicks;
     private bool full, indexed;
     private bool modeChanged;
     private int checkedRevision = -1;
@@ -42,15 +46,17 @@ internal sealed class Session : IDisposable
     public string Here => Game1.currentLocation?.Name ?? "";
     public bool Partial { get; private set; }
     public bool Indexed => indexed;
-    public bool RouteReady => indexed && published && !dirty && !invalidated && !modeChanged && !job.Running && Current;
+    public bool RouteReady => (indexed || !full && Board.Walkthrough) && published &&
+        !dirty && !invalidated && !modeChanged && !job.Running && Current;
     public string Notice => readOnly ? "Preferences in memory only" : full && !indexed ? "Reading the full guide..." : Partial ? "Partial coverage" :
         pages.Length == 0 ? "Reading your farm..." : job.Running ? "Refreshing..." : "";
     public TaskBoard Board { get; }
     public PanelDrag Drag { get; }
     public TaskOverlay Overlay { get; }
 
-    public Session(IModHelper helper, IMonitor log)
+    public Session(IModHelper helper, IMonitor log, long controlAt = 0)
     {
+        this.controlAt = controlAt == 0 ? Stopwatch.GetTimestamp() : controlAt;
         this.helper = helper;
         this.log = log;
         path = PreferenceFiles.For(farm, farmerId);
@@ -74,26 +80,33 @@ internal sealed class Session : IDisposable
         Board = new TaskBoard(Prefs, Persist);
         full = ScanScope.Full(Board);
         log.Log($"Player control available. Starting {(full ? "guide" : "panel")} scan.", LogLevel.Trace);
-        Board.Sync(Book);
         Overlay = new TaskOverlay(this);
     }
 
     public void Refresh() => dirty = true;
     public void OpenSettings()
     {
+        if (full && job.Running && !modeChanged) return;
         if (!full)
         {
             full = true;
             baseline = true;
             modeChanged = true;
-            lastScan = 0;
         }
+        lastScan = 0;
         Refresh();
     }
     private void StopScan()
     {
         try { job.Dispose(); }
         catch (Exception ex) { Partial = true; Warn("scan cleanup", ex); }
+        ClearEarlyRows();
+    }
+    private void ClearEarlyRows()
+    {
+        if (!earlyRows) return;
+        earlyRows = false;
+        Board.Sync(Book);
     }
     public void Suspend()
     {
@@ -133,18 +146,23 @@ internal sealed class Session : IDisposable
     {
         Drag.Cancel();
         Prefs.Collapsed = !Prefs.Collapsed;
-        if (!Prefs.Collapsed || !Board.CommitSnoozes()) Persist();
+        if (!Prefs.Collapsed || !Board.CommitSnoozes()) SaveLayout();
     }
     public void Save()
     {
         UpdateHud();
         Persist();
     }
-    public void Persist()
+    public void SaveLayout() => Persist(false);
+    public void Persist() => Persist(true);
+    private void Persist(bool rescan)
     {
         if (!Current || writing) return;
-        Refresh();
-        if (!full && ScanScope.Full(Board)) OpenSettings();
+        if (rescan)
+        {
+            Refresh();
+            if (!full && ScanScope.Full(Board)) OpenSettings();
+        }
         if (readOnly || !Current) return;
         writing = true;
         try { helper.Data.WriteJsonFile(path, Prefs); }
@@ -194,6 +212,7 @@ internal sealed class Session : IDisposable
     private void Advance(uint tick)
     {
         bool guide = Game1.activeClickableMenu is CompanionConfig or JournalMenu;
+        if (guide && !full) OpenSettings();
         if (full && !guide && checkedRevision != Board.Revision)
         {
             checkedRevision = Board.Revision;
@@ -246,8 +265,21 @@ internal sealed class Session : IDisposable
             published = false;
             job.Begin(Scan());
         }
-        if (job.Advance(traces == 0 ? 1.0 : 1.6))
+        // Spend a little more of an update on the first panel. A paused
+        // single-player menu can use more without advancing the world.
+        double budget = guide && !Context.IsMultiplayer ? 6.0 : traces == 0 ? 4.0 : 1.6;
+        if (!reportedRows) startupTicks++;
+        bool complete = job.Advance(budget);
+        if (!reportedRows && (earlyRows || published) && Board.Rows.Length != 0)
         {
+            reportedRows = true;
+            double ms = (Stopwatch.GetTimestamp() - controlAt) * 1000d / Stopwatch.Frequency;
+            log.Log($"First tasks ready after {startupTicks} updates. Control to tasks {ms:F1} ms, " +
+                $"scan work {job.TotalMs:F1} ms, first list={Board.Rows.Length}, complete={published}.", LogLevel.Trace);
+        }
+        if (complete)
+        {
+            if (!published) ClearEarlyRows();
             if (published) retryDelay = 0;
             lastScan = published && !invalidated ? tick : 0;
             if (published && (traces < 2 || indexed && !loggedFull))
@@ -264,14 +296,22 @@ internal sealed class Session : IDisposable
     {
         // An inventory or settings change can invalidate quantities from
         // earlier slices. Stop at the next yield instead of finishing doomed work.
-        bool Stale() => !Current || invalidated || modeChanged || dirty && Board.Walkthrough;
+        bool Stale() => !Current || invalidated || modeChanged || dirty && (Board.Walkthrough || traces == 0);
         if (Stale()) yield break;
         var scanner = new Scanner(helper, player, eventCache, Warn, Prefs, full, cart, storyCache);
+        scanner.FirstPanel = traces == 0 && !earlyRows && Prefs.PanelVisible && Board.Enabled(Subject.Journal) &&
+            Game1.activeClickableMenu == null;
         using (var steps = scanner.Run().GetEnumerator())
         {
             while (!Stale() && steps.MoveNext())
             {
                 if (Stale()) yield break;
+                if (steps.Current == ScanScope.ReadyRows && !earlyRows && traces == 0 && !dirty &&
+                    !scanner.Partial && Prefs.PanelVisible && Game1.activeClickableMenu == null)
+                {
+                    if (InputsChanged() || Stale()) yield break;
+                    earlyRows = Board.ShowFirst(scanner.ReadyRows(), Game1.dayOfMonth, Here);
+                }
                 yield return steps.Current;
             }
         }
@@ -293,6 +333,7 @@ internal sealed class Session : IDisposable
         Partial = scanner.Partial || scanner.SkippedRecords;
         Book = next;
         baseline = Partial;
+        earlyRows = false;
         Board.Publish(next, travel);
         published = true;
     }

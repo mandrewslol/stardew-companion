@@ -31,8 +31,18 @@ public sealed partial class ModEntry : Mod
         events.Player.Warped += (_, e) => { if (e.IsLocalPlayer) sessions.Value?.Refresh(); };
         events.Content.AssetsInvalidated += (_, e) =>
         {
-            if (e.NamesWithoutLocale.Any(name => name.Name.Replace('\\', '/').StartsWith("Data/", StringComparison.OrdinalIgnoreCase)))
-                foreach (var screen in sessions.GetActiveValues()) screen.Value?.Invalidate(false);
+            // Most loading-time invalidations happen before a screen has any
+            // cached facts. Avoid walking their asset lists in that case.
+            bool checkedNames = false;
+            foreach (var screen in sessions.GetActiveValues())
+            {
+                if (screen.Value == null) continue;
+                if (!checkedNames && !e.NamesWithoutLocale.Any(name =>
+                    name.Name.StartsWith("Data/", StringComparison.OrdinalIgnoreCase) ||
+                    name.Name.StartsWith("Data\\", StringComparison.OrdinalIgnoreCase))) return;
+                checkedNames = true;
+                screen.Value.Invalidate(false);
+            }
         };
         events.GameLoop.UpdateTicked += (_, e) =>
         {
@@ -47,7 +57,7 @@ public sealed partial class ModEntry : Mod
                 session?.Dispose();
                 // Wait for control to return after loading, transitions and cutscenes.
                 if (!Context.CanPlayerMove || Game1.eventUp || Game1.activeClickableMenu != null) return;
-                sessions.Value = session = new Session(helper, Monitor);
+                sessions.Value = session = new Session(helper, Monitor, System.Diagnostics.Stopwatch.GetTimestamp());
             }
             if (!Game1.eventUp) session.Tick(e.Ticks);
             if (!session.Current) return;
@@ -57,7 +67,7 @@ public sealed partial class ModEntry : Mod
                 var point = UiPoint(helper.Input.GetCursorPosition());
                 if (session.Drag.Update(point.X, point.Y, Game1.uiViewport.Width, Game1.uiViewport.Height,
                     helper.Input.IsDown(SButton.MouseLeft), helper.Input.IsSuppressed(SButton.MouseLeft)))
-                    session.Persist();
+                    session.SaveLayout();
             }
         };
         void OpenConfig(Session session, bool routes)

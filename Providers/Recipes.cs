@@ -7,6 +7,7 @@ internal sealed partial class Scanner
 {
     private IEnumerable<int> Recipes()
     {
+        if (!full && (requiredItems.Count == 0 || recipeRows.Count == 0)) yield break;
         var broadcasts = new Dictionary<string, int>(StringComparer.Ordinal);
         if (full) Try("recipe broadcasts", () =>
         {
@@ -29,6 +30,7 @@ internal sealed partial class Scanner
     private void Recipe(string key, string id, string[] f, bool cooking, int episode)
     {
         string pageId = (cooking ? "cook:" : "craft:") + key;
+        bool details = full || Tracked(pageId);
         bool learned = (cooking ? p.cookingRecipes : p.craftingRecipes).TryGetValue(key, out int count);
         if (cooking) p.recipesCooked.TryGetValue(id.StartsWith("(O)") ? id[3..] : id, out count);
         var subject = cooking ? Subject.Cooking : Subject.Crafting;
@@ -98,10 +100,12 @@ internal sealed partial class Scanner
         foreach (var (ingredient, amount, gap) in CatalogRules.Ingredients(ingredients, stock))
         {
             if (learned) needs.Add(ForTask(ingredient, amount, available: amount - gap));
-            body.Append("\n\n").Append(Need(ingredient, amount));
-            if (gap > 0)
+            if (gap > 0) ready = false;
+            // A panel dependency uses the structured quantities for steps,
+            // recipes and cart matching. Skip formatting the same stock again.
+            if (details) body.Append("\n\n").Append(Need(ingredient, amount));
+            if (details && gap > 0)
             {
-                ready = false;
                 body.Append($" Short by {gap} in known stock after reserving other ingredients.");
                 if (firstSource.TryGetValue(ingredient, out var how) && (!how.Restricted || !learned && count == 0))
                     body.Append('\n').Append(how.Text);
@@ -110,7 +114,7 @@ internal sealed partial class Scanner
             if (ingredient.StartsWith('-'))
             {
                 var options = stock.Get(ingredient).Select(l => l.Id).Distinct().Take(4).ToArray();
-                if (options.Length > 0) body.Append(" Matching stock includes ").AppendJoin(", ", options.Select(Name)).Append('.');
+                if (details && options.Length > 0) body.Append(" Matching stock includes ").AppendJoin(", ", options.Select(Name)).Append('.');
                 links.AddRange(options.SelectMany(ItemLinks));
             }
             else

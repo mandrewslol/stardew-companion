@@ -40,7 +40,7 @@ internal sealed partial class Scanner
         bool festival = JournalFestival;
         bool earlyShop = Has("willyHours");
         bool wednesday = day % 7 != 3 || Utility.HasAnyPlayerSeenEvent("191393");
-        string here = RouteTravel.Origin(Game1.currentLocation?.Name ?? "");
+        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
         var maps = locations.Select(l => l.Name).ToHashSet(StringComparer.Ordinal);
         if (here != "") maps.Add(here);
         var host = Game1.MasterPlayer;

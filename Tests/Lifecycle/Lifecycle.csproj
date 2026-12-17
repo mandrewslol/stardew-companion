@@ -6,9 +6,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <NuGetAudit>false</NuGetAudit>
     <RestoreSources>$(MSBuildThisFileDirectory)</RestoreSources>
+    <CompanionSource Condition="'$(CompanionSource)' == ''">$(MSBuildThisFileDirectory)../..</CompanionSource>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Core/**/*.cs" />
-    <Compile Include="../../Providers/Session.cs;../../Providers/LiveWorld.cs" />
+    <Compile Include="$(CompanionSource)/Core/**/*.cs" />
+    <Compile Include="$(CompanionSource)/Providers/Session.cs;$(CompanionSource)/Providers/LiveWorld.cs" />
   </ItemGroup>
 </Project>

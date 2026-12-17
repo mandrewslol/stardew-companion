@@ -133,3 +133,11 @@ For 1.1.0 review [grouping research](GROUPING-RESOURCES.md), the P20 constraints
 ### P28 • Walkthrough verification and routing fixes
 
 Use the [P27 behavior](ROUTES.md) and [walkthrough checks](TESTS.md#110-walkthrough-checks) as the baseline. Exercise stalled, repeating, expired and changed steps over time, compare paths against independent calculations, and audit expansion availability. Correct issues in 1.1.1 without changing player preferences, spoiler consent or the [read-only boundary](EVIDENCE.md#read-only-hazards). Repeat T16 and leave T17 to the owner.
+
+### P29 • Loading performance
+
+For 1.1.2 target half the elapsed time of 1.1.1. Measure startup, first panel and full guide separately wherever evidence is available. Compare equivalent inputs and results, including the walkthrough. Follow [the execution rule](../AGENTS.md) and [read-only constraints](EVIDENCE.md#read-only-hazards), repeat T16, and distinguish offline results from the owner's T17 timings.
+
+### P30 • One adaptive route
+
+After the 1.1.2 performance pass the owner authorized 1.2.0. Replace the route picker with a Routes toggle in the HUD and F8. Keep the manual tabs intact when off. When on, show only the adaptive Active list and identify tasks to do together, including related gathering objectives. Preserve tracking, filters, safety and spoiler rules. Retire the old picker and check the new view with long names, small viewports, mode switches and interrupted observations.

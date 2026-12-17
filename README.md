@@ -19,7 +19,7 @@ Close the game and back up your farm. When updating, keep a copy of `preferences
 - **Vortex** — Disable the old version. Choose **Install From File**, select the mod ZIP, enable it and deploy.
 - **Manual** — Extract the ZIP into `Stardew Valley/Mods`. You should have one `StardewCompanion` folder containing `manifest.json` and `StardewCompanion.dll`.
 
-Launch through SMAPI and load your farm. Give the checklist a moment to appear on the left.
+Launch through SMAPI and load your farm. You can use the first tasks on the left while Companion checks the rest of the farm. The list may change as it finds more options.
 
 ## First use
 

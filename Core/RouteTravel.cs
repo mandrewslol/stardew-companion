@@ -175,35 +175,35 @@ internal static class RouteTravel
             Array.Fill(Walking[i], Unreachable);
             Walking[i][i] = 0;
         }
+        var degree = new int[size];
         foreach (var (a, b, minutes) in links)
         {
+            degree[a]++;
+            degree[b]++;
             Walking[a][b] = Walking[b][a] = minutes;
             Next[a,b] = b;
             Next[b,a] = a;
         }
+        // A dead end can be a destination, never a shorter way through.
         for (int k = 0; k < size; k++)
-        for (int i = 0; i < size; i++)
         {
-            int via = Walking[i][k];
-            if (via == Unreachable) continue;
-            for (int j = 0; j < size; j++)
-                if (Walking[i][j] > via + Walking[k][j])
-                {
-                    Walking[i][j] = via + Walking[k][j];
-                    Next[i,j] = Next[i,k];
-                }
+            if (degree[k] < 2) continue;
+            for (int i = 0; i < size; i++)
+            {
+                int via = Walking[i][k];
+                if (via == Unreachable) continue;
+                for (int j = 0; j < size; j++)
+                    if (Walking[i][j] > via + Walking[k][j])
+                    {
+                        Walking[i][j] = via + Walking[k][j];
+                        Next[i,j] = Next[i,k];
+                    }
+            }
         }
     }
 
     public static string Label(string map) => Stops.TryGetValue(map, out var stop) ? stop.Label : map;
     public static string Region(string map) => Stops.TryGetValue(map, out var stop) ? stop.Region : "";
-
-    public static string Origin(string map) => map switch
-    {
-        "BeachNightMarket" => "Beach",
-        "DesertFestival" => "Desert",
-        _ => map
-    };
 
     private static Paths For(TravelAccess access)
     {

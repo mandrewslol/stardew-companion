@@ -10,8 +10,19 @@ internal static class ScanScope
         if (pausedGuide && indexed && !dirty) return false;
         return unchecked(tick - lastScan) >= (dirty ? 24u : 600u);
     }
-    public static bool Full(TaskBoard board) => board.Walkthrough || TaskBoard.Categories.Any(s =>
+    // The compact providers already read current quests, bundles, unlocks,
+    // their supply chains and today's travel facts. A manual trip may have
+    // been built from additional categories in the full guide.
+    public static bool Full(TaskBoard board) => !board.Walkthrough && board.HasTrip || TaskBoard.Categories.Any(s =>
         s is not (Subject.Journal or Subject.Bundles or Subject.Unlocks) && board.Enabled(s));
+
+    internal const int ReadyRows = -1;
+    internal static bool Early(Page p) =>
+        p.Subject is Subject.Journal or Subject.Bundles &&
+        p.Active && !p.Hidden && !p.GuideOnly && !p.PriorCompletion && p.History == History.Incomplete &&
+        p.Action.Length != 0 && p.Relationships is not { Length: > 0 } &&
+        p.Days is null or 0 && p.Seasonal == null && p.Remaining == 0 &&
+        p.Needs is not { Length: > 0 };
 
     // Follow every learned recipe that produces a required item. Alternate
     // recipes and circular mod recipes must terminate regardless of asset order.
