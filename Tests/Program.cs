@@ -168,6 +168,7 @@ FieldHuntChecks.Run(Check);
 SeedChecks.Run(Check);
 CavernChecks.Run(Check);
 TownhouseChecks.Run(Check);
+CinemaChecks.Run(Check);
 RidgeErrandChecks.Run(Check);
 CellarChecks.Run(Check);
 SwampChecks.Run(Check);

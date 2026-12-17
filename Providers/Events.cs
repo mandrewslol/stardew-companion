@@ -111,7 +111,13 @@ internal sealed partial class Scanner
                     route = EventEntry.Check(route, "Confirm the winter entrance on this map.");
                 if (!facts.Seen(id))
                 {
-                    route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
+                    if (sve && id==Cinema.Scene)
+                    {
+                        admission=map==Cinema.Map && key==Cinema.Scene+"/" && ExpandedRoutesInstalled()
+                            ? TheaterVisit() : new Cinema(null,null,"Confirm the changed theater scene.",true);
+                        route=EventEntry.Apply(facts with { Admission=admission },id,route,green,true,rsv,age);
+                    }
+                    else route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
                     if (sve && (Townhouse.Place(id)!=null || map==Townhouse.Map))
                     {
                         if (!ExpandedRoutesInstalled() || !Townhouse.Matches(map,key) ||
@@ -179,6 +185,7 @@ internal sealed partial class Scanner
                 if (!route.Safe || !Visited(route.Map)) { safe = false; break; }
             StorySources.Events.TryGetValue(id, out var scene);
             Func<string, bool> access = id == "0" ? map => map == TownVisit.Museum && MuseumEntrance() :
+                sve && id==Cinema.Scene ? map=>map==Cinema.Map && (seen || admission?.Stop!=null) :
                 sve && id==Townhouse.Start ? map=>map=="JojaMart" && TownhouseStore() :
                 scene is { Script: false } && Interiors.Known(scene.Map) ? FirstVisit(scene.Map) : visited;
             var best = EventRules.Best(variants, access, (int)Game1.season);
@@ -250,6 +257,15 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (sve && id==Cinema.Scene && admission is { } movie)
+            {
+                foreach (string line in movie.Directions(FinishedTheater(Townhouse.Theater),facts.Seen("191393"),p.spouse=="Claire"))
+                {
+                    steps.Add(line);
+                    body.Append("\n\n").Append(line);
+                }
+                links=links.Concat(ItemLinks(Cinema.Ticket)).Distinct().ToArray();
+            }
             if (sve && Townhouse.Place(id)==best.Map && ExpandedRoutesInstalled())
             {
                 string direction=Townhouse.Advice(id);
@@ -369,7 +385,13 @@ internal sealed partial class Scanner
             }
             steps.Add("Enter " + destination);
             Requirement[]? supplies = null;
-            if (task && !review && triggers.TryGetValue(best, out var conditions) &&
+            if (task && !review && id==Cinema.Scene && admission is { Stop:{ } visit } &&
+                triggers.ContainsKey(best))
+            {
+                if (admission.Bring is { } ticket) supplies=new[]{ticket};
+                RouteHint(Cinema.Id,visit);
+            }
+            else if (task && !review && id!=Cinema.Scene && triggers.TryGetValue(best, out var conditions) &&
                 GroupHints.Scene(best, conditions, SceneWindow, facts.Carried, out var bring) is { } trip)
             {
                 if (bring.Length > 0) supplies = bring.Select(item => ForTask(item, 1)).ToArray();
@@ -443,6 +465,7 @@ internal sealed partial class Scanner
         Highlands.Post => "Highlands Outpost",
         Highlands.Prison => "Highlands Prison",
         Townhouse.Map => "Morris's property",
+        Cinema.Map => "Movie Theater",
         SpiritRoute.Map => "Spirit Realm",
         "Custom_AdventurerSummit" => "Adventurer Summit",
         "Custom_GrandpasShedRuins" => "Grandpa's Shed ruins",
@@ -510,6 +533,7 @@ internal sealed partial class Scanner
             Townhouse.Offer => "Morris's plans",
             Townhouse.Start => "Start Morris's Iron Bar order",
             Townhouse.Visit => "Visit the finished townhouse",
+            Cinema.Scene => "First theater visit",
             "908070" => "Enchanted Grove introduction",
             "908071" => "Grove visit with the Wizard",
             "908072" => "Grove entrance",

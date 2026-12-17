@@ -12,6 +12,7 @@ internal sealed record EventFacts(int Year, string Season, int Day, int Time, ui
     public int? HouseLevel { get; init; }
     public int? Walnuts { get; init; }
     public bool? Joja { get; init; }
+    internal Cinema? Admission { get; init; }
     public bool? Festival { get; init; }
     public Func<string, bool>? Dating { get; init; }
     public Func<string, bool>? Answered { get; init; }

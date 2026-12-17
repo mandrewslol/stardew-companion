@@ -291,7 +291,7 @@ internal static partial class RoutePlanner
                     best = score;
                     Array.Copy(order, prefix, Math.Min(count + 1, prefix.Length));
                 }
-                if (trip.LastStop || trip.Map is Badlands.Cave or Highlands.Prison ||
+                if (trip.LastStop || trip.Map is Badlands.Cave or Highlands.Prison or Cinema.Map ||
                     trip.Choice is HighlandKey.Choice or FieldHunt.Choice or SeedRun.Choice) continue;
                 taken[i]++;
                 Visit(code + stride[i], next, i, count + 1, end, walked, funds - charge, urgent + due[i],

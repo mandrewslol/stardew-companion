@@ -140,6 +140,17 @@ internal static class EventEntry
             return f.Mail("hasPickedUpMagicInk") ? r with { Safe = false, HasProgressGate = true }
                 : Wait(r with { Safe = false }, "Collect the ink first.");
         if (!sve) return r;
+        if (id==Cinema.Scene)
+        {
+            var visit=r with { Safe=false,HasProgressGate=true };
+            if (r.Map!=Cinema.Map || f.Admission is not { } movie)
+                return Check(visit,"Confirm the cinema and ticket.");
+            if (movie.Stop==null) return movie.Check ? Check(visit,movie.Reason) : Wait(visit,movie.Reason);
+            int last=movie.Stop==Cinema.Buy ? 2050 : 2100;
+            if (f.Time>last) return Wait(visit,"Try the theater tomorrow.");
+            return visit with { Opens=900,Closes=last,Window=$"9 am - {Rules.Time(last)}",
+                State=f.Time<900?State.Today:State.Now,Days=0 };
+        }
         if (id!=Townhouse.Update && Townhouse.Place(id) is { } location)
         {
             var visit=r with { Safe=false, HasProgressGate=true };

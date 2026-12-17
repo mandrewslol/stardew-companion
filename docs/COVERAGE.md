@@ -1,4 +1,4 @@
-# Coverage of 1.2.46
+# Coverage of 1.2.47
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -25,12 +25,14 @@ The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example vis
 | Source | Same visit | Linked stops | Door unresolved | Local only | Script or repeat |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Base game | 177 | 0 | 0 | 0 | 0 |
-| Stardew Valley Expanded | 299 | 3 | 4 | 1 | 28 |
+| Stardew Valley Expanded | 300 | 3 | 3 | 1 | 28 |
 | Ridgeside Village | 310 | 9 | 0 | 0 | 14 |
 | Adventurer’s Guild Expanded | 42 | 0 | 0 | 0 | 9 |
-| **Total** | **828** | **12** | **4** | **1** | **51** |
+| **Total** | **829** | **12** | **3** | **1** | **51** |
 
-This tests scheduling for 840 of 845 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The five unresolved or local examples remain open. The 51 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+This tests scheduling for 841 of 845 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The four unresolved or local examples remain open. The 51 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+
+The first SVE theater visit can close a Town trip. Companion checks both construction paths, entry time, movie week and whether a screening is in progress. It accounts for a carried or retrievable ticket first. It allows a purchase only with the ordinary loaded offer, room and funds. Other players may start a screening before arrival. The event can be a short update.
 
 Morris's townhouse has four linked scenes and one delivery. The invitation is personal to the host. After the farm's construction update, the property visit can join Town or JojaMart errands when the loaded passage and Joja project conditions match. This optional route stays out of missing totals.
 

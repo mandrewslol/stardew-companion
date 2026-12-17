@@ -64,6 +64,7 @@ internal sealed partial class Scanner
         var host = Game1.MasterPlayer;
         bool HasAccess(string map, string id, bool visited) => map switch
         {
+            Cinema.Map => id==Cinema.Id && admission?.Stop!=null && !TheaterChanged(),
             "JojaMart" when id=="event:"+Townhouse.Start => TownhouseStore(),
             Townhouse.Map => Utility.hasFinishedJojaRoute() && InteriorAccess(map),
             SpiritRoute.Map => id == SpiritRoute.Guide && here == SpiritRoute.Map || SpiritEntrance(),

@@ -55,6 +55,7 @@ internal static class RouteFacts
     {
         if (page.Action.Length == 0 || page.GuideOnly || page.Locked != "" || page.Uncertain != "" ||
             page.PriorCompletion || page.History == History.Complete || page.Days > 0) return false;
+        if (page.Id==Cinema.Id || page.Trip?.Map==Cinema.Map) return Cinema.Valid(page);
         if (MineRun.IsRun(page)) return MineRun.Verified(page);
         if (page.Hunt!=null || page.Trip?.Choice==FieldHunt.Choice) return FieldHunt.Valid(page);
         if (page.Seeds!=null || page.Id is SeedRun.Id or CavernCrop.Id || page.Trip?.Choice==SeedRun.Choice) return SeedRun.Valid(page);
@@ -112,6 +113,9 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
+        if (map==Cinema.Map || id==Cinema.Id)
+            return id==Cinema.Id && expanded && restrictedAccess && !festival && !atMap &&
+                (trip==Cinema.Admit || trip==Cinema.Buy) ? trip : null;
         if (map==Townhouse.Map && (!expanded || festival || !restrictedAccess || !scene || trip.Cost!=0 ||
             trip.Minutes!=SceneMinutes || id!="event:"+Townhouse.Visit)) return null;
         if (id=="event:"+Townhouse.Start && scene && (map!="JojaMart" || !expanded || !restrictedAccess || festival))
@@ -274,6 +278,7 @@ internal static class RouteFacts
                 (expanded ? 1200 : 1400, 2600),
             "WizardHouse" => (600, 2300),
             "JojaMart" => (expanded ? 1000 : 900, expanded ? 2200 : 2300),
+            Cinema.Map => (900,2110),
             "LeahHouse" or "ElliottHouse" => (1000, 1800),
             "Custom_SusanHouse" => (700, 2100),
             "Custom_AndyHouse" or "Custom_JojaEmporium" => (800, 2200),

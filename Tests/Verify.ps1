@@ -88,6 +88,11 @@ try {
     if ($checked -lt 1) { throw 'No event keys checked' }
     $objects=$content.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.Objects.ObjectData]]('Data/Objects')
     $shops=$content.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.Shops.ShopData]]('Data/Shops')
+    $ticket=$dll.GetType('StardewCompanion.Scanner').GetMethod('NormalOffice',[Reflection.BindingFlags]'Static,NonPublic')
+    if (!$ticket.Invoke($null,@($shops['BoxOffice'])) -or $objects['809'].Name -cne 'Movie Ticket' -or
+        $objects['809'].Price -ne 500 -or $objects['809'].Type -cne 'Basic' -or $objects['809'].Category -ne 0) {
+        throw 'Movie Ticket or box office terms changed.'
+    }
     $supported = $dll.GetType('StardewCompanion.CartStock').GetMethod('Standard', [Reflection.BindingFlags]'Static,NonPublic')
     if (!$supported.Invoke($null, @($shops['Traveler'].Items[0]))) { throw 'Traveler query changed' }
     $rowType=$dll.GetType('StardewCompanion.CartObject')

@@ -19,8 +19,8 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
         ? Map == "SkullCave" && Minutes is 240 or 600
         : Minutes is > 0 and <= 120;
 
-    internal static string? ApproachMap(string map) => map == Highlands.Field ? Highlands.Summit :
-        map == Townhouse.Map ? "Town" :
+    private static string? ApproachMap(string map) => map == Highlands.Field ? Highlands.Summit :
+        map is Townhouse.Map or Cinema.Map ? "Town" :
         RidgeVisits.Parent(map) ?? ForestVisits.Parent(map);
     internal static bool Approaches(string from,string map) => ApproachMap(map)==from ||
         from=="JojaMart" && map==Townhouse.Map;

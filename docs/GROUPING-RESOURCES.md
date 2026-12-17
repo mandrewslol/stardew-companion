@@ -10,6 +10,10 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Theater visit for 1.2.47
+
+[Cinema evidence](../Tests/CinemaEvidence.ps1) checks SVE's three definitions of event 015305930, the Town entrances, exits, installed offer and game instructions for entry. Construction and theater site use host mail. The movie week belongs to the player and the current screening lock belongs to the team. Reserve one ticket or the full ordinary price. Keep the lobby last to avoid promising any stops during a movie. A missing or customized offer still permits an existing ticket.
+
 ## Townhouse visits for 1.2.46
 
 Expanded's Morris patches and the order hook connect events 6663406–6663409 through MorrisTod2. The host needs the Joja theater flag and five hearts for the morning visit. Check the JojaMart scene after the invitation. The active order requests 60 Iron Bars for Morris. Its reward flag enables the farm update. Any farmer's update opens the path, and the final event also requires Joja completion.

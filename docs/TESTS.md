@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.47 compare both theater sites if available. Try an existing ticket, an empty bag with enough money, a full bag and a prior screening this week. Check the last possible entry, a busy theater, a Town errand before entry and the checklist after leaving. Keep the scene hidden unless Events and Secrets are enabled.
+
 For 1.2.46 check the host's invitation on the Joja route, the store visit, the delivery and the first entry after the construction update. Compare a farmhand before and after the host sees the update. Check a Town errand with Events and Secrets on and off.
 
 For 1.2.45 compare a cavern visit with a pickup against a visit with hostile shadows. Check a farmhand's hunt when another farmer has reached peace. Check that Secrets hides the pickup and fight directions, that the route changes when the target disappears and that a kill only advances the displayed count after the game records it.
@@ -201,6 +203,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.47 Theater
+
+[CinemaChecks](../Tests/CinemaChecks.cs) covers 1,024 combinations of access, timing context, tickets, funds and capacity, 336 dates, 120 departure times, changed tiles, three story branches and a final stop with competing resources. [CinemaEvidence](../Tests/CinemaEvidence.ps1) compares the installed event keys, entrances and lobbies. Only event 015305930 changes in the ID comparison. The lifecycle and both preview checks still apply.
 
 ## 1.2.46 Townhouse
 

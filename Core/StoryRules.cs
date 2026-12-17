@@ -152,6 +152,7 @@ internal static class StoryRules
 
     public static string? StartHint(string id) => id switch
     {
+        Cinema.Scene => "Complete the theater, then enter with a Movie Ticket on a non-festival day before seeing a movie that week.",
         Townhouse.Offer or Townhouse.Start or Townhouse.Update or Townhouse.Visit => Townhouse.Advice(id),
         "75160256" => "Match the offerings on every pedestal at Ridge Falls. The host triggers the shrine scene when all match.",
         "75160263" => "Cleanse five corrupted flames in the Spirit Realm. The expansion starts this scene directly.",

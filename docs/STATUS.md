@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.46 (`dist/StardewCompanion-1.2.46-A8D1E272.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `A8D1E272BA9BD0B164AD5D8CD8249F0D738F251D6D7684201353AD2ED37627BB` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.47. Verify the five remaining entrances beginning with the movie theater, then the scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.47 (`dist/StardewCompanion-1.2.47-31ACB32B.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `31ACB32BE849513E2263E2BB6C65D7EF127F5AC2DE07D9F871DE9637431AA20B` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.48. Check the three guest room and reef entrances, then the summit, scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.47 • Theater admission
+
+[Cinema](../Core/Cinema.cs), the [scanner](../Providers/Cinema.cs), event rules and planner now reserve a reachable ticket or budget a verified purchase, then end the outing in the lobby. The first SVE theater visit can follow a Town errand. Entry depends on the player's week, a finished theater with the expected doors and an available screening.
+
+The [checks](TESTS.md#1247-theater) passed 83,495 assertions, 287 lifecycle checks including 22 interruptions, 241 event cases, 1,953 portal paths, installed maps and both previews. The compiled review passed with 231 roots, 358 bodies or signatures and 50 review points after moving a nullable field check onto a copy. No rules changed. Release compiled without warnings or errors. Only 015305930 changed among 1,116 rows. This gives 841 of 845 paired entrance examples, 51 script or repeat records and seven unmatched hooks.
+
+Seven synthetic pairs against v1.2.46 matched IDs and order. Median final ms were 77.017 to 76.446 for the panel, 108.625 to 108.383 for the guide and 121.479 to 121.440 for all. No game, real saves, deployment or live load timings. Owner checks include screening changes, ticket handling, player choices and the actual lobby scenes.
 
 ## 1.2.46 • Townhouse visits
 

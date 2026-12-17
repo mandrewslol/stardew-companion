@@ -89,7 +89,7 @@ internal static class RouteTravel
         Door("Town", Townhouse.Map, "Morris's property", 20);
         Link("JojaMart",Townhouse.Map,20);
         Door("Town", "AbandonedJojaMart", "Abandoned JojaMart", 20);
-        Door("Town", "MovieTheater", "Movie theater", 20);
+        Door("Town", Cinema.Map, "Movie theater", 20);
         Door("Town", "CommunityCenter", "Community Center", 20);
         Door("Town", "Sewer", "Sewers", 20);
         Door("Sewer", InkTrail.Tunnel, "Mutant Bug Lair", 40);
@@ -393,6 +393,11 @@ internal static class RouteTravel
                 pond |= 1 << i;
                 if (trip.Entry && trip.Map == Pondwood.Station) station |= 1 << i;
                 if (trip.Entry && trip.Map == Pondwood.Village) village |= 1 << i;
+            }
+            if (trip.Map==Cinema.Map || pages[i].Id==Cinema.Id)
+            {
+                if (last!=0 || origin==Cinema.Map || !Cinema.Valid(pages[i])) return null;
+                last=1<<i;
             }
             if (trip.ReturnBox != "")
             {
