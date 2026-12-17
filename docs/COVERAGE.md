@@ -1,4 +1,4 @@
-# Coverage of 1.2.27
+# Coverage of 1.2.28
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -35,7 +35,7 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
 | 130 quests | 54 destination or story examples and 73 action examples | 3 inactive |
-| 83 orders | 67 counter examples, 9 partial pickup cases and 3 later handoffs with earlier requirements assumed complete | 4 inactive |
+| 83 orders | 68 counter examples, 9 partial pickup cases and 2 later handoffs with earlier requirements assumed complete | 4 inactive |
 | Posting for those same 83 orders | 57 board reviews | 22 script starts and 4 inactive |
 
 All 127 quest and 79 order definitions classified as active have a paired example for at least one phase. Many exercise a shared action type. They cannot establish that every quest, phase, unlock or schedule works in a running save. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
@@ -76,7 +76,9 @@ The [festival checks](../Tests/FestivalChecks.cs) cover three hunt targets, a de
 
 The [Wizard checks](../Tests/WizardChecks.cs) add the missing hunt before one delivery and a drop search before the other. The guide can combine each attempt with a compatible ordinary mine descent. Kill, item and delivery evidence are independent. Neither the presence of the target nor a successful drop is guaranteed. Only observed qualifying stacks can supply a delivery. Another player's inventory, custom drop rules and the Wizard's actual schedule remain live checks.
 
-The [harvest audit](../Tests/HarvestAudit.cs) keeps 42 earlier target combinations across three quests and five orders. It now pairs each of the three Ridgeside greenhouse targets separately. The [forage evidence](../Tests/RidgeForageEvidence.ps1) checks the flower definition and available spawn lists. Locations, products, ripe tiles and equipment in route tests are invented. The guide can suggest a tagged egg for collection, but only ordinary chicken eggs enter its donation budget. Auto-Grabber contents, inventory and queued shipments cannot establish a fresh pickup.
+The [harvest audit](../Tests/HarvestAudit.cs) retains 42 earlier targets and adds 24 vegetable crops for Pierre, including four scythe crops. The [vegetable checks](../Tests/VegetableChecks.cs) cover every pair of collection and donation counts, mixed stacks, shop hours and a shared harvest. The estimate assumes base Farming and standard quality rules. Additional ordinary crops can qualify from their live definitions. Custom tags, temporary buffs and actual harvest quality require live checks.
+
+Each of the three Ridgeside greenhouse targets has a separate pairing. The [forage evidence](../Tests/RidgeForageEvidence.ps1) checks the flower definition and available spawn lists. Locations, products, ripe tiles and equipment in route tests are invented. The guide can suggest a tagged egg for collection, but only ordinary chicken eggs enter its donation budget. Auto-Grabber contents, inventory and queued shipments cannot establish a fresh pickup.
 
 The [selection audit](../Tests/RandomAudit.cs) exercises 45 base and 31 Ridgeside target slots. Repeated seasonal choices count separately. Eight of nine randomized orders have paired examples for each target and phase. Aguar’s geode order has four handoff examples and only one pickup example, an Omni Geode. Its classification still credits only the handoff. A paired attempt does not promise success or a particular spawn. The [test notes](TESTS.md#1211-finished-machines) describe the new inputs.
 

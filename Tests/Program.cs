@@ -177,6 +177,7 @@ MineRunChecks.Run(Check);
 HuntChecks.Run(Check);
 WizardChecks.Run(Check);
 LolaChecks.Run(Check);
+VegetableChecks.Run(Check);
 PotWalkChecks.Run(Check);
 PotOrderChecks.Run(Check);
 MachineChecks.Run(Check);

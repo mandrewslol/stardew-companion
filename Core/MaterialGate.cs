@@ -98,6 +98,13 @@ internal sealed class MaterialGate
     {
         resolved = false;
         if (page.GatherToday != null) page = page with { GatherToday = null };
+        // A preselected field visit already has a checked ripe source.
+        // A synthetic counter like "gold vegetables" is not a craftable ID.
+        if (!posted && page.Harvest != null && HarvestRoute.Attempt(page))
+        {
+            resolved = true;
+            return page;
+        }
         if (posted || page.GuideOnly || page.Locked != "" || page.History == History.Complete ||
             page.PriorCompletion || page.Needs is not { Length: > 0 } needs ||
             page.Subject is not (Subject.Journal or Subject.Bundles or Subject.Farm or Subject.Secrets)

@@ -363,7 +363,13 @@ internal static class RouteTravel
         {
             var trip = pages[i].Trip;
             if (trip == null || !trip.ValidDuration || !Locate(trip.Map, out int map)) return null;
-            if (trip.Choice == LolaOrder.Hunt)
+            if (trip.ReturnToShop)
+            {
+                if (last != 0 || pages[i].Days != 0 || !HarvestRoute.Attempt(pages[i]) ||
+                    pages[i].Needs![0].Id != VegetableOrder.Counter || trip.Close >= 2100) return null;
+                last = 1 << i;
+            }
+            else if (trip.Choice == LolaOrder.Hunt)
             {
                 if (last != 0 || trip.Map != "IslandNorth" || !GroupStops.Island(origin) ||
                     !pages[i].Id.StartsWith("order:" + LolaOrder.Key + ".", StringComparison.Ordinal)) return null;

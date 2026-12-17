@@ -58,8 +58,8 @@ internal sealed record DonationRule(string Kind, string Label, string[] Terms)
             // preserve type. Its ID or color alone cannot prove the tag.
             "Wine" => lot.Wine && lot.Id == "(O)348" && type == "Basic" && category == -26,
             "Juice" => lot.Id == "(O)350" && lot.JuiceParent == "192" && Tagged("juice_item"),
-            "Vegetable" => lot.PlainObject && lot.Quality == 2 && category == -75 && type == "Basic" &&
-                tags != null && !Tagged("forage_item"),
+            "Vegetable" => lot.PlainObject && !lot.QuestItem && lot.Quality == 2 &&
+                VegetableOrder.Product(category, type, tags),
             _ => false
         };
     }

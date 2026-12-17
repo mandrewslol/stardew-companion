@@ -17,7 +17,7 @@ internal sealed partial class Scanner
     // World runs before Journal. Collect only potential sources requested
     // by existing counters, in the ordinary location pass. The later journal
     // checks, including synchronized choices, decide whether to use them.
-    private bool watchHarvests, watchEggs, watchTrash, watchFreshwater;
+    private bool watchHarvests, watchEggs, watchTrash, watchFreshwater, watchVegetables;
     private HashSet<string>? watchedItems;
     private readonly Dictionary<string, (IReadOnlyList<Requirement> Counters, string LaterBox)> harvestTargets = new(StringComparer.Ordinal);
     private sealed record Observation(GameLocation Location, object Source, bool Pot, SObject? Producer = null);
@@ -43,6 +43,9 @@ internal sealed partial class Scanner
                 !order.participants.ContainsKey(p.UniqueMultiplayerID)) continue;
             if (order.questKey.Value == KartOrder.Key) placedKarts ??= new();
             if (order.questKey.Value == FreshOrder.Key) watchCooking = true;
+            if (order.questKey.Value == VegetableOrder.Key && !p.team.completedSpecialOrders.Contains(VegetableOrder.Key) &&
+                VegetableLines(order, out int collected, out int donated) && (collected < 25 || donated < 25))
+                watchVegetables = true;
             foreach (var objective in order.objectives)
             {
                 if (objective is not CollectObjective collect || objective.failOnCompletion.Value ||
@@ -65,7 +68,7 @@ internal sealed partial class Scanner
                 Watch(tag == "egg_item" ? tag : OrderId(tag));
             }
         }
-        watchHarvests = watchEggs || watchedItems != null || watchTrash || watchFreshwater;
+        watchHarvests = watchVegetables || watchEggs || watchedItems != null || watchTrash || watchFreshwater;
     }
 
     private static HarvestKind? Ripe(HoeDirt dirt, Crop crop, string id, bool pot)
@@ -84,12 +87,16 @@ internal sealed partial class Scanner
 
     private void ObserveCrop(GameLocation location, Vector2 tile, HoeDirt dirt, Crop crop, bool pot)
     {
-        if (watchedItems == null) return;
+        if (watchedItems == null && !watchVegetables) return;
         string? raw = crop.forageCrop.Value ? "829" : crop.indexOfHarvest.Value;
         if (string.IsNullOrEmpty(raw)) return;
         string item = Rules.ObjectId(raw);
-        if (watchedItems.Contains(item) && Ripe(dirt, crop, item, pot) is { } kind)
-            Remember(location, tile, crop, pot, kind, item);
+        bool exact = watchedItems?.Contains(item) == true;
+        if (!exact && (!watchVegetables || !Vegetable(item))) return;
+        if (Ripe(dirt, crop, item, pot) is not { } kind) return;
+        double rank = watchVegetables ? CropRank(dirt, crop, item) : 0;
+        if (exact || rank > 0)
+            Remember(location, tile, crop, pot, kind, item, rank > 0 ? -75 : 0, rank: rank, shared: exact && rank > 0);
     }
 
     private SObject? Product(SObject obj)
@@ -166,7 +173,7 @@ internal sealed partial class Scanner
     }
 
     private void Remember(GameLocation location, Vector2 tile, object source, bool pot, HarvestKind kind,
-        string item, int category = 0, bool egg = false, SObject? producer = null)
+        string item, int category = 0, bool egg = false, SObject? producer = null, double rank = 0, bool shared = false)
     {
         bool localWalk = ReferenceEquals(location, Game1.currentLocation) &&
             kind is HarvestKind.CrabPot or HarvestKind.Forage or HarvestKind.Machine;
@@ -175,12 +182,14 @@ internal sealed partial class Scanner
         if (kind == HarvestKind.Machine && source is not SObject { Stack: > 0 and <= 999 }) return;
         if (!localWalk && harvestAreas.TryGetValue(area, out var previous))
         {
-            if (kind != HarvestKind.Machine || source is not SObject stack || previous.Units >= stack.Stack) return;
+            if (kind == HarvestKind.Machine ? source is not SObject stack || previous.Units >= stack.Stack :
+                previous.GoldChance >= rank) return;
             observations.Remove(previous);
         }
         string building = location.ParentBuilding is { } b ?
             $"{BuildingLabel(b.buildingType.Value)} ({b.tileX.Value}, {b.tileY.Value})" : "";
-        var spot = new HarvestSpot(item, HarvestRoute.Map(location.Name), (int)tile.X, (int)tile.Y, kind, category, building, egg);
+        var spot = new HarvestSpot(item, HarvestRoute.Map(location.Name), (int)tile.X, (int)tile.Y, kind, category, building, egg)
+            { GoldChance = rank, SharedCrop = shared };
         if (kind == HarvestKind.Machine && source is SObject output && producer != null)
             spot = spot with { Machine = ExistingId(producer) ?? "", Parent = JuiceParent(output), Units = output.Stack };
         if (observations.TryAdd(spot, new(location, source, pot, producer)) && !localWalk) harvestAreas[area] = spot;
@@ -227,7 +236,8 @@ internal sealed partial class Scanner
             HoeDirt? soil = observation.Pot
                 ? location.objects.TryGetValue(tile, out var obj) && obj is IndoorPot pot ? pot.hoeDirt.Value : null
                 : location.terrainFeatures.TryGetValue(tile, out var feature) ? feature as HoeDirt : null;
-            return soil != null && ReferenceEquals(soil.crop, crop) && Ripe(soil, crop, spot.Item, observation.Pot) == spot.Kind;
+            return soil != null && ReferenceEquals(soil.crop, crop) && Ripe(soil, crop, spot.Item, observation.Pot) == spot.Kind &&
+                (spot.GoldChance == 0 || CropRank(soil, crop, spot.Item) == spot.GoldChance);
         }
         return location.objects.TryGetValue(tile, out var current) && current != null &&
             (observation.Producer == null || ReferenceEquals(current, observation.Producer) && ReferenceEquals(current.Location, location)) &&

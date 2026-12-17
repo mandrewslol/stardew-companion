@@ -768,6 +768,22 @@ internal sealed partial class Scanner
         }
         if (done) text += "Completed. Check your journal for rewards.\n";
         string taskId = "order:" + key + "." + order.generationSeed.Value;
+        if (!done && !failed && key == VegetableOrder.Key && !p.team.completedSpecialOrders.Contains(key))
+        {
+            if (!board)
+            {
+                var record = new Page(taskId, Subject.Journal, Clean(title ?? "Pierre's request"), Clean(text),
+                    State.Check, History.Incomplete, Pack: "Base", Source: "Base", GuideOnly: true, Catalogue: true,
+                    Days: days == 1 ? 0 : null);
+                journalOrders[key] = taskId;
+                int position = Pages.Count;
+                Pages.Add(record);
+                if (!changed) Try("vegetable order", () => Pages[position] = ReadVegetables(record, order, data, days));
+                return;
+            }
+            if (!changed && VegetableTerms(data) && VegetableLines(order, out _, out _))
+                text += VegetableOrder.Terms + "\n" + VegetableOrder.Directions + "\n";
+        }
         if (!board && !done && !failed && key == LolaOrder.Key && !p.team.completedSpecialOrders.Contains(key))
         {
             var record = new Page(taskId, Subject.Journal, Clean(title ?? "Lola's request"), Clean(text),

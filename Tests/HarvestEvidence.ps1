@@ -5,7 +5,8 @@ $harvestTargets = [Collections.Generic.Dictionary[string,string]]::new([StringCo
 
 function Add-HarvestTarget([string]$kind, [string]$id, [string]$quantity, [string]$target) {
     Assert-Story ($kind -cin 'Quest','Order' -and $id -cmatch '\A[A-Za-z0-9_.]+\z' -and
-        $quantity -cmatch '\A[1-9][0-9]{0,6}\z' -and $target -cmatch '\A[0-9]+\z' -and
+        $quantity -cmatch '\A[1-9][0-9]{0,6}\z' -and ($target -cmatch '\A[0-9]+\z' -or
+            ($id -ceq 'Pierre' -and $target -cin 'Carrot','SummerSquash','Broccoli')) -and
         $baseObjects.ContainsKey($target)) "harvest target $id"
     $key = "$kind/$id/$target"
     Assert-Story ($harvestTargets.TryAdd($key,$quantity)) "duplicate harvest target $key"
@@ -36,6 +37,18 @@ function Write-HarvestEvidence([string]$file, [Text.Encoding]$encoding) {
         Assert-Story ($harvestTargets.ContainsKey('Order/RSV.UntimedSpecialOrder.HauntedGH/417')) 'greenhouse berry target'
     }
     $cropData = $cm.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.Crops.CropData]]('Data/Crops')
+    $vegetables = 0
+    foreach ($crop in $cropData.Values) {
+        $target = $crop.HarvestItemId
+        $product = $baseObjects[$target]
+        if ($product.Category -ne -75) { continue }
+        Assert-Story ($product.Type -ceq 'Basic' -and $null -ne $product.ContextTags -and
+            $product.ContextTags -notcontains 'forage_item' -and $crop.HarvestMinQuality -eq 0 -and
+            $null -eq $crop.HarvestMaxQuality) "gold vegetable candidate $target"
+        Add-HarvestTarget Order 'Pierre' '25' $target
+        $vegetables++
+    }
+    Assert-Story ($vegetables -eq 24) 'ordinary vegetable harvest sources'
     $maps = $cm.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.Locations.LocationData]]('Data/Locations')
     $leeks = @($maps['Mountain'].Forage | Where-Object {
         $_.ItemId -ceq '(O)20' -and [string]$_.Season -ceq 'Spring' -and !$_.Condition -and !$_.PerItemCondition
@@ -72,6 +85,6 @@ function Write-HarvestEvidence([string]$file, [Text.Encoding]$encoding) {
     Write-Output "Local harvest-evidence.tsv verified $($rows.Count - 1) rows for $($harvestTargets.Count) targets"
     Write-Output "Harvest evidence fingerprint $fingerprint"
     if ($known.ContainsKey('RSV')) {
-        Assert-Story ($fingerprint -ceq '27D44A37FDABD0836A9F05596730C479740B05CF08D23B34BE086E336F047D6D') "changed harvest targets or methods in $file"
+        Assert-Story ($fingerprint -ceq '367571FB3F7078EDE90FF34932D59F3D4852EDCA2B6033BE9EEFCFC7489DE6BB') "changed harvest targets or methods in $file"
     }
 }

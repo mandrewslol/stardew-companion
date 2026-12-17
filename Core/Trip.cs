@@ -4,6 +4,7 @@ namespace StardewCompanion;
 internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Minutes = 10,
     string Choice = "", int Cost = 0, string Note = "")
 {
+    internal bool ReturnToShop { get; init; }
     internal bool Entry => Choice.StartsWith("event:", StringComparison.Ordinal) && Choice.AsSpan(6).SequenceEqual(Map) ||
         Choice.StartsWith("errand:", StringComparison.Ordinal) && RidgeErrand.At(Map) is { Search: false } trail && trail.Choice == Choice;
     internal bool FarmApproach => Map == "BusStop" && Choice == "event:BusStop" && Note == TownVisit.Approach;

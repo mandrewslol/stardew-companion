@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Ripe vegetables for 1.2.28
+
+The installed order requires 25 new pickups and 25 donations. Both lines exclude forage and require gold quality. The [field planner](../Core/VegetableOrder.cs) keeps the counters independent and reserves exact matching stacks for the shop. If the collection counter is full but vegetables have been sold, the next verified ripe crop can still be useful. On the final day the pickup window leaves time to reach the shop when a donation remains.
+
+For the earliest feasible harvest the [comparison](../Core/HarvestRoute.cs) breaks ties in favor of another requested crop, then the estimated chance of gold. Fertilizer 919 can produce iridium before the gold roll. At base Farming 10, quality fertilizer gives an estimated 61% chance and deluxe gives about 48%. Temporary buffs, extra produce, custom rolls and random outcomes can change the result. The guide never calls the harvest function.
+
 ## Lola's four rings for 1.2.27
 
 The [installed evidence](../Tests/LolaEvidence.ps1) identifies one donation slot with two alternative names, two recipes and two possible chest drops. The village door has an eight-heart gate outside winter. The map check follows a static walk from the shed entrance to the box. The reader also checks the live door, box and return warp when approaching from outside.

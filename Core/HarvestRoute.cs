@@ -7,6 +7,8 @@ internal enum HarvestKind { Grab, Scythe, Ginger, Furnace, Egg, Forage, CrabPot,
 internal sealed record HarvestSpot(string Item, string Map, int X, int Y, HarvestKind Kind,
     int Category = 0, string Building = "", bool EggTag = false, string Machine = "", string Parent = "", int Units = 1)
 {
+    internal double GoldChance { get; init; }
+    internal bool SharedCrop { get; init; }
     internal bool LocalWalk => Kind is HarvestKind.Machine or HarvestKind.CrabPot or HarvestKind.Forage;
     internal bool Matches(Requirement counter)
     {
@@ -19,6 +21,7 @@ internal sealed record HarvestSpot(string Item, string Map, int X, int Y, Harves
         if (Kind == HarvestKind.Machine)
             return !EggTag && MachinePickup.Matches(this, counter);
         if (Machine != "" || Parent != "" || Units != 1) return false;
+        if (counter.Id == VegetableOrder.Counter) return VegetableOrder.Matches(this);
         if (Kind == HarvestKind.CrabPot)
             return Building == "" && !EggTag && PotOrders.Product(Item, Category) == counter.Id;
         if (counter.Id != Item && !(Kind == HarvestKind.Egg &&
@@ -100,6 +103,7 @@ internal static class HarvestRoute
 
     private static bool ValidCounter(Page page, HarvestSpot spot, Requirement need) => spot.Kind switch
     {
+        _ when need.Id == VegetableOrder.Counter => VegetableOrder.Valid(page, need),
         HarvestKind.CrabPot => PotOrders.ForOrder(page, need),
         HarvestKind.Machine => MachinePickup.ForOrder(page, need),
         _ => true
@@ -126,7 +130,7 @@ internal static class HarvestRoute
             int walk = RouteTravel.TravelMinutes(state.Origin, trip.Map, state.Access);
             if (!RouteFacts.Fits(trip, state.Time, state.Gold, walk)) continue;
             int end = RouteFacts.StartMinute(trip, state.Time, walk) + trip.Minutes;
-            if (end >= 26 * 60 || end > finish || end == finish && best != null && Compare(spot, best) >= 0) continue;
+            if (end >= 26 * 60 || end > finish || end == finish && best != null && Compare(spot, best, need.Id) >= 0) continue;
             finish = end;
             best = spot;
             counter = need;
@@ -143,8 +147,13 @@ internal static class HarvestRoute
             Hint = address, Place = best.Map, Trip = visit, Harvest = best, Steps = steps.ToArray(), GatherToday = null };
     }
 
-    private static int Compare(HarvestSpot a, HarvestSpot b)
+    private static int Compare(HarvestSpot a, HarvestSpot b, string counter)
     {
+        if (counter == VegetableOrder.Counter)
+        {
+            if (a.SharedCrop != b.SharedCrop) return a.SharedCrop ? -1 : 1;
+            if (a.GoldChance != b.GoldChance) return b.GoldChance.CompareTo(a.GoldChance);
+        }
         // On equally fast visits, prefer a common chicken egg that can
         // serve the category quest, the tag counter and a later donation.
         // Both counters choose the same tile without consulting hidden goals.

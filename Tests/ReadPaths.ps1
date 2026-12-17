@@ -86,7 +86,7 @@ try {
     # Examine each control independently so a finding in one cannot make
     # another pass. Only read the installed method bodies and references.
     $controls = @(
-        'Farmer.get_FishingLevel','Farmer.get_Money','Utility.getFarmerItemsShippedPercent',
+        'Farmer.get_FishingLevel','Farmer.get_FarmingLevel','Farmer.get_Money','Utility.getFarmerItemsShippedPercent',
         'FarmerTeam.GetFriendship','FarmerTeam.GetOrCreateGlobalInventory',
         'Network.NetWorldState.GetWeatherForLocation','Network.NetMutex.RequestLock',
         'SpecialOrders.SpecialOrder.HasMoneyReward','Util.SynchronizedShopStock.UpdateLocalStockWithSyncedQuanitities'

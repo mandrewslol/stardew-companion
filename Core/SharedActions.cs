@@ -105,7 +105,7 @@ internal sealed class SharedActions
             else if (t.Note != visit.Note || t.Minutes != visit.Minutes) continue;
             if (p.Mine == null && t.Choice == "mine:descent" && p.Current.HasValue && lead.Current.HasValue && p.Current != lead.Current)
                 continue;
-            if (p.Harvest != lead.Harvest) continue;
+            if (p.Harvest != lead.Harvest || t.ReturnToShop && !visit.ReturnToShop) continue;
             if (p.Gift != lead.Gift) continue;
             if (visit.Choice == FestivalBoard.Choice && (matches != null || visit != t)) continue;
             if (FreshOrder.Cooking(lead) && (matches != null || lead.Subject == p.Subject ||

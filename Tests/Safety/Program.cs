@@ -322,6 +322,7 @@ Detect("Character", "get_TilePoint", "CancelInterpolation");
 Detect("Character", "get_currentLocation", "NetLocationRef.");
 Detect("Character", "get_displayName", "game RNG");
 Detect("Farmer", "get_Money", "GetMoney ->");
+Detect("Farmer", "get_FarmingLevel", "write StardewValley.Buffs.BuffManager.Dirty");
 Detect("Utility", "getFarmerItemsShippedPercent", "recentlyDiscoveredMissingBasicShippedItem");
 Detect("Item", "get_DisplayName", "write StardewValley.Object.displayName");
 Detect("IKeyboardSubscriber", "set_Selected", "write StardewValley.Menus.TextBox._selected");
@@ -376,5 +377,5 @@ var setters = tiles.GetType("xTile.Tiles.TileArray").Methods.Where(m => m.Name =
 if (setters.Length != 2 || setters.Any(m => !Boundary.Tile(m.DeclaringType) || Boundary.TileReader(m)) ||
     !refs.Any(m => Boundary.Tile(m.DeclaringType) && m.Name == "GetLayer"))
     throw new InvalidOperationException("Check xTile access controls.");
-Console.WriteLine("Verified preference paths, reflection and menu operations. Detected five unsafe readers, virtual, interface, net and delegate mutations, two tile setters and three SMAPI controls.");
+Console.WriteLine("Verified preference paths, reflection and menu operations. Detected six unsafe readers, virtual, interface, net and delegate mutations, two tile setters and three SMAPI controls.");
 return 0;

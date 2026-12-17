@@ -51,6 +51,8 @@ If automation empties a pot before you arrive, wait for the next scan. The guide
 
 **Desert Festival.** When Marlon has two eligible offers, Upcoming shows both and Routes gives you one stop to compare them. Choose one in the game. If he introduces himself, speak to him again. From the valley, the bus ride ends the current group. The checklist updates when you arrive. If you skip a posting and later take the job, the accepted work can still appear.
 
+**Pierre's vegetables.** Harvest gold-star vegetables after accepting the order and keep 25 for the shop box. You can mix crops. An iridium star won't count. The guide looks for a ripe crop you can reach, checks whether another objective needs it too and estimates the chance of a gold star from your base Farming skill and fertilizer. Check both counters after pickup and donation.
+
 **Lola's rings.** The guide checks each donation separately. It can plan both crafts together or add the shed to a village trip. Equipped rings stay out of the packing list. Move a ring to your backpack only if you want to give it up. Two of the rings can appear in volcano chests. The guide can suggest a search when you're already on the island with gear and time to spare.
 
 **Wizard requests.** Check the counter and your backpack before leaving the Mines. A recorded kill can still leave you looking for a drop. On the final day the guide checks for time to return to the Wizard. If a teammate has already picked up the team's Ectoplasm, check with them before spending more time hunting.

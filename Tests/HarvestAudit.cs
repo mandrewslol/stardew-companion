@@ -18,7 +18,8 @@ internal static partial class JournalRouteAudit
             {
                 var f = row.Split('\t');
                 if (f.Length != 6 || f[0] is not ("Quest" or "Order") || !int.TryParse(f[2], out int count) ||
-                    count <= 0 || f[3].Length == 0 || !f[3].All(char.IsAsciiDigit) || f[4].Length == 0 ||
+                    count <= 0 || f[3].Length == 0 || !f[3].All(char.IsAsciiDigit) &&
+                    !(f[1] == "Pierre" && f[3] is "Carrot" or "SummerSquash" or "Broccoli") || f[4].Length == 0 ||
                     (f[4] == "None") != (f[5] == "None") || f[5] is not ("Grab" or "Scythe" or "None"))
                     throw new InvalidDataException("Malformed harvest target");
                 string id = f[0] == "Quest" ? "quest:" + f[1] : "order:" + f[1] + ".1";
@@ -104,6 +105,22 @@ internal static partial class JournalRouteAudit
 
         internal string Donation(Page page, Line[] lines, string handoff)
         {
+            if (page.Id == "order:Pierre.1")
+            {
+                var crops = targets.Keys.Where(k => k.Page == page.Id).ToArray();
+                if (handoff != "PartialDonate" || crops.Length != 24 || lines is not
+                    [{ Kind: "Collect", Count: 25 }, { Kind: "Donate", Form: "Group.Vegetable", Count: 25, Map: "SeedShop" }])
+                    throw new InvalidDataException("Pierre's two lines or seed list changed");
+                foreach (var key in crops)
+                {
+                    var source = targets[key].Single();
+                    if (source.Count != 25 || source.Spot.Kind is not (HarvestKind.Grab or HarvestKind.Scythe))
+                        throw new InvalidDataException("Vegetable source " + key.Item);
+                    VegetableChecks.Audit(source.Spot with { Category = -75, GoldChance = .21 });
+                    targets.Remove(key);
+                }
+                return "FixtureVegetables";
+            }
             if (page.Id == "order:RSV.UntimedSpecialOrder.DaiaQuest.1")
             {
                 if (handoff != "PartialDonate" || lines.Length != 10 || lines[0] is not { Kind: "Collect", Count: 25 } ||

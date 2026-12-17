@@ -216,6 +216,21 @@ try {
     Assert-HuntMethods $game
     Assert-WineMethod $game
     Assert-LolaMethods $game
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Crop')) 'harvest' @(
+        'callvirt StardewValley.TerrainFeatures.HoeDirt::GetFertilizerQualityBoostLevel',
+        'callvirt StardewValley.Farmer::get_FarmingLevel','callvirt System.Random::NextDouble',
+        'ldfld StardewValley.GameData.Crops.CropData::HarvestMinQuality','ldfld StardewValley.GameData.Crops.CropData::HarvestMaxQuality')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.TerrainFeatures.HoeDirt')) 'GetFertilizerQualityBoostLevel' @(
+        'ldfld StardewValley.TerrainFeatures.HoeDirt::fertilizer','ldstr 368','ldstr 369','ldstr 919')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Item')) '_PopulateContextTags' @(
+        'ldstr quality_gold','ldstr quality_iridium')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.ItemContextTagManager')) 'GetBaseContextTags' @(
+        'ldstr category_vegetable')
+    $collect = $game.MainModule.GetType('StardewValley.SpecialOrders.Objectives.CollectObjective')
+    Assert-MethodEvidence $collect '_Register' @('ldfld StardewValley.SpecialOrders.SpecialOrder::onItemCollected',
+        'ldvirtftn StardewValley.SpecialOrders.Objectives.CollectObjective::OnItemShipped')
+    Assert-MethodEvidence $collect 'OnItemShipped' @('callvirt StardewValley.Item::GetContextTags',
+        'call StardewValley.ItemContextTagManager::DoAnyTagsMatch')
     $desert = $game.MainModule.GetType('StardewValley.Locations.DesertFestival')
     Assert-MethodEvidence $desert 'SetupFestivalDay' @('ldstr DesertFestivalMarlon',
         'call StardewValley.SpecialOrders.SpecialOrder::UpdateAvailableSpecialOrders')
@@ -394,6 +409,18 @@ Assert-Story ($day.Season.ToString() -ceq 'Spring' -and $day.StartDay -eq 15 -an
     $day.MapReplacements['Desert'] -ceq 'DesertFestival') 'festival board dates and map'
 [void][Reflection.Assembly]::LoadFrom((Join-Path $GamePath 'xTile.dll'))
 $festivalMap = $cm.Load[xTile.Map]('Maps/Desert-Festival')
+$pierre = $baseOrders['Pierre']
+Assert-Story ($pierre.Requester -ceq 'Pierre' -and !$pierre.Repeatable -and !$pierre.RequiredTags -and
+    !$pierre.OrderType -and !$pierre.SpecialRule -and !$pierre.Condition -and $pierre.Duration.ToString() -ceq 'Month' -and
+    $pierre.Objectives.Count -eq 2 -and $pierre.Objectives[0].Type -ceq 'Collect' -and $pierre.Objectives[1].Type -ceq 'Donate' -and
+    $pierre.Objectives[1].Data['DropBox'] -ceq 'PierreBox' -and $pierre.Objectives[1].Data['DropBoxGameLocation'] -ceq 'SeedShop') 'vegetable order terms'
+foreach ($row in $pierre.Objectives) {
+    Assert-Story ($row.RequiredCount -ceq '25' -and $row.Data['AcceptedContextTags'] -ceq '!forage_item, category_vegetable, quality_gold') 'vegetable requirements'
+}
+$town = $cm.Load[xTile.Map]('Maps/Town').GetLayer('Buildings')
+$shop = $cm.Load[xTile.Map]('Maps/SeedShop').GetLayer('Buildings')
+foreach ($x in 43,44) { Assert-Story ($town.Tiles[$x,56].Properties['Action'].ToString() -ceq 'LockedDoorWarp 6 29 SeedShop 900 2100') 'shop door' }
+foreach ($x in 18,19) { Assert-Story ($shop.Tiles[$x,28].Properties['Action'].ToString() -ceq 'DropBox PierreBox') 'vegetable box' }
 Assert-Story ($festivalMap.GetLayer('Buildings').Tiles[19,7].Properties['Action'].ToString() -ceq 'DesertMarlon' -and
     $festivalMap.Properties['Warp'].ToString() -ceq '8 5 SkullCave 7 8') 'festival counter and cave'
 foreach ($key in 'DesertFestivalMarlon1','DesertFestivalMarlon2','DesertFestivalMarlon3') {
@@ -537,6 +564,8 @@ if ($known['RSV']) { Assert-RidgeWalks $known['RSV'] }
 if ($known['SVE']) {
     Assert-Story ($expandedHandoffs.Count -eq 2) 'Expanded forest and town event replacements'
     Assert-CellarMaps $known['SVE'] $baseObjects $GamePath
+    $shop = [xTile.Format.FormatManager]::Instance.LoadMap((Join-Path $known['SVE'] 'assets/Maps/Locations/SeedShop.tbin')).GetLayer('Buildings')
+    foreach ($x in 18,19) { Assert-Story ($shop.Tiles[$x,28].Properties['Action'].ToString() -ceq 'DropBox PierreBox') 'expanded vegetable box' }
     [xml]$desertMap = [IO.File]::ReadAllText((Join-Path $known['SVE'] 'assets/Maps/FestivalMaps/Desert-Festival.tmx'))
     $counter = $desertMap.SelectNodes('/map/objectgroup[@name="Buildings"]/object[@x="304" and @y="112"]/properties/property[@name="Action"]')
     Assert-Story ($counter.Count -eq 1 -and $counter[0].value -ceq 'DesertMarlon' -and
@@ -865,7 +894,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq '2C86D776C1E71D658AFC697C12DADA2452D9133E8842D85D0ECDCF1346B07D51') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq 'EE5B78FE9277D582AF435CA3A742FDB0529C4D67C7254B8C69B0765A98571B18') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

@@ -4,7 +4,7 @@
 # From v1.2.7, also check order-choices.tsv. From v1.2.8, check harvest-evidence.tsv.
 param([ValidateRange(1,31)][int]$Rounds = 9,
     [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11','v1.2.12','v1.2.13','v1.2.14','v1.2.15','v1.2.16','v1.2.17','v1.2.18','v1.2.19','v1.2.20','v1.2.21','v1.2.22','v1.2.23','v1.2.24',
-        'v1.2.25','v1.2.26')][string]$Baseline = 'v1.2.26',
+        'v1.2.25','v1.2.26','v1.2.27')][string]$Baseline = 'v1.2.27',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -13,6 +13,7 @@ if ($PSBoundParameters.ContainsKey('PriorJournal') -ne $PSBoundParameters.Contai
     throw 'Supply both -PriorJournal and -CurrentJournal or omit both.'
 }
 $journalHashes = @{
+    'v1.2.27' = '2C86D776C1E71D658AFC697C12DADA2452D9133E8842D85D0ECDCF1346B07D51'
     'v1.2.26' = '050A9DC06A2A9E1008FF047D7000F096F5CA04F244831BEC7AF165C87AC4D823'
     'v1.2.5' = 'F14A8B729D7006E6ABF0703A93C7C21936FC6BBCB332BE6D17F353C660A50C7D'
     'v1.2.6' = '39C80CD4F1161F0B27FD5D3BCCBDE669A21233C22BA1C84F6AAAFB21DB1A671D'
@@ -37,6 +38,7 @@ $journalHashes = @{
     'v1.2.25' = '49B3F814E94CDD0F9105836D424C06271E9FEA9C5399969E26A0AB76F755423C'
 }
 $reportHashes = @{
+    'v1.2.27' = 'CD9FC750A027330498603966329A529AD9FA3947673AD8109E67DC47D368AA4E'
     'v1.2.26' = 'CBC201798731B103ED10CE3501DF08916911EBEAC1BE8CCAE3F3A1F96A2DF573'
     'v1.2.8' = '4D9B3B4E008AB7154D271B27CB02F1335CB2675A28F28C66288781D3709312AF'
     'v1.2.9' = 'F465D0506E576D08A81C1FE193603BBA6857231E08DF468C71AAF3FCD7490A9F'
@@ -97,7 +99,10 @@ function Read-JournalReport([string]$Path, [switch]$Previous) {
         Assert-JournalEvidence $entry.DirectoryName 'order-choices.tsv' '10CF46A2E4A667A6AC2AADE02482660BAFC9B7484E1850D3A56D8DD08FD14F86'
     }
     if ($compareHarvest) {
-        Assert-JournalEvidence $entry.DirectoryName 'harvest-evidence.tsv' '27D44A37FDABD0836A9F05596730C479740B05CF08D23B34BE086E336F047D6D'
+        $harvestHash = if ($Previous -and $release -lt [version]'1.2.28') {
+            '27D44A37FDABD0836A9F05596730C479740B05CF08D23B34BE086E336F047D6D'
+        } else { '367571FB3F7078EDE90FF34932D59F3D4852EDCA2B6033BE9EEFCFC7489DE6BB' }
+        Assert-JournalEvidence $entry.DirectoryName 'harvest-evidence.tsv' $harvestHash
         if ($Previous) {
             # Pin event IDs, trigger evidence and counter shapes in the reference as well.
             Assert-JournalEvidence $entry.DirectoryName 'story-ids.tsv' ($reportHashes[$Baseline])
@@ -164,6 +169,11 @@ function Compare-JournalReports($Before, $After) {
             $changes++
             # The release audit pins the final result. The comparison can also
             # run against an identical report or an intermediate candidate.
+            if ($key -ceq 'Order/Pierre' -and $from -ceq 'PartialDonate' -and $to -ceq 'FixtureVegetables') { continue }
+            if ($Baseline -eq 'v1.2.27') {
+                $lost.Add($change)
+                continue
+            }
             if ($key -ceq 'Order/RSV.SpecialOrder.LolaRings' -and $from -ceq 'PartialDonate' -and $to -ceq 'FixtureRings') { continue }
             if ($Baseline -eq 'v1.2.26') {
                 $lost.Add($change)
@@ -325,6 +335,7 @@ $work = Join-Path $root "obj/load-$([guid]::NewGuid().ToString('N'))"
 $prior = Join-Path $work 'baseline'
 $archive = Join-Path $work 'source.zip'
 $expectedCommit = switch ($Baseline) {
+    'v1.2.27' { 'faedbf4fadede27c18254a574d4b1a846b997002' }
     'v1.2.26' { '5ab337b0621dc55b7d5c41128d661be33cd8a122' }
     'v1.1.1' { '2dc68fe1b8634a779a2cd4da743225cd78bd7d91' }
     'v1.2.0' { 'c93f5b92f5c0045b20b17a2950693a8ccdb9654d' }
@@ -359,7 +370,14 @@ if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baselin
 if ($PriorJournal) {
     Compare-JournalReports (Read-JournalReport $PriorJournal -Previous) (Read-JournalReport $CurrentJournal)
     if ($compareChoices) { Write-Output "Both reports retain all 76 target slots from $Baseline." }
-    if ($compareHarvest) { Write-Output "Both reports retain all 42 harvest inputs from $Baseline." }
+    if ($compareHarvest) {
+        $before = [IO.File]::ReadAllLines((Join-Path (Split-Path $PriorJournal) 'harvest-evidence.tsv'))
+        $after = [IO.File]::ReadAllLines((Join-Path (Split-Path $CurrentJournal) 'harvest-evidence.tsv'))
+        foreach ($row in $before) {
+            if ($row -cnotin $after) { throw "Lost harvest input from $Baseline." }
+        }
+        Write-Output "Retained $($before.Length-1) harvest inputs from $Baseline, current $($after.Length-1)."
+    }
 }
 git -C $root archive --format=zip "--output=$archive" $expectedCommit Core Providers/Session.cs Providers/LiveWorld.cs
 if ($LASTEXITCODE) { throw 'Could not export the baseline' }

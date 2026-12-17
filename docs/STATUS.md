@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.27 (`dist/StardewCompanion-1.2.27-C1498F9A.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `C1498F9A1AFADE0531211FFF636FD3E0357B1A6B22C619B7AFF9719A26704D67` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.28. Check fresh vegetables before Pierre's handoff, then the remaining collection phases, missing entrances and script triggers. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.28 (`dist/StardewCompanion-1.2.28-95FD3E14.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `95FD3E1415D4BAFB5E716FADCDA7EB3B205B09E930CCE6616ED41A11E2D51D7A` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.29. Check mine sources and handoffs for Aguar and Qi, then partial collections, missing entrances and script triggers. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.28 • Gold vegetables
+
+The [reader](../Providers/VegetableOrder.cs) observes ripe crops during the normal location pass. The [planner](../Core/VegetableOrder.cs) distinguishes fresh pickups from existing stock, checks tools and shop access, and budgets the return on the final day. A shared harvest keeps independent counters. The quality estimate uses the base skill and existing fertilizer.
+
+The [release checks](TESTS.md#1228-gold-vegetables) passed 11,383 checks, 1,953 portal paths, 287 lifecycle assertions including 22 interruptions, 139 event cases, preference checks, both HUD previews and T16 with zero warnings or errors. Both safety checks detected the boosted skill control. The compiled audit reached 350 method bodies or signatures from 222 roots. No game launch, deployment or save access. Live harvest outcomes, temporary buffs and handoffs still need owner tests.
+
+Seven synthetic pairs per profile against v1.2.27 matched task IDs and order. Median final times in ms were 75.992 to 76.400 for the panel, 107.898 to 107.836 for the guide and 120.763 to 120.185 with all categories. These exclude farm loading. Only Pierre's order phase changed among 1,116 IDs. The audit retained all 42 prior harvest sources and added 24. The 57 board reviews, 76 target slots and 817 event examples are unchanged. See [coverage limits](COVERAGE.md#journal-pairings).
 
 ## 1.2.27 • Ridgeside ring donations
 

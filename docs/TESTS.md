@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.28 try Pierre's order with gold vegetables in storage, ripe crops of different types, a scythe crop with and without the tool, and a greenhouse. Check collection and box credit separately. On the last day compare a closed shop and a feasible walk back before closing. Check that an earlier iridium harvest never counts as gold.
+
 For 1.2.27 compare Lola's board listing and accepted request. Check both recipes, one equipped ring and a partly filled box. Try a village errand with one free slot and two stored rings. Inside the shed compare the live counters after each donation. On the island try the search with and without a filled watering can.
 
 For 1.2.26 try each accepted Wizard request with an ordinary mine descent. Check the guide before and after the kill, pickup, storage, withdrawal and handoff. Compare with a teammate holding the drop, no room in the backpack, a dangerous mine and a final-day return. Confirm that the journal receives credit independently.
@@ -163,6 +165,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.28 Gold vegetables
+
+Compare seven paired rounds against v1.2.27. Only Pierre changes from `PartialDonate` to `FixtureVegetables`. The phase fingerprint is `EE5B78FE9277D582AF435CA3A742FDB0529C4D67C7254B8C69B0765A98571B18`. The report SHA-256 is `45DA4B21BFDE38D36AE4C6BCB15D0C52DE7963D428466EAB7F11A58B3179A384`. The new harvest fingerprint is `367571FB3F7078EDE90FF34932D59F3D4852EDCA2B6033BE9EEFCFC7489DE6BB`.
+
+The [source checks](../Tests/HarvestEvidence.ps1) enumerate 24 vegetables. The [planner tests](../Tests/VegetableChecks.cs) exercise 676 counter combinations with and without stock, 44 fertilizer and skill cases, shared pickup, the material pass and the last day's shop trip. The first audit rejected an existing numeric harvest ID. Explicit grouping now restricts the three additional string identifiers to Pierre's vegetable rows. Both read guards must independently flag the boosted skill getter.
 
 ## 1.2.27 Ring donations
 
