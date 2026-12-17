@@ -1,0 +1,203 @@
+#if STARTUP
+using Microsoft.Xna.Framework;
+using StardewModdingAPI;
+using StardewValley;
+
+namespace StardewCompanion
+{
+    internal static class StartupChecks
+    {
+        public static void Run(IModHelper helper, Action<bool, string> check)
+        {
+            var host = helper.Events;
+            var entry = new ModEntry();
+            entry.Entry(helper);
+            bool Starts(int n) => helper.Reads == n + 1 && Scanner.Reads == 2 * n &&
+                Scanner.Releases == n && helper.Writes == 0;
+            check(Starts(0) && helper.Path == "config.json" && host.Subscriptions(0),
+                "entry only reads global settings and attaches the four startup handlers");
+            host.Load();
+            host.Tick();
+            host.Hud();
+            check(Starts(0), "a playable save with no rendered world cannot start a session");
+            Game1.fadeToBlackAlpha = .01f;
+            host.Render();
+            host.Tick();
+            Game1.fadeToBlackAlpha = 0;
+            Game1.game1.takingMapScreenshot = true;
+            host.Render();
+            Game1.game1.takingMapScreenshot = false;
+            Game1.eventUp = true;
+            host.Render();
+            Game1.eventUp = false;
+            Game1.activeClickableMenu = new JournalMenu();
+            host.Render();
+            Game1.activeClickableMenu = null;
+            host.Tick();
+            check(Starts(0) && host.Subscriptions(0), "fade, map screenshot, event and menu frames cannot unlock scanning");
+
+            Game1.displayHUD = false;
+            Context.CanPlayerMove = false;
+            host.Render();
+            host.Tick();
+            check(Starts(0), "a clear frame still waits for player control");
+            Context.CanPlayerMove = true;
+            host.Render();
+            check(Starts(0) && host.Subscriptions(0), "the first playable draw does no farm work");
+            host.Tick();
+            check(helper.Reads == 2 && helper.Path == "preferences/123-42.json" && Scanner.Reads > 0 &&
+                host.Subscriptions(1), "the next tick starts the first screen even with a hidden HUD");
+            Game1.displayHUD = true;
+            host.Tick(8);
+            host.Hud();
+            check(Starts(1) && TaskOverlay.Draws == 1, "one session, one published scan and one visible HUD");
+
+            var first = Game1.player;
+            Context.ScreenId = 1;
+            Game1.player = new Farmer { UniqueMultiplayerID = 43 };
+            host.Load();
+            host.Tick();
+            host.Hud();
+            host.Render();
+            check(Starts(1) && TaskOverlay.Draws == 1, "joining screen needs its own frame and a later tick");
+            host.Tick(8);
+            check(Starts(2) && helper.Path == "preferences/123-43.json" && host.Subscriptions(1),
+                "second screen gets its own preferences without duplicate handlers");
+            host.Title();
+            host.Tick();
+            host.Hud();
+            check(Starts(2) && TaskOverlay.Draws == 1, "exiting a screen drops its session and first frame");
+            Context.ScreenId = 0;
+            Game1.player = first;
+            host.Tick();
+            host.Hud();
+            check(Starts(2) && TaskOverlay.Draws == 2, "the original screen stays live after the other screen exits");
+
+            host.Load();
+            host.Tick();
+            host.Hud();
+            check(Starts(2) && TaskOverlay.Draws == 2, "reload invalidates both the old HUD and the old rendered frame");
+            host.Render();
+            host.Tick(8);
+            host.Title();
+            Context.IsWorldReady = false;
+            host.Render();
+            host.Tick();
+            Context.IsWorldReady = true;
+            host.Tick();
+            check(Starts(3) && host.Subscriptions(1), "the title screen cannot prime a new session");
+            Game1.uniqueIDForThisGame = 456;
+            host.Load();
+            host.Render();
+            check(Starts(3), "loading a different farm still waits until after rendering");
+            host.Tick(8);
+            check(Starts(4) && helper.Path == "preferences/456-42.json" && host.Subscriptions(1),
+                "repeated loads reuse the same handlers and read the current farm once");
+            host.Title();
+        }
+    }
+
+    internal sealed partial class CompanionConfig
+    {
+        public CompanionConfig() { }
+        public CompanionConfig(Session session, SButton key) { }
+    }
+    internal sealed partial class TaskOverlay
+    {
+        public static int Draws;
+        public void Draw(object batch, Settings settings, Point cursor) => Draws++;
+        public bool Over(Point cursor) => false;
+        public bool Grab(Point cursor) => false;
+        public void Click(Point cursor) { }
+        public void Scroll(int delta) { }
+    }
+}
+
+// Drive the real Entry subscriptions. Only the event source and host API are simulated.
+namespace StardewModdingAPI
+{
+    public abstract class Mod
+    {
+        internal IMonitor Monitor { get; } = new();
+        public abstract void Entry(IModHelper helper);
+    }
+    internal enum SButton { F8, F9, MouseLeft, MouseRight }
+    internal sealed class ICursorPosition { public Point ScreenPixels => default; }
+    public sealed partial class IModHelper
+    {
+        internal EventHost Events { get; } = new();
+        internal IModHelper Input => this;
+        internal ICursorPosition GetCursorPosition() => new();
+        internal bool IsDown(SButton key) => false;
+        internal bool IsSuppressed(SButton key) => false;
+        internal void Suppress(SButton key) { }
+        internal void SuppressScrollWheel() { }
+    }
+    internal sealed class HostArgs : EventArgs
+    {
+        public uint Ticks { get; init; }
+        public bool IsLocalPlayer => true;
+        public IEnumerable<HostArgs> NamesWithoutLocale => Array.Empty<HostArgs>();
+        public string Name => "";
+        public bool IsSuppressed() => false;
+        public SButton Button => SButton.F8;
+        public ICursorPosition Cursor => new();
+        public ICursorPosition Position => new();
+        public int Delta => 0;
+        public object SpriteBatch => this;
+    }
+    internal sealed class EventHost
+    {
+        public EventHost GameLoop => this;
+        public EventHost Display => this;
+        public EventHost Player => this;
+        public EventHost Input => this;
+        public EventHost Content => this;
+        public event EventHandler<HostArgs>? Rendered, SaveLoaded, ReturnedToTitle, UpdateTicked,
+            DayStarted, TimeChanged, InventoryChanged, Warped, AssetsInvalidated, ButtonPressed,
+            MouseWheelScrolled, RenderedHud;
+        private uint tick;
+        public void Load() => SaveLoaded?.Invoke(this, new());
+        public void Title() => ReturnedToTitle?.Invoke(this, new());
+        public void Render() => Rendered?.Invoke(this, new());
+        public void Hud() => RenderedHud?.Invoke(this, new());
+        public void Tick(int count = 1)
+        {
+            for (int i = 0; i < count; i++) UpdateTicked?.Invoke(this, new() { Ticks = ++tick });
+        }
+        public bool Subscriptions(int farm) =>
+            new[] { Rendered, SaveLoaded, ReturnedToTitle, UpdateTicked }.All(e => e?.GetInvocationList().Length == 1) &&
+            new[] { DayStarted, TimeChanged, InventoryChanged, Warped, AssetsInvalidated, ButtonPressed,
+                MouseWheelScrolled, RenderedHud }.All(e => (e?.GetInvocationList().Length ?? 0) == farm);
+    }
+}
+
+namespace StardewModdingAPI.Utilities
+{
+    internal sealed class PerScreen<T>(Func<T> create)
+    {
+        private readonly Dictionary<int, T> screens = new();
+        public T Value
+        {
+            get => screens.TryGetValue(Context.ScreenId, out var value) ? value : screens[Context.ScreenId] = create();
+            set => screens[Context.ScreenId] = value;
+        }
+        public IEnumerable<KeyValuePair<int, T>> GetActiveValues() => screens;
+    }
+}
+
+namespace StardewValley
+{
+    internal sealed partial class Game1
+    {
+        public static float fadeToBlackAlpha;
+        public static (int Width, int Height) uiViewport => (1280, 720);
+    }
+    internal static class Utility { public static Point ModifyCoordinatesForUIScale(Point point) => point; }
+}
+
+namespace Microsoft.Xna.Framework
+{
+    internal readonly record struct Point(int X, int Y) { public Point ToPoint() => this; }
+}
+#endif

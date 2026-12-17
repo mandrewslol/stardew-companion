@@ -8,6 +8,10 @@ public sealed partial class ModEntry : Mod
 {
     private readonly PerScreen<Session?> sessions = new(() => null);
     private Settings settings = new();
+    private bool watching;
+    private readonly FirstFrame frames = new();
+    private static Microsoft.Xna.Framework.Point UiPoint(ICursorPosition cursor) =>
+        Utility.ModifyCoordinatesForUIScale(cursor.ScreenPixels).ToPoint();
 
     public override void Entry(IModHelper helper)
     {
@@ -15,22 +19,75 @@ public sealed partial class ModEntry : Mod
         try { settings = helper.Data.ReadJsonFile<Settings>("config.json") ?? new Settings(); }
         catch { Monitor.Log("Using default keys. Could not read config.json.", LogLevel.Warn); }
 
-        var events = helper.Events;
-        static Microsoft.Xna.Framework.Point UiPoint(ICursorPosition cursor) =>
-            Utility.ModifyCoordinatesForUIScale(cursor.ScreenPixels).ToPoint();
+        // A playable world can exist before the first image is drawn. Never
+        // initialize a farm session or scan on that first draw. Rendered
+        // also works for players who have hidden the standard HUD.
+        helper.Events.Display.Rendered += (_, _) =>
+        {
+            if (!frames.Ready(Context.ScreenId) && Live && Game1.currentLocation != null &&
+                Game1.activeClickableMenu == null && !Game1.eventUp && !Game1.game1.takingMapScreenshot &&
+                Game1.fadeToBlackAlpha <= 0f)
+                frames.Drawn(Context.ScreenId);
+        };
         void Reset()
         {
+            frames.Reset(Context.ScreenId);
+            if (!watching) return;
             sessions.Value?.Dispose();
             sessions.Value = null;
         }
-        events.GameLoop.SaveLoaded += (_, _) => Reset();
-        events.GameLoop.ReturnedToTitle += (_, _) => Reset();
+        helper.Events.GameLoop.SaveLoaded += (_, _) => Reset();
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) => Reset();
+        helper.Events.GameLoop.UpdateTicked += (_, e) =>
+        {
+            if (!frames.Ready(Context.ScreenId)) return;
+            if (!watching)
+            {
+                if (!Live || !Context.CanPlayerMove || Game1.eventUp || Game1.activeClickableMenu != null) return;
+                long control = System.Diagnostics.Stopwatch.GetTimestamp();
+                WatchFarm(helper);
+                watching = true;
+                Update(helper, e.Ticks, control);
+                return;
+            }
+            Update(helper, e.Ticks, 0);
+        };
+    }
+
+    private void Update(IModHelper helper, uint tick, long control)
+    {
+        if (!Live)
+        {
+            sessions.Value?.Suspend();
+            return;
+        }
+        var session = sessions.Value;
+        if (session == null || !session.Current)
+        {
+            session?.Dispose();
+            if (!Context.CanPlayerMove || Game1.eventUp || Game1.activeClickableMenu != null) return;
+            sessions.Value = session = new Session(helper, Monitor,
+                control == 0 ? System.Diagnostics.Stopwatch.GetTimestamp() : control);
+        }
+        if (!Game1.eventUp) session.Tick(tick);
+        if (!session.Current || !session.Drag.Dragging) return;
+        if (!CanUsePanel || !session.Prefs.PanelVisible) { session.Drag.Cancel(); return; }
+        var point = UiPoint(helper.Input.GetCursorPosition());
+        if (session.Drag.Update(point.X, point.Y, Game1.uiViewport.Width, Game1.uiViewport.Height,
+            helper.Input.IsDown(SButton.MouseLeft), helper.Input.IsSuppressed(SButton.MouseLeft)))
+            session.SaveLayout();
+    }
+
+    private void WatchFarm(IModHelper helper)
+    {
+        var events = helper.Events;
         events.GameLoop.DayStarted += (_, _) => sessions.Value?.Invalidate(true);
         events.GameLoop.TimeChanged += (_, _) => sessions.Value?.Refresh();
         events.Player.InventoryChanged += (_, e) => { if (e.IsLocalPlayer) sessions.Value?.Refresh(); };
         events.Player.Warped += (_, e) => { if (e.IsLocalPlayer) sessions.Value?.Refresh(); };
         events.Content.AssetsInvalidated += (_, e) =>
         {
+            if (!frames.Any) return;
             // Most loading-time invalidations happen before a screen has any
             // cached facts. Avoid walking their asset lists in that case.
             bool checkedNames = false;
@@ -44,37 +101,11 @@ public sealed partial class ModEntry : Mod
                 screen.Value.Invalidate(false);
             }
         };
-        events.GameLoop.UpdateTicked += (_, e) =>
-        {
-            if (!Live)
-            {
-                sessions.Value?.Suspend();
-                return;
-            }
-            var session = sessions.Value;
-            if (session == null || !session.Current)
-            {
-                session?.Dispose();
-                // Wait for control to return after loading, transitions and cutscenes.
-                if (!Context.CanPlayerMove || Game1.eventUp || Game1.activeClickableMenu != null) return;
-                sessions.Value = session = new Session(helper, Monitor, System.Diagnostics.Stopwatch.GetTimestamp());
-            }
-            if (!Game1.eventUp) session.Tick(e.Ticks);
-            if (!session.Current) return;
-            if (session.Drag.Dragging)
-            {
-                if (!CanUsePanel || !session.Prefs.PanelVisible) { session.Drag.Cancel(); return; }
-                var point = UiPoint(helper.Input.GetCursorPosition());
-                if (session.Drag.Update(point.X, point.Y, Game1.uiViewport.Width, Game1.uiViewport.Height,
-                    helper.Input.IsDown(SButton.MouseLeft), helper.Input.IsSuppressed(SButton.MouseLeft)))
-                    session.SaveLayout();
-            }
-        };
-        void OpenConfig(Session session, bool routes)
+        void OpenConfig(Session session)
         {
             session.Drag.Cancel();
             session.OpenSettings();
-            Game1.activeClickableMenu = new CompanionConfig(session, settings.OpenGuide, routes: routes);
+            Game1.activeClickableMenu = new CompanionConfig(session, settings.OpenGuide);
         }
         events.Input.ButtonPressed += (_, e) =>
         {
@@ -86,13 +117,12 @@ public sealed partial class ModEntry : Mod
             {
                 helper.Input.Suppress(e.Button);
                 var point = UiPoint(e.Cursor);
-                if (e.Button == SButton.MouseLeft && s.Overlay.RoutesAt(point)) OpenConfig(s, true);
-                else if (e.Button == SButton.MouseLeft && !s.Overlay.Grab(point)) s.Overlay.Click(point);
+                if (e.Button == SButton.MouseLeft && !s.Overlay.Grab(point)) s.Overlay.Click(point);
             }
             else if (e.Button == settings.OpenGuide)
             {
                 helper.Input.Suppress(e.Button);
-                OpenConfig(s, false);
+                OpenConfig(s);
             }
             else if (e.Button == settings.ToggleHud)
             {

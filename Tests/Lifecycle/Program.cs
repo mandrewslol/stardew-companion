@@ -317,6 +317,27 @@ foreach (bool fail in new[] { false, true })
     for (uint i = 7; i < 15; i++) session.Tick(i);
     Check(session.Board.Upcoming.Single().Id == "test", "fresh observation recovers the list");
 }
+#if STARTUP
+{
+    var store = Reset();
+    using var session = new Session(store, new());
+    for (uint i = 1; i <= 6; i++) session.Tick(i);
+    Check(!session.Indexed && !session.RouteReady && !session.Board.Walkthrough, "initial compact manual list");
+    session.Board.SetWalkthrough(true, session.RouteReady);
+    Check(!session.Board.HasTrip && session.RouteOutdated && session.Board.InActive,
+        "waiting for route inputs hides manual tasks immediately");
+    for (uint i = 7; i <= 12; i++) session.Tick(i);
+    Check(session.RouteReady && !session.RouteOutdated && session.Board.Rows.Single().Id == "test" &&
+        store.Writes == 1, "mode change bypasses inventory debounce and publishes one stop");
+    session.Invalidate(true);
+    Check(session.RouteOutdated, "day change immediately invalidates old skip targets");
+    session.Board.SetWalkthrough(false, session.RouteReady);
+    for (uint i = 13; i <= 18; i++) session.Tick(i);
+    Check(!session.Board.InActive && !session.Board.HasTrip && session.Board.Rows.Single().Id == "test" &&
+        store.Writes == 2, "turning off an invalidated route restores manual mode");
+}
+StartupChecks.Run(Reset(), Check);
+#endif
 Console.WriteLine($"Session lifecycle passed {assertions} assertions including {transitions.Length * 2} interrupted scans.");
 
 namespace StardewModdingAPI
@@ -334,22 +355,23 @@ namespace StardewModdingAPI
         public int Warnings;
         public void Log(string message, LogLevel level) { if (level == LogLevel.Warn) Warnings++; }
     }
-    internal sealed class IModHelper
+    public sealed partial class IModHelper
     {
         public IModHelper Data => this;
         public IModHelper ModRegistry => this;
         public bool IsLoaded(string id) => false;
         public string Path = "";
-        public int Writes;
+        public int Reads, Writes;
         public bool ReadFailure, WriteFailure;
         public Action? OnWrite;
-        public Preferences? Value;
+        internal Preferences? Value;
         public T? ReadJsonFile<T>(string path) where T : class
         {
+            Reads++;
             Path = path;
             return ReadFailure ? throw new InvalidDataException() : Value as T;
         }
-        public void WriteJsonFile(string path, Preferences value)
+        internal void WriteJsonFile(string path, Preferences value)
         {
             if (Path != path || ++Writes > 4) { Writes = 99; throw new InvalidOperationException(); }
             if (WriteFailure) throw new IOException();
@@ -360,7 +382,7 @@ namespace StardewModdingAPI
 }
 namespace StardewValley
 {
-    internal sealed class Game1
+    internal sealed partial class Game1
     {
         public const int playingGameMode = 3;
         public static int gameMode;
@@ -398,9 +420,9 @@ namespace StardewValley
 }
 namespace StardewCompanion
 {
-    internal sealed class CompanionConfig { }
+    internal sealed partial class CompanionConfig { }
     internal sealed class JournalMenu { }
-    internal sealed class TaskOverlay
+    internal sealed partial class TaskOverlay
     {
         public TaskOverlay(Session session) { }
         public void Hide() { }

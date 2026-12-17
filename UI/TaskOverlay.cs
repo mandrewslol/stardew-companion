@@ -24,8 +24,8 @@ internal sealed class TaskOverlay
     private readonly Dictionary<(string Value, int Width, float Scale), string> fitted = new();
     private readonly Dictionary<string, Vector2> centerSizes = new(StringComparer.Ordinal);
     private SpriteFont? measuredFont;
-    private int activeCount = -1, stops = -1, displayedPage = -1, displayedPages = -1;
-    private string activeLabel = "", foldedLabel = "", routeLabel = "", pageLabel = "";
+    private int activeCount = -1, displayedPage = -1, displayedPages = -1;
+    private string activeLabel = "", foldedLabel = "", pageLabel = "";
     private int LinesPerPage => Math.Max(1, (layout.List.Height - PanelLayout.RowHeight - 6) / 24);
     // Store the row or line the player navigated to. Rounding a page number on
     // every drag frame would gradually lose that position as the capacity changes.
@@ -66,26 +66,18 @@ internal sealed class TaskOverlay
         else Go(Page + step);
     }
     // An expanded task always occupies the top row, even on later pages of its steps.
-    private Suggestion? ActiveRow(int slot) => Board.Expanded ?? Board.Active.ElementAtOrDefault(Page * layout.Capacity + slot);
+    private Suggestion? ActiveRow(int slot) => Board.Expanded ?? Board.ActiveRows.ElementAtOrDefault(Page * layout.Capacity + slot);
     private bool HasEye(int slot) => ActiveRow(slot) is { } row && Board.CanSnooze(row.Id);
-    public bool RoutesAt(Point point) => Over(point) && CurrentFrame && !picking && !layout.Folded &&
-        Board.Expanded == null && layout.Caption.Contains(point.X, point.Y);
-    public void StartRoute()
-    {
-        picking = false;
-        activeAnchor = stepAnchor = 0;
-        movedDot = default;
-    }
-
     public void Click(Point point)
     {
         if (!Over(point) || !CurrentFrame) return;
-        var target = layout.Locate(point.X, point.Y, Board.InActive, Board.Expanded != null, picking, HasEye);
+        var target = layout.Locate(point.X, point.Y, Board.InActive, Board.Expanded != null, picking, HasEye, Board.Walkthrough);
         int i = Page * layout.Capacity + target.Slot;
         // Moving a task shifts the next row under the pointer. Ignore the second
         // half of a double-click at that dot, even after the overlay has redrawn.
         if (target.Hit is Hit.Add or Hit.Untrack)
         {
+            if (Board.Walkthrough && session.RouteOutdated) return;
             long now = milliseconds();
             if (movedDot.Contains(point.X, point.Y) && now < guardUntil) return;
             string? id = target.Hit == Hit.Add ? Board.Upcoming.ElementAtOrDefault(i)?.Id : ActiveRow(target.Slot)?.Id;
@@ -94,7 +86,7 @@ internal sealed class TaskOverlay
             guardUntil = now + 500;
             if (target.Hit == Hit.Add)
                 activeAnchor = Math.Max(0, Array.FindIndex(Board.Active, task => task.Id == id));
-            session.Persist();
+            if (!Board.Walkthrough) session.Persist();
             return;
         }
         movedDot = default;
@@ -132,8 +124,8 @@ internal sealed class TaskOverlay
                     stepAnchor = 0;
                 }
                 break;
-            case Hit.Remove:
-                if (Board.Expanded is { } expanded && Board.Untrack(expanded.Id)) session.Persist();
+            case Hit.Routes:
+                Board.SetWalkthrough(!Board.Walkthrough, session.RouteReady);
                 break;
         }
     }
@@ -145,17 +137,11 @@ internal sealed class TaskOverlay
         centerSizes.Clear();
         fitted.Clear();
         lines.Clear();
-        if (activeCount != Board.Active.Length)
+        if (activeCount != Board.ActiveRows.Length)
         {
-            activeCount = Board.Active.Length;
+            activeCount = Board.ActiveRows.Length;
             activeLabel = $"Active  {activeCount}";
             foldedLabel = $"+ Tasks {activeCount}";
-        }
-        int remaining = Board.CurrentTrip?.Path.Order.Length ?? Board.CurrentPrep?.Order.Length ?? 0;
-        if (stops != remaining)
-        {
-            stops = remaining;
-            routeLabel = $"Route  /  {stops} left";
         }
         if (Board.Expanded is not { } expanded) return;
         int n = 0;
@@ -171,10 +157,20 @@ internal sealed class TaskOverlay
         if (lines.Count == 0) lines.Add(("1.", "Check this task in your journal."));
     }
 
-    private int guideSequence;
+    private int guideSequence, manualAnchor;
+    private bool routing;
     public void Draw(SpriteBatch b, Settings settings, Point mouse)
     {
-        if (guideSequence != Board.GuideSequence)
+        if (routing != Board.Walkthrough)
+        {
+            routing = Board.Walkthrough;
+            if (routing) manualAnchor = activeAnchor;
+            activeAnchor = routing ? 0 : manualAnchor;
+            stepAnchor = 0;
+            movedDot = default;
+            picking = false;
+        }
+        if (routing && guideSequence != Board.GuideSequence)
         {
             guideSequence = Board.GuideSequence;
             activeAnchor = stepAnchor = 0;
@@ -198,7 +194,7 @@ internal sealed class TaskOverlay
         int size = Board.Expanded != null ? LinesPerPage : layout.Capacity;
         pages = Math.Max(1, (count + size - 1) / size);
         upcomingAnchor = Math.Min(upcomingAnchor, Math.Max(0, Board.Upcoming.Length - 1));
-        activeAnchor = Math.Min(activeAnchor, Math.Max(0, Board.Active.Length - 1));
+        activeAnchor = Math.Min(activeAnchor, Math.Max(0, Board.ActiveRows.Length - 1));
         stepAnchor = Math.Min(stepAnchor, Math.Max(0, lines.Count - 1));
         drawnPage = Page;
         drawnPicking = picking;
@@ -226,8 +222,12 @@ internal sealed class TaskOverlay
                 foldedLabel, false, Hot(layout.Frame) && !Hot(grip));
             return;
         }
-        Key(b, layout.Upcoming, "Upcoming", !Board.InActive, Hot(layout.Upcoming));
-        Key(b, layout.Active, activeLabel, Board.InActive, Hot(layout.Active));
+        if (routing) Key(b, layout.RouteHeading, activeLabel, true, false);
+        else
+        {
+            Key(b, layout.Upcoming, "Upcoming", !Board.InActive, Hot(layout.Upcoming));
+            Key(b, layout.Active, activeLabel, Board.InActive, Hot(layout.Active));
+        }
         Key(b, layout.Gear, "", picking, Hot(layout.Gear));
         Cog(b, layout.Gear, picking ? Cream : Bark);
         Key(b, layout.Fold, "-", false, Hot(layout.Fold));
@@ -247,15 +247,19 @@ internal sealed class TaskOverlay
         }
         else if (count == 0)
         {
-            bool waiting = session.Book.Pages.Count == 0;
+            bool waiting = session.Book.Pages.Count == 0 && !Board.GuidePaused;
             int y = layout.List.Y + layout.List.Height / 2 - 32;
             bool allOff = !TaskBoard.Categories.Any(Board.Enabled);
-            string title = waiting ? session.Notice : allOff ? "All categories are off" :
+            string title = Board.GuidePaused ? "Guide paused" : waiting ? session.Notice : allOff ? "All categories are off" :
+                routing ? Board.CanRetry ? "Review steps" : !session.RouteReady ? "Checking your route..." : "No ready stops right now" :
                 Board.InActive ? "No active tasks yet" : "No suggestions right now";
             Center(b, new(layout.List.X, y, layout.List.Width, 28), title, Ink, .94f);
             if (!waiting)
                 Center(b, new(layout.List.X, y + 31, layout.List.Width, 27),
+                    Board.GuidePaused ? "Waiting for a complete scan." :
                     allOff ? "Use the gear to choose categories." :
+                    routing ? Board.CanRetry ? $"Open {settings.OpenGuide} and choose Retry." :
+                        "Turn Routes off for manual tasks." :
                     Board.Enabled(Subject.People) && session.Prefs.FocusedPeople.Count == 0 ?
                         $"Choose people in {settings.OpenGuide}." :
                     Board.InActive ? "Click a dot in Upcoming." : $"Open {settings.OpenGuide} for settings.", Sub, .8f);
@@ -266,12 +270,8 @@ internal sealed class TaskOverlay
                 DrawRow(b, Board.Rows[Page * size + i], i, mouse);
         }
 
-        string caption = Board.Expanded != null ? "Remove task" :
-            Board.CurrentPrep != null ? "Gather supplies" :
-            Board.CurrentTrip != null ? routeLabel : Board.GuidePaused ? "Guide paused" :
-            Board.CanRetry ? "Review steps" : Board.Walkthrough ? "Guide on" :
-            Board.HasTrip ? "Route paused" : "Routes";
-        Key(b, layout.Caption, caption, Board.Expanded == null && Board.HasTrip, Hot(layout.Caption));
+        string caption = layout.Caption.Width < 95 ? "Routes" : routing ? "Routes  On" : "Routes  Off";
+        Key(b, layout.Caption, caption, routing, Hot(layout.Caption));
         PageKey(b, layout.Previous, true, Hot(layout.Previous), Page == 0);
         PageKey(b, layout.Next, false, Hot(layout.Next), Page + 1 >= pages);
         if (displayedPage != Page || displayedPages != pages)
@@ -340,7 +340,7 @@ internal sealed class TaskOverlay
             bool pick = Hot(layout.SubjectCell(Array.IndexOf(TaskBoard.Categories, Subject.People))) ||
                 Board.Enabled(Subject.People) && session.Prefs.FocusedPeople.Count == 0;
             Center(b, new(layout.PrevGroup.X, layout.PrevGroup.Y, layout.PrevGroup.Width * 2, 36),
-                pick ? $"{settings.OpenGuide}  Choose people" : "Both tabs", Sub, .8f);
+                pick ? $"{settings.OpenGuide}  Choose people" : "Both modes", Sub, .8f);
         }
     }
 
@@ -356,14 +356,29 @@ internal sealed class TaskOverlay
         bool dotHover = !picking && button.Contains(mouse.X, mouse.Y);
         bool hover = !picking && !eyeHover && (selected ? row : button).Contains(mouse.X, mouse.Y);
         bool done = task.Page.History == History.Complete && !task.Page.Active;
-        Fill(b, row, hover ? Cream : slot % 2 == 0 ? Paper : new Color(252, 225, 171));
-        Strip(b, row.X, row.Bottom - 2, row.Width, 2, new Color(216, 158, 92));
-        Strip(b, row.X + 4, row.Y + 9, 4, 35, done || selected ? Leaf : Edge);
+        bool shared = routing && task.Together > 0;
+        int index = Page * layout.Capacity + slot;
+        bool joinsAbove = shared && Board.Expanded == null && slot > 0 &&
+            Board.Rows[index - 1].Together == task.Together;
+        bool joinsBelow = shared && Board.Expanded == null && slot + 1 < layout.Capacity &&
+            index + 1 < Board.Rows.Length && Board.Rows[index + 1].Together == task.Together;
+        Fill(b, row, hover ? Cream : shared ? new Color(226, 236, 182) :
+            slot % 2 == 0 ? Paper : new Color(252, 225, 171));
+        if (!joinsBelow) Strip(b, row.X, row.Bottom - 2, row.Width, 2, new Color(216, 158, 92));
+        if (shared)
+        {
+            int top = row.Y + (joinsAbove ? 0 : 6), bottom = row.Bottom - (joinsBelow ? 0 : 8);
+            Strip(b, row.X + 4, top, 4, bottom - top, Leaf);
+            if (!joinsAbove) Strip(b, row.X + 4, top, 9, 4, Leaf);
+            if (!joinsBelow) Strip(b, row.X + 4, bottom - 4, 9, 4, Leaf);
+        }
+        else Strip(b, row.X + 4, row.Y + 9, 4, 35, done || selected ? Leaf : Edge);
         int w = (seasonal ? eye.X : button.X) - row.X - 20;
         int indent = selected ? 20 : 0;
         Label(b, task.Title, row.X + 15 + indent, row.Y + 3, w - indent, Ink, .91f);
         string cue = task.Cue;
-        if (dotHover) cue = selected ? "Uncheck to stop tracking" : "Add to Active";
+        if (routing && session.RouteOutdated) cue = "Updating route...";
+        else if (dotHover) cue = routing ? "Skip for today" : selected ? "Uncheck to stop tracking" : "Add to Active";
         else if (pending) cue = eyeHover ? "Click to undo" : w < 190 ? "Eye to undo" : "Fold to hide - eye to undo";
         else if (eyeHover) cue = task.Page.Seasonal is { Label.Length: <= 12 } window
             ? "Hide until " + window.Label : "Hide until in season";
@@ -378,7 +393,8 @@ internal sealed class TaskOverlay
         }
         Dot(b, cx, cy, 12, Bark);
         Dot(b, cx, cy, 9, dotHover ? Light : Cream);
-        if (selected) Dot(b, cx, cy, 6, dotHover ? Edge : Leaf);
+        if (routing) Strip(b, cx - 6, cy - 2, 12, 4, dotHover ? Edge : Sub);
+        else if (selected) Dot(b, cx, cy, 6, dotHover ? Edge : Leaf);
     }
 
     private static void DrawEye(SpriteBatch b, Box area, bool pending, bool hover)
@@ -446,7 +462,8 @@ internal sealed class TaskOverlay
         if (!fitted.TryGetValue(key, out string? text))
         {
             if (fitted.Count >= 256) fitted.Clear();
-            fitted[key] = text = JournalMenu.Fit(value.Replace('•', '-').Replace('\n', ' '), w, scale);
+            fitted[key] = text = JournalMenu.Fit(value.Replace('•', '-').Replace('\n', ' ')
+                .Replace('\r', ' ').Replace('^', ' '), w, scale);
         }
         b.DrawString(Font, text, new Vector2(x, y), c, 0, Vector2.Zero, scale, SpriteEffects.None, 1);
     }

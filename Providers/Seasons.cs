@@ -9,6 +9,10 @@ internal sealed partial class Scanner
     private readonly Dictionary<string, int> limits = new();
     private readonly Dictionary<string, List<(string Id, bool Fresh)>> requests = new();
     private readonly Dictionary<string, int> forageSeasons = new();
+    // Scan-local map IDs. Only visible, classified items graduate from
+    // candidate spawn rows to a destination for today's gathering tasks.
+    private readonly Dictionary<string, List<string>> forageCandidates = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string[]> forageMaps = new(StringComparer.Ordinal);
     private readonly HashSet<string> soldThisSeason = new();
     private readonly Dictionary<string, bool> ordinaryCalendar = new();
     private readonly Dictionary<string, List<CropData>> harvests = new();
@@ -16,6 +20,17 @@ internal sealed partial class Scanner
     private readonly Dictionary<string, SeasonWindow?> sourceWindows = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> tagItems = new(StringComparer.OrdinalIgnoreCase);
     private readonly int seasonNumber = (int)Game1.season;
+
+    private bool CanSearch(string map, bool festival)
+    {
+        if (!JournalVisited(map) || !firstLocation.TryGetValue(map, out var location) ||
+            !location.IsOutdoors || location.map == null) return false;
+        string from = Game1.currentLocation?.Name ?? "";
+        bool market = map == "Beach" && (from == "BeachNightMarket" ||
+            DataLoader.PassiveFestivals(Game1.content).TryGetValue("NightMarket", out var data) &&
+            data != null && data.Season == Game1.season && day >= data.StartDay && day <= data.EndDay);
+        return ForageEvidence.Reachable(RouteFacts.Origin(from), map, time, festival, market);
+    }
 
     // GameLocation.GetSeason() can reload a map. Inspect loaded fields only,
     // including overrides inherited from a parent or a location context.
@@ -189,7 +204,7 @@ internal sealed partial class Scanner
         if (forageSeasons.TryGetValue(id, out int mask) && mask != 0)
         {
             var when = SeasonWindow.FromMask(mask, seasonNumber, day);
-            if (when == null) return new();
+            if (when == null) return new(ForageMaps: forageMaps.GetValueOrDefault(id));
             if (!cropSeeds.ContainsKey(id)) return new(Window: when);
         }
         if (cropSeeds.TryGetValue(id, out var seed) && Game1.cropData.TryGetValue(seed, out var crop) &&

@@ -66,7 +66,7 @@ internal static class PanelResizeChecks
         panel.Click(Mid(Layout().Caption));
         var two = Preview(2);
         check(two.Shows("5/6") && two.Shows("Job 09") && !two.Shows("Job 11") && s.Writes == 0 &&
-            s.Prefs.PanelRows == 4 && !panel.RoutesAt(Mid(Layout().Caption)),
+            s.Prefs.PanelRows == 4 && !s.Board.Walkthrough,
             "shrinking retains the original anchor while the pointer is captured");
         check(Preview(4).Shows("3/3"), "back-and-forth resizing does not drift to earlier pages");
         check(s.Drag.Update(2000, 2000, 1280, 720, false, false) && s.Prefs.PanelRows == 7,

@@ -145,6 +145,8 @@ TravelAccessChecks.Run(Check);
 GroupHintChecks.Run(Check);
 GroupCoverageChecks.Run(Check);
 WalkthroughChecks.Run(Check);
+ForageChecks.Run(Check);
+RouteModeChecks.Run(Check);
 GuideProgressChecks.Run(Check);
 ExpansionWalkthroughChecks.Run(Check);
 DayPlanChecks.Run(Check);

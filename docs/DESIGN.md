@@ -14,7 +14,7 @@ See [coverage](COVERAGE.md) for the implemented subset and verification limits.
 | Connectivity | The original offline requirement stands. The owner raised conversational AI as an idea. No API, key, subscription, or transfer of game data has been approved. |
 | Efficient walkthroughs | Minimize repeated errands with [an optional walkthrough and grouped trips](ROUTES.md). Treat the times as estimates until tested on a farm. |
 
-The owner chose manual installation, a movable two-tab panel and F8 settings. Easier tasks come first without assigning category preferences or inferring a play style.
+The owner chose manual installation, a movable two-tab checklist in manual mode, one adaptive Active list in Routes mode and F8 settings. Easier tasks come first without assigning category preferences or inferring a play style.
 
 ## Boundaries
 
@@ -106,7 +106,9 @@ Order ordinary results alphabetically with a stable tie-breaker. Offer explicit 
 
 Use [Completion](COMPLETION.md) to keep known history separate from goals requiring review. The checklist and journal share a filtered index. Only an eligible suggestion can be added from the guide. A [Traveling Cart](../Providers/TravelingCart.cs) alert uses the goal's own category, today's stock evidence and the per-player wallet. Perform matching before alternate seasonal sources would hide a useful purchase. Keep shop construction, event evaluation with side effects and synchronization calls outside the reader.
 
-[Routes](ROUTES.md) use detached stock and published facts. Compute manual groups on demand. In walkthrough mode, recheck the trip after each publication and start the next available group when needed. Keep automatic IDs, skips and observed completions in memory. Never infer completion from a disappearance. Store the Walkthrough preference per farmer. Validate a preview against the same board revision before accepting its member IDs in one preference update. Route order and estimates stay in memory. Drop stale previews and suspend or adjust an active plan when prerequisites change. Keep the default panel scan small after closing F8 unless walkthrough mode or additional categories need the full index.
+[Routes](ROUTES.md) use detached stock and published facts. The HUD and F8 toggle the same Walkthrough preference per farmer. Recheck the current group after each publication. Show only the current automatic group and mark compatible visits and gathering tasks with a bracket and text. Manual selections stay in their original order when Routes is off. Keep automatic IDs, skips and observed completions in memory. Never infer completion from a disappearance. Turn new input into a fresh plan before accepting another skip. Keep the default panel compact after closing F8 unless additional categories need the full index.
+
+Wait for a live world render with the fade cleared, separately per screen. Start reading the farmer's preferences and planning tasks on a later update with player control. Reset the frame check on a new save or return to title. This avoids adding the scan to the first visible frame without modifying game loading.
 
 The first instruction has a game-time allowance for travel, access and work. When it expires, return the task to its normal list and offer Retry. Keep this separate from explicit skips and completion evidence. Timers are scoped to one board and day. Partial observations that affect route safety must suspend the clock. [Progress checks](../Tests/GuideProgressChecks.cs) describe the transitions.
 

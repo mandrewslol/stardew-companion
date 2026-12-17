@@ -184,7 +184,7 @@ internal static class WalkthroughChecks
                 Game1.uiViewport = size;
                 var session = new Session(new[] { a, b });
                 session.Board.Publish(session.Book, new("Town", 900, 2, new(), 50));
-                var menu = new CompanionConfig(session, SButton.F8, routes: true);
+                var menu = new CompanionConfig(session, SButton.F8);
                 Game1.activeClickableMenu = menu;
                 var frame = new SpriteBatch();
                 void Click(string text)
@@ -197,35 +197,33 @@ internal static class WalkthroughChecks
                     var at = frame.Labels.First(l => l.Text == text).At;
                     menu.receiveLeftClick((int)at.X + 3, (int)at.Y + 5);
                 }
-                Click("By task");
-                Click("Group");
-                menu.receiveKeyPress(Keys.Escape);
                 Click("Routes");
-                Click("Start guide");
                 check(session.Board.InActive && session.Board.Walkthrough && session.Prefs.TaskIds.Count == 0 &&
-                    session.Writes == 1, "auto starts from menu");
-                menu = new CompanionConfig(session, SButton.F8, routes: true);
-                Game1.activeClickableMenu = menu;
-                Click("Stop guide");
+                    session.Writes == 1 && Game1.activeClickableMenu == menu && frame.Shows("Done") &&
+                    !frame.Shows("Retry"), "one click starts Routes without a picker or unnecessary retry option");
+                Click("Routes");
                 check(!session.Board.Walkthrough && !session.Board.HasTrip && session.Writes == 2,
-                    "auto stops from menu");
-                session.Board.SetWalkthrough(true);
+                    "the same F8 checkbox stops Routes");
+                Click("Routes");
                 session.Board.Publish(session.Book, new("Town", 1000, 2, new(), 50));
                 check(session.Board.CanRetry && session.Board.Active.Length == 1, "one timed out, other stop retained");
-                menu = new CompanionConfig(session, SButton.F8, routes: true);
-                Game1.activeClickableMenu = menu;
-                Click("Back");
+                session.RouteReady = false;
+                Click("Retry");
+                check(session.Board.Walkthrough && session.Board.CanRetry && session.Writes == 3,
+                    "disabled retry never toggles Routes or resets progress while refreshing");
+                session.RouteReady = true;
                 Click("Retry");
                 check(!session.Board.CanRetry && session.Board.Active.Length == 2 && session.Writes == 3,
-                    "retry restores guidance without changing preferences");
+                    "F8 retry restores guidance without changing preferences");
+                menu.receiveKeyPress(Keys.Escape);
+                check(Game1.activeClickableMenu == null && session.Board.Walkthrough, "close settings while keeping Routes on");
                 session.Board.Publish(session.Book, new("Town", 1100, 2, new(), 50));
                 session.Board.Publish(session.Book, new("Town", 1200, 2, new(), 50));
-                Game1.activeClickableMenu = null;
                 var overlay = session.Overlay;
                 frame = new();
                 overlay.Draw(frame, new Settings(), default);
                 check(frame.Shows("Review steps") && !session.Board.HasTrip,
-                    "panel points back to Routes when every step is deferred");
+                    "panel offers review when every step is deferred");
                 session.Board.Publish(session.Book, new("Town", 1210, 2, new(), 50, Partial: true));
                 frame = new();
                 overlay.Draw(frame, new Settings(), default);

@@ -135,6 +135,7 @@ internal static class RoutePlannerChecks
                 Game1.uiViewport = size;
                 var session = new Session(new[] { a, b });
                 session.Board.Publish(session.Book, new("Farm", 900, 2, new(), 500));
+                check(session.Board.Add(a.Id), "manual task selected before opening F8");
                 var menu = new CompanionConfig(session, SButton.F8);
                 Game1.activeClickableMenu = menu;
                 var frame = new SpriteBatch();
@@ -153,28 +154,26 @@ internal static class RoutePlannerChecks
                     if (Game1.activeClickableMenu == menu) Draw();
                 }
                 Draw();
+                check(frame.Shows("Routes") && frame.Shows("Show the task panel") && !frame.Shows("By task"),
+                    "the main settings page has a single Routes checkbox");
+                session.Board.Publish(session.Book, new("Farm", 900, 2, new(), 500));
+                Press("Routes");
+                check(!session.Board.Walkthrough && session.Writes == 0, "ignore a stale checkbox after publication");
                 session.RouteReady = false;
                 Press("Routes");
-                check(frame.Shows("Checking today's routes") && !frame.Shows("Preview"), "no stale routes during scan");
+                check(session.Board.Walkthrough && !session.Board.HasTrip && session.Writes == 1 &&
+                    frame.Shows("Checking your route..."), "remember the choice without routing on stale inputs");
                 session.RouteReady = true;
+                session.Board.Publish(session.Book, new("Farm", 900, 2, new(), 500));
                 Draw();
-                Press("Preview");
-                check(frame.Shows("Trip preview") && frame.Shows("Add to Active"), "review stops before enabling");
-                Press("Add to Active");
-                check(Game1.activeClickableMenu == null && session.Board.Active.Length == 2 && session.Writes == 1,
-                    "route activation closes menu with a single preference update");
-                menu = new CompanionConfig(session, SButton.F8, routes: true);
-                Game1.activeClickableMenu = menu;
-                Draw();
-                var label = frame.Labels.First(l => l.Text.StartsWith("1. ")).At;
-                menu.receiveLeftClick((int)label.X + 3, (int)label.Y + 4);
-                Draw();
-                check(session.Board.CurrentTrip?.Path.Order.Length == 2, "a route description cannot skip a stop");
-                Press("Skip");
-                check(session.Board.CurrentTrip?.Path.Order.Length == 1 && frame.Shows("End route"), "current route supports skipping");
-                Press("End route");
-                check(!session.Board.HasTrip && session.Board.Active.Length == 2, "end never untracks individual tasks");
+                check(session.Board.CurrentTrip?.Ids.Length == 2 && session.Writes == 1 &&
+                    session.Prefs.TaskIds.SequenceEqual(new[] { a.Id }), "new data starts the route and keeps the manual list");
+                session.RouteReady = false;
+                Press("Routes");
+                check(!session.Board.Walkthrough && !session.Board.HasTrip && session.Writes == 2 &&
+                    session.Board.Active.Single().Id == a.Id, "stop during a scan preserves manual tasks");
                 menu.receiveKeyPress(Keys.Escape);
+                check(Game1.activeClickableMenu == null, "Escape closes F8 directly after a toggle");
             }
         }
         finally { Game1.uiViewport = before; Game1.activeClickableMenu = null; }

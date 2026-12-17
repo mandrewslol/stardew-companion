@@ -533,9 +533,11 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
             tracked = !upcoming && s.Board.Contains(p.Id);
         }
         if (selection != null && upcoming)
-            Button(b, new(x + bw + 6, y, bw, 38), "Add to Active", () => { if (s.Board.TrackUpcoming(p.Id)) s.Persist(); }, true);
+            Button(b, new(x + bw + 6, y, bw, 38), s.Board.Walkthrough ? "Save manually" : "Add to Active",
+                () => { if (s.Board.TrackUpcoming(p.Id)) s.Persist(); }, true);
         else if (selection != null && tracked)
-            Text(b, "In Active", x + bw + 12, y + 6, bw - 12, Leaf);
+            Text(b, !s.Board.Walkthrough ? "In Active" : s.Board.ActiveRows.Any(row => row.Id == p.Id)
+                ? "On route" : "Saved manually", x + bw + 12, y + 6, bw - 12, Leaf);
         else
             Button(b, new(x + bw + 6, y, bw, 38), s.Prefs.Dismissed.Contains(p.Id) ? "Restore" : "Dismiss", () => { s.Prefs.Dismiss(p.Id); s.Save(); Filter(true); });
         Button(b, new(x + w - 84, y, 39, 38), "^", () => ScrollDetail(-rows), offset > 0);

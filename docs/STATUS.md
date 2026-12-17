@@ -2,13 +2,25 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **P30 authorized** for 1.2.0 after P29. Replace the picker with one adaptive Routes toggle, preserve manual tasks and show shared errands in Active. P29 live comparison awaits owner timing. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
+| Mode | **Planning only** after P29 and P30. No further implementation authorized. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.1.2 (`dist/StardewCompanion-1.1.2-0DA8C9D0.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `0DA8C9D0D12F9CDCBB59508F9DB229191727396773C48AF953B2866FD5093E4E` |
-| Next action | See the [owner tests](TESTS.md#owner-testing) and [coverage](COMPLETION.md). Keep installation and game testing owner-controlled. |
+| Release | Stardew Companion 1.2.0 (`dist/StardewCompanion-1.2.0-514A0E51.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `514A0E51A0E5FFC436C81F2C062E79E8F0E500F7468C7381BB9168341DF184FD` |
+| Next action | T17 [owner tests](TESTS.md#owner-testing). Compare selecting the save to the first visible farm, and test both modes, the shared brackets, Retry, skipping, seasonal changes and expansion visits. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.0 • One adaptive route and first frame
+
+P30 replaces the route picker with the same toggle in the [panel](../UI/TaskOverlay.cs) and [F8](../UI/CompanionConfig.cs). [TaskBoard](../Core/TaskBoard.cs) preserves manual selections. [Walkthrough](../Core/Walkthrough.cs) shows the next group, brackets consecutive compatible stops and groups gathering by exact item or shared verified forage area. [Coverage](COVERAGE.md) explains the six areas, spawn limits and conservative festival fishing checks. The [preview](Route-preview.png) uses invented tasks and a substitute font.
+
+The owner prioritizes time from selecting a save to the first visible farm. [ModEntry](../ModEntry.cs) waits for a clear rendered world frame per screen and a later update with control before starting the session. No scan, preference read for a farmer or route search runs on that first draw. The real game's fade getter was checked by static assembly inspection. The owner declined a separate timing tool. There is no change to the loader, game, saves or other mods. Vortex and game launch remain with the owner.
+
+The Windows file-based package build passed 2,077 checks, 159 lifecycle assertions including 20 interrupted scans, three expansion inputs, 64 event transitions and T16. The new [startup host](../Tests/Lifecycle/Startup.cs) exercises the production entry point using synthetic events. Both [HUD renders](../Tests/Preview.ps1) matched. The read audits checked 323 game methods or signatures and 299 independent game signatures. Preference isolation covered 70 paths and 17 fields. The story audit indexed 130 quests and 83 orders with seven standalone hooks excluded. No compiler warnings or errors.
+
+Nine alternating cold pairs per profile compared the 1.2.0 session against v1.1.1 with matching final task IDs and order. Estimated median time to the first usable task at 60 Hz was 132.65 to 55.12 ms for the default panel, 278.56 to 56.15 ms for Routes and 282.76 to 60.63 ms for all categories. Final lists improved 1.28×, 1.86× and 1.61×. Total scan work rose slightly on the panel and all-category profiles. These measurements exclude the loader and first draw. Neither a five-second load nor a 2× improvement in time to the visible farm has been verified. Live 1.2.0 visuals, load performance and mod interactions remain untested.
+
+[Source tag v1.2.0](https://github.com/mandrewslol/stardew-companion/tree/v1.2.0) · Local `StardewCompanion-1.2.0-514A0E51.zip` · SHA-256 `514A0E51A0E5FFC436C81F2C062E79E8F0E500F7468C7381BB9168341DF184FD`
 
 ## 1.1.2 • First usable tasks
 
@@ -16,9 +28,13 @@ P29 publishes independently actionable tasks during the scan, avoids unnecessary
 
 Nine alternating cold process pairs per profile reproduced the same final task IDs and order. Median estimated 60 Hz time to usable tasks changed from 96.51 to 33.71 ms on the ordinary panel, 172.74 to 33.91 ms in the default walkthrough and 170.03 to 35.62 ms with all categories. Corresponding full panel times were 96.51 to 75.58, 172.74 to 101.36 and 170.03 to 115.39 ms. The ordinary panel's longest update rose from 22.89 to 33.71 ms. These synthetic results exceed 2× for initial interaction only. They exclude the game loader. On the owner's 1.1.1 run, roughly 13 seconds elapsed before player control and the first panel took 19 updates with 294.4 ms of scan work. The mod starts scanning after control returns. No 2× farm-load result has been established.
 
+The owner's 1.1.2 log showed the first usable task in one update, 32.2 ms after session start, with 18.2 ms of scan work. The full panel took 14 updates and 287.2 ms of work. The full guide contained 3,742 records on both versions. The compact panel had 81 internal records instead of 97. The narrower scan omits some untracked reference pages. A count cannot identify each omitted page. The no-Companion run had 47 mods and eight content packs. The game reported 11.017 s in its load enumerator. The interval from game loader synchronization to SMAPI's loaded-save marker was approximately 11 seconds both with 1.1.2 and without Companion. These markers cannot identify the exact first visible frame. The owner reports a longer perceived wait with the mod.
+
+[Source tag v1.1.2](https://github.com/mandrewslol/stardew-companion/tree/v1.1.2) · Local `StardewCompanion-1.1.2-0DA8C9D0.zip` · SHA-256 `0DA8C9D0D12F9CDCBB59508F9DB229191727396773C48AF953B2866FD5093E4E`
+
 ## 1.1.1 • Walkthrough verification
 
-P28 adds [step timeouts](../Core/GuideProgress.cs), [Retry](../UI/RoutePanel.cs) and [planning beyond the first group](../Core/DayPlan.cs). [Search](../Core/RouteSearch.cs) checks reachable stacks, time windows, deadlines and links to enabled goals. [Session](../Providers/Session.cs) drops stale scan results and retries critical failures. Missing optional rows can leave the guide running with partial coverage. The [pack checks](../Tests/PackRouteChecks.cs) cover two AGE entrances, the RSV greenhouse and SVE Blacksmith hours. See [Routes](ROUTES.md) and [Coverage](COVERAGE.md).
+P28 adds [step timeouts](../Core/GuideProgress.cs), [Retry](../UI/CompanionConfig.cs) and [planning beyond the first group](../Core/DayPlan.cs). [Search](../Core/RouteSearch.cs) checks reachable stacks, time windows, deadlines and links to enabled goals. [Session](../Providers/Session.cs) drops stale scan results and retries critical failures. Missing optional rows can leave the guide running with partial coverage. The [pack checks](../Tests/PackRouteChecks.cs) cover two AGE entrances, the RSV greenhouse and SVE Blacksmith hours. See [Routes](ROUTES.md) and [Coverage](COVERAGE.md).
 
 The owner authorized resuming P28 with file-based compilation and testing only. [Build.ps1](../Build.ps1) runs a [preflight](../Tests/FileBuild.ps1), builds on disk and runs the compiled test assemblies by path. The optional save replay now loads its harness by file path and was not run. No game launch, save access for replay, installation or deployment was performed in this verification run.
 
@@ -30,7 +46,7 @@ The [new comparisons](TESTS.md#111-walkthrough-checks) matched independent sched
 
 ## 1.1.0 • Walkthrough and task groups
 
-P27 adds an opt-in [walkthrough](../Core/Walkthrough.cs) with temporary Active groups. [Search](../Core/RouteSearch.cs) combines both tabs, compares alternatives, and accepts a specific task or a linked completion goal. Eligible gathering steps come from [material checks](../Core/MaterialGate.cs). The [Routes panel](../UI/RoutePanel.cs) exposes the controls. [Research](GROUPING-RESOURCES.md) and [observation notes](GROUPING-OBSERVATIONS.md) cover travel access, doors, equipment, scenes, NPCs, deliveries and selected secret actions. The GitHub About field and [README](../README.md) describe installation and play. Product decisions are now in [Design](DESIGN.md#product-decisions).
+P27 adds an opt-in [walkthrough](../Core/Walkthrough.cs) with temporary Active groups. [Search](../Core/RouteSearch.cs) combines both tabs, compares alternatives, and accepts a specific task or a linked completion goal. Eligible gathering steps come from [material checks](../Core/MaterialGate.cs). The [original Routes panel](https://github.com/mandrewslol/stardew-companion/blob/v1.1.0/UI/RoutePanel.cs) exposed the controls. [Research](GROUPING-RESOURCES.md) and [observation notes](GROUPING-OBSERVATIONS.md) cover travel access, doors, equipment, scenes, NPCs, deliveries and selected secret actions. The GitHub About field and [README](../README.md) describe installation and play. Product decisions are now in [Design](DESIGN.md#product-decisions).
 
 `pwsh -NoProfile -File .\Build.ps1 -Package` passed 1,584 checks, 106 lifecycle assertions, all three pack inputs, 64 event transitions and T16. The clean build had zero warnings or errors. The reader audit reached 321 game method bodies or signatures. The independent check reached 298 game signatures. SMAPI preference isolation passed for 70 paths and 17 serialized fields. Both preview images matched the recorded drawing calls. The story audit indexed 130 quests and 83 orders. Seven separate code hooks lacked definitions. Only a subset of these records have verified steps for routing.
 
@@ -130,7 +146,7 @@ The owner tested 0.1.0 and requested a redesign. The deployed DLL matched that p
 
 ## Where the work lives
 
-- [Completion](../Core/Completion.cs), [cart matching](../Core/CartRules.cs), [route grouping](../Core/RoutePlanner.cs), [F8 Completion](../UI/CompletionPanel.cs) and [F8 Routes](../UI/RoutePanel.cs) implement the 0.7.0–1.0.0 additions. [Current workflow](../AGENTS.md) applies after approval. The local source archive is produced by [Snapshot.ps1](../Snapshot.ps1) with the full verified Vortex SHA-256.
+- [Completion](../Core/Completion.cs), [cart matching](../Core/CartRules.cs), [route grouping](../Core/RoutePlanner.cs), [F8 Completion](../UI/CompletionPanel.cs) and [F8 Routes](../UI/CompanionConfig.cs) implement the 0.7.0–1.0.0 additions. [Current workflow](../AGENTS.md) applies after approval. The local source archive is produced by [Snapshot.ps1](../Snapshot.ps1) with the full verified Vortex SHA-256.
 - [Workflow](../AGENTS.md), [product decisions](DESIGN.md#product-decisions), [plan](PLAN.md), [design](DESIGN.md), [evidence](EVIDENCE.md), [tests](TESTS.md) and [coverage](COVERAGE.md).
 - [ModEntry](../ModEntry.cs) handles input and SMAPI events. [Session](../Providers/Session.cs) owns the per-screen snapshot, publication, timing and separate preferences. [Scanner](../Providers/Scanner.cs) runs the live readers.
 - [TaskBoard](../Core/TaskBoard.cs) selects visible suggestions and tracks IDs independently of pins. [ProgressPaths](../Core/ProgressPaths.cs) resolves stock, items and recipes. [PanelLayout](../Core/PanelLayout.cs) shares geometry with [TaskOverlay](../UI/TaskOverlay.cs). [Settings](../UI/CompanionConfig.cs) leads to the [field guide](../UI/JournalMenu.cs).

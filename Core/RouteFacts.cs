@@ -10,6 +10,14 @@ internal static class RouteFacts
         "DesertFestival" => "Desert",
         _ => map
     };
+
+    internal static bool FestivalDay(bool sameSeason, int day, int start, int end) =>
+        sameSeason && day >= start && day <= end;
+
+    internal static bool FishingSubstituted(Trip trip, bool pot, bool nightMarket, bool desertFestival) =>
+        (trip.Map == "Beach" && nightMarket || trip.Map == "Desert" && desertFestival) &&
+        (pot || trip.Choice.StartsWith("cast:", StringComparison.Ordinal));
+
     internal const string Moving = "Last seen here. Check the map before leaving.";
     internal const string Board = "Review only. Acceptance and fulfillment are separate.";
     internal const string Scene = "Enter from outside. Another scene may play first.";

@@ -23,6 +23,7 @@ internal sealed class Session : IDisposable
     private bool earlyRows, reportedRows;
     private int startupTicks;
     private bool full, indexed;
+    private bool lastWalkthrough;
     private bool modeChanged;
     private int checkedRevision = -1;
     private volatile bool invalidated;
@@ -48,6 +49,8 @@ internal sealed class Session : IDisposable
     public bool Indexed => indexed;
     public bool RouteReady => (indexed || !full && Board.Walkthrough) && published &&
         !dirty && !invalidated && !modeChanged && !job.Running && Current;
+    private bool outdated = true;
+    public bool RouteOutdated => (outdated && !earlyRows) || invalidated || dirty || modeChanged;
     public string Notice => readOnly ? "Preferences in memory only" : full && !indexed ? "Reading the full guide..." : Partial ? "Partial coverage" :
         pages.Length == 0 ? "Reading your farm..." : job.Running ? "Refreshing..." : "";
     public TaskBoard Board { get; }
@@ -78,8 +81,9 @@ internal sealed class Session : IDisposable
         Prefs.ForecastDays = Math.Clamp(Prefs.ForecastDays, 1, 7);
         Drag = new PanelDrag(Prefs, helper.ModRegistry.IsLoaded("spacechase0.ExperienceBars"));
         Board = new TaskBoard(Prefs, Persist);
+        lastWalkthrough = Board.Walkthrough;
         full = ScanScope.Full(Board);
-        log.Log($"Player control available. Starting {(full ? "guide" : "panel")} scan.", LogLevel.Trace);
+        log.Log($"World frame drawn and player control available. Starting {(full ? "guide" : "panel")} scan.", LogLevel.Trace);
         Overlay = new TaskOverlay(this);
     }
 
@@ -131,6 +135,7 @@ internal sealed class Session : IDisposable
     {
         cart.Clear();
         invalidated = true;
+        Board.InterruptGuide(day);
         if (day) baseline = true;
     }
     public void Reveal(bool show, Subject? only = null)
@@ -161,6 +166,14 @@ internal sealed class Session : IDisposable
         if (rescan)
         {
             Refresh();
+            if (lastWalkthrough != Board.Walkthrough)
+            {
+                // Switching modes changes which providers are needed. Don't
+                // wait for the inventory debounce or publish an old scan.
+                lastWalkthrough = Board.Walkthrough;
+                modeChanged = true;
+                lastScan = 0;
+            }
             if (!full && ScanScope.Full(Board)) OpenSettings();
         }
         if (readOnly || !Current) return;
@@ -203,6 +216,8 @@ internal sealed class Session : IDisposable
             // Avoid retrying the same broken provider setup on every frame.
             retryDelay = retryDelay == 0 ? 30u : Math.Min(600u, retryDelay * 2);
             Partial = dirty = true;
+            Board.InterruptGuide(false);
+            outdated = true;
             published = false;
             lastScan = 0;
             Warn("guide", ex);
@@ -261,6 +276,7 @@ internal sealed class Session : IDisposable
             // menu. Use the ordinary periodic interval, never a retry per frame.
             bool paused = guide && !Context.IsMultiplayer && !(retryRouting && Board.Walkthrough);
             if (!ScanScope.Due(tick, lastScan, dirty, paused, indexed)) return;
+            outdated |= dirty;
             dirty = false;
             published = false;
             job.Begin(Scan());
@@ -274,7 +290,7 @@ internal sealed class Session : IDisposable
         {
             reportedRows = true;
             double ms = (Stopwatch.GetTimestamp() - controlAt) * 1000d / Stopwatch.Frequency;
-            log.Log($"First tasks ready after {startupTicks} updates. Control to tasks {ms:F1} ms, " +
+            log.Log($"First tasks ready after {startupTicks} updates. Session start to tasks {ms:F1} ms, " +
                 $"scan work {job.TotalMs:F1} ms, first list={Board.Rows.Length}, complete={published}.", LogLevel.Trace);
         }
         if (complete)
@@ -335,6 +351,7 @@ internal sealed class Session : IDisposable
         baseline = Partial;
         earlyRows = false;
         Board.Publish(next, travel);
+        outdated = false;
         published = true;
     }
 }

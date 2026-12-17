@@ -23,7 +23,7 @@ var events = new HashSet<string>(StringComparer.Ordinal)
 {
     "IGameLoopEvents.add_DayStarted", "IGameLoopEvents.add_TimeChanged", "IGameLoopEvents.add_UpdateTicked",
     "IGameLoopEvents.add_ReturnedToTitle", "IGameLoopEvents.add_SaveLoaded", "IContentEvents.add_AssetsInvalidated",
-    "IDisplayEvents.add_RenderedHud", "IInputEvents.add_ButtonPressed", "IInputEvents.add_MouseWheelScrolled",
+    "IDisplayEvents.add_Rendered", "IDisplayEvents.add_RenderedHud", "IInputEvents.add_ButtonPressed", "IInputEvents.add_MouseWheelScrolled",
     "IPlayerEvents.add_InventoryChanged", "IPlayerEvents.add_Warped"
 };
 static bool Game(TypeReference type) => type.Scope.Name is
@@ -129,7 +129,9 @@ foreach (var (caller, instruction) in ops)
         (Boundary.Smapi(host) || Game(host) && (MenuOperation(call) || name == "set_activeClickableMenu")))
         violations.Add("Indirect API or menu operation " + call.FullName);
     if (host.Namespace == "StardewModdingAPI.Events" && name.StartsWith("add_") &&
-        (owner != "ModEntry.Entry" || !subscriptions.Add(host.Name + "." + name)))
+        (owner != (name is "add_UpdateTicked" or "add_Rendered" or "add_SaveLoaded" or "add_ReturnedToTitle"
+            ? "ModEntry.Entry" : "ModEntry.WatchFarm") ||
+         !subscriptions.Add(host.Name + "." + name)))
         violations.Add("Unexpected subscription site " + owner + " for " + name);
     if (Regex.IsMatch(host.Namespace, @"^(System\.(IO|Net|Threading|Runtime\.InteropServices)|Microsoft\.Win32|HarmonyLib)(\.|$)") ||
         host.Namespace.StartsWith("System.Reflection") && (host.Name, name) is not

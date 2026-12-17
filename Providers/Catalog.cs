@@ -125,10 +125,12 @@ internal sealed partial class Scanner
             }
             yield return 0;
         }
+        bool? festival = null;
         foreach (var (key, l) in Game1.locationData.ToArray())
         {
             if (l == null) { Partial = true; continue; }
             bool familiar = l.Forage is { Count: > 0 } && Familiar(key);
+            bool? reachable = null;
             if (l.Forage != null && (full || familiar))
                 foreach (var spawn in l.Forage)
                 {
@@ -146,7 +148,16 @@ internal sealed partial class Scanner
                     if (!string.IsNullOrWhiteSpace(spawn.ItemId) && OrdinarySeasons(key))
                     {
                         string id = Rules.ObjectId(spawn.ItemId);
-                        forageSeasons[id] = forageSeasons.GetValueOrDefault(id) | SourceMask(spawn.Season, condition);
+                        int mask = SourceMask(spawn.Season, condition);
+                        forageSeasons[id] = forageSeasons.GetValueOrDefault(id) | mask;
+                        // Keep maps separate from the combined seasonal forecast.
+                        // Unsupported conditions and local overrides were excluded above.
+                        if ((full || prefs.Walkthrough) && ForageEvidence.Public(key) &&
+                            (spawn.Season == null || (int)spawn.Season.Value is >= 0 and <= 3) &&
+                            ForageEvidence.Current(mask, seasonNumber, spawn.Chance,
+                                spawn.RandomItemId is { Count: > 0 }, spawn.IsRecipe) &&
+                            (reachable ??= CanSearch(key, festival ??= JournalFestival)))
+                            Record(forageCandidates, id, key);
                     }
                     Record(forage, spawn.ItemId, Place(key) + (spawn.Season is { } sn ? " • " + sn : "") +
                         (terms.Length > 0 ? " • " + terms : ""));
@@ -489,6 +500,8 @@ internal sealed partial class Scanner
             (forageSeasons.GetValueOrDefault(id) & (1 << seasonNumber)) != 0, growable);
         Add("item:" + id, Subject.Items, title, body, hidden: hidden, links: links.ToArray(), item: id, source: Origin(key),
             steps: acquisition.Count > 0 ? acquisition.ToArray() : null, supply: supply);
+        if (!hidden && obj.Type != "Fish" && forageCandidates.TryGetValue(id, out var maps))
+            forageMaps[id] = maps.ToArray();
     }
 
     private (State State, string Detail, string Maps, string[]? Steps) FishingWindows(string id, string[] f, bool hidden, int caught)

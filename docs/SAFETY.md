@@ -1,4 +1,4 @@
-# Save safety and mod compatibility for 1.1.2
+# Save safety and mod compatibility for 1.2.0
 
 **Scope** — Windows, Stardew Valley 1.6.15 and SMAPI 4.5.2. See the [current candidate and hash](STATUS.md) for the latest verified build. The review uses compiled code, installed assembly metadata and isolated tests. Live behavior still needs checking in the owner's game.
 
@@ -22,6 +22,12 @@ SMAPI distinguishes JSON files relative to a mod from data attached to a save. C
 5. [PreferenceSafety.ps1](../Tests/PreferenceSafety.ps1) uses the installed SMAPI data helper and serializer in a disposable workspace fixture. It checks 70 numeric paths, 17 serialized fields, missing and damaged inputs, repeated writes, legacy JSON, session-only secrets, schema changes and three rejected path escapes. The tests compare hashes and modification times for two mock saves, a mock config, another farmer's preferences and a second farm's preferences. A malformed input must remain unchanged after a failed read.
 6. [Session lifecycle fixtures](../Tests/Lifecycle/Program.cs) exercise the actual session, live guard and scheduler with stand-ins for the game, providers and SMAPI. They interrupt reads and publication in ten ways, check that routes require a new scan after suspension, and cover nested preference callbacks and failed reads and writes. The fixtures never open a real save.
 7. The optional replay opens a main save read-only with external XML resolution disabled. A separate earlier before-and-after comparison matched every file inspected in the live Saves directory. This checks the offline audit itself. Only the [owner test](TESTS.md#owner-testing) can evaluate the running game with the deployed mods.
+
+## 1.2.0 first frame and route toggle
+
+[ModEntry](../ModEntry.cs) reads the global key settings on startup. It watches for save and title transitions, a clear world render and update ticks. A live frame with a location, no overlay menu or event, no map screenshot and a cleared black fade is required. The fade getter reads the existing screen fade field in 1.6.15. The first scan starts on a later update with player control. The other eight subscriptions are registered once on first use. [Startup checks](../Tests/Lifecycle/Startup.cs) drive the real entry point with fake events. They cover two screens, repeated loads and interrupted startup. This does not measure physical display time or modify game loading.
+
+The route toggle uses the existing per-farmer setting. The minus on a routed stop changes only today's temporary skips. The manual list retains its own selections. Shared search areas use current seasonal data and already observed maps. No item generation, travel, map loading, acceptance, or inventory action is performed to test a recommendation. A pending update prevents skipping a stale stop.
 
 ## 1.1.2 first tasks
 

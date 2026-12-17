@@ -59,8 +59,8 @@ internal static class OverlayChecks
         var expand = Tap(layout.Row(0));
         check(expand == new Target(Hit.Expand, 0) && board.Expand(board.Rows[expand.Slot].Id) &&
             board.Expanded!.Directions().SequenceEqual(new[] { "Go to the greenhouse.", "Check growth." }), "structured steps");
-        check(Tap(layout.Row(1)).Hit == Hit.Surface && Tap(layout.Caption).Hit == Hit.Remove, "expanded directions are inert");
-        check(board.Expand(crop.Id) && board.Expanded == null && Tap(layout.Caption).Hit == Hit.Routes, "collapse replaces delete target with routes");
+        check(Tap(layout.Row(1)).Hit == Hit.Surface && Tap(layout.Caption).Hit == Hit.Routes, "expanded directions are inert");
+        check(board.Expand(crop.Id) && board.Expanded == null && Tap(layout.Caption).Hit == Hit.Routes, "route toggle remains after collapse");
         check(board.Expand(quest.Id) && board.Expanded!.Directions().SequenceEqual(new[] { "Retrieve eight.", "Deliver ten." }),
             "body fallback trims blank steps");
         check(Tap(layout.Upcoming).Hit == Hit.Upcoming, "upcoming tab remains reachable during expansion");
@@ -88,7 +88,7 @@ internal static class OverlayChecks
             board.Expanded.Directions().Single() == "Pick it.", "refresh replaces expanded content by stable ID");
         board.Sync(new Index(new[] { ripe with { State = State.Reference, History = History.Complete }, quest }, false));
         check(board.Expanded!.Cue.StartsWith("Done") && board.Upcoming.Length == 0, "completion retained only in active");
-        check(Tap(layout.Caption).Hit == Hit.Remove && board.RemoveExpanded() && !board.Contains(crop.Id) &&
+        check(Tap(layout.Dot(0)).Hit == Hit.Untrack && board.RemoveExpanded() && !board.Contains(crop.Id) &&
             board.Rows.Single().Id == quest.Id && !board.RemoveExpanded(), "remove only the expanded row");
         board.Expand(quest.Id);
         prefs.Dismiss(quest.Id);

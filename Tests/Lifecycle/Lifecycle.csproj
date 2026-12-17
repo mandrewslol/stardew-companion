@@ -6,10 +6,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <NuGetAudit>false</NuGetAudit>
     <RestoreSources>$(MSBuildThisFileDirectory)</RestoreSources>
+    <!-- CompareLoading supplies a source snapshot containing only Core and the session readers. -->
+    <TestStartup Condition="'$(CompanionSource)' == ''">true</TestStartup>
+    <DefineConstants Condition="'$(TestStartup)' == 'true'">$(DefineConstants);STARTUP</DefineConstants>
     <CompanionSource Condition="'$(CompanionSource)' == ''">$(MSBuildThisFileDirectory)../..</CompanionSource>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(CompanionSource)/Core/**/*.cs" />
     <Compile Include="$(CompanionSource)/Providers/Session.cs;$(CompanionSource)/Providers/LiveWorld.cs" />
+    <Compile Include="$(CompanionSource)/ModEntry.cs" Condition="'$(TestStartup)' == 'true'" />
   </ItemGroup>
 </Project>

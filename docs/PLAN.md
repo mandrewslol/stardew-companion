@@ -141,3 +141,5 @@ For 1.1.2 target half the elapsed time of 1.1.1. Measure startup, first panel an
 ### P30 • One adaptive route
 
 After the 1.1.2 performance pass the owner authorized 1.2.0. Replace the route picker with a Routes toggle in the HUD and F8. Keep the manual tabs intact when off. When on, show only the adaptive Active list and identify tasks to do together, including related gathering objectives. Preserve tracking, filters, safety and spoiler rules. Retire the old picker and check the new view with long names, small viewports, mode switches and interrupted observations.
+
+For loading, prioritize the interval from selecting the save to the first visible world frame. Delay the first farm scan until a subsequent update after a clear frame and player control. Keep the loader, game files, and other mods untouched. The owner declined a separate timing mod. Compare like timestamps and report the limits of SMAPI logs.

@@ -1,4 +1,4 @@
-# Coverage of 1.1.2
+# Coverage of 1.2.0
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -6,7 +6,9 @@ Read the [Completion and Traveling Cart notes](COMPLETION.md) for the quest, ord
 
 The optional [walkthrough](ROUTES.md) uses currently enabled actions. It can group an accepted order, a nearby donation or a time-sensitive visit together. It uses these same checks for expansion content. A completion record, never-seen event or map name alone cannot establish a visit. Some rewards have no reliable completion signal. See [the research](GROUPING-RESOURCES.md) for supported examples and limits.
 
-The guide can now set aside a stalled step and resume after new evidence or **F8 → Routes → Retry**. It checks selected first-visit scenes in Adventurer’s Guild Expanded, the host’s greenhouse access in Ridgeside Village and the expanded Blacksmith door hours. Each visit still needs its own prerequisites and enabled categories. Planning looks ahead up to eight stops under [these conditions](ROUTES.md#implementation-and-verification). It cannot guarantee the fastest run across future days or all possible story branches.
+The guide can set aside a stalled step and resume after new evidence or **Retry** beside Routes in **F8**. It checks selected first-visit scenes in Adventurer’s Guild Expanded, the host’s greenhouse access in Ridgeside Village and the expanded Blacksmith door hours. Each visit still needs its own prerequisites and enabled categories. Planning looks ahead up to eight stops under [these conditions](ROUTES.md#implementation-and-verification). It cannot guarantee the fastest run across future days or all possible story branches.
+
+**Together** joins consecutive compatible visits on the same map, including expansion stops. Foraging groups with different items currently cover eligible seasonal sources in Cindersap Forest, Pelican Town, the Mountain, the Beach, the Bus Stop and the Backwoods. They require an observed, accessible area. Unknown custom maps, hidden sources, quality requirements and recipe ingredients cannot establish a shared forage area. Spawns vary. The compact scan also checks passive festival dates for substituted fishing maps. A custom condition can suppress an actual festival while Companion still conservatively withholds ordinary fishing there.
 
 ## How to read a page
 
@@ -51,7 +53,7 @@ The gear controls both tabs. Disabling a category preserves selections. Field gu
 | Unseen events | Keys in active location assets, seen IDs, alternate routes, basic heart, season, time, weather, mail, item, shipment and prerequisite checks | Does not run scripts. Random or unfamiliar conditions remain uncertain. Patches inactive until a later milestone and maps outside the loaded world may be absent. |
 | Completion | All 11 game Perfection criteria, estimated score, waivers, subject and pack checklists, story, island and walnut progress | Unknown history is listed separately. No verified universal expansion score. |
 | Traveling Cart | Useful purchases, with forecasts distinguished from observed shop listings | Custom scripts, shared sales, stock inaccessible to this scan and other players can affect matches. |
-| Routes | Manual and automatic groups, gathering, shared packing and gold, door hours, known shortcuts and regrouping | No guaranteed optimal day, exact tile path or future NPC position. |
+| Routes | One adaptive group, same-visit brackets, gathering, shared packing and gold, door hours, known shortcuts and regrouping | No guaranteed optimal day, exact tile path or future NPC position. |
 | Interface | Draggable two-tab panel, reversible dots, seasonal hiding, upward checklist, settings, English guide text, item icons, keyboard and mouse navigation, pins, dismissal and local queries | No general conversational model, dedicated controller navigation or full localization. Real layouts, input suppression and hotkeys need owner testing. |
 
 ## Installed mods

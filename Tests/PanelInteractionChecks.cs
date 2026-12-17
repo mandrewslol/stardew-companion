@@ -119,6 +119,7 @@ namespace StardewCompanion
         public string Here => Book.Here;
         public bool Indexed { get; set; } = true;
         public bool RouteReady { get; set; } = true;
+        public bool RouteOutdated { get; set; }
         public TaskOverlay Overlay => new(this);
         public bool Partial { get; set; }
         private readonly Page[] all;
@@ -199,8 +200,8 @@ namespace StardewCompanion
             var repeat = Render(dot);
             check(measured > 0 && measured == Game1.smallFont.Measurements && initial.Calls.SequenceEqual(repeat.Calls),
                 "unchanged overlay redraw reuses measurements and preserves every draw call");
-            check(initial.Shows("Routes") && overlay.RoutesAt(Center(panel.Caption)) &&
-                !overlay.RoutesAt(dot), "routes button is distinct from dot tracking");
+            check(initial.Shows("Routes  Off") && !panel.Caption.Contains(dot.X, dot.Y),
+                "routes toggle is distinct from dot tracking");
             check(overlay.Over(dot) && initial.Rectangles.Count > 0 && initial.Shows("Deliver pears") &&
                 initial.Shows("Donate a parsnip") && !initial.Shows("Hidden event"), "the panel draws visible suggestions and controls");
             check(!initial.Shows("Collect two pears") && initial.Shows("Add to Active"), "Upcoming offers tracking without task directions");
@@ -268,7 +269,7 @@ namespace StardewCompanion
             check(board.Expanded == null && !collapsed.Shows("Collect two pears") && board.Active.Length == 1,
                 "clicking the expanded task collapses directions without removing it");
             Press(panel.Row(0));
-            var removed = Press(panel.Caption);
+            var removed = Press(panel.Dot(0));
             check(board.InActive && board.Active.Length == 0 && board.Expanded == null &&
                 session.Prefs.TaskIds.Count == 0 && !removed.Shows("Deliver pears"), "remove clears the selected task and its steps");
             check(Press(panel.Upcoming).Shows("Deliver pears") && !board.InActive,

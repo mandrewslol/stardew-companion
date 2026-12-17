@@ -3,12 +3,33 @@ namespace StardewCompanion;
 // A route establishes a next action, not a promise of the final yield.
 // A dated route is a forecast. Check and Locked never count as evidence.
 internal readonly record struct SupplyRoute(string Check = "", string Locked = "", int Wait = 0,
-    SeasonWindow? Window = null, int Duration = 0)
+    SeasonWindow? Window = null, int Duration = 0, string[]? ForageMaps = null)
 {
     public bool Proven => string.IsNullOrEmpty(Check) && string.IsNullOrEmpty(Locked);
     public int Finish => Math.Max(Wait, Window?.Finish ?? 0);
     public int EarliestYield => Math.Max(Finish, Duration);
     public static SupplyRoute Unknown => new("No verified source for the missing supplies.");
+}
+
+// A possible search area is never counted as stock. Use the individual
+// spawn's season, since a second map for the same item can open much later.
+internal static class ForageEvidence
+{
+    internal static bool Public(string map) =>
+        map is "Town" or "Forest" or "Mountain" or "Beach" or "BusStop" or "Backwoods";
+
+    internal static bool Current(int mask, int season, double chance, bool random, bool recipe) =>
+        season is >= 0 and <= 3 && (mask & (1 << season)) != 0 &&
+        chance is > 0 and <= 1 && !random && !recipe;
+
+    internal static bool Reachable(string from, string map, int time, bool festival, bool market)
+    {
+        if (!Public(map) || festival || market && map == "Beach" ||
+            time is < 600 or >= 2600 || time % 100 >= 60) return false;
+        // Allow a clock tick to search after walking. Do not assume fast travel.
+        int left = (26 - time / 100) * 60 - time % 100;
+        return RouteTravel.TravelMinutes(from, map) + 10 <= left;
+    }
 }
 
 internal sealed class MaterialGate
@@ -61,7 +82,9 @@ internal sealed class MaterialGate
                 int count = (int)Math.Min(int.MaxValue, (long)ingredient.Quantity * batches);
                 parts.Add(Resolve(ingredient with { Quantity = count }, path, ref visits));
             }
-            var route = All(parts);
+            // A recipe's ingredients can grow wild. Its finished product
+            // does not inherit any of their search areas.
+            var route = All(parts) with { ForageMaps = null };
             if (route.Proven && (!best.Proven || route.EarliestYield < best.EarliestYield ||
                 route.EarliestYield == best.EarliestYield && route.Finish < best.Finish)) best = route;
             if (best.Proven && best.EarliestYield == 0) break;
@@ -76,6 +99,7 @@ internal sealed class MaterialGate
     public Page Apply(Page page, bool posted, int? deadline, out bool resolved)
     {
         resolved = false;
+        if (page.GatherToday != null) page = page with { GatherToday = null };
         if (posted || page.GuideOnly || page.Locked != "" || page.History == History.Complete ||
             page.PriorCompletion || page.Needs is not { Length: > 0 } needs ||
             page.Subject is not (Subject.Journal or Subject.Bundles or Subject.Farm or Subject.Secrets)
@@ -122,7 +146,15 @@ internal sealed class MaterialGate
         if (available.Any(r => r.Route.Finish == 0 && r.Need.Missing > 0) &&
             (!choices || !available.Any(r => r.Need.Missing == 0)))
             return page with { GatherToday = available.Where(r => r.Route.Finish == 0 && r.Need.Missing > 0)
-                .Select(r => r.Need).ToArray() };
+                .Select(r => Gathering(page, r.Need, r.Route)).ToArray() };
         return page;
+    }
+
+    private static Requirement Gathering(Page page, Requirement need, SupplyRoute route)
+    {
+        var maps = route.EarliestYield == 0 && !page.Hidden && page.Subject != Subject.Secrets &&
+            page.Days is not > 0 && page.Seasonal is not { Wait: > 0 } &&
+            need.Quality == 0 && need.LotLabel.Length == 0 ? route.ForageMaps : null;
+        return need.ForageMaps == maps ? need : need with { ForageMaps = maps };
     }
 }

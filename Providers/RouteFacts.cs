@@ -40,7 +40,15 @@ internal sealed partial class Scanner
         bool festival = JournalFestival;
         bool earlyShop = Has("willyHours");
         bool wednesday = day % 7 != 3 || Utility.HasAnyPlayerSeenEvent("191393");
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string location = Game1.currentLocation?.Name ?? "";
+        string here = RouteFacts.Origin(location);
+        // The compact scan skips Calendar. Check replacement dates directly
+        // in both modes without evaluating a mod's festival conditions.
+        var festivals = casts.Count != 0 || potMaterials.Count != 0 ? DataLoader.PassiveFestivals(Game1.content) : null;
+        bool Scheduled(string key) => festivals != null && festivals.TryGetValue(key, out var f) &&
+            (f == null || RouteFacts.FestivalDay(f.Season == Game1.season, day, f.StartDay, f.EndDay));
+        bool nightMarket = location == "BeachNightMarket" || Scheduled("NightMarket");
+        bool desertFestival = location == "DesertFestival" || Scheduled("DesertFestival");
         var maps = locations.Select(l => l.Name).ToHashSet(StringComparer.Ordinal);
         if (here != "") maps.Add(here);
         var host = Game1.MasterPlayer;
@@ -84,9 +92,7 @@ internal sealed partial class Scanner
             if (!maps.Contains(hint.Map)) return null;
             // The two passive festivals substitute their own maps. Keep the
             // observed market visits, but never infer a normal fishing spot.
-            if ((hint.Map == "Beach" && routeHints.ContainsKey("passive:NightMarket") ||
-                 hint.Map == "Desert" && routeHints.ContainsKey("passive:DesertFestival")) &&
-                (hint.Choice.StartsWith("cast:", StringComparison.Ordinal) || potMaterials.ContainsKey(id))) return null;
+            if (RouteFacts.FishingSubstituted(hint, potMaterials.ContainsKey(id), nightMarket, desertFestival)) return null;
             bool atMap = here == hint.Map;
             bool visited = JournalVisited(hint.Map);
             if (hint.Map == "FarmHouse" && p.homeLocation.Value != "FarmHouse" && !atMap) return null;

@@ -2,9 +2,9 @@
 
 Stardew Companion is an in-game walkthrough for players working toward 100% in Stardew Valley. It reads your current farm, shows what you can do next, and groups errands into trips so you can spend less time going back and forth.
 
-Say you have a delivery in town and a parsnip for the Community Center sitting in a chest. Companion can tell you which chest to visit, which stop to make first, and when you’ll get there. Finish the trip and the optional walkthrough picks the next one.
+Say you have a delivery in town and a parsnip for the Community Center sitting in a chest. Companion can tell you which chest to visit, which stop to make first, and roughly when you’ll get there. Finish the trip and the walkthrough picks the next one.
 
-![The task panel showing Upcoming, an expanded task in Active, and the category menu](docs/Panel-preview.png)
+![A route with two errands in town, directions and a shared foraging list](docs/Route-preview.png)
 
 *Example tasks with a substitute font. The panel uses the game’s fonts in play.*
 
@@ -19,17 +19,19 @@ Close the game and back up your farm. When updating, keep a copy of `preferences
 - **Vortex** — Disable the old version. Choose **Install From File**, select the mod ZIP, enable it and deploy.
 - **Manual** — Extract the ZIP into `Stardew Valley/Mods`. You should have one `StardewCompanion` folder containing `manifest.json` and `StardewCompanion.dll`.
 
-Launch through SMAPI and load your farm. You can use the first tasks on the left while Companion checks the rest of the farm. The list may change as it finds more options.
+Launch through SMAPI and load your farm. Companion waits for Stardew to draw the world before it starts checking tasks. You can use the first task on the left while it checks the rest of the farm.
 
 ## First use
 
-**Follow a walkthrough.** Press **F8** and choose **Routes → Start guide**. Open the first numbered task in **Active** for directions and a packing list. When the group is finished, Companion fills in the next steps automatically. It checks the time, season, nearby opportunities, gold and supplies as you play. **Skip** sets a stop aside until tomorrow or your next reload. **Stop guide** keeps the tasks you picked yourself.
+**Follow a walkthrough.** Click **Routes** at the bottom of the checklist or check **Routes** in **F8**. The two tabs become one **Active** list. Open the first task for directions and a packing list. Green brackets and **Together** mark errands you can do in one visit. For example, if two requests need different wild plants, the guide can suggest a place to look for both.
 
-**If a step stalls**, the guide moves on without marking it complete. Choose **F8 → Routes → Retry** to bring back steps the guide set aside. Your own skips still apply. The guide also checks again when it sees progress or a new day starts.
+**Keep moving.** Companion checks the time, season, location, gold and supplies as you play. Finish a group to see the next one. Click the minus beside a stop to skip it until tomorrow or your next reload. If a step stalls, Companion can set it aside. **Retry** beside Routes in **F8** brings those steps back and respects your own skips. [How the walkthrough works](docs/ROUTES.md)
 
-**Make your own list.** Click the empty dot beside an **Upcoming** task to move it to **Active**. Click its title to see the steps or the filled dot to remove it. Choose **Routes → By task** to look for errands that fit a particular goal, or **Preview** to review a suggested trip. [More about routes](docs/ROUTES.md)
+**Make your own list.** Turn **Routes** off to return to the manual tabs. Click the empty dot beside an **Upcoming** task to move it to **Active**. Click its title to see the steps or the filled dot to remove it. Companion keeps your selections in order when you switch modes.
 
-**Choose what you want to see.** The gear filters both tabs. Quests, Community and Unlocks are on to start. Enable other categories as you need them. For friendship goals, choose villagers under **F8 → Choose people**. Secrets stay hidden until you explicitly reveal them each session.
+**Choose what you want to see.** The gear filters both modes. Quests, Community and Unlocks are on to start. Enable other categories as you need them. For friendship goals, choose villagers under **F8 → Choose people**. Secrets stay hidden until you explicitly reveal them each session.
+
+![The manual checklist showing Upcoming, an expanded task in Active, and the category menu](docs/Panel-preview.png)
 
 ## Controls
 

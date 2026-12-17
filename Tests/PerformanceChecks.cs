@@ -6,6 +6,16 @@ internal static class PerformanceChecks
 {
     public static void Run(Action<bool, string> check)
     {
+        var frames = new FirstFrame();
+        check(!frames.Any && !frames.Ready(0), "loading cannot start a session before first draw");
+        frames.Drawn(0);
+        frames.Drawn(0);
+        check(frames.Ready(0) && !frames.Ready(1), "only the rendered screen can start its scan");
+        frames.Drawn(1);
+        frames.Reset(0);
+        check(frames.Any && !frames.Ready(0) && frames.Ready(1), "save reload waits for a new frame per screen");
+        frames.Reset(1);
+        check(!frames.Any, "return to title forgets all rendered screens");
         var initialPrefs = new Preferences { Walkthrough = true };
         int writes = 0;
         var first = new TaskBoard(initialPrefs, () => writes++);
@@ -23,11 +33,12 @@ internal static class PerformanceChecks
         first.ToggleSubject(Subject.Journal);
         check(!first.ShowFirst(new[] { visit }, 3, "Farm"), "first view respects categories");
         first.ToggleSubject(Subject.Journal);
-        check(first.ShowFirst(new[] { visit }, 3, "Farm") && first.Upcoming.Single().Id == visit.Id &&
-            !first.HasTrip && first.Add(visit.Id), "first visible task is interactive before routing");
+        check(first.ShowFirst(new[] { visit }, 3, "Farm") && first.Rows.Single().Id == visit.Id &&
+            first.InActive && !first.HasTrip && first.Expand(visit.Id) && !first.Add(visit.Id),
+            "verified early step expands before routing without a manual pin");
         first.Publish(new Index(new[] { visit }, false), new("Farm", 600, 3, new(), 50));
         check(first.Active.Single().Id == visit.Id && first.Upcoming.Length == 0 && first.CurrentTrip != null &&
-            writes == 0 && initialPrefs.TaskIds.Single() == visit.Id, "transition preserves tracking without duplicated tasks or a preference write");
+            writes == 0 && initialPrefs.TaskIds.Count == 0, "transition preserves one step without a manual pin or a preference write");
         check(!ScanScope.Due(1000, 100, false, true, true) && ScanScope.Due(1000, 100, true, true, true)
             && ScanScope.Due(1000, 100, false, false, true) && ScanScope.Due(1000, 100, false, true, false),
             "skip idle paused guide rescans but never suppress a change or a first load");

@@ -19,6 +19,21 @@ internal static class RouteTravelChecks
             "omit the expansion entrance from base-game walking instructions");
         check(RouteFacts.Origin("BeachNightMarket") == "Beach" && RouteFacts.Origin("DesertFestival") == "Desert" &&
             RouteFacts.Origin("OtherFestival") == "OtherFestival", "recognize only verified festival map replacements");
+        check(RouteFacts.FestivalDay(true, 15, 15, 17) && RouteFacts.FestivalDay(true, 17, 15, 17) &&
+            !RouteFacts.FestivalDay(true, 14, 15, 17) && !RouteFacts.FestivalDay(true, 18, 15, 17) &&
+            !RouteFacts.FestivalDay(false, 16, 15, 17), "festival dates include both endpoints in the matching season only");
+        var ocean = GroupStops.Cast("test", "Beach", "", "600 2600", 900)!;
+        var oasis = GroupStops.Cast("test", "Desert", "", "600 2600", 900)!;
+        check(RouteFacts.FishingSubstituted(ocean, false, true, false) &&
+            RouteFacts.FishingSubstituted(GroupStops.Pot("ocean", "Town")!, true, true, false) &&
+            RouteFacts.FishingSubstituted(oasis, false, false, true),
+            "skip normal fishing on replacement maps without requiring a calendar task");
+        check(!RouteFacts.FishingSubstituted(ocean, false, false, true) &&
+            !RouteFacts.FishingSubstituted(oasis, false, true, false) &&
+            !RouteFacts.FishingSubstituted(ocean, false, false, false) &&
+            !RouteFacts.FishingSubstituted(GroupHints.Festival("NightMarket", 1700)!, false, true, false) &&
+            !RouteFacts.FishingSubstituted(GroupHints.Festival("DesertFestival", 1000)!, false, false, true),
+            "keep unaffected fishing spots and festival visits available");
         var saloon = Stop("saloon", "Saloon", 1200, 2400);
         var smith = Stop("smith", "Blacksmith", 900, 1600);
         check(TripFrom("Town", 800) == null &&

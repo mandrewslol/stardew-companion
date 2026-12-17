@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 $dll = [Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $Assembly).Path)
 $capture = if ($Routes) { 'CaptureRoutes' } else { 'Capture' }
 $frames = $dll.GetType('StardewCompanion.PanelPreview', $true).GetMethod($capture).Invoke($null, @())
-$image = if ($Routes) { [Drawing.Bitmap]::new(946, 908) } else { [Drawing.Bitmap]::new(1212, 860) }
+$image = if ($Routes) { [Drawing.Bitmap]::new(828, 866) } else { [Drawing.Bitmap]::new(1212, 860) }
 $g = [Drawing.Graphics]::FromImage($image)
 $g.TextRenderingHint = [Drawing.Text.TextRenderingHint]::AntiAliasGridFit
 $format = [Drawing.StringFormat]::GenericTypographic
@@ -64,9 +64,17 @@ try {
     $pine = [Drawing.Color]::FromArgb(42,71,55)
     $olive = [Drawing.Color]::FromArgb(89,98,74)
     if ($Routes) {
-        Write-PreviewLabel 'STARDEW COMPANION     /     F8     /     ROUTES' 28 24 15 $pine
-        Write-PreviewLabel 'Sample tasks, substitute font and menu background' 558 25 14 $olive 'Segoe UI'
-        Show-PreviewFrame $frames[0] 28 65
+        Write-PreviewLabel 'STARDEW COMPANION' 48 21 14 $olive
+        Write-PreviewLabel 'One route at a time' 46 40 32 $pine 'Georgia'
+        Write-PreviewLabel 'Turn Routes on for the next stops' 48 95 17 $pine
+        Write-PreviewLabel 'Open a stop for directions' 436 95 17 $pine
+        Write-PreviewLabel 'Look for shared errands in green' 48 466 17 $pine
+        Write-PreviewLabel 'See what to gather on the same trip' 436 466 17 $pine
+        Show-PreviewFrame $frames[0] 48 123
+        Show-PreviewFrame $frames[1] 436 123
+        Show-PreviewFrame $frames[2] 48 495
+        Show-PreviewFrame $frames[3] 436 495
+        Write-PreviewLabel 'Sample tasks shown with a test font.' 48 838 14 $olive 'Segoe UI'
         Save-Preview 'Route-preview.png'
         return
     }

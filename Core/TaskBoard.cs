@@ -1,7 +1,7 @@
 namespace StardewCompanion;
 
 // A suggestion is a view of the current page. Only IDs chosen by the player are persisted.
-internal sealed record Suggestion(Page Page, string Title, string Cue)
+internal sealed record Suggestion(Page Page, string Title, string Cue, int Together = 0)
 {
     public string Id => Page.Id;
 
@@ -79,9 +79,13 @@ internal sealed partial class TaskBoard
         Subject.Bundles => "Community", _ => s.ToString()
     };
     public bool Enabled(Subject s) => s == Subject.Secrets ? prefs.SecretsEnabled : !prefs.HiddenSubjects.Contains(s.ToString());
-    public bool InActive { get; private set; }
+    private bool manualActive;
+    private Suggestion[] guided = Array.Empty<Suggestion>();
+    private bool firstView;
+    public bool InActive => Walkthrough || manualActive;
     public Suggestion? Expanded { get; private set; }
-    public Suggestion[] Rows => InActive ? Active : Upcoming;
+    public Suggestion[] ActiveRows => Walkthrough ? guided : Active;
+    public Suggestion[] Rows => InActive ? ActiveRows : Upcoming;
     private IEnumerable<string> Selected => automatic ? prefs.TaskIds.Concat(routeIds) : prefs.TaskIds;
     public bool Contains(string id) => prefs.TaskIds.Contains(id) || automatic && routeIds.Contains(id);
     public int Revision { get; private set; }
@@ -144,7 +148,7 @@ internal sealed partial class TaskBoard
         return page.Relationships is not { Length: > 0 } || Enabled(Subject.People) && page.Relationships.All(Focused);
     }
 
-    public bool CanSnooze(string id) => InActive && Active.Any(t => t.Id == id &&
+    public bool CanSnooze(string id) => !Walkthrough && InActive && Active.Any(t => t.Id == id &&
         t.Page.History != History.Complete && t.Page.Seasonal is { Wait: > 0 });
     public bool Pending(string id) => pending.Contains(id);
     public bool ToggleSnooze(string id)
@@ -185,7 +189,14 @@ internal sealed partial class TaskBoard
             .ThenBy(p => p.Title, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id, StringComparer.Ordinal)
             .Select(Suggestion.From).ToArray();
         Active = prefs.TaskIds.Where(book.Pages.ContainsKey).Select(id => Suggestion.From(book.Pages[id])).ToArray();
-        if (Upcoming.Length == 0 && Active.Length > 0) InActive = true;
+        firstView = true;
+        if (Walkthrough)
+        {
+            // Permit opening a verified first step without inventing an itinerary
+            // or starting its progress timer before we have a travel snapshot.
+            guided = Active.Concat(Upcoming).Where(s => !skipped.Contains(s.Id)).Take(1).ToArray();
+        }
+        else if (Upcoming.Length == 0 && Active.Length > 0) manualActive = true;
         Revision++;
         return true;
     }
@@ -194,6 +205,7 @@ internal sealed partial class TaskBoard
     {
         if (!ReferenceEquals(next, book))
         {
+            firstView = false;
             source = next;
             // Only known people, even with the guide's spoiler reveal active.
             People = next.Ordered.Where(page => page.Subject == Subject.People && !page.Hidden &&
@@ -307,7 +319,12 @@ internal sealed partial class TaskBoard
                     page with { Steps = ProgressPaths.Steps(book, page, prefs).ToArray() } : page);
             }).ToArray();
         UpdateTrip();
-        if (Expanded != null) Expanded = Active.FirstOrDefault(t => t.Id == Expanded.Id);
+        if (Walkthrough && firstView)
+            guided = Active.Concat(Upcoming).Where(s => !skipped.Contains(s.Id)).Take(1).ToArray();
+        else
+            guided = Walkthrough ? Active.Take(CurrentTrip?.Path.Order.Length ?? CurrentPrep?.Order.Length ?? 0).ToArray()
+                : Array.Empty<Suggestion>();
+        if (Expanded != null) Expanded = ActiveRows.FirstOrDefault(t => t.Id == Expanded.Id);
         Revision++;
     }
     public void ToggleSubject(Subject subject)
@@ -328,9 +345,9 @@ internal sealed partial class TaskBoard
     }
     public void Switch(bool active)
     {
-        if (InActive == active) return;
+        if (Walkthrough || InActive == active) return;
         if (!active) CommitSnoozes();
-        InActive = active;
+        manualActive = active;
         Expanded = null;
         Revision++;
     }
@@ -349,7 +366,7 @@ internal sealed partial class TaskBoard
     public bool Expand(string id)
     {
         if (!InActive) return false;
-        var row = Active.FirstOrDefault(t => t.Id == id);
+        var row = ActiveRows.FirstOrDefault(t => t.Id == id);
         if (row == null) return false;
         bool collapse = Expanded?.Id == id;
         Expanded = collapse ? null : row;
@@ -360,11 +377,11 @@ internal sealed partial class TaskBoard
     public bool RemoveExpanded() => Expanded != null && Untrack(Expanded.Id);
     public bool Untrack(string id)
     {
+        if (Walkthrough) return SkipStop(id);
         if (!InActive || book == null || !Active.Any(t => t.Id == id)) return false;
         pending.Remove(id);
         prefs.Snoozed.Remove(id);
         prefs.TaskIds.RemoveAll(key => key == id);
-        if (Walkthrough) skipped.Add(id);
         routeIds.Remove(id);
         if (Expanded?.Id == id) Expanded = null;
         Sync(book);

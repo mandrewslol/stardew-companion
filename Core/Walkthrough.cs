@@ -1,6 +1,6 @@
 namespace StardewCompanion;
 
-internal sealed record Preparation(Page[] Order, string Reason);
+internal sealed record Preparation(Page[] Order, string Reason, string? Map = null);
 
 internal sealed partial class TaskBoard
 {
@@ -80,30 +80,80 @@ internal sealed partial class TaskBoard
     private static bool Preparatory(Page p) => p.Trip == null && p.History == History.Incomplete &&
         p.GatherToday is { Length: > 0 };
 
-    // This group is for gathering, with no promise of a handoff, route or
-    // sufficient inventory. Match a precise ingredient, never a title or tag.
-    private static Preparation? Prepare(IEnumerable<Page> rows, string? anchor = null)
+    // A shared item or a verified common search area can save a trip. The
+    // quantities remain attached to their goals, never credited as inventory.
+    private Preparation? Prepare(IEnumerable<Page> rows, string? anchor = null)
     {
-        var groups = new Dictionary<(string Id, string Name), List<Page>>();
+        var groups = new Dictionary<(string Id, string Name, string Map), List<Page>>();
+        void Include((string, string, string) key, Page p)
+        {
+            if (!groups.TryGetValue(key, out var matches)) groups[key] = matches = new();
+            if (matches.LastOrDefault()?.Id != p.Id) matches.Add(p);
+        }
         foreach (var p in rows.Where(Preparatory))
         foreach (var n in p.GatherToday!)
         {
             if (n.Missing == 0 || !n.Id.StartsWith("(O)", StringComparison.Ordinal) ||
                 n.Id.Length <= 3 || n.Id[3] == '-') continue;
-            var key = (n.Id, n.LotLabel);
-            if (!groups.TryGetValue(key, out var matches)) groups[key] = matches = new();
-            if (matches.LastOrDefault()?.Id != p.Id) matches.Add(p);
+            Include((n.Id, n.LotLabel, ""), p);
+            if (n.ForageMaps == null) continue;
+            foreach (string map in n.ForageMaps)
+                Include(("", "", map), p);
         }
+        int Distance(string map) => map == "" || travel == null ? int.MaxValue :
+            RouteTravel.TravelMinutes(travel.Origin, map, travel.Access);
         var best = groups.Where(g => g.Value.Count >= (anchor == null ? 1 : 2) &&
                 (anchor == null || g.Value.Any(p => p.Id == anchor)))
-            .OrderByDescending(g => g.Value.Any(p => p.Days == 0)).ThenByDescending(g => g.Value.Count).FirstOrDefault();
+            .OrderByDescending(g => g.Value.Any(p => p.Days == 0)).ThenByDescending(g => g.Value.Count)
+            .ThenByDescending(g => g.Key.Map == "" ? 0 : g.Value.Sum(p => ForageNeeds(p, g.Key.Map).Count()))
+            .ThenBy(g => Distance(g.Key.Map)).ThenBy(g => g.Key.Map, StringComparer.Ordinal).FirstOrDefault();
         if (best.Value == null) return null;
         var pages = best.Value.OrderByDescending(p => p.Id == anchor).ThenByDescending(p => p.Days == 0).Take(5).ToArray();
+        if (best.Key.Map != "")
+            return new(pages, "Forage in " + RouteTravel.Label(best.Key.Map), best.Key.Map);
         var need = pages[0].GatherToday!.First(n => n.Id == best.Key.Id && n.LotLabel == best.Key.Name);
         return new(pages, "Gather " + need.Label + " • check quantities and quality for each task.");
     }
 
+    private static IEnumerable<Requirement> ForageNeeds(Page page, string map)
+    {
+        var needs = page.GatherToday!.Where(n => n.Missing > 0 && n.ForageMaps?.Contains(map) == true);
+        return page.Options > 0 ? needs.Take(page.Options) : needs;
+    }
+
+    private static Suggestion GatherRow(Suggestion row, Preparation prep, int index)
+    {
+        bool shared = prep.Order.Length > 1;
+        string hint = prep.Reason;
+        var steps = new List<string>();
+        if (prep.Map is { } map)
+        {
+            steps.Add(hint + ". These items can grow here this season. Today's spawns vary.");
+            foreach (var p in prep.Order)
+            {
+                string items = string.Join(", ", ForageNeeds(p, map).Select(n => $"{n.Missing} {n.Label}"));
+                steps.Add($"{p.Title} • {items}.");
+            }
+            if (shared) steps.Add("Keep separate quantities for each goal.");
+        }
+        else steps.Add(hint);
+        steps.AddRange(row.Directions());
+        return row with
+        {
+            Title = $"{index + 1}. {row.Title}",
+            Cue = shared ? "Together / " + hint : hint,
+            Together = shared ? 1 : 0,
+            Page = row.Page with { Steps = steps.ToArray() }
+        };
+    }
+
     public Preparation? FindPrep(string id) => preparation = Prepare(GroupTasks, id);
+
+    internal void InterruptGuide(bool newDay)
+    {
+        progress.Pause();
+        if (newDay && travel == null) skipped.Clear();
+    }
 
     public void Publish(Index next, TravelState state)
     {
@@ -124,14 +174,17 @@ internal sealed partial class TaskBoard
         changedPath = false;
     }
 
-    public void SetWalkthrough(bool enable)
+    public void SetWalkthrough(bool enable, bool ready = true)
     {
         if (Walkthrough == enable) return;
+        if (enable) CommitSnoozes();
+        Expanded = null;
+        if (HasTrip) ClearGroup();
         prefs.Walkthrough = enable;
         progress.Reset();
-        if (!enable && automatic) ClearGroup();
         if (book != null) Sync(book);
-        if (enable) AdvanceGuide();
+        else Revision++;
+        if (enable && ready && !firstView) AdvanceGuide();
         persist?.Invoke();
     }
 
@@ -169,7 +222,11 @@ internal sealed partial class TaskBoard
             ? book.Ordered.Where(Goal).SelectMany(p => p.Links!).ToHashSet(StringComparer.Ordinal) : null;
         var plan = RoutePlanner.Search(travel, pool.Where(Timed), prefs.TaskIds.ToHashSet(),
             guide: true, linked: linked).FirstOrDefault();
-        var prep = plan == null ? Prepare(pool) : null;
+        var prep = plan == null || plan.Path.Order.All(p => p.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal))
+            ? Prepare(pool) : null;
+        if (plan != null && prep is { Map: not null, Order.Length: > 1 } && !plan.Path.Order.Any(RoutePlanner.Due))
+            plan = null;
+        if (plan != null) prep = null;
         var ids = plan?.Ids ?? prep?.Order.Select(p => p.Id).ToArray() ?? Array.Empty<string>();
         if (preparing == (prep != null) && routeIds.Count == ids.Length && ids.All(routeIds.Contains) &&
             (plan == null || plan.DayOrder == dayOrder && CurrentTrip?.Ids.SequenceEqual(ids) == true)) return;
@@ -216,7 +273,7 @@ internal sealed partial class TaskBoard
             foreach (string id in ids) progress.Forget(id);
             prefs.TaskIds.AddRange(ids.Except(prefs.TaskIds).ToArray());
         }
-        InActive = true;
+        if (!Walkthrough) manualActive = true;
         Sync(book!);
         if (auto) GuideSequence++;
         else
@@ -245,6 +302,13 @@ internal sealed partial class TaskBoard
 
     public bool SkipStop(string id)
     {
+        if (Walkthrough && firstView && guided.Any(s => s.Id == id))
+        {
+            skipped.Add(id);
+            Expanded = null;
+            LoadActive();
+            return true;
+        }
         if (!routeIds.Remove(id)) return false;
         if (Walkthrough) skipped.Add(id);
         Expanded = null;
@@ -293,8 +357,8 @@ internal sealed partial class TaskBoard
         {
             CurrentPrep = Prepare(Active.Where(s => routeIds.Contains(s.Id) && Eligible(s.Page)).Select(s => s.Page));
             if (CurrentPrep == null) { TripMessage = "Review the remaining supplies."; return; }
-            var rows = CurrentPrep.Order.Select((p, i) => Active.First(x => x.Id == p.Id) with
-                { Title = $"{i + 1}. {p.Action}", Cue = CurrentPrep.Reason }).ToArray();
+            var rows = CurrentPrep.Order.Select((p, i) =>
+                GatherRow(Active.First(x => x.Id == p.Id), CurrentPrep, i)).ToArray();
             Active = rows.Concat(Active.Where(s => !rows.Any(row => row.Id == s.Id))).ToArray();
             return;
         }
@@ -316,11 +380,25 @@ internal sealed partial class TaskBoard
             TripMessage = "Updated for current position, time and remaining tasks.";
         else if (TripMessage.StartsWith("Paused") || TripMessage.StartsWith("Only currently")) TripMessage = "";
         var ordered = new List<Suggestion>();
+        int start = 0, end = -1;
+        static int Minutes(int time) => time / 100 * 60 + time % 100;
         for (int i = 0; i < trip.Path.Order.Length; i++)
         {
             var page = trip.Path.Order[i];
+            if (i > end)
+            {
+                start = end = i;
+                // One visit can cover consecutive stops. A return later in the
+                // day or a long wait at the same door is a separate visit.
+                while (end + 1 < trip.Path.Order.Length &&
+                    trip.Path.Order[end + 1].Trip!.Map == page.Trip!.Map &&
+                    Minutes(trip.Path.Arrival[end + 1]) <= Minutes(trip.Path.Arrival[end]) +
+                        trip.Path.Order[end].Trip!.Minutes + 10) end++;
+            }
             var row = Active.First(t => t.Id == page.Id);
             var steps = trip.Leg(i).AsEnumerable();
+            if (end > start)
+                steps = steps.Append($"Do stops {start + 1} to {end + 1} in one visit before leaving.");
             if (i == 0)
             {
                 if (trip.Path.Pickups.Length > 0)
@@ -345,7 +423,9 @@ internal sealed partial class TaskBoard
             ordered.Add(row with
             {
                 Title = $"{i + 1}. {row.Title}",
-                Cue = $"~{Rules.Time(trip.Path.Arrival[i])} / {RouteTravel.Label(page.Trip!.Map)}",
+                Cue = (end > start ? "Together / " : "") +
+                    $"~{Rules.Time(trip.Path.Arrival[i])} / {RouteTravel.Label(page.Trip!.Map)}",
+                Together = end > start ? start + 1 : 0,
                 Page = page with { Steps = steps.ToArray() }
             });
         }

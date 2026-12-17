@@ -23,16 +23,32 @@ internal static class PanelPreview
                 Action: "Talk to Lewis in town", Trip: new("Town", 800, 1500, Note: RouteFacts.Moving))
         });
         session.Board.Publish(session.Book, new("Farm", 930, 12, stock, 1000));
-        var menu = new CompanionConfig(session, StardewModdingAPI.SButton.F8, routes: true);
-        Game1.activeClickableMenu = menu;
-        var list = new SpriteBatch();
-        menu.draw(list);
-        var button = list.Labels.First(x => x.Text == "Preview").At;
-        menu.receiveLeftClick((int)button.X + 5, (int)button.Y + 6);
-        var preview = new SpriteBatch();
-        menu.draw(preview);
-        Game1.activeClickableMenu = null;
-        return new[] { preview };
+        var settings = new Settings();
+        var overlay = session.Overlay;
+        var panel = PanelLayout.At(890, 810, settings.HudX, settings.HudY, false);
+        SpriteBatch Draw()
+        {
+            var frame = new SpriteBatch();
+            overlay.Draw(frame, settings, default);
+            return frame;
+        }
+        Draw();
+        overlay.Click(new(panel.Caption.X + 6, panel.Caption.Y + 8));
+        var list = Draw();
+        overlay.Click(new(panel.Row(0).X + 40, panel.Row(0).Y + 10));
+        var expanded = Draw();
+        var forage = new[] { "Forest" };
+        Page Search(string id, string title, string item) => new(id, Subject.Journal, title, "", State.Blocked,
+            History.Incomplete, Action: "Find " + item) { GatherToday = new[] {
+                new Requirement("(O)" + id, item, 1, 0, 0, "", ForageMaps: forage) } };
+        session.Board.Publish(new Index(new[] {
+            Search("root", "A spring errand", "Wild Horseradish"),
+            Search("leaf", "An afternoon snack", "Leek"),
+            Search("bloom", "Garden request", "Dandelion")
+        }, false), new("Farm", 1030, 12, new(), 1000));
+        var group = Draw();
+        overlay.Click(new(panel.Row(0).X + 40, panel.Row(0).Y + 10));
+        return new[] { list, expanded, group, Draw() };
     }
 
     public static SpriteBatch[] Capture()
