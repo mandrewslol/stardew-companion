@@ -73,7 +73,9 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
-Use only the latest candidate on a disposable copy with an independent backup. Check these 1.0.0 features first.
+Use only the latest candidate on a disposable copy with an independent backup. Start with **F8 → Routes → Start guide**. Retain one manually tracked task. Finish a group, skip a stop, let a shop close, move a needed stack, switch maps, cross a season and reload. Confirm the next group refreshes automatically. Check that a missing posting receives no completion credit, manual choices survive Stop guide and secrets stay hidden on reload. Try **By task** with an individual goal and a Perfection checklist. Compare a reachable minecart, a locked one and the Ridgeside cable car. Record observed pickup and finish times and any visible pauses.
+
+Also check the existing features.
 
 - **Routes** — Open from both the panel and F8. Preview before starting. Check that selected members move into Active together, that inventories and the real journal remain unchanged, and that no competing offers share a trip. Verify a multi-bundle choice, two stops needing the same item, a purchase with a tight wallet and a closing shop. Follow a town route and a route in an expansion. Compare real in-game time with the walking estimate. Check the numbered stops after changing maps, moving supplies, finishing a task, missing a window, skipping, switching or ending. Reload and cross a day boundary to confirm individual tracking persists while routing resets.
 - **Cart** — On a visit day, compare the first Upcoming forecast against the opened stock, including prices and quantities. Check remaining stock after a purchase. Try a selected person's loved gift, an unfinished bundle, a quest needing an ingredient and a fresh collection requirement. Verify the gift and alert switches, disabled categories, occupied board and seasonal change. Compare festival stock when possible.
@@ -107,6 +109,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.1.0 walkthrough checks
+
+[Walkthrough checks](../Tests/WalkthroughChecks.cs) independently enumerate small days with competing offers, wallet limits, closing windows and deadlines. Compare the best feasible trip and exercise mixed Active and Upcoming groups, task targeting, linked goals, verified gathering, skip, expiry, day and season boundaries, partial scans and restored preferences. [Travel checks](../Tests/TravelAccessChecks.cs), [supported actions](../Tests/GroupCoverageChecks.cs) and [provider examples](../Tests/GroupHintChecks.cs) use invented records.
 
 ## 1.0.0 route checks
 

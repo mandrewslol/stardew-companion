@@ -69,9 +69,10 @@ internal sealed partial class Scanner
             EventLabel = id => EventName(id, sve, rsv, age).Name
         };
         var routes = new Dictionary<string, List<Route>>(512, StringComparer.Ordinal);
-        // The group planner cannot reserve an entry fee, a required carried
-        // object or an empty slot for a generic event with no material page.
-        var extraRequirements = new HashSet<string>(StringComparer.Ordinal);
+        // Two entries for one event can have entirely different prerequisites.
+        // Preserve the exact trigger selected by Best, including the NPC names
+        // on presence clauses (the displayed person may be someone else).
+        var triggers = new Dictionary<Route, StoryCache.Clause[]>(ReferenceEqualityComparer.Instance);
         Func<string, string[]> split = Event.SplitPreconditions;
         Func<string, bool> visited = Visited;
         Func<string, bool> activeQuest = activeQuests.Contains;
@@ -107,13 +108,15 @@ internal sealed partial class Scanner
                 if (string.IsNullOrEmpty(id) || sve && entry.Placeholder || rsv && entry.Script) return;
                 var route = EventRules.ReadParsed(facts, map, entry.Conditions, rain);
                 if (route == null) return;
-                if (entry.HasResourceGate) extraRequirements.Add(id);
                 if (!facts.Seen(id))
                 {
                     route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
                     if (Game1.eventsSeenSinceLastLocationChange.Contains(id) && route.State is State.Now or State.Today)
                         route = EventEntry.Check(route, "Leave the area before checking this scene again.");
                     else route = queue.Consider(id, route, time);
+                    if (route.State is State.Now or State.Today)
+                        triggers[route] = entry.HasResourceGate || route.RequiresPresence
+                            ? entry.Conditions : Array.Empty<StoryCache.Clause>();
                 }
                 if (!routes.TryGetValue(id, out var variants)) routes[id] = variants = new(1);
                 variants.Add(route);
@@ -217,14 +220,18 @@ internal sealed partial class Scanner
                 EventRules.AddMissingSteps(best.Description, steps);
             }
             steps.Add("Enter " + destination);
-            if (task && !review && best.State is State.Now or State.Today && !extraRequirements.Contains(id))
-                RouteHint("event:" + id, new(best.Map, best.Opens, best.Closes, 20, "event:" + best.Map,
-                    Note: best.RequiresPresence ? RouteFacts.Moving : RouteFacts.Scene));
+            Requirement[]? supplies = null;
+            if (task && !review && triggers.TryGetValue(best, out var conditions) &&
+                GroupHints.Scene(best, conditions, PersonWindow, facts.Carried, out var bring) is { } trip)
+            {
+                if (bring.Length > 0) supplies = bring.Select(item => ForTask(item, 1)).ToArray();
+                RouteHint("event:" + id, trip);
+            }
             Add("event:" + id, Subject.Events, title, body.ToString(), state, history,
                 EventRules.ActivePlaces(variants, visited), !safe,
                 links, source: pack, action: action,
                 hint: best.Task != "" || best.Person != null ? destination : best.Window != "" ? best.Window : name ?? destination,
-                days: best.Days, steps: steps.ToArray(),
+                days: best.Days, steps: steps.ToArray(), needs: supplies,
                 seasonal: EventRules.Seasonal(variants, best, (int)Game1.season, day),
                 guideOnly: !task, relationships: best.Relationships,
                 uncertain: best.Uncertain, locked: best.Locked,

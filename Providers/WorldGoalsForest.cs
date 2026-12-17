@@ -126,7 +126,8 @@ internal sealed partial class Scanner
         string source = Name(item.Ingredient);
         // Inventory preserves the parent ingredient in its label. Verify both the
         // processed item and parent to avoid accepting another fruit or fish.
-        var lots = stock.Get(item.Id).Where(x => x.Label == source + " " + Name(item.Id)).ToArray();
+        string lotLabel = source + " " + Name(item.Id);
+        var lots = stock.Get(item.Id).Where(x => x.Label == lotLabel).ToArray();
         string label = item.Id switch
         {
             "SmokedFish" => "Smoked " + source,
@@ -137,6 +138,7 @@ internal sealed partial class Scanner
         };
         string[] sites = lots.Where(x => !x.Carried).Select(x => x.Container).Distinct().ToArray();
         return new(Rules.ObjectId(item.Id), label, item.Count, Stock.Cap(lots.Where(x => x.Carried).Sum(x => (long)x.Number)),
-            Stock.Cap(lots.Where(x => !x.Carried).Sum(x => (long)x.Number)), string.Join(", ", sites), Sites: sites);
+            Stock.Cap(lots.Where(x => !x.Carried).Sum(x => (long)x.Number)), string.Join(", ", sites),
+            Sites: sites, LotLabel: lotLabel);
     }
 }

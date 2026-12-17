@@ -137,7 +137,15 @@ internal sealed partial class CompanionConfig : IClickableMenu
         if (confirming) { confirming = false; targets.Clear(); }
         else if (routing)
         {
-            if (preview != null || following) { preview = null; following = false; first = routesScroll; }
+            if (preview != null || prep != null || following)
+            {
+                preview = null;
+                prep = null;
+                anchor = null;
+                following = false;
+                first = routesScroll;
+            }
+            else if (browsing) { browsing = false; first = 0; }
             else { routing = false; first = settingsScroll; }
             routeNotice = "";
             Resize();

@@ -6,7 +6,7 @@ Start each session here. Read [the current handoff](docs/STATUS.md) next. The la
 
 1. Check the mode in the handoff. **Planning only** means Markdown edits and read-only review. No source, project, config, dependency, build, packaging, installation, or game changes. A request to continue planning stays in this mode.
 2. If the owner explicitly authorizes implementation, record the new scope in the handoff. Permission to implement covers workspace work within that scope. The owner controls installation and live testing in Vortex.
-3. Read [the product decisions](README.md#product-decisions), then just the relevant [task card](docs/PLAN.md) and its named references. Check the actual files before assuming previous work exists.
+3. Read [the product decisions](docs/DESIGN.md#product-decisions), then just the relevant [task card](docs/PLAN.md) and its named references. Check the actual files before assuming previous work exists.
 4. State the task ID, the intended result, and how you will check it. If asked to change direction, explain the tradeoff and get approval before changing the product, privacy boundary, dependencies, or delivery model.
 
 ## Standing constraints

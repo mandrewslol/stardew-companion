@@ -15,6 +15,9 @@ internal static class RouteFacts
         if (page.Subject == Subject.Journal && page.Trip?.Choice.StartsWith("board:", StringComparison.Ordinal) == true)
             return page.Active;
         if (page.Remaining != 0 || page.Seasonal is { Wait: > 0 }) return false;
+        // Casting is an attempt in a verified window, never a fresh item
+        // reservation or credit for delivering a later catch.
+        if (GroupStops.CatchAttempt(page)) return true;
         // An unavailable handoff should not consume a search slot. Bundles
         // can advance with one complete option even if others are missing.
         if (page.Needs is { Length: > 0 } needs)
@@ -22,9 +25,10 @@ internal static class RouteFacts
             static bool Ready(Requirement n) => n.Missing == 0 && !n.Fresh && n.Quantity > 0;
             if (page.Options > 0 ? !needs.Any(Ready) : !needs.All(Ready)) return false;
         }
-        return page.Active || page.State == State.Check &&
+        return page.Active || GroupStops.SecretStep(page) ||
+            page.State == State.Check &&
             (page.Needs is { Length: > 0 } && page.Subject is Subject.Journal or Subject.Unlocks ||
-                page.Subject == Subject.Unlocks && page.Id is "unlock:skull" or "unlock:guild");
+                page.Subject == Subject.Unlocks && page.Id is "unlock:skull" or "unlock:guild" or "unlock:mines");
     }
 
     internal static bool Fits(Trip trip, int time, int? wallet)
@@ -42,6 +46,9 @@ internal static class RouteFacts
         string map = trip.Map;
         if (festival && map is not ("Farm" or "FarmHouse")) return null;
         if (map == "SeedShop" && day % 7 == 3 && !shoppingWednesday) return null;
+        if (!atMap && (GroupStops.Island(map) || GroupStops.Desert(map) || map is "Woods" or
+            "Custom_GE_FlowerParadise" or "Custom_GE_MonsterHouse" or "Custom_GE_ZinniaRoom" or
+            "Custom_Ridgeside_SummitFarm") && (!visited || !restrictedAccess)) return null;
         if (map is "Railroad" or "Mine" or "SkullCave" or "MasteryCave" or "QiNutRoom" or "Desert" ||
             map.StartsWith("Custom_", StringComparison.Ordinal))
         {
@@ -81,6 +88,9 @@ internal static class RouteFacts
         return map switch
         {
             "Town" or "Farm" or "FarmHouse" or "Mountain" or "Backwoods" or "Forest" or "Beach" or "BusStop" or
+                "Tunnel" or "Woods" or "Custom_GE_FlowerParadise" or "Custom_GE_MonsterHouse" or
+                "Custom_ShearwaterBridge" or "Custom_Ridgeside_RSVCliff" or "Custom_Ridgeside_RSVCableCar" or
+                "Custom_Ridgeside_SummitFarm" or
                 "CommunityCenter" or "AbandonedJojaMart" or "Sewer" or "Railroad" or "Mine" or "MasteryCave" or
                 "Custom_Ridgeside_RidgesideVillage" or "Custom_Ridgeside_Ridge" or "Custom_Ridgeside_RidgeForest" or
                 "Custom_Ridgeside_RidgeFalls" or "Custom_Ridgeside_RSVTheHike" or "Custom_GrandpasShedRuins" or
@@ -95,7 +105,8 @@ internal static class RouteFacts
             "ScienceHouse" or "SamHouse" or "HaleyHouse" or "Trailer" or "Trailer_Big" => (900, 2000),
             "JoshHouse" => (800, 2000),
             "FishShop" or "BoatTunnel" => (earlyShop ? 800 : 900, 1700),
-            "AdventureGuild" or "Custom_GE_MonsterResearchWing" => (expanded ? 1200 : 1400, 2600),
+            "AdventureGuild" or "Custom_GE_MonsterResearchWing" or "Custom_GE_ZinniaRoom" =>
+                (expanded ? 1200 : 1400, 2600),
             "WizardHouse" => (600, 2300),
             "JojaMart" => (expanded ? 1000 : 900, expanded ? 2200 : 2300),
             "LeahHouse" or "ElliottHouse" => (1000, 1800),
@@ -112,9 +123,13 @@ internal static class RouteFacts
                 "Custom_Ridgeside_EzekielHouse" or "Custom_Ridgeside_AlissaHouse" or "Custom_Ridgeside_RSVNinjaHouse" or
                 "Custom_Ridgeside_FreddieHouse" or "Custom_Ridgeside_IanHouse" or "Custom_Ridgeside_KennethHouse" or
                 "Custom_Ridgeside_LolaShed" or "Custom_Ridgeside_FayeHouse" => (800, 2000),
-            // Island and desert stops require the player to have reached
-            // the actual destination. Do not presume a free bus or boat.
-            "Desert" or "SkullCave" or "QiNutRoom" or "IslandWest" or "IslandSouth" when atMap => (600, 2600),
+            // Travel in a remote region also requires the separate access
+            // check above. None of these hours include a boat or bus.
+            "Desert" or "SkullCave" => (600, 2600),
+            "SandyHouse" => (900, 2350),
+            _ when GroupStops.Island(map) => (600, 2600),
+            "Caldera" or "VolcanoDungeon5" or ExpansionSecretRules.Outpost or
+                "Custom_AuroraVineyard" or "Custom_OliviaCellar" or "Custom_ForbiddenMaze" when atMap => (600, 2600),
             _ => (0, 0)
         };
     }

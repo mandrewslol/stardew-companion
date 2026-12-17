@@ -123,3 +123,9 @@ After 1.0.4, the maintenance scope ended with [research for future grouping](GRO
 ### P26 • Persistent, resizable task panel
 
 The owner authorized 1.0.5 after the maintenance series. Keep the panel visible through ordinary actions without taking input away from the game. Draw reliable page arrows and let the player change the expanded row count by dragging the bottom edge. Recalculate paging as the list changes. Exercise the production panel, input guards and preference persistence in the offline checks. Repeat T16 and leave T17 with the owner.
+
+### P27 • Task groups and player introduction
+
+Include an optional continuous walkthrough. Advance from observed changes, re-evaluate remaining visits and date boundaries, and retain player-owned tasks. Keep the README focused on setup and play.
+
+For 1.1.0 review [grouping research](GROUPING-RESOURCES.md), the P20 constraints and [current routes](ROUTES.md). Investigate practical ways to group more eligible objectives across the base game and expansions. Compare suggestions against independent small examples and check incompatible tasks, travel, stock and spoilers. Update the player descriptions on GitHub and in the mod. Repeat the safety audits and T16. Leave T17 to the owner.

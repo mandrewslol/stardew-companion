@@ -60,24 +60,26 @@ internal sealed partial class Scanner
         }
         foreach (var (key, f) in DataLoader.PassiveFestivals(Game1.content))
         {
-            if (!f.ShowOnCalendar) continue;
+            // The two fishing derbies are playable visits despite the base
+            // data hiding them on the wall calendar. Keep other hidden entries out.
+            if (!f.ShowOnCalendar && key is not ("TroutDerby" or "SquidFest")) continue;
             int? until = EventRules.DaysUntil((int)Game1.season, day, (int)f.Season, f.StartDay);
             if (f.Season != Game1.season && until == null && !Tracked("passive:" + key)) continue;
             bool active = f.Season == Game1.season && day >= f.StartDay && day <= f.EndDay;
-            bool conditional = !Conditions.FestivalKnown(key, f.Condition,
-                id => Game1.getAllFarmers().Any(farmer => farmer.eventsSeen.Contains(id)));
-            string place = key switch
-            {
-                "FlashShifter.StardewValleyExpandedCP_CommunityDay" => "CommunityCenter",
-                "FlashShifter.StardewValleyExpandedCP_JojaDay" => "JojaMart",
-                "NightMarket" => "Beach",
-                "DesertFestival" => "Desert",
-                _ => ""
-            };
+            // Game1.isLocationAccessible("Desert") tests the host's received
+            // mail. Do not execute a patched condition to infer availability.
+            bool conditional = key == "DesertFestival" && f.Condition == "LOCATION_ACCESSIBLE Desert"
+                ? !Game1.MasterPlayer.mailReceived.Contains("ccVault")
+                : !Conditions.FestivalKnown(key, f.Condition,
+                    id => Game1.getAllFarmers().Any(farmer => farmer.eventsSeen.Contains(id)));
+            var visit = GroupHints.Festival(key, f.StartTime);
+            string place = visit?.Map ?? "";
             string name = f.DisplayName?.StartsWith('[') == false ? f.DisplayName : key switch
             {
                 "NightMarket" => "Night Market",
                 "DesertFestival" => "Desert Festival",
+                "TroutDerby" => "Trout Derby",
+                "SquidFest" => "SquidFest",
                 _ => Place(key)
             };
             string start = "Starts at " + Rules.Time(f.StartTime);
@@ -88,9 +90,7 @@ internal sealed partial class Scanner
                 nextSeason = (nextSeason + 1) % 4;
             string date = f.StartDay == f.EndDay ? $"{(Season)nextSeason} {f.StartDay}" :
                 $"{(Season)nextSeason} {f.StartDay} to {f.EndDay}";
-            if (active && !conditional && place != "")
-                RouteHint("passive:" + key, new(place, f.StartTime, 2400,
-                    20, Note: "Visit only. Purchases are separate."));
+            if (active && !conditional && visit != null) RouteHint("passive:" + key, visit);
             Add("passive:" + key, Subject.Calendar, name, $"{date}. {start}." +
                 (conditional ? " Confirm availability on the calendar." : ""),
                 active ? conditional ? State.Check : State.Today : State.Reference, hidden: conditional,
@@ -255,8 +255,9 @@ internal sealed partial class Scanner
                     !talk ? $"Talk to {title}" : canGive ? $"Bring {title} a gift" : "";
                 string hint = canGive && favorite != null ? "Loves " + favorite : location;
                 // A birthday is a separate calendar opportunity even at maximum hearts.
-                if (met && located && !capped && (offerGift || !talk))
-                    RouteHint("person:" + key, new(loc, Choice: "social:" + key, Note: RouteFacts.Moving));
+                int endVisit = met && located ? PersonWindow(key, loc) : 0;
+                if (endVisit > 0 && !capped && (offerGift || !talk))
+                    RouteHint("person:" + key, new(loc, Close: endVisit, Choice: "social:" + key, Note: RouteFacts.Moving));
                 Add("person:" + key, Subject.People, title, info, capped ? State.Reference : state,
                     capped ? History.Complete : History.Incomplete, loc, !met, links.ToArray(),
                     action: capped ? "" : action, hint: capped ? "" : hint,
@@ -275,8 +276,8 @@ internal sealed partial class Scanner
                 if (giftable) plan.Add(giftStep);
                 if (birthday && loc != "") plan.Add("Last seen at " + location);
                 plan.Add(giftable ? "Give the gift to " + title : "Talk to " + title);
-                if (met && birthday && located && !done && (!giftable || offerGift))
-                    RouteHint("birthday:" + key, new(loc, Choice: "social:" + key, Note: RouteFacts.Moving));
+                if (endVisit > 0 && birthday && !done && (!giftable || offerGift))
+                    RouteHint("birthday:" + key, new(loc, Close: endVisit, Choice: "social:" + key, Note: RouteFacts.Moving));
                 Add("birthday:" + key, Subject.Calendar, $"{title} • {birthdayDate}", info,
                     birthday && !done ? state : State.Reference, done ? History.Complete : History.Unknown,
                     place: birthday ? loc : "", hidden: !met, links: new[] { "person:" + key },

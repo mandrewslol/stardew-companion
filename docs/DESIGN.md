@@ -1,6 +1,20 @@
 # Design
 
-The [owner's product decisions](../README.md#product-decisions) are fixed unless the owner changes them. This page records design intent. See [coverage](COVERAGE.md) for the implemented subset and verification limits.
+See [coverage](COVERAGE.md) for the implemented subset and verification limits.
+
+## Product decisions
+
+| Topic | Direction agreed with the owner |
+| --- | --- |
+| Starting point | Add the guide mid-save. Reconstruct evidence from the current game, including content added by expansions. No new farm or historical tracking requirement. |
+| Player experience | A searchable wiki and contextual assistant. Start with Quests, Community and Unlocks. Apply the same effort rules across all enabled categories. Upcoming estimates the easiest actions first. The player chooses categories and can track goals manually or enable automatic groups. The searchable guide remains alphabetical. |
+| Spoilers | Hide secrets by default. A search is never consent to reveal a secret. Offer explicit reveals. |
+| Integrity | The companion must leave save data and progression untouched. Removing it must require no save repair or migration. |
+| Delivery | Build against the local Windows Steam installation. Produce a standalone ZIP in this workspace for the owner to install and test through Vortex. |
+| Connectivity | The original offline requirement stands. The owner raised conversational AI as an idea. No API, key, subscription, or transfer of game data has been approved. |
+| Efficient walkthroughs | Minimize repeated errands with [an optional walkthrough and grouped trips](ROUTES.md). Treat the times as estimates until tested on a farm. |
+
+The owner chose manual installation, a movable two-tab panel and F8 settings. Easier tasks come first without assigning category preferences or inferring a play style.
 
 ## Boundaries
 
@@ -92,7 +106,7 @@ Order ordinary results alphabetically with a stable tie-breaker. Offer explicit 
 
 Use [Completion](COMPLETION.md) to keep known history separate from goals requiring review. The checklist and journal share a filtered index. Only an eligible suggestion can be added from the guide. A [Traveling Cart](../Providers/TravelingCart.cs) alert uses the goal's own category, today's stock evidence and the per-player wallet. Perform matching before alternate seasonal sources would hide a useful purchase. Keep shop construction, event evaluation with side effects and synchronization calls outside the reader.
 
-[Routes](ROUTES.md) use detached stock and published facts. Compute groups on demand. Validate a preview against the same board revision before accepting its member IDs in one preference update. Route order and estimates stay in memory. Drop stale previews and suspend or adjust an active plan when prerequisites change. Keep the default panel scan small after closing F8.
+[Routes](ROUTES.md) use detached stock and published facts. Compute manual groups on demand. In walkthrough mode, recheck the trip after each publication and start the next available group when needed. Keep automatic IDs, skips and observed completions in memory. Never infer completion from a disappearance. Store the Walkthrough preference per farmer. Validate a preview against the same board revision before accepting its member IDs in one preference update. Route order and estimates stay in memory. Drop stale previews and suspend or adjust an active plan when prerequisites change. Keep the default panel scan small after closing F8 unless walkthrough mode or additional categories need the full index.
 
 ## Conversational assistance
 

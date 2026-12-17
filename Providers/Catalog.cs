@@ -401,6 +401,11 @@ internal sealed partial class Scanner
                     steps: caught ? null : result.Steps, seasonal: caught ? null : FishWindow(id),
                     locked: caught ? "" : gate.Locked, uncertain: caught ? "" : gate.Uncertain,
                     pack: pack, current: caught ? 1 : 0, target: 1, catalogue: true);
+                if (!caught && state is State.Now or State.Today && reason == "")
+                {
+                    if (trap) PotAttempt("fish:" + key, fields[4]);
+                    else FishAttempt("fish:" + key, id);
+                }
                 links.Add("fish:" + key);
                 acquisition.Insert(0, trap ? result.Steps?.FirstOrDefault() ?? "Confirm the crab pot location." :
                     result.Steps is { Length: > 1 } ? "Fish with a rod. " + result.Steps[1] :
@@ -521,6 +526,8 @@ internal sealed partial class Scanner
                     spot.MagicBait, f, spot.IgnoreFishData, spot.Skill, level).WithRod(rodAllowed);
                 var state = exhausted || rodAllowed == false ? State.Blocked :
                     (!familiar || rodAllowed == null) && result.State != State.Blocked ? State.Check : result.State;
+                if (gear == ("", "") && state is State.Now or State.Today && (caught == 0 || requestedFish.Contains(id)))
+                    RegisterCast(id, spot, f, hidden);
                 string label = exhausted ? "Catch limit reached" : rodAllowed == false ? "Training rod not accepted" :
                     state switch { State.Now => "Open window", State.Today => "Later today",
                     State.Blocked => "Outside requirements", _ => "Check conditions" };

@@ -27,7 +27,7 @@ internal sealed class Session : IDisposable
     private uint lastScan, failedAt, retryDelay;
     private bool ticking;
     private (bool Daily, int Boards, int Offers, int Quests) lastBoards;
-    private (int Day, int Time, string Map, int Scenes, int Mail, int Orders, int? Gold) lastProgress;
+    private (int Year, string Season, int Day, int Time, string Map, int Scenes, int Mail, int Orders, int? Gold) lastProgress;
     private bool loggedFull;
     private int visibilityRevision;
     private Page[] pages = Array.Empty<Page>();
@@ -195,7 +195,7 @@ internal sealed class Session : IDisposable
             StopScan();
             modeChanged = false;
         }
-        if (!guide && !Prefs.PanelVisible && !job.Running) return;
+        if (!guide && !Prefs.PanelVisible && !Board.Walkthrough && !job.Running) return;
         try
         {
             if (Prefs.CartAlerts && cart.Observe(tick))
@@ -210,7 +210,7 @@ internal sealed class Session : IDisposable
         // scan when the board changes so it won't republish competing offers.
         var boards = (player.acceptedDailyQuest.Value, player.team.acceptedSpecialOrderTypes.Count,
             player.team.availableSpecialOrders.Count, player.questLog.Count);
-        var progress = (Game1.dayOfMonth, Game1.timeOfDay, Here, player.eventsSeen.Count,
+        var progress = (Game1.year, Game1.currentSeason, Game1.dayOfMonth, Game1.timeOfDay, Here, player.eventsSeen.Count,
             player.mailReceived.Count, player.team.specialOrders.Count, Scanner.Wallet(player));
         if (lastBoards != boards || lastProgress != progress)
         {
@@ -271,6 +271,9 @@ internal sealed class Session : IDisposable
         var next = new Index(snapshot, Revealed, baseline || scanner.Partial ? null : Book, Only, dayOfMonth: Game1.dayOfMonth, here: Here);
         yield return 0;
         if (revision != visibilityRevision) { dirty = true; yield break; }
+        // An inventory event or settings change during a sliced scan can
+        // invalidate quantities the scanner already read. Discard that pass.
+        if (dirty && Board.Walkthrough) yield break;
         if (!Current || invalidated) yield break;
         var travel = scanner.Travel(next.Here);
         if (!Current || invalidated) yield break;

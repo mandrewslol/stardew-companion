@@ -10,7 +10,7 @@ internal static class ScanScope
         if (pausedGuide && indexed && !dirty) return false;
         return unchecked(tick - lastScan) >= (dirty ? 24u : 600u);
     }
-    public static bool Full(TaskBoard board) => TaskBoard.Categories.Any(s =>
+    public static bool Full(TaskBoard board) => board.Walkthrough || TaskBoard.Categories.Any(s =>
         s is not (Subject.Journal or Subject.Bundles or Subject.Unlocks) && board.Enabled(s));
 
     // Follow every learned recipe that produces a required item. Alternate

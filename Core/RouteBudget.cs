@@ -43,6 +43,7 @@ internal sealed class RouteBudget
             // Visiting a board is an offer review. Its future order's terms
             // are not supplies for this visit and cannot supply another stop.
             if (trip.Choice.StartsWith("board:", StringComparison.Ordinal)) continue;
+            if (GroupStops.CatchAttempt(page)) continue;
             if (page.Options < 0 || page.Options > 0 && page.Subject != Subject.Bundles) return false;
             if (page.Needs is not { Length: > 0 } needs)
             {
@@ -60,6 +61,7 @@ internal sealed class RouteBudget
                 foreach (var lot in stock.Get(need.Id, need.Quality))
                 {
                     if (--work < 0) return false;
+                    if (need.LotLabel.Length > 0 && need.LotLabel != lot.Label) continue;
                     // A large stack behind a closed door must not displace
                     // an accessible one in the packing list.
                     if (origin != null && !lot.Carried && lot.Location != origin &&

@@ -1,0 +1,216 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using StardewModdingAPI;
+using StardewValley;
+
+namespace StardewCompanion;
+
+internal static class WalkthroughChecks
+{
+    private static Page Errand(string id, string place = "Town") => new(id, Subject.Journal, id,
+        "Talk to a neighbor", State.Today, History.Incomplete, Action: "Visit " + id, Trip: new(place));
+
+    public static void Run(Action<bool, string> check)
+    {
+        var travel = new TravelState("Town", 900, 28, new Stock(), 200, Season: "spring");
+        Page a = Errand("A"), b = Errand("B"), c = Errand("C");
+        var future = Errand("future") with { Seasonal = new(1, 1, "Summer", true) };
+        var prefs = new Preferences();
+        int writes = 0;
+        var board = new TaskBoard(prefs, () => writes++);
+        void Publish(params Page[] rows) => board.Publish(new Index(rows, false, dayOfMonth: travel.Day), travel);
+        Publish(a, b, future);
+        check(!ScanScope.Full(board) && !board.Walkthrough && board.Active.Length == 0, "manual by default");
+        check(board.Add(a.Id) && board.Trips.Single().Mixed && !board.Trips[0].Existing, "tracked and upcoming combined");
+        board.SetWalkthrough(true);
+        check(ScanScope.Full(board) && board.InActive && board.Active.Length == 2 && board.Upcoming.Single().Id == future.Id
+            && prefs.TaskIds.SequenceEqual(new[] { a.Id }) && writes == 1, "one opt-in, forecasts stay out");
+        int first = board.GuideSequence;
+        Publish(a, b, c);
+        check(board.GuideSequence == first && board.CurrentTrip!.Ids.Length == 2 && writes == 1, "stable in progress");
+        Publish(a with { History = History.Complete }, b, c);
+        check(board.CurrentTrip!.Ids.SequenceEqual(new[] { b.Id }) && board.Contains(a.Id), "finish remaining stop before next group");
+        Publish(a with { History = History.Complete }, b with { History = History.Complete }, c);
+        check(board.CurrentTrip!.Ids.Single() == c.Id && board.GuideSequence == first + 1 &&
+            !board.Contains(b.Id) && writes == 1, "auto continuation to one last stop without saving a route");
+        travel = travel with { Partial = true };
+        Publish();
+        check(board.HasTrip && board.CurrentTrip == null && board.Contains(c.Id), "incomplete snapshots pause guide");
+        travel = travel with { Partial = false };
+        Publish(c);
+        check(board.CurrentTrip != null && !board.TripMessage.Contains("complete scan"), "recover full snapshot");
+        Publish();
+        check(!board.HasTrip && !board.Contains(c.Id), "unobserved step leaves routing");
+        Publish(c);
+        check(board.HasTrip && board.Active.Single().Id == c.Id, "unobserved step got no completion credit");
+        check(board.SkipStop(c.Id) && !board.HasTrip, "skip does not immediately reselect");
+        Publish(c, a, b);
+        check(!board.HasTrip, "skips and confirmed completion excluded from automatic loop");
+        travel = travel with { Season = "summer" };
+        Publish(c);
+        check(board.CurrentTrip!.Ids.Single() == c.Id && board.Untrack(c.Id), "same day different season resets skip");
+        Publish(c);
+        check(!board.HasTrip, "filled dot is respected");
+        travel = travel with { Year = 2 };
+        Publish(c);
+        check(board.HasTrip && prefs.TaskIds.Count == 1, "new year resets skip");
+        travel = travel with { Day = 1 };
+        Publish(future with { Seasonal = null }, c with { Seasonal = new(27, 27, "Fall", false) });
+        check(board.CurrentTrip!.Ids.Single() == future.Id, "day transition retires expired stop and promotes newly in-season task");
+        board.SetWalkthrough(false);
+        check(!board.HasTrip && prefs.TaskIds.SequenceEqual(new[] { a.Id }) && writes == 2, "stop preserves manual choices");
+        Publish(a, b);
+        check(board.StartTrip(board.Trips.Single()) && prefs.TaskIds.SequenceEqual(new[] { a.Id, b.Id }), "manual mixed pins only added once");
+        board.EndTrip();
+        var secret = Errand("concealed") with { Hidden = true, Subject = Subject.Secrets };
+        var uncertain = Errand("unverified") with { Uncertain = "Requires access" };
+        prefs.ShownChecks.Add(uncertain.Id);
+        board.SetWalkthrough(true);
+        Publish(secret, uncertain, a with { Locked = "Key" }, b with { GuideOnly = true });
+        check(!board.HasTrip && !board.GroupTasks.Any() && board.FindTrip(secret.Id) == null,
+            "secrets, locks, references and restored checks never slip into guide");
+        board.ToggleSubject(Subject.Secrets);
+        Publish(secret);
+        check(board.CurrentTrip?.Ids.Single() == secret.Id, "explicit secret opt-in");
+        board.ToggleSubject(Subject.Secrets);
+        check(!board.HasTrip && !board.Active.Any() && !prefs.TaskIds.Contains(secret.Id), "revoke secret visibility immediately");
+        var later = Errand("later") with { Trip = new("Town", 1800, 1900) };
+        Publish(later);
+        check(board.CurrentTrip!.Ids.Single() == later.Id, "remaining late appointment");
+        Publish(later, c);
+        check(board.CurrentTrip!.Ids.Single() == c.Id, "new near stop fills a long wait");
+        var urgent = Errand("now") with { Days = 0, Trip = new("Town", Close: 910) };
+        Publish(urgent, c);
+        check(board.CurrentTrip!.Ids[0] == urgent.Id, "new time-critical stop inserted before a flexible one");
+        travel = travel with { Time = 920 };
+        Publish(urgent, later);
+        check(board.CurrentTrip!.Ids.Single() == later.Id, "missed closing switches route without marking completion");
+        var need = new Requirement("(O)24", "Parsnip", 3, 0, 0, "");
+        var request = Errand("ingredients") with { Trip = null, Needs = new[] { need }, State = State.Blocked };
+        var gate = new MaterialGate(Array.Empty<Page>(), n => n.Id == need.Id ? new() : SupplyRoute.Unknown);
+        var gather = gate.Apply(request, false, null);
+        var bundle = gate.Apply(request with { Id = "bundle", Subject = Subject.Bundles, Options = 1 }, false, null);
+        var other = gate.Apply(request with { Id = "other", Needs = new[] { need with { Id = "(O)99" } } }, false, null);
+        Publish(gather, bundle, other);
+        check(other.GatherToday == null && gate.Apply(request, true, null).GatherToday == null &&
+            new MaterialGate(Array.Empty<Page>(), n => new(Wait: 1)).Apply(request, false, 1).GatherToday == null,
+            "unknown supply, unopened board offer and missed deadline cannot become gathering tasks");
+        check(board.CurrentTrip == null && board.CurrentPrep?.Order.Length == 2 &&
+            board.CurrentPrep.Reason.Contains("Parsnip"), "share a shortage without claiming supplies");
+        board.SetWalkthrough(false);
+        var prep = board.FindPrep(bundle.Id)!;
+        Publish(gather, bundle);
+        check(!board.StartPrep(prep) && board.StartPrep(board.FindPrep(bundle.Id)!), "stale gathering preview cannot be activated");
+        board.EndTrip();
+        var large = Enumerable.Range(0, 300).Select(i => Errand($"task {i:000}")).ToArray();
+        Publish(large);
+        var custom = board.FindTrip(large[^1].Id)!;
+        check(custom.Ids.Contains(large[^1].Id) && board.StartTrip(custom), "late task finds partners outside top suggestions");
+        board.EndTrip();
+        var goal = new Page("perfection:shipping", Subject.Perfection, "Shipping", "Remaining",
+            History: History.Incomplete, Links: new[] { "A", "B", "concealed" }, GuideOnly: true);
+        Publish(a, b, c, goal, secret);
+        check(board.FindTrip(goal.Id) == null, "disabled completion category cannot become a route filter");
+        board.ToggleSubject(Subject.Perfection);
+        check(board.GroupChoices().Any(p => p.Id == goal.Id) &&
+            board.FindTrip(goal.Id)?.Ids.Order().SequenceEqual(new[] { "A", "B" }) == true,
+            "completion goal narrows the actual steps without inserting the summary or hidden tasks");
+        board.ToggleSubject(Subject.Journal);
+        check(!board.GroupChoices().Any() && board.FindTrip(goal.Id) == null, "progress links cannot bypass disabled categories");
+        board.ToggleSubject(Subject.Journal);
+        Publish(large.Select(p => p with { Trip = new("Town", Choice: "board:today") }).ToArray());
+        check(board.Trips.Length == 0, "large mutually exclusive board has no proposed trip");
+        var restored = new TaskBoard(new Preferences { Walkthrough = true });
+        restored.Publish(new Index(new[] { a, b }, false), travel);
+        check(restored.InActive && restored.Active.Length == 2, "saved opt-in works on first publication");
+        var expensive = a with { Trip = new("Town", Cost: 200) };
+        restored.Publish(new Index(new[] { expensive, b }, false), travel with { Gold = 0 });
+        check(restored.CurrentTrip!.Ids.Single() == b.Id, "wallet change removes unaffordable task");
+        Compare(check, travel);
+        Menu(check, a, b);
+    }
+
+    // Independent enumeration over a hand-measured four-location test graph.
+    // No production selection, travel, time conversion or packing methods.
+    private static void Compare(Action<bool,string> check, TravelState state)
+    {
+        int[,] walk = { {0,10,20,20}, {10,0,30,30}, {20,30,0,10}, {20,30,10,0} };
+        string[] locations = { "Town", "SeedShop", "ArchaeologyHouse", "Blacksmith" };
+        static int Clock(int m) => m / 60 * 100 + m % 60;
+        var random = new Random(181);
+        for (int sample = 0; sample < 72; sample++)
+        {
+            var stops = Enumerable.Range(0, 7).Select(i => (Map:random.Next(4),
+                Open:540 + 10 * random.Next(7), Close:590 + 10 * random.Next(12),
+                Cost:random.Next(5) * 30, Due:random.Next(4) == 0, Duration:10 * random.Next(1, 4),
+                Choice:random.Next(4) == 0)).ToArray();
+            var pages = stops.Select((s, i) => Errand("oracle" + i) with { Days = s.Due ? 0 : null,
+                Trip = new(locations[s.Map], Clock(s.Open), Clock(s.Close), s.Duration, s.Choice ? "offer" : "", s.Cost) }).ToArray();
+            var best = (0, 0, 0, 0, 0);
+            void Visit(int from, int time, int mask, int count, int wallet, int travel, int due, bool used, int saving)
+            {
+                if (count >= 2)
+                {
+                    var score = (-due, -count, Clock(time), travel, -saving);
+                    if (score.CompareTo(best) < 0) best = score;
+                }
+                if (count == 5) return;
+                for (int j = 0; j < stops.Length; j++)
+                {
+                    var s = stops[j];
+                    if ((mask & 1 << j) != 0 || s.Cost > wallet || used && s.Choice) continue;
+                    int leg = walk[from, s.Map], finish = Math.Max(time + leg, s.Open) + s.Duration;
+                    if (finish <= s.Close) Visit(s.Map, finish, mask | (1 << j), count + 1, wallet - s.Cost,
+                        travel + leg, due + (s.Due ? 1 : 0), used || s.Choice,
+                        saving + walk[from,0] + walk[0,s.Map] - leg);
+                }
+            }
+            Visit(0, 540, 0, 0, 200, 0, 0, false, 0);
+            var result = RoutePlanner.Search(state with { Time = 900 }, pages, new()).FirstOrDefault()?.Path;
+            var actual = result == null ? (0,0,0,0,0) : (-result.Order.Count(p => p.Days == 0), -result.Order.Length,
+                result.Finish, result.TravelMinutes, -result.SavedMinutes);
+            check(actual == best, $"independent trip optimum {sample} expected {best} got {actual}");
+        }
+    }
+
+    private static void Menu(Action<bool,string> check, Page a, Page b)
+    {
+        var original = Game1.uiViewport;
+        try
+        {
+            foreach (var size in new[] { (520, 440), (1280, 720) })
+            {
+                Game1.uiViewport = size;
+                var session = new Session(new[] { a, b });
+                session.Board.Publish(session.Book, new("Town", 900, 2, new(), 50));
+                var menu = new CompanionConfig(session, SButton.F8, routes: true);
+                Game1.activeClickableMenu = menu;
+                var frame = new SpriteBatch();
+                void Click(string text)
+                {
+                    frame = new();
+                    menu.update(new GameTime());
+                    menu.draw(frame);
+                    check(frame.Rectangles.All(r => r.X >= 0 && r.Y >= 0 && r.Right <= size.Item1 &&
+                        r.Bottom <= size.Item2) && frame.Shows(text), "guide menu visible " + text);
+                    var at = frame.Labels.First(l => l.Text == text).At;
+                    menu.receiveLeftClick((int)at.X + 3, (int)at.Y + 5);
+                }
+                Click("By task");
+                Click("Group");
+                menu.receiveKeyPress(Keys.Escape);
+                Click("Routes");
+                Click("Start guide");
+                check(session.Board.InActive && session.Board.Walkthrough && session.Prefs.TaskIds.Count == 0 &&
+                    session.Writes == 1, "auto starts from menu");
+                menu = new CompanionConfig(session, SButton.F8, routes: true);
+                Game1.activeClickableMenu = menu;
+                Click("Stop guide");
+                check(!session.Board.Walkthrough && !session.Board.HasTrip && session.Writes == 2,
+                    "auto stops from menu");
+            }
+        }
+        finally { Game1.uiViewport = original; Game1.activeClickableMenu = null; }
+    }
+}

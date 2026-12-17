@@ -19,6 +19,9 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     string Pack = "", int? Current = null, int? Target = null, int? Weight = null, bool Catalogue = false,
     string CartFor = "", Trip? Trip = null)
 {
+    // Only inputs with a verified way to start gathering today. This is
+    // independent of whether the final handoff is ready or its venue is open.
+    public Requirement[]? GatherToday { get; init; }
     public bool Active => Locked == "" && Uncertain == "" && State is State.Now or State.Today;
     public string Label => History == History.Complete && !Active ? "Done" :
         Locked != "" ? "Locked" : Uncertain != "" ? "Check" : State switch
@@ -52,6 +55,7 @@ internal sealed class Preferences
     public HashSet<string> FocusedPeople { get; set; } = new(StringComparer.Ordinal);
     public bool PanelVisible { get; set; } = true;
     public bool CartAlerts { get; set; } = true;
+    public bool Walkthrough { get; set; }
     public bool WheelPaging { get; set; } = true;
     public int? PanelX { get; set; }
     public int? PanelY { get; set; }

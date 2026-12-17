@@ -1,0 +1,75 @@
+using StardewValley;
+using StardewValley.GameData.Minecarts;
+
+namespace StardewCompanion;
+
+internal sealed partial class Scanner
+{
+    internal TravelAccess ReadTravelAccess()
+    {
+        try
+        {
+            if (JournalFestival) return default;
+            const string cliff = "Custom_Ridgeside_RSVCliff";
+            const string summit = "Custom_AdventurerSummit";
+            bool HostMail(string flag) => Game1.MasterPlayer.mailReceived.Contains(flag);
+            GameLocation? Loaded(string name) => locations.FirstOrDefault(location => location.Name == name);
+            bool Warp(string from, string to)
+            {
+                var location = Loaded(from);
+                if (location == null) return false;
+                foreach (var warp in location.warps)
+                    if (warp != null && !warp.npcOnly.Value && warp.TargetName == to) return true;
+                return false;
+            }
+            bool Connected(string a, string b) => Warp(a, b) && Warp(b, a);
+
+            // Check existing player warps, never force a map load. SVE's
+            // railroad link instead uses paired LoadMap tiles and event 1000077.
+            bool original = Connected("Mountain", "Mine");
+            bool ladder = Mod("FlashShifter.StardewValleyExpandedCP") && Loaded(summit) != null &&
+                JournalVisited(summit) && JournalVisited("Railroad") && Utility.HasAnyPlayerSeenEvent("1000077");
+            bool station = Mod("Rafseazz.RSVCP") && Mod("Rafseazz.RidgesideVillage") &&
+                Connected("BusStop", CartStop.Cable.Map);
+            bool cable = station && Connected(CartStop.Cable.Map, cliff) && Connected(cliff, CartStop.Heaps.Map);
+            var access = new TravelAccess(CableCar: cable, SummitShortcut: ladder, OriginalMine: original);
+
+            bool valley = HostMail("ccBoilerRoom");
+            bool ridge = station && HostMail("RSV.FixedMinecart");
+            if (!valley && !ridge) return access;
+            var networks = Data<Dictionary<string, MinecartNetworkData>>("Minecarts");
+            bool Free(string key, string flag, CartStop expected)
+            {
+                if (Loaded(expected.Map) == null || !networks.TryGetValue(key, out var network) ||
+                    network?.UnlockCondition != $"PLAYER_HAS_MAIL Host {flag} Received" ||
+                    network.Destinations == null) return false;
+                bool found = false;
+                foreach (var stop in network.Destinations)
+                {
+                    if (stop?.Id != expected.Id) continue;
+                    var tile = stop.TargetTile;
+                    if (found || new CartStop(stop.Id, stop.TargetLocation, tile.X, tile.Y, stop.Condition, stop.Price) != expected)
+                        return false;
+                    found = true;
+                }
+                return found;
+            }
+            bool Valley(CartStop stop) => Free("Default", "ccBoilerRoom", stop);
+            bool Ridge(CartStop stop) => Free("RSV.MinecartNetwork", "RSV.FixedMinecart", stop);
+            valley = valley && Valley(CartStop.Bus) && Valley(CartStop.Town);
+            ridge = ridge && Ridge(CartStop.Cable) && Ridge(CartStop.Heaps);
+            return access with
+            {
+                ValleyCarts = valley,
+                MineCarts = valley && (Has("landslideDone") || HostMail("landslideDone")) && Valley(CartStop.Mines),
+                RidgeCarts = ridge,
+                SummitFarmCarts = ridge && JournalVisited(CartStop.WestSummit.Map) && Ridge(CartStop.WestSummit)
+            };
+        }
+        catch (Exception ex)
+        {
+            Error("travel access", ex);
+            return default;
+        }
+    }
+}

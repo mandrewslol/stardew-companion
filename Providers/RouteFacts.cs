@@ -1,4 +1,6 @@
 using StardewValley;
+using StardewValley.Buildings;
+using StardewValley.Tools;
 
 namespace StardewCompanion;
 
@@ -14,8 +16,12 @@ internal sealed partial class Scanner
         if (map == "WizardHouse")
             RouteHint(id, new(map, Minutes: 20, Choice: "construction", Cost: price, Note: "Confirm the site at the construction book."));
         else if (map == "ScienceHouse" && day % 7 != 2 && RecipientMap("Robin") == map)
-            RouteHint(id, new(map, 900, day % 7 == 5 ? 1600 : 1700, 20, "construction", price,
-                "Confirm Robin is at the counter and the site is free."));
+        {
+            int close = PersonWindow("Robin", map, day % 7 == 5 ? 1600 : 1700);
+            if (close > 900)
+                RouteHint(id, new(map, 900, close, 20, "construction", price,
+                    "Confirm Robin is at the counter and the site is free."));
+        }
     }
 
     private IEnumerable<int> Routes()
@@ -24,10 +30,26 @@ internal sealed partial class Scanner
         bool festival = JournalFestival;
         bool earlyShop = Has("willyHours");
         bool wednesday = day % 7 != 3 || Utility.HasAnyPlayerSeenEvent("191393");
-        string here = Game1.currentLocation?.Name ?? "";
+        string here = RouteTravel.Origin(Game1.currentLocation?.Name ?? "");
         var maps = locations.Select(l => l.Name).ToHashSet(StringComparer.Ordinal);
+        if (here != "") maps.Add(here);
+        var host = Game1.MasterPlayer;
+        bool Carried<T>() where T : Tool => p.Items.OfType<T>().Any(t => ExistingId(t) is { } id && stock.Bag(id) > 0);
+        bool hoe = Carried<Hoe>(), axe = Carried<Axe>(), pick = Carried<Pickaxe>();
+        bool bridge = host.mailReceived.Contains("Island_UpgradeBridge");
+        bool onIsland = GroupStops.Island(here);
+        // Removing a fish suspends a request without clearing its item.
+        var ponds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var site in sites)
+            if (site.Building is FishPond pond && pond.maxOccupants.Value > 0 &&
+                pond.FishCount >= pond.maxOccupants.Value && !pond.hasCompletedRequest.Value &&
+                pond.neededItemCount.Value > 0 && pond.neededItem.Value != null)
+                ponds.Add($"site:{site.Map}:{pond.tileX.Value},{pond.tileY.Value}");
         bool HasAccess(string map, string id) => map switch
         {
+            _ when GroupStops.RemoteAccess(here, map, JournalVisited(map)) => true,
+            "Woods" => here == "Woods" || p.Items.OfType<Axe>().Any(a => a.UpgradeLevel >= 2),
+            "Custom_Ridgeside_SummitFarm" => host.mailReceived.Contains("RSV.FixedMinecart"),
             "CommunityCenter" => Game1.MasterPlayer.mailReceived.Contains("ccDoorUnlock") &&
                 !Game1.MasterPlayer.mailReceived.Contains("JojaMember"),
             "AbandonedJojaMart" => id.StartsWith("bundle:", StringComparison.Ordinal) || id == "community:Store",
@@ -35,7 +57,11 @@ internal sealed partial class Scanner
             "WizardHouse" => Has("wizardJunimoNote") || Has("canReadJunimoText") || JournalVisited(map) || id == "community:next",
             "Sewer" => p.hasRustyKey,
             "AdventureGuild" => Has("guildMember") || id == "quest:16" && Has("guildQuest"),
-            "Custom_GE_MonsterResearchWing" => Has("guildMember") && p.eventsSeen.Contains("9280002"),
+            "Custom_GE_MonsterResearchWing" or "Custom_GE_ZinniaRoom" =>
+                Has("guildMember") && p.eventsSeen.Contains("9280002"),
+            "Custom_GE_FlowerParadise" => JournalVisited("Mine") && Utility.HasAnyPlayerSeenEvent("8280004"),
+            "Custom_GE_MonsterHouse" => Utility.HasAnyPlayerSeenEvent("8280021") || Utility.HasAnyPlayerSeenEvent("8280022") ||
+                p.questLog.Any(q => q != null && !q.destroy.Value && !q.completed.Value && q.id.Value == "8280021"),
             _ => false
         };
         bool FriendshipAccess(string map, bool visited)
@@ -45,18 +71,65 @@ internal sealed partial class Scanner
             int points = p.friendshipData.TryGetValue(rule.Person, out var f) ? f.Points : 0;
             return RouteFacts.FriendlyDoor(season, points, rule.Required);
         }
+        Trip? AccessibleTrip(Trip hint, string id)
+        {
+            if (!maps.Contains(hint.Map)) return null;
+            // The two passive festivals substitute their own maps. Keep the
+            // observed market visits, but never infer a normal fishing spot.
+            if ((hint.Map == "Beach" && routeHints.ContainsKey("passive:NightMarket") ||
+                 hint.Map == "Desert" && routeHints.ContainsKey("passive:DesertFestival")) &&
+                (hint.Choice.StartsWith("cast:", StringComparison.Ordinal) || potMaterials.ContainsKey(id))) return null;
+            bool atMap = here == hint.Map;
+            bool visited = JournalVisited(hint.Map);
+            if (hint.Map == "FarmHouse" && p.homeLocation.Value != "FarmHouse" && !atMap) return null;
+            bool restricted = HasAccess(hint.Map, id) || FriendshipAccess(hint.Map, visited);
+            var trip = RouteFacts.Access(hint, expanded, earlyShop, visited, atMap, festival, wednesday, day, restricted);
+            return trip != null && RouteFacts.Fits(trip, time, funds) ? trip : null;
+        }
+        Trip? SecretStop(Page page)
+        {
+            if (page.Id == "secret:necklace" && (seasonNumber == 3 || !OrdinarySeasons("Railroad"))) return null;
+            if (page.Id == "drop:CF_Fish" && !p.mailbox.Contains("CF_Fish")) return null;
+            string? who = page.Id switch
+            {
+                "quest:128" or "quest:129" when page.Links?.FirstOrDefault() is { } key &&
+                    key.StartsWith("person:", StringComparison.Ordinal) && page.Needs is { Length: 1 } => key[7..],
+                "drop:CF_Spouse" => p.spouse,
+                _ => null
+            };
+            if (!string.IsNullOrEmpty(who))
+            {
+                string loc = RecipientMap(who);
+                int end = loc == "" ? 0 : PersonWindow(who, loc);
+                return end == 0 ? null : new(loc, Close: end,
+                    Choice: page.Id == "drop:CF_Spouse" ? "social:" + who : "necklace", Note: RouteFacts.Moving);
+            }
+            return GroupStops.Secret(page, hoe, StandardRodCarried, axe, bridge);
+        }
         for (int i = 0; i < Pages.Count; i++)
         {
             if (i % 100 == 99) yield return 0;
             var page = Pages[i];
-            if (page.Trip != null || page.GuideOnly || page.Action == "" || page.History == History.Complete) continue;
-            if (!routeHints.TryGetValue(page.Id, out var hint))
+            // Prebuilt cart visits need the same checks as every other stop.
+            var hint = page.Trip;
+            if (hint != null) page = Pages[i] = page with { Trip = null };
+            if (page.GuideOnly || page.Action == "" || page.History == History.Complete ||
+                page.Uncertain != "" || page.Locked != "" || page.PriorCompletion) continue;
+            if (page.Id == "walnut:BananaShrine") page = page with { Needs = new[] { ForTask("91", 1) } };
+            if (page.Id == "drop:CF_Statue") page = page with { Needs = new[] { ForTask("417", 1) } };
+            if (potMaterials.TryGetValue(page.Id, out var pot)) page = page with { Needs = pot };
+            if (fishAttempts.ContainsKey(page.Id))
+                hint = FishingStop(page, here, trip => AccessibleTrip(trip, page.Id));
+            else if (hint == null && !routeHints.TryGetValue(page.Id, out hint))
                 hint = page.Subject switch
                 {
                     Subject.Museum when page.Place == "ArchaeologyHouse" && page.Needs is { Length: 1 } =>
                         new("ArchaeologyHouse", Minutes: 10, Note: "Use the donation counter."),
                     Subject.Shipping when page.Place == "Farm" && page.Needs is { Length: 1 } =>
-                        new("Farm", Note: "Use the shipping bin. Credit arrives overnight."),
+                        new("Farm", Choice: "ship:" + page.Needs[0].Id, Note: "Use the shipping bin. Credit arrives overnight."),
+                    Subject.Farm when ponds.Contains(page.Id) &&
+                        page.Needs is { Length: 1 } && page.Place is "Farm" or "IslandWest" or "Custom_Ridgeside_SummitFarm" =>
+                        new(page.Place, Minutes: 20, Note: "Take the requested items to the indicated fish pond."),
                     Subject.Skills when page.Id.StartsWith("mastery:", StringComparison.Ordinal) =>
                         new("MasteryCave", Choice: "mastery", Note: "Choose one plaque."),
                     Subject.Unlocks when page.Id == "unlock:boat" && page.Needs is { Length: 1 } =>
@@ -64,22 +137,30 @@ internal sealed partial class Scanner
                     Subject.Unlocks when page.Id == "unlock:skull" && here == "SkullCave" => new("SkullCave"),
                     Subject.Unlocks when page.Id == "unlock:guild" && p.mailbox.Contains("guildQuest") =>
                         new("Farm", Note: "Read the guild invitation in the mailbox."),
+                    Subject.Unlocks when page.Id == "unlock:mines" && pick && JournalVisited("Mine") =>
+                        new("Mine", Minutes: 120, Choice: "mine:descent",
+                            Note: "Start at the last elevator stop. Allow extra time for ladders and turn back if needed."),
                     Subject.Secrets or Subject.Journal when page.Id is "forest:stump" or "quest:134" &&
                         page.Place == "Forest" && page.Needs is { Length: 1 } => new("Forest", Minutes: 20),
+                    Subject.Secrets => SecretStop(page),
                     Subject.Calendar when page.Id.StartsWith("books:", StringComparison.Ordinal) =>
                         new("Town", Minutes: 10, Note: "Visit the stall. Purchases are separate."),
+                    Subject.Crafting when page.RecipeAccess && page.Needs is { Length: > 0 } &&
+                        page.Id.StartsWith("craft:", StringComparison.Ordinal) && page.Item != "" =>
+                        GroupStops.Craft(here, page.Item, page.Needs),
+                    Subject.Cooking when page.RecipeAccess && page.Needs is { Length: > 0 } &&
+                        onIsland && JournalVisited("IslandFarmHouse") && host.mailReceived.Contains("Island_UpgradeHouse") =>
+                        new("IslandFarmHouse", Note: "Use the island kitchen."),
                     Subject.Cooking when page.RecipeAccess && page.Needs is { Length: > 0 } &&
                         p.homeLocation.Value == "FarmHouse" && p.houseUpgradeLevel.Value > 0 =>
                         new("FarmHouse", Note: "Use your kitchen."),
                     _ => null
                 };
-            if (hint == null || !maps.Contains(hint.Map)) continue;
-            bool atMap = here == hint.Map;
-            bool visited = JournalVisited(hint.Map);
-            if (hint.Map == "FarmHouse" && p.homeLocation.Value != "FarmHouse" && !atMap) continue;
-            bool restricted = HasAccess(hint.Map, page.Id) || FriendshipAccess(hint.Map, visited);
-            var trip = RouteFacts.Access(hint, expanded, earlyShop, visited, atMap, festival, wednesday, day, restricted);
-            if (trip == null || !RouteFacts.Fits(trip, time, funds)) continue;
+            if (hint == null) continue;
+            if (page.Id is "forest:stump" or "quest:134") hint = hint with { Choice = "forest:stump" };
+            if (page.Id == "community:next" && hint.Map == "WizardHouse") hint = hint with { Choice = "event:WizardHouse" };
+            var trip = AccessibleTrip(hint, page.Id);
+            if (trip == null) continue;
             var routed = page with { Trip = trip };
             if (RouteFacts.Candidate(routed)) Pages[i] = routed;
         }

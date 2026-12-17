@@ -119,6 +119,10 @@ internal sealed class MaterialGate
         if (evidence.Window != null) return page with { Seasonal = evidence.Window };
         if (evidence.Wait > 0) return page with { State = State.Blocked, Days = evidence.Wait,
             Hint = "Estimated harvest", Action = "Plan for " + page.Title };
+        if (available.Any(r => r.Route.Finish == 0 && r.Need.Missing > 0) &&
+            (!choices || !available.Any(r => r.Need.Missing == 0)))
+            return page with { GatherToday = available.Where(r => r.Route.Finish == 0 && r.Need.Missing > 0)
+                .Select(r => r.Need).ToArray() };
         return page;
     }
 }

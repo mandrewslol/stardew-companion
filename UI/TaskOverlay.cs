@@ -151,7 +151,7 @@ internal sealed class TaskOverlay
             activeLabel = $"Active  {activeCount}";
             foldedLabel = $"+ Tasks {activeCount}";
         }
-        int remaining = Board.CurrentTrip?.Path.Order.Length ?? 0;
+        int remaining = Board.CurrentTrip?.Path.Order.Length ?? Board.CurrentPrep?.Order.Length ?? 0;
         if (stops != remaining)
         {
             stops = remaining;
@@ -171,8 +171,14 @@ internal sealed class TaskOverlay
         if (lines.Count == 0) lines.Add(("1.", "Check this task in your journal."));
     }
 
+    private int guideSequence;
     public void Draw(SpriteBatch b, Settings settings, Point mouse)
     {
+        if (guideSequence != Board.GuideSequence)
+        {
+            guideSequence = Board.GuideSequence;
+            activeAnchor = stepAnchor = 0;
+        }
         width = Game1.uiViewport.Width;
         height = Game1.uiViewport.Height;
         if (!PanelLayout.Fits(width, height))
@@ -261,7 +267,8 @@ internal sealed class TaskOverlay
         }
 
         string caption = Board.Expanded != null ? "Remove task" :
-            Board.CurrentTrip != null ? routeLabel :
+            Board.CurrentPrep != null ? "Gather supplies" :
+            Board.CurrentTrip != null ? routeLabel : Board.Walkthrough ? "Guide on" :
             Board.HasTrip ? "Route paused" : "Routes";
         Key(b, layout.Caption, caption, Board.Expanded == null && Board.HasTrip, Hot(layout.Caption));
         PageKey(b, layout.Previous, true, Hot(layout.Previous), Page == 0);

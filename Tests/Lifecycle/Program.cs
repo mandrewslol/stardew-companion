@@ -189,6 +189,28 @@ foreach (bool duringSetup in new[] { false, true })
         Check(ModEntry.CanDrawPanel && ModEntry.CanUsePanel, "automatic return to gameplay");
     }
 }
+{
+    var store = Reset();
+    store.Value = new() { Walkthrough = true, PanelVisible = false };
+    using var session = new Session(store, new());
+    var before = session.Book;
+    Scanner.First = session.Refresh;
+    for (uint i = 1; i < 10; i++) session.Tick(i);
+    Check(ReferenceEquals(before, session.Book) && !session.RouteReady && !session.Board.HasTrip &&
+        store.Writes == 0, "stale inventory cannot publish automatic groups");
+    Scanner.Reset();
+    for (uint i = 10; i < 28; i++) session.Tick(i);
+    Check(session.RouteReady && session.Board.CurrentTrip?.Ids.Single() == "test" &&
+        session.Prefs.TaskIds.Count == 0 && store.Writes == 0, "guide recovers without writes or requiring a visible panel");
+    var revised = session.Book;
+    Game1.currentSeason = "summer";
+    for (uint i = 28; i < 38; i++) session.Tick(i);
+    Check(!ReferenceEquals(revised, session.Book) && session.Board.GuideSequence == 2 &&
+        store.Writes == 0, "date change invalidates automatic group even when other counters match");
+    Game1.game1.IsSaving = true;
+    session.Tick(38);
+    Check(!session.RouteReady && store.Writes == 0, "automatic guide keeps the saving boundary");
+}
 Console.WriteLine($"Session lifecycle passed {assertions} assertions including {transitions.Length * 2} interrupted scans.");
 
 namespace StardewModdingAPI
@@ -254,6 +276,8 @@ namespace StardewValley
         public static Game1? currentLocation => game1;
         public string Name => "Farm";
         public static int dayOfMonth => 2;
+        public static string currentSeason = "spring";
+        public static int year => 1;
         public static int timeOfDay => 700;
     }
     internal sealed class Farmer
@@ -298,7 +322,8 @@ namespace StardewCompanion
                 First?.Invoke();
                 yield return 0;
                 Reads++;
-                Pages.Add(new("test", Subject.Journal, "Test", "Test"));
+                Pages.Add(new("test", Subject.Journal, "Test", "Test", State.Now, History.Incomplete,
+                    Action: "Visit", Trip: new("Farm")));
                 yield return 1;
             }
             finally { Releases++; Release?.Invoke(); }
@@ -306,7 +331,7 @@ namespace StardewCompanion
         public TravelState Travel(string map)
         {
             Finish?.Invoke();
-            return new(map, 700, 2, new(), 100);
+            return new(map, 700, 2, new(), 100, Season: Game1.currentSeason, Year: Game1.year);
         }
     }
 }

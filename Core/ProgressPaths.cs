@@ -1,7 +1,7 @@
 namespace StardewCompanion;
 
 internal sealed record Requirement(string Id, string Label, int Quantity, int Bag, int Stored, string Where,
-    int Quality = 0, string[]? Sites = null, bool Fresh = false)
+    int Quality = 0, string[]? Sites = null, bool Fresh = false, string LotLabel = "")
 {
     public int Collect => Stock.Cap(Math.Min(Stored, (long)Quantity - Bag));
     public int Missing => Stock.Cap((long)Quantity - Bag - Stored);

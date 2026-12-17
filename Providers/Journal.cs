@@ -43,6 +43,15 @@ internal sealed partial class Scanner
         if (!JournalVisited(map) && map is "ElliottHouse" or "LeahHouse" or "Railroad" or "BathHouse_Entry") return "";
         return map;
     }
+    private int PersonWindow(string person, string map, int close = 2600)
+    {
+        if (map.Length == 0 || RecipientMap(person) != map || !npcs.TryGetValue(person, out var npc)) return 0;
+        // The 1.6.15 Schedule getter only reads its backing field. Never load a
+        // schedule, inspect path positions, or ask the NPC to advance its route.
+        bool unavailable = npc.isSleeping.Value || npc.isMovingOnPathFindPath.Value ||
+            npc.queuedSchedulePaths is { Count: > 0 };
+        return GroupHints.PresenceEnd(time, close, unavailable, npc.Schedule?.Keys);
+    }
     private Requirement ForTask(string id, int count, int quality = 0, int? available = null)
     {
         string label = id.StartsWith('-') ? CategoryName(id) : Name(id);
@@ -177,6 +186,8 @@ internal sealed partial class Scanner
                 break;
             case SlayMonsterQuest m:
                 remaining = Math.Max(0, (long)m.numberToKill.Value - m.numberKilled.Value);
+                if (remaining == 0 && m.target.Value is { Length: > 0 } and not "null")
+                    target = m.target.Value;
                 detail = $"{Place(m.monsterName.Value ?? "Monsters")} • {m.numberKilled.Value}/{m.numberToKill.Value}." +
                     (m.target.Value is { Length: > 0 } and not "null" ? $" Report to {m.target.Value}." : "");
                 break;
@@ -195,7 +206,8 @@ internal sealed partial class Scanner
                 break;
             case GoSomewhereQuest travel:
                 place = travel.whereToGo.Value ?? "";
-                if (!Familiar(place) && !(place == "AdventureGuild" && Has("guildQuest")))
+                if (!Familiar(place) && !(place == "AdventureGuild" && Has("guildQuest")) &&
+                    !(place == "WizardHouse" && Has("wizardJunimoNote")))
                     uncertain = "Destination access unconfirmed.";
                 break;
             case LostItemQuest lost:
@@ -308,9 +320,11 @@ internal sealed partial class Scanner
             detail = "Objective complete. Check your journal for a reward.";
         }
         else if (q.daysLeft.Value > 0) detail = $"Days left • {q.daysLeft.Value}\n\n" + detail;
+        // A slay request has the same tracking key before and after its report unlocks.
+        string identityTarget = q is SlayMonsterQuest ? "" : target;
         string key = board ? "board:" + WorldDate.GetDaysPlayed(Game1.year, Game1.season, day) :
             q.dailyQuest.Value ? "board:" + q.dayQuestAccepted.Value :
-            "quest:" + (id.Length > 0 ? id : $"{q.questType.Value}.{target}.{q.dayQuestAccepted.Value}");
+            "quest:" + (id.Length > 0 ? id : $"{q.questType.Value}.{identityTarget}.{q.dayQuestAccepted.Value}");
         if (board) offerIds.Add(key);
         string action = board ? "Check the Help Wanted board" : q.completed.Value ? "Check your quest reward" :
             need?.Action ?? title;
@@ -347,10 +361,18 @@ internal sealed partial class Scanner
         string pack = StoryRules.QuestPack(id);
         if (board)
             RouteHint(key, new("Town", Choice: "board:daily", Note: RouteFacts.Board));
+        else if (!q.completed.Value && locked == "" && uncertain == "" && remaining > 0 &&
+            q is FishingQuest && collect is { Length: > 0 } && !collect.StartsWith('-'))
+            FishAttempt(key, Rules.ObjectId(collect));
         else if (!q.completed.Value && locked == "" && uncertain == "" && remaining == 0)
         {
-            if (target.Length > 0 && place != "" && RecipientMap(target) == place)
-                RouteHint(key, new(place, Note: RouteFacts.Moving));
+            if (target.Length > 0)
+            {
+                int end = PersonWindow(target, place);
+                if (end > 0) RouteHint(key, new(place, Close: end, Note:
+                    (q is FishingQuest or ResourceCollectionQuest or SlayMonsterQuest ? $"Report to {target}. " : "") +
+                    RouteFacts.Moving));
+            }
             else if (id == "21" && p.eventsSeen.Contains("91") && !p.eventsSeen.Contains("92"))
                 RouteHint(key, new("AnimalShop", 900, 1700, 20, "event:AnimalShop", Note: RouteFacts.Scene));
             else if (id == "22" && p.eventsSeen.Contains("93") && !p.eventsSeen.Contains("94") && !p.eventsSeen.Contains("95"))
@@ -358,8 +380,14 @@ internal sealed partial class Scanner
             else if (id == "13" && !p.eventsSeen.Contains("739330"))
                 RouteHint(key, new("Beach", 600, 1700, 20, "event:Beach", Note: RouteFacts.Scene));
             else if (id == "134" && need != null) RouteHint(key, new("Forest", Minutes: 20));
-            else if (q is GoSomewhereQuest && place != "" && id is "16" or "23")
+            else if (q is GoSomewhereQuest && id == "1" && place == "WizardHouse")
+                RouteHint(key, new(place, Minutes: 20, Choice: "event:WizardHouse", Note: RouteFacts.Scene));
+            else if (q is GoSomewhereQuest && place != "")
                 RouteHint(key, new(place, Minutes: 10, Note: "Check the journal on arrival."));
+            else if (q is LostItemQuest lost && !lost.itemFound.Value && place != "")
+                RouteHint(key, new(place, Minutes: 20, Note: "Search here first. Return it only after finding it."));
+            else if (q is CraftingQuest craft && materials is { Length: > 0 } && craft.ItemId.Value is { Length: > 0 } output)
+                RouteHint(key, GroupStops.Craft(Game1.currentLocation?.Name ?? "", output, materials));
         }
         Add(key, Subject.Journal, title, detail, state, q.completed.Value ? History.Complete : History.Incomplete,
             place, links: links.ToArray(), item: item.Length > 0 ? Rules.ObjectId(item) : "", source: pack,
@@ -472,7 +500,8 @@ internal sealed partial class Scanner
         if (done) text += "Completed. Check your journal for rewards.\n";
         string taskId = "order:" + key + "." + order.generationSeed.Value;
         string? orderMap = null;
-        bool moving = false, oneStop = true;
+        bool moving = false, shipping = false, fishing = false, oneStop = true;
+        int orderEnd = 2600;
         void AddStop(string map)
         {
             if (map == "" || orderMap != null && orderMap != map) oneStop = false;
@@ -487,12 +516,26 @@ internal sealed partial class Scanner
             if (!done && !failed && !objective.failOnCompletion.Value &&
                 objective.currentCount.Value < objective.maxCount.Value)
             {
-                if (OrderItem(objective) is { } need)
+                // Value-based shipments count gold, not units of an item.
+                if (objective is not ShipObjective { useShipmentValue.Value: true } && OrderItem(objective) is { } need)
                 {
                     needs.Add(need);
                     links.UnionWith(ItemLinks(need.Id));
                     text += need.Fresh ? $"\nNew collection required • {need.Label} x{need.Quantity}.\n" :
                         "\n" + Need(need.Id, need.Quantity) + "\n";
+                }
+                else if (!board && objective is DonateObjective { acceptableContextTagSets.Count: 1 } box &&
+                    box.acceptableContextTagSets[0] is string tag &&
+                    GroupHints.Dairy(tag, objective.maxCount.Value - objective.currentCount.Value, stock,
+                        Game1.currentLocation?.Name ?? "", id => Game1.objectData.TryGetValue(id, out var dataItem) &&
+                            dataItem?.ContextTags?.Contains(tag) == true) is { } products)
+                {
+                    foreach (var product in products)
+                    {
+                        needs.Add(ForTask(product.Id, product.Quantity));
+                        links.UnionWith(ItemLinks(product.Id));
+                        text += "\n" + Need(product.Id, product.Quantity) + "\n";
+                    }
                 }
                 else
                 {
@@ -506,7 +549,15 @@ internal sealed partial class Scanner
                     }
                     else check = "The remaining objective has unverified requirements.";
                 }
-                if (objective is not (DonateObjective or DeliverObjective)) oneStop = false;
+                if (objective is not (DonateObjective or DeliverObjective or ShipObjective)) oneStop = false;
+                if (objective is FishObjective) fishing = true;
+                if (objective is ShipObjective shipment && !shipment.useShipmentValue.Value)
+                {
+                    shipping = true;
+                    AddStop("Farm");
+                    if (!board) place = "Farm";
+                    routes.Add("Ship from the farm bin. Check the order after overnight processing.");
+                }
                 if (objective is DonateObjective donation)
                 {
                     string map = donation.dropBoxGameLocation.Value ?? "";
@@ -537,6 +588,7 @@ internal sealed partial class Scanner
                     string recipient = delivery.targetName.Value ?? "";
                     string map = RecipientMap(recipient);
                     moving = true;
+                    if (!board) orderEnd = PersonWindow(recipient, map, orderEnd);
                     AddStop(map);
                     if (map == "") check = "Recipient location or access unconfirmed.";
                     else
@@ -582,12 +634,17 @@ internal sealed partial class Scanner
         }
         // The board copies the generation seed into the accepted order. The due date can change.
         journalOrders[key] = taskId;
+        bool actionable = !board && !done && !failed && !prior && (!timed || days > 0) && check == "" && locked == "";
         if (board && place.Length > 0)
             RouteHint(taskId, new(place, Choice: "board:" + (type == "" ? "town" : type), Note: RouteFacts.Board));
-        else if (!board && !done && !failed && !prior && (!timed || days > 0) && oneStop && orderMap != null &&
+        else if (actionable && fishing && remaining == 0 && needs.Count == 1 && needs[0].Fresh)
+            FishAttempt(taskId, needs[0].Id);
+        else if (actionable && oneStop && orderMap != null && orderEnd > 0 && (!shipping || needs.Count == 1) &&
             needs.Count > 0 && needs.All(n => !n.Fresh && n.Missing == 0))
-            RouteHint(taskId, new(orderMap, Minutes: 10 + Math.Min(30, (needs.Count - 1) * 10),
-                Note: moving ? RouteFacts.Moving : "Use the order's drop box."));
+            RouteHint(taskId, new(orderMap, Close: orderEnd, Minutes: 10 + Math.Min(30, (needs.Count - 1) * 10),
+                Choice: shipping ? "ship:" + needs[0].Id : "",
+                Note: shipping ? "Use the shipping bin. Credit arrives overnight." :
+                    moving ? RouteFacts.Moving : "Use the order's drop box."));
         Add(taskId, Subject.Journal,
             (board ? "Board • " : "") + (title ?? "Special order"), text, state,
             history, place, links: links.ToArray(), source: pack,

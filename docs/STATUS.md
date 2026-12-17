@@ -2,13 +2,23 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Planning only.** P26 ends at 1.0.5. The owner controls Vortex and T17. Further development requires a new request. |
+| Mode | **Planning only**. P27 completed for 1.1.0. Keep the ZIPs local. The next live test is T17 and belongs to the owner. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.0.5 (`dist/StardewCompanion-1.0.5-86F89B34.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `86F89B3420A9C2B12805C3082BE0033D84787CE63432D6309BEC59DABE469052` |
+| Release | Stardew Companion 1.1.0 (`dist/StardewCompanion-1.1.0-3EB5D904.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `3EB5D904341A2AC237E13C2D69AB2A5BA54ABEF018489B46DA5B0A1D4F9CEC08` |
 | Next action | See the [owner tests](TESTS.md#owner-testing) and [coverage](COMPLETION.md). Keep installation and game testing owner-controlled. |
 
-**Test 1.0.5 only** with a disposable copy and independent backup. Earlier candidates are historical. The owner reported slower loading in an older version. Capture a comparable live timing before attributing a change to these optimizations. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+**Test 1.1.0 only** with a disposable copy and independent backup. Earlier candidates are historical. The owner reported slower loading in an older version. Capture a comparable live timing before attributing a change to these optimizations. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.1.0 • Walkthrough and task groups
+
+P27 adds an opt-in [walkthrough](../Core/Walkthrough.cs) with temporary Active groups. [Search](../Core/RouteSearch.cs) combines both tabs, compares alternatives, and accepts a specific task or a linked completion goal. Eligible gathering steps come from [material checks](../Core/MaterialGate.cs). The [Routes panel](../UI/RoutePanel.cs) exposes the controls. [Research](GROUPING-RESOURCES.md) and [observation notes](GROUPING-OBSERVATIONS.md) cover travel access, doors, equipment, scenes, NPCs, deliveries and selected secret actions. The GitHub About field and [README](../README.md) describe installation and play. Product decisions are now in [Design](DESIGN.md#product-decisions).
+
+`pwsh -NoProfile -File .\Build.ps1 -Package` passed 1,584 checks, 106 lifecycle assertions, all three pack inputs, 64 event transitions and T16. The clean build had zero warnings or errors. The reader audit reached 321 game method bodies or signatures. The independent check reached 298 game signatures. SMAPI preference isolation passed for 70 paths and 17 serialized fields. Both preview images matched the recorded drawing calls. The story audit indexed 130 quests and 83 orders. Seven separate code hooks lacked definitions. Only a subset of these records have verified steps for routing.
+
+[Walkthrough checks](../Tests/WalkthroughChecks.cs) matched an independent best-trip calculation for 72 small synthetic days. In the packaging run, 900 synthetic candidates yielded eight groups in 4.94 ms. This is a single measurement with no live timing. The search is bounded on large lists, and seasonal forecasting does not model every future day. T17 still needs a real farm to verify transitions, missed NPC visits, other mods, controller and mouse behavior, input focus and performance. No launch, installation, deployment or save change was performed.
+
+[Source tag v1.1.0](https://github.com/mandrewslol/stardew-companion/tree/v1.1.0) · Local `StardewCompanion-1.1.0-3EB5D904.zip` · SHA-256 `3EB5D904341A2AC237E13C2D69AB2A5BA54ABEF018489B46DA5B0A1D4F9CEC08`
 
 ## 1.0.5 • Persistent, resizable task panel
 
@@ -20,7 +30,7 @@ P26 separates [HUD visibility](../Providers/LiveWorld.cs) from the movement chec
 
 ## P21 • Repository
 
-[mandrewslol/stardew-companion](https://github.com/mandrewslol/stardew-companion) is the private source repository. The default branch is `main`. The annotated tags above each historical source commit cover `v0.7.0`, `v0.8.0`, `v0.9.0` and `v1.0.0`. The import checked 120, 132, 134 and 147 files respectively against the reviewed source archives. Personal farm statistics were removed from the imported notes. All runtime source files match the corresponding snapshots.
+[mandrewslol/stardew-companion](https://github.com/mandrewslol/stardew-companion) was private at import. It was public at the 1.1.0 review. Visibility was left unchanged. The default branch is `main`. The annotated tags above each historical source commit cover `v0.7.0`, `v0.8.0`, `v0.9.0` and `v1.0.0`. The import checked 120, 132, 134 and 147 files respectively against the reviewed source archives. Personal farm statistics were removed from the imported notes. All runtime source files match the corresponding snapshots.
 
 The original Vortex packages, source archives and `dist/RELEASES.md` remain local. The hashes below identify those Vortex packages. See [build instructions](../README.md#rebuild-and-verify) to create a fresh package. Verify remote refs with `git ls-remote origin` against `git show-ref --head --dereference`. No installation or live test was performed for P21.
 
@@ -103,7 +113,7 @@ The owner tested 0.1.0 and requested a redesign. The deployed DLL matched that p
 ## Where the work lives
 
 - [Completion](../Core/Completion.cs), [cart matching](../Core/CartRules.cs), [route grouping](../Core/RoutePlanner.cs), [F8 Completion](../UI/CompletionPanel.cs) and [F8 Routes](../UI/RoutePanel.cs) implement the 0.7.0–1.0.0 additions. [Current workflow](../AGENTS.md) applies after approval. The local source archive is produced by [Snapshot.ps1](../Snapshot.ps1) with the full verified Vortex SHA-256.
-- [Workflow](../AGENTS.md), [product decisions](../README.md#product-decisions), [plan](PLAN.md), [design](DESIGN.md), [evidence](EVIDENCE.md), [tests](TESTS.md) and [coverage](COVERAGE.md).
+- [Workflow](../AGENTS.md), [product decisions](DESIGN.md#product-decisions), [plan](PLAN.md), [design](DESIGN.md), [evidence](EVIDENCE.md), [tests](TESTS.md) and [coverage](COVERAGE.md).
 - [ModEntry](../ModEntry.cs) handles input and SMAPI events. [Session](../Providers/Session.cs) owns the per-screen snapshot, publication, timing and separate preferences. [Scanner](../Providers/Scanner.cs) runs the live readers.
 - [TaskBoard](../Core/TaskBoard.cs) selects visible suggestions and tracks IDs independently of pins. [ProgressPaths](../Core/ProgressPaths.cs) resolves stock, items and recipes. [PanelLayout](../Core/PanelLayout.cs) shares geometry with [TaskOverlay](../UI/TaskOverlay.cs). [Settings](../UI/CompanionConfig.cs) leads to the [field guide](../UI/JournalMenu.cs).
 - [Guide](../Core/Guide.cs), [event conditions](../Core/EventRules.cs), [catalog](../Core/CatalogRules.cs), [farm](../Core/WorldRules.cs), [storage](../Core/Stock.cs), [order choices](../Core/Orders.cs) and [timing](../Core/ScanWork.cs) are game-independent.

@@ -142,6 +142,7 @@ try {
         Snoozed = @('sample:task')
         ShownChecks = @('example:check', 'preferences/124-456.json')
         HiddenSubjects = @('Cooking', 'Events')
+        Walkthrough = $true
         CategoriesConfigured = $true
         FocusedPeople = @('ExamplePack.Neighbor', 'ExamplePack.neighbor')
         PanelVisible = $false
@@ -216,7 +217,7 @@ try {
     $legacyBefore = Get-FixtureFingerprint $file
     $legacy = $read.Invoke($data, @($relative))
     if ($legacy.PanelRows -ne 3 -or $legacy.CategoriesConfigured -or $legacy.FocusedPeople.Count -ne 0 -or
-        $legacy.ShownChecks.Count -ne 0 -or $legacy.TaskIds.Count -ne 0 -or $secret.GetValue($legacy) -or
+        $legacy.Walkthrough -or $legacy.ShownChecks.Count -ne 0 -or $legacy.TaskIds.Count -ne 0 -or $secret.GetValue($legacy) -or
         $legacyBefore -cne (Get-FixtureFingerprint $file)) {
         throw 'Legacy preference data changed the session-only secret flag.'
     }

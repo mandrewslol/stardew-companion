@@ -82,7 +82,8 @@ internal sealed partial class TaskBoard
     public bool InActive { get; private set; }
     public Suggestion? Expanded { get; private set; }
     public Suggestion[] Rows => InActive ? Active : Upcoming;
-    public bool Contains(string id) => prefs.TaskIds.Contains(id);
+    private IEnumerable<string> Selected => automatic ? prefs.TaskIds.Concat(routeIds) : prefs.TaskIds;
+    public bool Contains(string id) => prefs.TaskIds.Contains(id) || automatic && routeIds.Contains(id);
     public int Revision { get; private set; }
     public TaskBoard(Preferences prefs, Action? persist = null)
     {
@@ -181,7 +182,8 @@ internal sealed partial class TaskBoard
                 .Select(page => (page.Id[7..], page.Title)).ToArray();
         }
         book = next = source!.ForTasks(prefs.SecretsEnabled);
-        var selected = prefs.TaskIds.ToHashSet(StringComparer.Ordinal);
+        Reconcile();
+        var selected = Selected.ToHashSet(StringComparer.Ordinal);
         // An absent or concealed page provides no evidence of a season change.
         bool Returned(string id) => !selected.Contains(id) || next.Pages.TryGetValue(id, out var page) &&
             (page.History == History.Complete || page.Seasonal is not { Wait: > 0 });
@@ -277,7 +279,7 @@ internal sealed partial class TaskBoard
     {
         if (book == null) return;
         Hidden = Review().OrderBy(r => r.Action).ToArray();
-        Active = prefs.TaskIds.Distinct().Where(id => !string.IsNullOrEmpty(id) && book.Pages.ContainsKey(id) &&
+        Active = Selected.Distinct().Where(id => !string.IsNullOrEmpty(id) && book.Pages.ContainsKey(id) &&
             !prefs.Dismissed.Contains(id) && !prefs.Snoozed.Contains(id) && Allowed(book.Pages[id])).Select(id =>
             {
                 var page = book.Pages[id];
@@ -342,6 +344,8 @@ internal sealed partial class TaskBoard
         pending.Remove(id);
         prefs.Snoozed.Remove(id);
         prefs.TaskIds.RemoveAll(key => key == id);
+        if (Walkthrough) skipped.Add(id);
+        routeIds.Remove(id);
         if (Expanded?.Id == id) Expanded = null;
         Sync(book);
         return true;

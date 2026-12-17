@@ -105,7 +105,9 @@ internal sealed partial class Scanner
     public TravelState Travel(string origin)
     {
         stock.Detach();
-        return new(RouteTravel.Origin(origin), time, day, stock, funds, Mod("FlashShifter.StardewValleyExpandedCP"), Partial);
+        var access = ReadTravelAccess();
+        return new(RouteTravel.Origin(origin), time, day, stock, funds, Mod("FlashShifter.StardewValleyExpandedCP"),
+            Partial, access, season, Game1.year);
     }
     public IEnumerable<int> Run()
     {
