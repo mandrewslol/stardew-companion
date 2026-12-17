@@ -38,12 +38,31 @@ internal static class OrderVisits
         Func<Requirement, Trip?> find, TravelState state)
     {
         if (!Eligible(order) || state.Partial || fish.Count is < 1 or > 12) return null;
+        return SelectCast(order, fish.Where(n => order.Needs!.Contains(n)), find, state);
+    }
+
+    // The counter accepts a mix. The suggested fish only identifies a useful
+    // cast in the current window. Other qualifying species count just as well.
+    internal static Page? Habitat(Page order, string tag, IEnumerable<Requirement> choices,
+        Func<Requirement, Trip?> find, TravelState state)
+    {
+        if (!Eligible(order) || state.Partial || !Orders.HabitatTag(tag) ||
+            order.Needs is not { Length: 1 } needs || needs[0].Id != tag ||
+            needs[0] is not { Fresh: true, Quantity: > 0, Bag: 0, Stored: 0, Quality: 0 }) return null;
+        return SelectCast(order, choices.Where(n => n.Quantity == needs[0].Quantity), find, state, needs[0]);
+    }
+
+    private static Page? SelectCast(Page order, IEnumerable<Requirement> fish,
+        Func<Requirement, Trip?> find, TravelState state, Requirement? habitat = null)
+    {
         Requirement? catchNeed = null;
         Trip? best = null;
         int bestStart = int.MaxValue;
         foreach (var need in fish)
         {
-            if (!need.Fresh || need.Quantity <= 0 || need.Quality != 0 || !order.Needs!.Contains(need) ||
+            if (!need.Fresh || need.Quantity <= 0 || need.Quality != 0 || need.Bag != 0 || need.Stored != 0 ||
+                !need.Id.StartsWith("(O)", StringComparison.Ordinal) || need.Id.Length <= 3 || need.Id[3] == '-' ||
+                string.IsNullOrWhiteSpace(need.Label) ||
                 find(need) is not { Minutes: 30, Cost: 0 } trip || trip.Choice != "cast:" + need.Id) continue;
             int walk = RouteTravel.TravelMinutes(state.Origin, trip.Map, state.Access);
             if (!RouteFacts.Fits(trip, state.Time, state.Gold, walk)) continue;
@@ -56,12 +75,62 @@ internal static class OrderVisits
             bestStart = start;
         }
         if (best == null || catchNeed == null) return null;
-        string goal = $"Try to catch {catchNeed.Label}. Still needed for this counter • {catchNeed.Quantity}.";
+        if (habitat != null) catchNeed = catchNeed with { Habitat = habitat.Label };
+        string goal = habitat == null ? $"Try to catch {catchNeed.Label}. Still needed for this counter • {catchNeed.Quantity}." :
+            $"Try for {catchNeed.Label}. Any mix of {habitat.Label} counts • {habitat.Quantity} left.";
         var visit = order with { Needs = new[] { catchNeed }, Place = best.Map, Action = goal,
             Steps = new[] { $"{RouteTravel.Label(best.Map)} • {Rules.Time(best.Open)} to {Rules.Time(best.Close)}.",
                 goal, "Check all counters in the journal before handing anything in." },
             Trip = best };
         return GroupStops.CatchAttempt(visit) ? visit : null;
+    }
+
+    internal static Trip Bin(string id) =>
+        new("Farm", Choice: "ship:" + id, Note: "Use the shipping bin. Credit arrives overnight.");
+
+    // Try the largest useful load first. Reachable stock lives in the bag
+    // plus at most four areas, of which the planner allows two per trip.
+    // Check each distinct capacity once, even for a thousand-unit order.
+    internal static Page? Ship(Page order, Requirement shipment, TravelState state, Func<Trip, Trip?> permit)
+    {
+        if (!Eligible(order) || state.Partial || order.Needs is not { Length: 1 } needs ||
+            needs[0] != shipment || shipment is not { Fresh: false, Quantity: > 0, Quality: 0,
+                Pool: null, OneStack: false, LotLabel: "", Bag: >= 0, Stored: >= 0 } ||
+            !shipment.Id.StartsWith("(O)", StringComparison.Ordinal) || shipment.Id.Length <= 3 ||
+            shipment.Id[3] == '-' || string.IsNullOrWhiteSpace(shipment.Label)) return null;
+        int limit = shipment.Quantity - shipment.Missing;
+        if (limit <= 0) return null;
+        var hint = Bin(shipment.Id);
+        if (permit(hint) is not { } trip || trip.Map != hint.Map || trip.Choice != hint.Choice ||
+            trip.Cost != 0 || trip.Minutes != hint.Minutes || trip.Entry || trip.Close > hint.Close) return null;
+        long carried = 0;
+        var supplies = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var lot in state.Items.Get(shipment))
+        {
+            if (lot.Number <= 0 || !RouteBudget.Usable(lot, state.Origin, "")) continue;
+            if (lot.Carried) carried += lot.Number;
+            else supplies[lot.Location] = supplies.GetValueOrDefault(lot.Location) + lot.Number;
+        }
+        var areas = supplies.Values.ToArray();
+        var sizes = new HashSet<int> { (int)Math.Min(limit, carried) };
+        for (int i = 0; i < areas.Length; i++)
+        {
+            sizes.Add((int)Math.Min(limit, carried + areas[i]));
+            for (int j = 0; j < i; j++) sizes.Add((int)Math.Min(limit, carried + areas[i] + areas[j]));
+        }
+        foreach (int count in sizes.OrderByDescending(x => x))
+        {
+            if (count <= 0) break;
+            var load = Acquisition.FromStock(state.Items, shipment.Id, shipment.Label, count)
+                with { ShipmentLeft = shipment.Quantity };
+            string goal = $"Ship {count} {load.Label}";
+            var visit = order with { Place = trip.Map, Trip = trip, Needs = new[] { load }, Action = goal,
+                Steps = new[] { goal + " from the farm bin.", count == shipment.Quantity ?
+                    "Check the journal after overnight processing." :
+                    $"Partial load. Another {shipment.Quantity - count} needed after this shipment." } };
+            if (RoutePlanner.Plan(state, new[] { visit }) != null) return visit;
+        }
+        return null;
     }
 
     // Prefer the most complete counters at a single reachable stop, then

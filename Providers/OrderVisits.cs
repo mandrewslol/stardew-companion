@@ -7,8 +7,27 @@ namespace StardewCompanion;
 
 internal sealed partial class Scanner
 {
-    private sealed record OpenOrder(List<OrderHandIn> Parts, List<Requirement> Catches, bool MissingRecipient);
+    private sealed record OpenOrder(List<OrderHandIn> Parts, List<Requirement> Catches, bool MissingRecipient,
+        Requirement? Shipment);
     private readonly Dictionary<string, OpenOrder> orderVisits = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> habitats = new(StringComparer.Ordinal);
+
+    // Only actual object tags identify a qualifying fish. A spawn in a
+    // particular body of water doesn't establish how the order counts it.
+    private void RequestOrderFish(string id)
+    {
+        if (!Orders.HabitatTag(id)) { requestedFish.Add(id); return; }
+        if (habitats.ContainsKey(id)) return;
+        var candidates = habitats[id] = new();
+        foreach (var (key, data) in Game1.objectData)
+        {
+            if (data?.Type != "Fish" || data.ContextTags?.Contains(id) != true ||
+                data.ContextTags.Contains("fish_crab_pot")) continue;
+            string fish = Rules.ObjectId(key);
+            candidates.Add(fish);
+            requestedFish.Add(fish);
+        }
+    }
 
     private Requirement? Donation(string tag, int count)
     {
@@ -49,10 +68,26 @@ internal sealed partial class Scanner
     // The guide body retains every objective and its original counters.
     private Page NextOrderVisit(Page page, OpenOrder parts)
     {
+        page = Orders.CollectFirst(page);
         string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
         var access = AccessChecks(here, Carried<Axe>());
         var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess(), Partial: Partial);
         Trip? Permit(Trip t) => access(t, page.Id);
+        if (parts.Shipment is { } shipment && page.Needs is { Length: 1 } needs && needs[0] == shipment)
+        {
+            if (OrderVisits.Ship(page, shipment, state, Permit) is { } visit) return visit;
+            if (shipment.Missing == 0)
+                return page with { State = State.Check, Uncertain = "Check supplies and access to the farm bin." };
+            return page;
+        }
+        if (parts.Catches.Count == 1 && habitats.TryGetValue(parts.Catches[0].Id, out var candidates))
+        {
+            var counter = parts.Catches[0];
+            var choices = candidates.Where(id => casts.ContainsKey(id) && !hiddenCasts.Contains(id) && IsFish(id))
+                .Select(id => counter with { Id = id, Label = Name(id) });
+            return OrderVisits.Habitat(page, counter.Id, choices, n => FishingStop(page, n.Id, here, Permit), state)
+                ?? page with { State = State.Check, Uncertain = "Confirm a matching fish, fishing window and gear." };
+        }
         if (OrderVisits.Fishing(page, parts.Catches, n => FishingStop(page, n.Id, here, Permit), state) is { } cast)
             return cast;
         if (OrderVisits.Choose(page, parts.Parts, state, Permit) is { } selected) return selected;

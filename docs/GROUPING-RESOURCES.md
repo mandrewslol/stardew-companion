@@ -10,6 +10,14 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Random targets and shipments for 1.2.7
+
+Read-only inspection of the installed 1.6.15 method bodies established how to separate the chosen pool from the chosen item. `SpecialOrder.GetSpecialOrder` saves the index in `selectedRandomElements`. For a `PICK_ITEM` pool it resolves names or IDs and saves a qualified ID in `preSelectedItems`. `SpecialOrder.Parse` builds the lowercase item tag using the standard description. These paths can roll a selection or construct objects. The [journal reader](../Providers/Journal.cs) checks the synchronized fields and already expanded tags instead. Seasonal gates describe the original roll, so changing seasons never rerolls it.
+
+The [choice audit](../Tests/OrderChoices.ps1) reads installed order data, object definitions and the Ridgeside object and order patches. It keeps separate pool and slot numbers for all nine orders. For Stone the unique non-litter resource is used in the test. Actual guidance still requires an observed ID. River, ocean and lake requests use declared fish tags and the existing spawn, gear, visibility and access checks. The fixed shard target is checked separately.
+
+`Farm.getShippingBin` reads the team wallet flag, then the existing farmer-specific or shared bin reference. A queued unit is pending until the game supplies the actual counters. Keep gold-value shipments, overlapping shipment counters, mini bins and unrecognized item classes outside the deduction. A first shipment and one order can share a load when their exact IDs agree. The [group check](../Core/SharedActions.cs) rechecks the itinerary and its reservations before increasing a one-unit load.
+
 ## Donation evidence for 1.2.6
 
 Read-only metadata inspection of the installed 1.6.15 assembly established these checks.

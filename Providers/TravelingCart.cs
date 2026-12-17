@@ -159,7 +159,7 @@ internal sealed partial class Scanner
             else if (owned == 0 && Enabled(Subject.Unlocks) && key is "347" or "433" or "485")
             {
                 string output = key == "347" ? "417" : key == "485" ? "266" : "433";
-                if (!p.basicShipped.ContainsKey(output) && stock.Count(output) == 0)
+                if (!p.basicShipped.ContainsKey(output) && stock.Count(output) == 0 && stock.Queued(output) == 0)
                     Alert(key switch {
                         "347" => "Sweet Gem Berry • plant by Fall 4 for a normal outdoor harvest",
                         "485" => "Red Cabbage • 9 summer growing days",

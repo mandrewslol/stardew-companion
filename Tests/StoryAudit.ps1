@@ -20,6 +20,7 @@ function Assert-Story([bool]$valid, [string]$label) {
 function New-StringSet {
     return ,([Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal))
 }
+. "$PSScriptRoot\OrderChoices.ps1"
 # Preserve exact case and leading zeros. Patches can reuse an ID across
 # multiple maps or replace a base row, so collect their evidence together.
 $records = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -29,7 +30,7 @@ function Add-StoryDefinition([string]$source, [string]$pack, [string]$id, [bool]
         Assert-Story ($id -cmatch '\A[A-Za-z0-9_][A-Za-z0-9_.:-]{0,511}\z') "unsafe $source identifier"
         $records[$key] = [pscustomobject]@{
             Source=$source; Pack=$pack; Id=$id; Map=''; After=''; ExampleRoute='Untested'
-            Shape=[Collections.Generic.List[string]]::new()
+            Shape=[Collections.Generic.List[string]]::new(); Variants=0
             Class=[Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
             Starts=[Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
             Ends=[Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
@@ -62,7 +63,7 @@ function Add-QuestEvidence([string]$pack, [string]$id, [string]$body, [bool]$con
         if ($next.Item2) { [void]$record.Flags.Add('host-successor') }
     }
 }
-function Add-OrderEvidence([string]$pack, [string]$id, [string]$type, [string]$tags, $objectives, [bool]$conditional = $false) {
+function Add-OrderEvidence([string]$pack, [string]$id, [string]$type, [string]$tags, $objectives, $elements, [bool]$conditional = $false) {
     $record = Add-StoryDefinition Order $pack $id $conditional
     if ($rules.GetMethod('DormantOrder').Invoke($null, [object[]]@($id,$type,$tags))) {
         [void]$record.Flags.Add('dormant')
@@ -73,6 +74,7 @@ function Add-OrderEvidence([string]$pack, [string]$id, [string]$type, [string]$t
     # A separate shape per patch variant. Preserve equivalent input tags
     # within a variant without exporting names, queries or descriptions.
     $record.Shape.Add('Variant')
+    $variableTag = $variableCount = ''
     $inputs = [Collections.Generic.Dictionary[string,int]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($objective in $objectives) {
         if ($objective -is [Newtonsoft.Json.Linq.JObject]) {
@@ -89,7 +91,6 @@ function Add-OrderEvidence([string]$pack, [string]$id, [string]$type, [string]$t
         if ($kind -cmatch '\A[A-Za-z][A-Za-z0-9_.:-]{0,127}\z') {
             [void]$record.Flags.Add("objective-$kind")
         } else { [void]$record.Flags.Add('unresolved-objective'); $kind = 'Unknown' }
-        if ($qty -cnotmatch '\A[1-9][0-9]{0,6}\z') { $qty = '0' }
         $tag = $map = ''
         if ($null -ne $data) {
             $tag = ([string]$data['AcceptedContextTags']).Trim()
@@ -106,9 +107,19 @@ function Add-OrderEvidence([string]$pack, [string]$id, [string]$type, [string]$t
             elseif ($kind -ceq 'Donate' -and $tag -ceq 'juice_item, preserve_sheet_index_192') { 'Group.Juice' }
             elseif ($kind -ceq 'Donate' -and $tag -ceq '!forage_item, category_vegetable, quality_gold') { 'Group.Vegetable' }
             elseif ($tag.Contains('{')) { 'Variable' } else { 'Other' }
+        if ($form -ceq 'Variable') {
+            Assert-Story (!$variableTag -or ($tag -ceq $variableTag -and $qty -ceq $variableCount)) "different variable counters $id"
+            $variableTag = $tag
+            $variableCount = $qty
+        }
+        if ($qty -cnotmatch '\A[1-9][0-9]{0,6}\z') { $qty = '0' }
         if (!$inputs.ContainsKey($tag)) { $inputs.Add($tag, $inputs.Count) }
         $record.Shape.Add(($kind,$form,$qty,$map,$inputs[$tag] -join ':'))
     }
+    if ($variableTag) {
+        Add-OrderChoiceSet $id $record.Variants $variableTag $variableCount $elements
+    }
+    $record.Variants++
 }
 $mods = Join-Path $GamePath 'Mods'
 $roots = [ordered]@{
@@ -150,9 +161,10 @@ $cm = New-ContentReader (Join-Path $GamePath 'Content')
 $tagRows = [Collections.Generic.List[string]]::new()
 foreach ($pair in $cm.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.Objects.ObjectData]]('Data/Objects').GetEnumerator()) {
     $data = $pair.Value
+    Add-ChoiceObject $pair.Key $data.Name $data.Type
     if ($pair.Key -cnotmatch '^\d+$' -or $data.Type -cnotin 'Basic','Fish' -or $data.Category -ge 0) { continue }
     $facts = foreach ($term in $data.ContextTags) {
-        if ($term -cmatch '\A(?:color_[a-z_]+|forage_item|trash_item|egg_item|milk_item|bone_item|juice_item)\z') { $term }
+        if ($term -cmatch '\A(?:color_[a-z_]+|forage_item|trash_item|egg_item|milk_item|bone_item|juice_item|fish_river|fish_ocean|fish_lake|fish_crab_pot)\z') { $term }
     }
     if ($facts) { $tagRows.Add(('O',$pair.Key,$data.Type,('cat' + $data.Category),($facts -join ',') -join [char]9)) }
 }
@@ -176,7 +188,7 @@ foreach ($pair in $cm.Load[System.Collections.Generic.Dictionary[string,string]]
 }
 foreach ($pair in $cm.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.SpecialOrders.SpecialOrderData]]('Data/SpecialOrders').GetEnumerator()) {
     $orders[$pair.Key] = @{ Pack='Base'; Type=$pair.Value.OrderType; Tags=$pair.Value.RequiredTags }
-    Add-OrderEvidence Base $pair.Key $pair.Value.OrderType $pair.Value.RequiredTags $pair.Value.Objectives
+    Add-OrderEvidence Base $pair.Key $pair.Value.OrderType $pair.Value.RequiredTags $pair.Value.Objectives $pair.Value.RandomizedElements
 }
 foreach ($letter in $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Mail').Values) { Read-Letter $letter }
 foreach ($file in Get-ChildItem -LiteralPath (Join-Path $GamePath 'Content\Data\Events') -File -Filter '*.xnb') {
@@ -192,6 +204,7 @@ foreach ($pack in $roots.Keys) {
     $path = Join-Path $mods $roots[$pack]
     if (!(Test-Path -LiteralPath $path -PathType Container)) { Write-Warning "Skipping unavailable $pack"; continue }
     $known[$pack] = $path
+    if ($pack -ceq 'RSV') { Read-RidgeChoiceObjects $path }
     $reader = New-ContentReader $path
     $q = $quests.Count
     $o = $orders.Count
@@ -238,7 +251,7 @@ foreach ($pack in $roots.Keys) {
                         if (!$orders.ContainsKey($id)) { $orders[$id] = @{Pack=$pack} }
                         $orders[$id].Type = [string]$row.Value['OrderType']
                         $orders[$id].Tags = [string]$row.Value['RequiredTags']
-                        Add-OrderEvidence $pack $id $orders[$id].Type $orders[$id].Tags $row.Value['Objectives'] $conditional
+                        Add-OrderEvidence $pack $id $orders[$id].Type $orders[$id].Tags $row.Value['Objectives'] $row.Value['RandomizedElements'] $conditional
                     }
                     '^data/mail$' { Read-Letter $row.Value.ToString() }
                     '^data/events/' {
@@ -483,8 +496,10 @@ while ($null -ne $parent) {
 }
 Assert-Story ($null -ne $parent) 'output must be under workspace obj'
 $report = Join-Path $destination.FullName 'story-ids.tsv'
-if (Test-Path -LiteralPath $report) {
-    $prior = Get-Item -LiteralPath $report -Force
+$choiceFile = Join-Path $destination.FullName 'order-choices.tsv'
+foreach ($file in $report,$choiceFile) {
+    if (!(Test-Path -LiteralPath $file)) { continue }
+    $prior = Get-Item -LiteralPath $file -Force
     Assert-Story (!$prior.PSIsContainer -and !$prior.LinkType -and !($prior.Attributes -band [IO.FileAttributes]::ReparsePoint)) 'existing TSV path'
 }
 $utf8 = [Text.UTF8Encoding]::new($false,$true)
@@ -503,7 +518,31 @@ try {
     $bytes = $utf8.GetBytes(($tagRows -join [char]10) + [char]10)
     $stream.Write($bytes,0,$bytes.Length)
 } finally { $stream.Dispose() }
-$results = @(dotnet (Join-Path $PSScriptRoot 'bin/Release/net10.0/Checks.dll') --journal-routes $inputFile $tagFile)
+# One target slot per row, retaining repeated selections in distinct
+# seasonal pools. Keep the original thirteen-column ID report stable.
+foreach ($id in $choiceSizes.Keys) {
+    if ($id.StartsWith('RSV.') -and !$known.ContainsKey('RSV')) { continue }
+    Assert-Story ($choiceOrders.Contains($id) -and $records["Order/$id"].Variants -eq 1) "missing or changed order variant $id"
+}
+$expectedSlots = if ($known.ContainsKey('RSV')) { 76 } else { 45 }
+Assert-Story ($choiceRows.Count -eq $expectedSlots) 'variable target count'
+foreach ($row in $choiceRows) {
+    $fields = $row.Split([char]9)
+    Assert-Story ($fields.Length -eq 9) 'variable target columns'
+    foreach ($cell in $fields) { Assert-Story ($cell -and (Test-StoryCell $cell)) 'variable target field' }
+}
+$choiceRows.Sort([StringComparer]::Ordinal)
+$choiceRows.Insert(0,('Id','Variant','Variable','Pool','Option','Gate','Form','Target','Count' -join [char]9))
+$choiceText = ($choiceRows -join [char]10) + [char]10
+[IO.File]::WriteAllText($choiceFile,$choiceText,$utf8)
+Assert-Story ([StringComparer]::Ordinal.Equals($choiceText,[IO.File]::ReadAllText($choiceFile,$utf8))) 'selection TSV round trip'
+$choiceFingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf8.GetBytes($choiceText)))
+Write-Output "Local order-choices.tsv verified $expectedSlots target slots across $($choiceOrders.Count - 1) orders"
+Write-Output "Journal choice fingerprint $choiceFingerprint"
+if ($known.ContainsKey('RSV')) {
+    Assert-Story ($choiceFingerprint -ceq '10CF46A2E4A667A6AC2AADE02482660BAFC9B7484E1850D3A56D8DD08FD14F86') "changed randomized selections, review $choiceFile"
+}
+$results = @(dotnet (Join-Path $PSScriptRoot 'bin/Release/net10.0/Checks.dll') --journal-routes $inputFile $tagFile $choiceFile)
 Assert-Story ($LASTEXITCODE -eq 0 -and $results.Count -eq $quests.Count + $orders.Count) 'journal route fixtures'
 $index = 0
 $counts = @{}
@@ -537,7 +576,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq '39C80CD4F1161F0B27FD5D3BCCBDE669A21233C22BA1C84F6AAAFB21DB1A671D') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq 'CEFB26C9283AD2B27D8B51B6DC2AF7C54F1B8A81A0163D39A357CC0BB3C5DD56') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

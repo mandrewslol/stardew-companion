@@ -98,7 +98,7 @@ internal sealed partial class Scanner
                     .SelectMany(n => new[] { n.Spot, n.Advice }).ToArray(), guideOnly: true);
         }
         Add("bag", Subject.Storage, "Backpack", $"{p.Items.Count(x => x != null)} occupied slots out of {p.MaxItems}.\n" +
-            "Storage covers observed chests, fridges, dressers, grabbers and building outputs in familiar places. Fish tanks, shipping bins and machine inputs are excluded. Square brackets show tile coordinates. Round brackets mark the top left of a building on its parent map. Travel and access may vary." +
+            "Storage covers observed chests, fridges, dressers, grabbers and building outputs in familiar places. Fish tanks, shipping bins and machine inputs are excluded from supplies. The guide checks the farm bin for standard items awaiting overnight credit. It skips mini shipping bins. Square brackets show tile coordinates. Round brackets mark the top left of a building on its parent map. Travel and access may vary." +
             (!stock.Complete ? "\nSome storage could not be checked." : "") +
             (p.MaxItems < 36 || Mod("spacechase0.BiggerBackpack") && p.MaxItems == 36
                 ? "\nCheck the next backpack upgrade on the counter at Pierre's." : ""));
@@ -168,6 +168,15 @@ internal sealed partial class Scanner
     {
         string loc = l.Name, label = Place(loc);
         if (!string.IsNullOrEmpty(loc)) firstLocation.TryAdd(loc, l);
+        // Read the existing bin for this farmer once. Its items can still be
+        // withdrawn today and cannot be packed for another errand.
+        if (loc == "Farm" && l is Farm farm && ReferenceEquals(firstLocation[loc], l))
+            foreach (Item item in farm.getShippingBin(p))
+            {
+                if (item != null && item.GetType() == typeof(StardewValley.Object) &&
+                    ExistingId(item) is { } id && id.StartsWith("(O)", StringComparison.Ordinal))
+                    stock.Shipping(item, id, item.Stack);
+            }
         if (l.ParentBuilding is { } owner) label = $"{BuildingLabel(owner.buildingType.Value)} ({owner.tileX.Value}, {owner.tileY.Value})";
         if (l is LibraryMuseum museum)
             foreach (var pair in museum.museumPieces.Pairs) donated.Add(Rules.ObjectId(pair.Value));

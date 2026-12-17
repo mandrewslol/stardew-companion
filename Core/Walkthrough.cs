@@ -253,6 +253,7 @@ internal sealed partial class TaskBoard
         var linked = Enabled(Subject.Perfection) || Enabled(Subject.Achievements)
             ? book.Ordered.Where(Goal).SelectMany(p => p.Links!).ToHashSet(StringComparer.Ordinal) : null;
         var plan = RoutePlanner.Search(travel, pool.Where(Timed), linked);
+        if (plan != null) plan = SharedActions.CombineShipments(travel, plan, pool);
         bool deadline = plan != null && plan.Path.Order.Any(RoutePlanner.Due);
         bool waiting = plan != null && !deadline && RoutePlanner.Waiting(plan, travel);
         var prep = plan == null || waiting || plan.Path.Order.All(p => p.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal))

@@ -10,10 +10,45 @@ internal sealed class SharedActions
     private sealed record Hold(string Lead, Trip Visit, int Quantity, int? Current, bool Skipped);
     private readonly Dictionary<string, Hold> held = new(StringComparer.Ordinal);
 
+    // A first-shipment row can beat a larger order in a tie. Prefer the
+    // larger load only if the whole itinerary still fits the same resources,
+    // appointments and walking time. Don't displace a different handoff.
+    internal static RoutePlan CombineShipments(TravelState state, RoutePlan plan, Page[] eligible)
+    {
+        for (int i = 0; i < plan.Path.Order.Length; i++)
+        {
+            var first = plan.Path.Order[i];
+            if (first.Subject != Subject.Shipping || !Supported(first)) continue;
+            foreach (var order in eligible.Where(p => p.Subject == Subject.Journal &&
+                         p.Trip == first.Trip && Supported(p) && RouteFacts.Candidate(p))
+                     .OrderByDescending(RoutePlanner.Due).ThenByDescending(p => p.Needs![0].Quantity))
+            {
+                var trial = plan.Path.Order.ToArray();
+                trial[i] = order;
+                if (RoutePlanner.Plan(state, trial, preserveOrder: true) is not { } combined ||
+                    combined.Path.Finish > plan.Path.Finish || combined.Path.TravelMinutes > plan.Path.TravelMinutes ||
+                    !combined.Path.Arrival.SequenceEqual(plan.Path.Arrival)) continue;
+                plan = combined with { DayOrder = plan.DayOrder };
+                break;
+            }
+        }
+        return plan;
+    }
+
     internal static bool Supported(Page p)
     {
         if (p.History != History.Incomplete || p.Options != 0 || p.DailyOffer || p.CartFor != "" ||
-            p.Trip is not { Cost: 0, Minutes: 30 or 120 } trip || string.IsNullOrWhiteSpace(trip.Note)) return false;
+            p.Trip is not { Cost: 0 } trip || string.IsNullOrWhiteSpace(trip.Note)) return false;
+        if (trip.Choice.StartsWith("ship:(O)", StringComparison.Ordinal))
+        {
+            if (p.Needs is not { Length: 1 } loads || loads[0] is not { Fresh: false, Quantity: > 0,
+                Missing: 0, Pool: null, Quality: 0, LotLabel: "", OneStack: false } load ||
+                load.Id.Length <= 3 || load.Id[3] == '-' || trip != OrderVisits.Bin(load.Id)) return false;
+            return p.Subject == Subject.Shipping && p.Catalogue && p.Id == "ship:" + load.Id[3..] &&
+                p.Item == load.Id && load.Quantity == 1 && p.Current == 0 && p.Target == 1 ||
+                p.Subject == Subject.Journal && p.Id.StartsWith("order:", StringComparison.Ordinal) &&
+                p.Current is >= 0 && p.Current < p.Target && p.Remaining == 0;
+        }
         if (trip.Choice == "mine:descent")
         {
             if (trip.Map != "Mine" || trip.Minutes != 120 || p.Needs is { Length: > 0 }) return false;
@@ -44,6 +79,10 @@ internal sealed class SharedActions
                 !RouteFacts.Fits(t, arrival, null) || !Supported(p) || !eligible(p)) continue;
             if (t.Choice == "mine:descent" && p.Current.HasValue && lead.Current.HasValue && p.Current != lead.Current)
                 continue;
+            // Only the collection and one order can share a physical load.
+            // If the planner reserved one item, never direct a larger shipment.
+            if (t.Choice.StartsWith("ship:", StringComparison.Ordinal) &&
+                (lead.Subject == p.Subject || matches != null || p.Needs![0].Quantity > lead.Needs![0].Quantity)) continue;
             (matches ??= new()).Add(p);
         }
         if (matches == null) return null;
@@ -58,6 +97,14 @@ internal sealed class SharedActions
 
     internal static IEnumerable<string> Directions(Page lead, Page[] others)
     {
+        if (lead.Trip!.Choice.StartsWith("ship:", StringComparison.Ordinal))
+        {
+            Page order = lead.Subject == Subject.Journal ? lead : others.Single();
+            Page first = lead.Subject == Subject.Shipping ? lead : others.Single();
+            yield return $"This load can advance {order.Title} and count as your first shipment of {first.Title}.";
+            yield return "Use the same load for both. Check each record tomorrow.";
+            yield break;
+        }
         bool mine = lead.Trip!.Choice == "mine:descent";
         yield return mine ? "Use this descent for these goals." : "One fishing stop can help with these goals.";
         foreach (var page in others.Prepend(lead))
@@ -66,6 +113,8 @@ internal sealed class SharedActions
                 ? $"{page.Title} • toward floor {page.Target ?? 120}"
                 : page.Subject == Subject.Fishing
                     ? $"Fishing collection • first {page.Title}"
+                    : page.Needs![0].Habitat is { Length: > 0 } habitat
+                    ? $"{page.Title} • catch {page.Needs[0].Quantity} more {habitat}"
                     : $"{page.Title} • catch {page.Needs![0].Quantity} more {page.Needs[0].Label}";
             yield return goal + (RoutePlanner.Due(page) ? " today." : ".");
         }
@@ -80,12 +129,12 @@ internal sealed class SharedActions
     {
         if (!companions.TryGetValue(id, out var others)) return;
         foreach (var p in others)
-            held[p.Id] = new(id, p.Trip!, p.Needs?.FirstOrDefault()?.Quantity ?? 0, p.Current, skipped);
+            held[p.Id] = new(id, p.Trip!, p.Needs?.FirstOrDefault()?.Outstanding ?? 0, p.Current, skipped);
     }
 
     internal bool Held(Page page, bool deferredOnly = false) =>
         held.TryGetValue(page.Id, out var hold) && (!deferredOnly || !hold.Skipped) && page.Trip == hold.Visit &&
-        (hold.Skipped || !(page.Current > hold.Current) && (page.Needs?.FirstOrDefault()?.Quantity ?? 0) >= hold.Quantity);
+        (hold.Skipped || !(page.Current > hold.Current) && (page.Needs?.FirstOrDefault()?.Outstanding ?? 0) >= hold.Quantity);
 
     internal void Check(Index visible, GuideProgress progress, HashSet<string> completed)
     {

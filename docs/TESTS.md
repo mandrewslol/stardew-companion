@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.7 compare the current randomized order target with the guide. Try a habitat order with two eligible species, then a Ridgeside fish order before and after its catch counter fills. Check a crop order with existing stock, new harvests, a partially filled farm bin, a withdrawal and a fully queued shipment. Verify one combined stop with Shipping enabled, one order alone with Shipping disabled, no repeated purchase for queued units and a waiting manual pin. Check separate and shared wallets independently. Use a disposable test copy for overnight credit.
+
 For 1.2.6 compare a mixed donation in manual mode and Routes. Reserve one of its items for an exact delivery. Check the quantities, grades and pickup order, then move or remove a stack. Verify that another farmer's list cannot reuse the previous mix. Try a clothing handoff, a gold vegetable beside an iridium vegetable, juice made from a different crop, a collection counter still in progress and a late visit to a Ridge Forest box. Verify that incomplete or inaccessible steps stay out of automatic groups.
 
 For 1.2.5 use an active order with two or more counters. Carry one complete delivery while leaving another short, then check the route, manual steps, original journal and cart hints. Complete one counter, change locations and finish the rest. Confirm the same order advances without restarting. Check a missing recipient, two orders sharing a box, a split stack, a later fishing window with the rod stored, and a new farmer's public introductions. Check that names, relationships and secrets stay filtered.
@@ -121,6 +123,14 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.7 randomized orders and shipments
+
+Run the file-based release build, both previews and `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.6 -Rounds 7 -PriorJournal <prior> -CurrentJournal <current>` using the two build-local `story-ids.tsv` files. Expect nine changed classifications across 1,116 previous IDs. Seven add paired examples and two move to open collection. No earlier paired example or posting should disappear.
+
+[OrderChoices.ps1](../Tests/OrderChoices.ps1) checks the selected variables, seasonal pools, quantities and item IDs against the installed data. The extra local `order-choices.tsv` contains 76 target slots across nine orders. Review changes to its fingerprint separately from the per-ID results. [RandomAudit](../Tests/RandomAudit.cs) checks every slot, including incorrect choices, closed casts, blocked handoffs, full and partial shipments. Synthetic visits use invented access, stocks, schedules and peers. An order with only the final handoff tested retains a partial label.
+
+[OrderVisitChecks](../Tests/OrderVisitChecks.cs) compare capacity pruning against every integer quantity across 16 storage layouts and five times. [PendingChecks](../Tests/PendingChecks.cs) cover duplicate identities, aliases, overflow and new scans. [SharedActionChecks](../Tests/SharedActionChecks.cs) cover combining a first shipment and an order without taking supplies from another stop.
 
 ## 1.2.6 flexible donation checks
 

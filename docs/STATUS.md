@@ -5,11 +5,19 @@
 | Mode | **Continuous route optimization authorized**. Continue [P34](PLAN.md#p34--continuous-route-optimization) across significant patch releases until every task is accounted for in an optimized group. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.6 (`dist/StardewCompanion-1.2.6-E43BB573.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `E43BB573254A2D5EA8CC42F40F2484E38438CC09543B706E4149C993DB6ED4AF` |
-| Next action | P34 continues with 1.2.7. Audit the nine variable orders and remaining collection phases in the [journal report](TESTS.md#126-flexible-donation-checks). Exercise possible selections, distinguish collection, handoff and overnight shipping and keep uncertain selections out of routes. Compare each ID against 1.2.6. Keep unresolved phases, the 42 event entrances, trigger variants and non-story tasks open. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.7 (`dist/StardewCompanion-1.2.7-D3D95483.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `D3D95483D88B549ED9C96EA5846B782BED718EEC2EDE8F8B06C216135D5A2188` |
+| Next action | P34 continues with 1.2.8. Investigate the three open harvest quests and fresh collection phases, starting with observable ready crops, map access, equipment, counts and simultaneous order needs. Compare each ID with the [1.2.7 journal report](TESTS.md#127-randomized-orders-and-shipments). Keep the six open collection orders, four mine objectives, other unresolved phases, 42 event entrances, trigger variants and non-story tasks in scope. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.7 • Random targets and shared shipments
+
+The [order reader](../Providers/Journal.cs) checks synchronized choices and counters before suggesting supplies. [Order visits](../Core/OrderVisits.cs) select a reachable cast for a habitat, separate fresh collection from disposal and plan partial loads. [Shared shipments](../Core/SharedActions.cs) combine one order and a first shipment without moving other appointments. The [regular bin](../Providers/World.cs) is pending until the game records credit. A smaller available load or different suggested species alone cannot release a stalled counter.
+
+The [selection audit](../Tests/RandomAudit.cs) exercised 76 target slots across nine orders. [Coverage](COVERAGE.md#journal-pairings) increased from 54 to 61 paired order examples out of 83. Sixteen cover only a later handoff. Eighteen orders remain open and four inactive. Owner testing is outstanding for live rolls, timing, multiplayer, withdrawals and overnight processing. Mini bins, custom item classes and gold-value shipment matching are outside this change.
+
+The file-based release passed 3,393 checks, including 80 shipment capacity comparisons, 216 lifecycle assertions with 22 interruptions, 83 before/after event eligibility cases, both HUD previews, the compiled safety and preference guards, all three expansion inputs and T16. Zero compiler warnings or errors. Seven paired synthetic runs against v1.2.6 preserved the three task lists, the earlier appointments and 806 paired event examples. Nine order classifications changed across 1,116 IDs with no lost examples. The release and preliminary reports matched byte for byte. Median first guide publication went from 58.1 to 60.6 ms, final from 155.8 to 159.3 ms. The eight-stop search went from 0.117 to 0.115 ms at 25,224 bytes. These tests do not measure live farm loading. No game launch, save access or deployment.
 
 ## 1.2.6 • Flexible donations
 

@@ -17,6 +17,10 @@ internal sealed class Stock
     private int donationIndex;
     private readonly HashSet<object> containers = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<object, Lot?> stacks = new(ReferenceEqualityComparer.Instance);
+    // The farm bin is neither available stock nor a confirmed shipment.
+    // Keep exact counts so a stack withdrawn from a capped total is reversible.
+    private Dictionary<object, (string Id, int Count)>? inBin;
+    private Dictionary<string, long>? queued;
     // A Stock belongs to one Scanner. Keep quality-specific totals and the
     // formatted container list only until the next newly observed stack.
     private sealed class Counts
@@ -36,6 +40,7 @@ internal sealed class Stock
     {
         containers.Clear();
         stacks.Clear();
+        inBin = null;
         // Planning reads the lots directly. Do not retain display fragments
         // for the lifetime of the published route.
         counts.Clear();
@@ -56,30 +61,45 @@ internal sealed class Stock
     }
     public void Observe(object stack, Lot lot)
     {
+        if (Register(stack, lot)) Add(lot);
+    }
+    internal void Shipping(object stack, string id, int count)
+    {
+        if (!Register(stack, null) || count <= 0 || string.IsNullOrWhiteSpace(id)) return;
+        id = Rules.ObjectId(id);
+        if (!id.StartsWith("(O)", StringComparison.Ordinal) || id.AsSpan(3).Trim().IsEmpty) return;
+        (inBin ??= new(ReferenceEqualityComparer.Instance)).Add(stack, (id, count));
+        queued ??= new(StringComparer.Ordinal);
+        queued[id] = checked(queued.GetValueOrDefault(id) + count);
+    }
+    internal int Queued(string id) => queued == null || string.IsNullOrWhiteSpace(id)
+        ? 0 : Cap(queued.GetValueOrDefault(Rules.ObjectId(id)));
+
+    private bool Register(object stack, Lot? lot)
+    {
         // If the same physical stack turns up again, neither observation
         // proves where to pick it up. Withdraw the original and its aliases.
-        if (!stacks.TryAdd(stack, lot))
+        if (stacks.TryAdd(stack, lot)) return true;
+        observation = null;
+        Complete = false;
+        if (stacks[stack] is { } old)
         {
-            observation = null;
-            Complete = false;
-            if (stacks[stack] is { } old)
+            stacks[stack] = null;
+            counts.Clear();
+            void Withdraw(string key)
             {
-                stacks[stack] = null;
-                counts.Clear();
-                void Withdraw(string key)
-                {
-                    if (!lots.TryGetValue(key, out var rows)) return;
-                    int index = rows.FindIndex(row => ReferenceEquals(row, old));
-                    if (index >= 0) rows.RemoveAt(index);
-                    if (rows.Count == 0) lots.Remove(key);
-                }
-                Withdraw(old.Id);
-                if (old.Category < 0) Withdraw(old.Category.ToString());
-                if (WildSeeds(old)) Withdraw("-777");
+                if (!lots.TryGetValue(key, out var rows)) return;
+                int index = rows.FindIndex(row => ReferenceEquals(row, old));
+                if (index >= 0) rows.RemoveAt(index);
+                if (rows.Count == 0) lots.Remove(key);
             }
-            return;
+            Withdraw(old.Id);
+            if (old.Category < 0) Withdraw(old.Category.ToString());
+            if (WildSeeds(old)) Withdraw("-777");
         }
-        Add(lot);
+        else if (inBin != null && inBin.Remove(stack, out var sent))
+            queued![sent.Id] -= sent.Count;
+        return false;
     }
     private static bool WildSeeds(Lot lot) =>
         lot.Id is "(O)495" or "(O)496" or "(O)497" or "(O)498" && lot.Category != -777;

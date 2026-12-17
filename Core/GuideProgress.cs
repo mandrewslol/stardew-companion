@@ -15,10 +15,13 @@ internal sealed class GuideProgress
                 foreach (var n in needs)
                 {
                     missing += n.Missing;
-                    pickup += n.Collect;
-                    quantity += n.Quantity;
+                    pickup += n.ShipmentLeft is int left ? Math.Max(0, left - n.Bag) : n.Collect;
+                    quantity += n.Outstanding;
                 }
             var phase = page.Trip?.Choice ?? "gather";
+            // A new suggested species or smaller feasible shipment alone
+            // isn't evidence that the player advanced the same counter.
+            if (needs is { Length: 1 } && needs[0].Habitat is { } habitat) phase = "habitat:" + habitat;
             if (page.Id == "unlock:mines") phase = page.Action; // named elevator checkpoint
             return new(phase, page.Current, page.Target, page.Remaining, page.Options, missing, pickup,
                 quantity, page.Item);

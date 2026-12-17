@@ -69,7 +69,10 @@ internal sealed partial class Scanner
             }
         }
         if (!full)
+        {
             requiredItems = ScanScope.Required(Pages, requests.Values.SelectMany(group => group.Select(r => r.Id)), inputs);
+            foreach (var candidates in habitats.Values) requiredItems.UnionWith(candidates);
+        }
     }
     private bool RequiredInPanel(string? raw) =>
         !string.IsNullOrWhiteSpace(raw) && requiredItems.Contains(Rules.ObjectId(raw));
@@ -453,15 +456,18 @@ internal sealed partial class Scanner
         if (shipping)
         {
             Track("Shipping", shipped);
-            bool ready = !shipped && (held > 0 || readyOutputs.GetValueOrDefault(id) > 0);
+            bool queued = !shipped && stock.Queued(id) > 0;
+            bool ready = !shipped && !queued && (held > 0 || readyOutputs.GetValueOrDefault(id) > 0);
             string collect = held == 0 ? "Collect the finished " + title + " from its machine." :
                 stock.Bag(id) > 0 ? "Take one from your bag." : "Retrieve one from storage.";
-            Add("ship:" + key, Subject.Shipping, title, (shipped ? $"Recorded shipments • {sent}." : "Ship one using a shipping bin. Check after the day ends.\n\n" + summary) + how,
-                ready ? State.Today : State.Reference, shipped ? History.Complete : History.Incomplete, "Farm", hidden, sourceLinks, id,
-                action: ready ? "Ship " + title : "", hint: "Farm shipping bin",
-                steps: ready ? new[] { collect, "Place it in a shipping bin.", "Check tomorrow's record." } : null,
+            Add("ship:" + key, Subject.Shipping, title, (shipped ? $"Recorded shipments • {sent}." : queued ?
+                    Orders.AwaitCredit : "Ship one using a shipping bin. Check after the day ends.\n\n" + summary) + how,
+                ready ? State.Today : queued ? State.Blocked : State.Reference, shipped ? History.Complete : History.Incomplete, "Farm", hidden, sourceLinks, id,
+                action: ready ? "Ship " + title : "", hint: queued ? "Awaiting overnight credit" : "Farm shipping bin",
+                steps: queued ? new[] { Orders.AwaitCredit } :
+                    ready ? new[] { collect, "Place it in a shipping bin.", "Check tomorrow's record." } : null,
                 needs: ready ? new[] { ForTask(id, 1) } : null,
-                pack: pack, current: shipped ? 1 : 0, target: 1, catalogue: true);
+                pack: pack, current: shipped ? 1 : 0, target: 1, catalogue: true, guideOnly: queued);
             links.Add("ship:" + key);
         }
         if (donation)

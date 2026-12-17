@@ -29,6 +29,8 @@ Launch through SMAPI and load your farm. Companion waits for Stardew to draw the
 
 **Make progress on a big order.** If you can deliver two items today and still need a third, Routes can send you to the drop box with the first two. When an order accepts a mix, the guide can save the exact item you need for another stop and suggest a substitute for the donation. Open the stop for a packing list. The order stays open until the game confirms completion.
 
+**Make one shipment count twice.** When a crop order and your shipping collection need the same item, look for a shared stop at the farm bin. Routes can suggest a partial load and waits for overnight credit before calling it done. It checks the regular farm bin and skips mini shipping bins.
+
 **Keep moving.** Companion checks the time, season, location, gold and supplies as you play. Finish a group to see the next one. Click the minus beside a stop to skip it until tomorrow or your next reload. If a step stalls, Companion can set it aside. **Retry** beside Routes in **F8** brings those steps back and respects your own skips. [How the walkthrough works](docs/ROUTES.md)
 
 **Make your own list.** Turn **Routes** off to return to the manual tabs. Click the empty dot beside an **Upcoming** task to move it to **Active**. Click its title to see the steps or the filled dot to remove it. Companion keeps your selections in order when you switch modes.

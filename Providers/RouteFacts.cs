@@ -180,7 +180,7 @@ internal sealed partial class Scanner
                     Subject.Museum when page.Place == "ArchaeologyHouse" && page.Needs is { Length: 1 } =>
                         new("ArchaeologyHouse", Minutes: 10, Note: "Use the donation counter."),
                     Subject.Shipping when page.Place == "Farm" && page.Needs is { Length: 1 } =>
-                        new("Farm", Choice: "ship:" + page.Needs[0].Id, Note: "Use the shipping bin. Credit arrives overnight."),
+                        OrderVisits.Bin(page.Needs[0].Id),
                     Subject.Farm when pondVisit && page.Place is "Farm" or "IslandWest" or "Custom_Ridgeside_SummitFarm" =>
                         new(page.Place, Minutes: 20, Note: "Take the requested items to the indicated fish pond."),
                     Subject.Skills when page.Id.StartsWith("mastery:", StringComparison.Ordinal) =>

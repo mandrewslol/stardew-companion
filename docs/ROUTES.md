@@ -25,6 +25,10 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 For a delivery to a person, have the whole amount in a single stack. Two stacks of different grades can be enough for a donation box even when neither stack will work for a person. If you can combine smaller stacks, do that yourself and let the checklist refresh.
 
+**Random targets.** The guide checks the game's selected item against the order counters. When a request accepts several kinds of river, lake or ocean fish, it suggests a species you can try for in a reachable window. Other qualifying catches also count. Check the journal for your remaining total. An unconfirmed target stays out of the route.
+
+**Shipping.** Finish any fresh collection requirement first. Routes can pack part of the remaining order from your bag and up to two pickup areas. With Shipping enabled, a load can double as your first shipment of that item. The regular farm bin shows what's pending. If you withdraw an item, the next scan can suggest it again. A manually pinned task stays visible while waiting for overnight credit. Mini shipping bins and custom item classes aren't included in this check.
+
 **Flexible donations.** Suppose you have two red items, but another errand needs one of them by name. Routes can reserve that one for the errand and use the other for a color donation. Look for the item, quantity, grade and destination in the packing list. In manual mode a selected order shows one possible mix for that order alone. Recheck the list after changing your supplies.
 
 For widely separated donation boxes in Ridge Forest the guide adds 40 game minutes per stop for walking. Check the indicated box location. This is an allowance for travel across the map, and obstacles or changes to the map can affect it.

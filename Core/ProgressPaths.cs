@@ -5,6 +5,10 @@ internal sealed record Requirement(string Id, string Label, int Quantity, int Ba
 {
     // An NPC checks the offered stack before accepting a multi-item handoff.
     public bool OneStack { get; init; }
+    internal string? Habitat { get; init; }
+    // The next load can be smaller than the remaining shipping counter.
+    internal int? ShipmentLeft { get; init; }
+    internal int Outstanding => ShipmentLeft ?? Quantity;
     internal DonationPool? Pool { get; init; }
     public int Collect => Stock.Cap(Math.Min(Stored, (long)Quantity - Bag));
     public int Missing => Stock.Cap((long)Quantity - Bag - Stored);
@@ -81,7 +85,8 @@ internal static class ProgressPaths
                 yield return $"Already carrying {need.Label} x{need.Quantity}.";
         }
 
-        if (goal.Needs is { Length: > 0 } && goal.History != History.Complete)
+        if (goal.Needs is { Length: > 0 } && goal.History != History.Complete &&
+            !(GroupStops.CatchAttempt(goal) && goal.Steps is { Length: > 0 }))
         {
             var needs = goal.Needs.OrderBy(n => n.Missing > 0).ThenBy(n => n.Collect > 0).ToArray();
             if (goal.Options > 0 && goal.Options < needs.Length)

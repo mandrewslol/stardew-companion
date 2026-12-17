@@ -2,13 +2,20 @@
 # processes. The framework and fixture are shared. No game or save is opened.
 # Optionally supply the two local story-ids.tsv files produced by Build.ps1.
 param([ValidateRange(1,31)][int]$Rounds = 9,
-    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5')][string]$Baseline = 'v1.2.5',
+    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6')][string]$Baseline = 'v1.2.6',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 if ($PSBoundParameters.ContainsKey('PriorJournal') -ne $PSBoundParameters.ContainsKey('CurrentJournal')) {
     throw 'Supply both -PriorJournal and -CurrentJournal or omit both.'
+}
+$journalHashes = @{
+    'v1.2.5' = 'F14A8B729D7006E6ABF0703A93C7C21936FC6BBCB332BE6D17F353C660A50C7D'
+    'v1.2.6' = '39C80CD4F1161F0B27FD5D3BCCBDE669A21233C22BA1C84F6AAAFB21DB1A671D'
+}
+if ($PriorJournal -and !$journalHashes.ContainsKey($Baseline)) {
+    throw "No journal phase fingerprint for $Baseline. Omit both journal paths for this baseline."
 }
 
 function Read-JournalReport([string]$Path) {
@@ -28,7 +35,7 @@ function Read-JournalReport([string]$Path) {
     }
     $header = 'Source','Pack','Id','Class','Map','After','Starts','Ends','Next','Flags','ExampleRoute','Shape','BoardRoute' -join [char]9
     $lines = [IO.File]::ReadAllLines($cursor, [Text.UTF8Encoding]::new($false,$true))
-    if ($lines[0] -cne $header) { throw 'Expected the v1.2.5 journal report header.' }
+    if ($lines[0] -cne $header) { throw 'Expected the 13-column journal report header.' }
     $rows = [Collections.Generic.SortedDictionary[string,object]]::new([StringComparer]::Ordinal)
     for ($i = 1; $i -lt $lines.Length; $i++) {
         $f = $lines[$i].Split([char]9)
@@ -44,7 +51,7 @@ function Read-JournalReport([string]$Path) {
 }
 
 function Compare-JournalReports($Before, $After) {
-    # Reproduce the v1.2.5 StoryAudit fingerprint from the ordinal source and ID keys.
+    # Reproduce the selected StoryAudit fingerprint from the ordinal source and ID keys.
     $results = [Collections.Generic.List[string]]::new()
     $events = $pairs = 0
     foreach ($row in $Before.Values) {
@@ -56,9 +63,9 @@ function Compare-JournalReports($Before, $After) {
     }
     $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
         [Text.Encoding]::UTF8.GetBytes(($results -join [char]10) + [char]10)))
-    if ($hash -cne 'F14A8B729D7006E6ABF0703A93C7C21936FC6BBCB332BE6D17F353C660A50C7D' -or
+    if ($hash -cne $journalHashes[$Baseline] -or
         $Before.Count -ne 1116 -or $events -ne 896 -or $pairs -ne 806) {
-        throw 'Prior journal does not match the full v1.2.5 audit.'
+        throw "Prior journal does not match the full $Baseline audit."
     }
 
     $lost = [Collections.Generic.List[string]]::new()
@@ -81,7 +88,8 @@ function Compare-JournalReports($Before, $After) {
             $changes++
             # Earlier counters can become testable while retaining the same handoff.
             if ($from -cmatch '^Partial(.+)$' -and $to -ceq ('Fixture' + $Matches[1])) { continue }
-            if ($from -cin 'Grouped','Linked' -or $from -cmatch '^(Visit|Fixture|Partial)') {
+            if ($from -cmatch '^RandomPartial(.*)$' -and $to -ceq ('Random' + $Matches[1])) { continue }
+            if ($from -cin 'Grouped','Linked' -or $from -cmatch '^(Visit|Fixture|Partial|Random)') {
                 $lost.Add($change)
             }
         }
@@ -115,6 +123,7 @@ $expectedCommit = switch ($Baseline) {
     'v1.2.3' { 'ee833ed7d05c86c1d7c558a5fdeaf7527eb28357' }
     'v1.2.4' { 'e2c083915acd76136df6b52c6601ca5455521b29' }
     'v1.2.5' { '6e55a92989e98a005a3a88e32a3e53cec79391a2' }
+    'v1.2.6' { '4fa5af1405f3772e1a533a295d5ab0b44615edf6' }
 }
 $commit = git -C $root rev-parse "$Baseline^{commit}"
 if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baseline' }
@@ -127,7 +136,7 @@ Expand-Archive -LiteralPath $archive -DestinationPath $prior
 & (Join-Path $PSScriptRoot 'FileBuild.ps1')
 $project = Join-Path $PSScriptRoot 'Lifecycle/Lifecycle.csproj'
 $builds = @{}
-$compareScenes = $Baseline -in 'v1.2.3','v1.2.4','v1.2.5'
+$compareScenes = $Baseline -in 'v1.2.3','v1.2.4','v1.2.5','v1.2.6'
 foreach ($name in 'old','new') {
     $source = if ($name -eq 'old') { $prior } else { $root }
     $symbols = if ($compareScenes) { 'SCENES' }
@@ -224,7 +233,7 @@ if ($compareScenes) {
         if ($item.Result -eq 'EntryOrder' -and $next.Result -eq 'Grouped') { $reordered++ }
         if ($item.Result -in 'NoDoor','LocalOnly','NoWalk' -and $next.Result -in 'Grouped','Linked') { $added++ }
     }
-    if ($Baseline -in 'v1.2.4','v1.2.5' -and ($previous.Count -ne 896 -or $oldPairs -ne 806 -or $newPairs -lt 806)) {
+    if ($Baseline -in 'v1.2.4','v1.2.5','v1.2.6' -and ($previous.Count -ne 896 -or $oldPairs -ne 806 -or $newPairs -lt 806)) {
         throw "Review $Baseline coverage. Expected 806 paired out of 896 examples, found $oldPairs out of $($previous.Count), current $newPairs."
     }
     Write-Output "Matched $($previous.Count) earlier IDs. $added new example pairs, $reordered corrected entrance orders, $($current.Count - $previous.Count) new IDs."

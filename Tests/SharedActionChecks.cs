@@ -154,5 +154,36 @@ internal static class SharedActionChecks
         state = state with { Origin = "Town" };
         Publish(offer, offer with { Id = "other", Title = "Rival offer" });
         check(board.Rows.Single().Together == 0, "exclusive board alternatives remain independent");
+
+        const string crop = "(O)Example.Harvest";
+        state = state with { Origin = "Farm", Items = new Stock() };
+        state.Items.Add(new(crop, 4, 0, -75, "Cress", "", "Bag", true));
+        var load = Acquisition.FromStock(state.Items, crop, "Cress", 4);
+        var shipping = new Page("ship:Example.Harvest", Subject.Shipping, "Cress", "", State.Today,
+            History.Incomplete, "Farm", Item: crop, Action: "Ship Cress", Current: 0, Target: 1, Catalogue: true,
+            Trip: OrderVisits.Bin(crop), Needs: new[] { load with { Quantity = 1 } });
+        var harvest = order with { Title = "Harvest order", Current = 1, Target = 2, Trip = null,
+            Needs = new[] { load }, Action = "Harvest order" };
+        harvest = OrderVisits.Ship(harvest, load, state, t => t)!;
+        board = new TaskBoard(Settings());
+        Publish(shipping, harvest);
+        check(board.CurrentTrip?.Path.Order.Single().Id == harvest.Id &&
+            board.Rows.Single().Cue.Contains("2 goals") && Shows("Use the same load") && Shows("Ship 4 Cress") &&
+            state.Items.Count(crop) == 4, "one load covers collection and order with one reservation and two pending records");
+        board.ToggleSubject(Subject.Shipping);
+        check(!Shows("Use the same load") && board.Rows.Single().Id == harvest.Id,
+            "a disabled collection never appears as a bonus shipment");
+        var delivery = new Page("quest:1", Subject.Journal, "Bring Cress", "", State.Today,
+            History.Incomplete, "Farm", Action: "Bring Cress", Needs: new[] { load with { Quantity = 3 } },
+            Trip: new("Farm"));
+        var prior = RoutePlanner.Plan(state, new[] { shipping, delivery })!;
+        var keep = SharedActions.CombineShipments(state, prior, new[] { shipping, harvest, delivery });
+        check(keep == prior && keep.Path.Order.Contains(delivery) && !keep.Path.Order.Contains(harvest),
+            "a batch upgrade cannot spend another stop's supplies");
+        var shared = new SharedActions();
+        check(shared.Attach(shipping, 900, new[] { harvest }, _ => true) == null &&
+            shared.Attach(harvest, 900, new[] { harvest with { Id = "order:Second" } }, _ => true) == null &&
+            shared.Attach(harvest, 900, new[] { shipping with { History = History.Complete } }, _ => true) == null,
+            "a lone unit cannot fund a larger batch, two distinct orders or a completed first shipment");
     }
 }

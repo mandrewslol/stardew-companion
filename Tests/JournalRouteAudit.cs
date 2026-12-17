@@ -3,14 +3,15 @@ namespace StardewCompanion;
 // Inputs are the local ID inventory and compact counter shapes only.
 // A pairing here proves the planner can combine that example with a peer.
 // It cannot prove that a save rolled those terms, tags, spawns or schedules.
-internal static class JournalRouteAudit
+internal static partial class JournalRouteAudit
 {
     private static readonly TravelAccess Access = new(CableCar: true, RidgeCarts: true, MineCarts: true);
     private sealed record Line(string Kind, string Form, int Count, string Map, string Item);
 
-    internal static void Run(string file, string tagFile)
+    internal static void Run(string file, string tagFile, string choiceFile)
     {
         var evidence = new DonationEvidence(tagFile);
+        var choices = new RandomAudit(choiceFile, tagFile);
         foreach (string row in File.ReadLines(file).Skip(1))
         {
             string[] f = row.Split('\t');
@@ -29,10 +30,12 @@ internal static class JournalRouteAudit
                 var variants = f[11].Split("Variant", StringSplitOptions.RemoveEmptyEntries)
                     .Select(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Parse).ToArray()).ToArray();
                 if (variants.Length == 0) throw new InvalidDataException(id + " missing variants");
-                result = dormant ? "Inactive" : string.Join(',', variants.Select(v => Fulfill(page, v, evidence)));
+                result = dormant ? "Inactive" : string.Join(',', variants.Select((v, index) =>
+                    choices.Exercise(id, index, page, v) ?? Fulfill(page, v, evidence)));
             }
             Console.WriteLine($"{f[0]}\t{id}\t{result}\t{posting}");
         }
+        choices.VerifyInventory();
     }
 
     private static Line Parse(string token)
@@ -141,7 +144,7 @@ internal static class JournalRouteAudit
             if (OrderVisits.Fishing(page, needs, _ => null, state) != null) throw new InvalidOperationException(page.Id);
         }
         else if (parts[0].Kind == "Ship" && needs.Length == 1)
-            result = page with { Place = map, Trip = Allow(new(map, Choice: "ship:" + needs[0].Id)) };
+            result = OrderVisits.Ship(page, needs[0], state, Allow);
         else if (parts[0].Kind is "Donate" or "Deliver")
         {
             bool box = parts[0].Kind == "Donate";

@@ -526,8 +526,9 @@ internal sealed partial class Scanner
         var links = new HashSet<string>();
         string? Selected(string name)
         {
-            if (!order.selectedRandomElements.TryGetValue(name, out var choice)) return null;
-            var options = data?.RandomizedElements?.FirstOrDefault(r => r.Name == name)?.Values;
+            if (!order.selectedRandomElements.TryGetValue(name, out var choice) || choice < 0 ||
+                data?.RandomizedElements?.Count(r => r.Name == name) != 1) return null;
+            var options = data.RandomizedElements.First(r => r.Name == name).Values;
             string? value = options?.ElementAtOrDefault(choice)?.Value;
             return OrderText(value);
         }
@@ -538,12 +539,45 @@ internal sealed partial class Scanner
             string item = Name(id);
             if (item == id) return null;
             links.UnionWith(ItemLinks(id));
-            if (id.StartsWith("(O)")) links.Add("fish:" + id[3..]);
+            if (id.StartsWith("(O)", StringComparison.Ordinal) &&
+                Game1.objectData.TryGetValue(id[3..], out var obj) && obj?.Type == "Fish") links.Add("fish:" + id[3..]);
             return item;
         }
         string? ReadText(string? raw) => OrderText(raw) is { } resolved ?
             Orders.Resolve(resolved, ChosenItem, Selected) : null;
-        string? title = ReadText(order.questName.Value);
+        bool ChoicesAgree()
+        {
+            // Compare even completed counters. The later handoff can arrive
+            // on a different network tick from its collection requirement.
+            if (data?.Objectives == null || data.Objectives.Count != order.objectives.Count) return false;
+            for (int i = 0; i < data.Objectives.Count; i++)
+            {
+                var definition = data.Objectives[i];
+                string? template = definition.Data?.GetValueOrDefault("AcceptedContextTags")?.Trim();
+                if (template == null || !template.Contains('{')) continue;
+                var objective = order.objectives[i];
+                string? tag = OrderTag(objective);
+                string kind = objective switch {
+                    FishObjective => "Fish", CollectObjective => "Collect", DeliverObjective => "Deliver",
+                    DonateObjective => "Donate", ShipObjective => "Ship", _ => ""
+                };
+                if (tag == null || !template.StartsWith('{') || !template.EndsWith('}') ||
+                    kind == "" || definition.Type?.Trim() != kind ||
+                    !int.TryParse(ReadText(definition.RequiredCount), out int count) ||
+                    count != objective.maxCount.Value) return false;
+                string[] parts = template[1..^1].Split(':');
+                if (parts.Length != 2 || parts[0].Length == 0) return false;
+                if (order.preSelectedItems.TryGetValue(parts[0], out var saved))
+                {
+                    var id = OrderId(tag);
+                    if (parts[1] != "Tags" || id == null || !id.StartsWith("(O)", StringComparison.Ordinal) ||
+                        !Game1.objectData.TryGetValue(id[3..], out var item) || item?.Type == "Litter" ||
+                        !Orders.MatchesChoice(Selected(parts[0]), saved, item?.Name, id)) return false;
+                }
+                else if (ReadText(template) != tag) return false;
+            }
+            return true;
+        }
         string boardName = type == "Qi" ? "Qi's Walnut Room" : EventPlace(place);
         string text = board ? $"Review the offer in {boardName}. Accepting one closes the other on this board.\n" : "";
         bool done = order.questState.Value == SpecialOrderStatus.Complete;
@@ -551,8 +585,10 @@ internal sealed partial class Scanner
         bool timed = Orders.Timed(key, Mod("FlashShifter.SVECode"), Mod("Rafseazz.RidgesideVillage"));
         int days = done || failed || !timed ? 0 : order.dueDate.Value - WorldDate.GetDaysPlayed(Game1.year, Game1.season, day);
         string duration = timed ? Conditions.Duration(days) : "No time limit";
-        bool uncertain = title == null || order.objectives.Count == 0;
-        string check = "", locked = "";
+        bool changed = !done && !failed && !ChoicesAgree();
+        string? title = changed ? null : ReadText(order.questName.Value);
+        bool uncertain = title == null || order.objectives.Count == 0 || changed;
+        string check = changed ? "Confirm the selected targets and counters in the journal." : "", locked = "";
         var routes = new HashSet<string>();
         if (failed) text += "This order failed. Its counters are historical.\n";
         else if (!done)
@@ -562,7 +598,9 @@ internal sealed partial class Scanner
         }
         if (done) text += "Completed. Check your journal for rewards.\n";
         string taskId = "order:" + key + "." + order.generationSeed.Value;
-        bool shipping = false, missingRecipient = false;
+        bool missingRecipient = false, waiting = false;
+        bool singleShip = order.objectives.Count(o => o is ShipObjective) == 1;
+        Requirement? shipment = null;
         int total = 0, finished = 0;
         var handoffs = new List<OrderHandIn>();
         var catches = new List<Requirement>();
@@ -578,17 +616,32 @@ internal sealed partial class Scanner
                 if (objective.maxCount.Value <= 0 || objective.currentCount.Value < 0) uncertain = true;
                 else if (objective.currentCount.Value >= objective.maxCount.Value) finished++;
             }
-            if (!done && !failed && !objective.failOnCompletion.Value &&
+            if (!changed && !done && !failed && !objective.failOnCompletion.Value && objective.currentCount.Value >= 0 &&
                 objective.currentCount.Value < objective.maxCount.Value)
             {
                 int begin = needs.Count;
                 // Value-based shipments count gold, not units of an item.
                 if (objective is not ShipObjective { useShipmentValue.Value: true } && OrderItem(objective) is { } need)
                 {
-                    needs.Add(need);
-                    links.UnionWith(ItemLinks(need.Id));
-                    text += need.Fresh ? $"\nNew collection required • {need.Label} x{need.Quantity}.\n" :
-                        "\n" + Need(need.Id, need.Quantity) + "\n";
+                    if (!Orders.HabitatTag(need.Id)) links.UnionWith(ItemLinks(need.Id));
+                    if (objective is ShipObjective)
+                    {
+                        int queued = Orders.InBin(need, stock, !board, singleShip);
+                        if (queued > 0)
+                        {
+                            text += $"\n{need.Label} x{queued} • {Orders.AwaitCredit}\n";
+                            waiting = queued == need.Quantity;
+                            if (!waiting) need = ForTask(need.Id, need.Quantity - queued);
+                        }
+                        if (!waiting && singleShip) shipment = need;
+                        if (waiting) need = null;
+                    }
+                    if (need != null)
+                    {
+                        needs.Add(need);
+                        text += need.Fresh ? $"\nNew collection required • {need.Label} x{need.Quantity}.\n" :
+                            "\n" + Need(need.Id, need.Quantity) + "\n";
+                    }
                 }
                 else if (!board && objective is DonateObjective { acceptableContextTagSets.Count: 1 } box &&
                     box.acceptableContextTagSets[0] is string tag &&
@@ -611,9 +664,8 @@ internal sealed partial class Scanner
                     else check = "The remaining objective has unverified requirements.";
                 }
                 if (objective is FishObjective && needs.Count == begin + 1) catches.Add(needs[begin]);
-                if (objective is ShipObjective shipment && !shipment.useShipmentValue.Value)
+                if (objective is ShipObjective { useShipmentValue.Value: false } && !waiting)
                 {
-                    shipping = true;
                     if (!board) place = "Farm";
                     routes.Add("Ship from the farm bin. Check the order after overnight processing.");
                 }
@@ -664,7 +716,7 @@ internal sealed partial class Scanner
                     }
                 }
             }
-            string? instruction = ReadText(objective.description.Value);
+            string? instruction = changed ? null : ReadText(objective.description.Value);
             if (instruction == null) uncertain = true;
             text += "\n" + Orders.Counter(objective.currentCount.Value, objective.maxCount.Value,
                 instruction ?? (board ? "Read the board for exact terms." : "Check the journal for exact terms."),
@@ -676,7 +728,8 @@ internal sealed partial class Scanner
             !o.failOnCompletion.Value && o.currentCount.Value < o.maxCount.Value);
         if (needsRod && (board || handoffs.Count == 0)) check = "No fishing rod found in checked storage.";
         if (uncertain && !done && !failed && check == "") check = "Confirm the order requirements in game.";
-        if (!board && !done && !failed && needs.Count == 0 && remaining == 0)
+        bool queuedOnly = waiting && !uncertain && needs.Count == 0 && remaining == 0 && check == "" && locked == "";
+        if (!board && !done && !failed && !queuedOnly && needs.Count == 0 && remaining == 0 && check == "")
             check = "Confirm the final step in your journal.";
         if (missingRecipient && (board || catches.Count == 0 && !handoffs.Any(h => h.Map != "" && h.Until > time)))
             check = "Recipient location or access unconfirmed.";
@@ -706,23 +759,21 @@ internal sealed partial class Scanner
         bool actionable = !board && !done && !failed && !prior && !uncertain && remaining == 0 &&
             (!timed || days > 0) && check == "" && locked == "";
         if (board && OrderVisits.Board(type) is { } posting) RouteHint(taskId, posting);
-        else if (actionable && !shipping && (handoffs.Count > 0 || catches.Count > 0))
+        else if (actionable && (shipment != null || handoffs.Count > 0 || catches.Count > 0))
         {
-            orderVisits[taskId] = new(handoffs, catches, missingRecipient);
-            foreach (var fish in catches) requestedFish.Add(fish.Id);
+            orderVisits[taskId] = new(handoffs, catches, missingRecipient, shipment);
+            foreach (var fish in catches) RequestOrderFish(fish.Id);
         }
-        else if (actionable && shipping && needs.Count == 1 && !needs[0].Fresh && needs[0].Missing == 0)
-            RouteHint(taskId, new("Farm", Choice: "ship:" + needs[0].Id,
-                Note: "Use the shipping bin. Credit arrives overnight."));
         Add(taskId, Subject.Journal,
-            (board ? "Board • " : "") + (title ?? "Special order"), text, state,
+            (board ? "Board • " : "") + (title ?? "Special order"), text, queuedOnly ? State.Blocked : state,
             history, place, links: links.ToArray(), source: pack,
-            action: board ? "Review " + (title ?? "the offer") : title ?? "Special order",
-            hint: board ? boardName : done || failed ? "Order record" : duration,
-            days: !board && days == 1 ? 0 : null,
+            action: queuedOnly ? "" : board ? "Review " + (title ?? "the offer") : title ?? "Special order",
+            hint: queuedOnly ? "Awaiting overnight credit" : board ? boardName : done || failed ? "Order record" : duration,
+            days: !board && !queuedOnly && days == 1 ? 0 : null,
+            steps: queuedOnly ? new[] { Orders.AwaitCredit } : null,
             priorCompletion: prior, remaining: remaining,
             needs: needs.Count == 0 ? null : needs.ToArray(),
-            guideOnly: failed, uncertain: done || failed ? "" : check, locked: done || failed ? "" : locked,
+            guideOnly: failed || queuedOnly, uncertain: done || failed ? "" : check, locked: done || failed ? "" : locked,
             pack: pack, catalogue: !optional || done || prior,
             current: board || total == 0 ? null : finished, target: board || total == 0 ? null : total);
     }

@@ -61,6 +61,41 @@ internal static class Orders
     public static bool DailyOffer(bool accepted, bool completed, string? description, int parts) =>
         !accepted && !completed && (parts > 0 || !string.IsNullOrEmpty(description));
 
+    internal static bool HabitatTag(string tag) => tag is "fish_river" or "fish_lake" or "fish_ocean";
+
+    // The saved index selects a pool. The separately synchronized item ID
+    // selects one member. Never guess the latter from the date or first value.
+    internal static bool MatchesChoice(string? pool, string? selected, string? name, string? resolvedId)
+    {
+        if (pool == null || !pool.StartsWith("PICK_ITEM ", StringComparison.Ordinal) ||
+            string.IsNullOrWhiteSpace(selected) || resolvedId != Rules.ObjectId(selected) ||
+            !resolvedId.StartsWith("(O)", StringComparison.Ordinal) || resolvedId.Length <= 3 ||
+            resolvedId[3] == '-' || string.IsNullOrWhiteSpace(name)) return false;
+        foreach (var token in pool[10..].Split(',', StringSplitOptions.TrimEntries))
+            if (token == name || token == resolvedId || token == resolvedId[3..]) return true;
+        return false;
+    }
+
+    // Collection and subsequent disposal can use the same items. Keep all
+    // counters in the journal, but only lead with the current fresh demand.
+    internal static Page CollectFirst(Page page)
+    {
+        if (page.Needs is not { Length: 2 } needs || page.Remaining != 0 || !page.Active ||
+            page.GuideOnly || page.PriorCompletion || page.History != History.Incomplete) return page;
+        var fresh = needs[0].Fresh ? needs[0] : needs[1];
+        var later = needs[0].Fresh ? needs[1] : needs[0];
+        if (!fresh.Fresh || later.Fresh || fresh.Id != later.Id || later.Pool != null ||
+            fresh.Quantity <= 0 || later.Quantity <= 0) return page;
+        return page with { Needs = new[] { fresh },
+            Steps = new[] { $"Keep your new items for the next step. That counter still needs {later.Quantity} {later.Label}." } };
+    }
+
+    internal const string AwaitCredit = "In the farm bin. Check for credit after overnight processing.";
+
+    internal static int InBin(Requirement need, Stock stock, bool active, bool singleUnitCounter) =>
+        active && singleUnitCounter && !need.Fresh && need.Quantity > 0 && need.Quality == 0 &&
+        need.Pool == null && need.LotLabel == "" ? Math.Min(need.Quantity, stock.Queued(need.Id)) : 0;
+
     // Interpret saved selections once. Never execute a content query, reroll a choice or create an item.
     public static string? Resolve(string text, Func<string, string?> itemName, Func<string, string?> selected)
     {

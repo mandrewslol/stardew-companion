@@ -80,7 +80,7 @@ internal sealed partial class Scanner
 
     // Only use unambiguous, already-resolved objective tags. Never generate an
     // order or construct items to evaluate a pack's arbitrary tag expressions.
-    private Requirement? OrderItem(OrderObjective objective)
+    private static string? OrderTag(OrderObjective objective)
     {
         var tags = objective switch
         {
@@ -94,22 +94,41 @@ internal sealed partial class Scanner
         if (tags == null || tags.Count != 1) return null;
         string tag = tags[0]?.Trim() ?? "";
         if (tag.Length == 0 || tag.IndexOfAny(new[] { ',', '/', '!', '{' }) >= 0) return null;
+        return tag;
+    }
+
+    private string? OrderId(string? tag)
+    {
+        if (tag == null) return null;
         if (tagItems.Count == 0)
         {
+            void Register(string alias, string key)
+            {
+                if (!tagItems.TryAdd(alias, key) && tagItems[alias] != key) tagItems[alias] = "";
+            }
             foreach (var (key, data) in Game1.objectData)
             {
-                tagItems["id_o_" + key] = key;
-                tagItems["id_(o)" + key] = key;
+                Register("id_o_" + key, key);
+                Register("id_(o)" + key, key);
                 if (!string.IsNullOrEmpty(data?.Name))
                 {
                     string name = "item_" + ItemContextTagManager.SanitizeContextTag(data.Name);
-                    if (!tagItems.TryAdd(name, key)) tagItems[name] = "";
+                    Register(name, key);
                 }
             }
         }
-        if (!tagItems.TryGetValue(tag, out var id) || string.IsNullOrEmpty(id)) return null;
-        bool fresh = objective is FishObjective or CollectObjective;
+        return tagItems.TryGetValue(tag, out var id) && id != "" ? Rules.ObjectId(id) : null;
+    }
+
+    private Requirement? OrderItem(OrderObjective objective)
+    {
+        if (objective.currentCount.Value < 0 || objective.maxCount.Value <= objective.currentCount.Value) return null;
+        string? tag = OrderTag(objective);
         int remaining = objective.maxCount.Value - objective.currentCount.Value;
+        if (objective is FishObjective && tag != null && Orders.HabitatTag(tag))
+            return new(tag, tag[5..] + " fish", remaining, 0, 0, "", Fresh: true);
+        if (OrderId(tag) is not { } id) return null;
+        bool fresh = objective is FishObjective or CollectObjective;
         return fresh ? new Requirement(Rules.ObjectId(id), Name(id), remaining, 0, 0, "", Fresh: true)
             : ForTask(id, remaining) with { OneStack = objective is DeliverObjective && remaining > 1 };
     }

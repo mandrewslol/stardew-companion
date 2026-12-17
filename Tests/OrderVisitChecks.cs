@@ -35,6 +35,136 @@ internal static class OrderVisitChecks
         StockAndTiming(check);
         Fishing(check);
         ProofsAndBoards(check);
+        Selections(check);
+        Shipping(check);
+    }
+
+    private static void Selections(Action<bool, string> check)
+    {
+        const string pool = "PICK_ITEM Cloud, Silver Star";
+        check(Orders.MatchesChoice(pool, A, "Cloud", A) &&
+            Orders.MatchesChoice(pool, "Example.Wisp", "Silver Star", B) &&
+            !Orders.MatchesChoice(pool, A, "Cloud", B) && !Orders.MatchesChoice(pool, A, "cloud", A) &&
+            !Orders.MatchesChoice("PICK_ITEM Cloudberry", A, "Cloud", A) &&
+            !Orders.MatchesChoice(null, A, "Cloud", A) && !Orders.MatchesChoice(pool, null, "Cloud", A),
+            "match the saved item to both the selected pool and the physical counter, never a prefix or stale pool");
+        var state = Snapshot();
+        var group = new Requirement("fish_lake", "lake fish", 8, 0, 0, "", Fresh: true);
+        var now = group with { Id = A, Label = "Cloud" };
+        var late = group with { Id = B, Label = "Wisp" };
+        var order = Order(group);
+        Trip? Find(Requirement need) => need.Id == A ? Cast(need) : Cast(need) with { Open = 1300 };
+        var shortlist = new[] { late, now };
+        var selected = OrderVisits.Habitat(order, group.Id, shortlist, Find, state);
+        check(selected is { Trip.Map: "Town", Needs.Length: 1 } && selected.Needs[0].Id == A &&
+            selected.Needs[0].Habitat == "lake fish" && selected.Action.Contains("Any mix") &&
+            selected.Needs[0].Quantity == 8 && order.Needs![0] == group && selected.Current == 0,
+            "choose the earliest reachable cast and retain the habitat count instead of requiring just that species");
+        check(OrderVisits.Habitat(order, "fish_river", shortlist, Find, state) == null &&
+            OrderVisits.Habitat(order, group.Id, new[] { now with { Quantity = 1 }, late with { Bag = 8 } }, Find, state) == null &&
+            OrderVisits.Habitat(order, group.Id, shortlist, _ => null, state) == null &&
+            OrderVisits.Habitat(order, group.Id, shortlist, Find, state with { Partial = true }) == null &&
+            OrderVisits.Habitat(order, group.Id, shortlist, Find, state with { Time = 2540 }) == null,
+            "reject stale, unavailable, late, stored or partially observed habitat casts");
+        var progress = new GuideProgress();
+        progress.Follow(state, RoutePlanner.Plan(state, new[] { selected! }), null);
+        var follow = state with { Time = 1100 };
+        var other = OrderVisits.Habitat(order, group.Id, new[] { late }, Cast, follow)!;
+        progress.Check(new Index(new[] { other }, false), follow);
+        check(progress.Deferred(order.Id), "choosing a new species cannot repeatedly restart the same habitat counter");
+        progress.Check(new Index(new[] { other with { Needs = new[] { other.Needs![0] with { Quantity = 7 } } } }, false), follow);
+        check(!progress.Deferred(order.Id), "observed catches release the habitat counter even after a species change");
+    }
+
+    private static void Shipping(Action<bool, string> check)
+    {
+        var state = Snapshot(Item(A, 2), Item(A, 3, map: "FarmHouse"), Item(A, 4, map: "Farm"),
+            Item(A, 5, map: "FarmCave"), Item(A, 99, map: "Beach"));
+        state.Items.Shipping(new object(), A, 4);
+        var target = Need(state, A, 20);
+        int pending = Orders.InBin(target, state.Items, true, true);
+        var open = Need(state, A, target.Quantity - pending);
+        var fresh = new Requirement(A, "Cloud", 6, 0, 0, "", Fresh: true);
+        var gathering = Order(open, fresh);
+        var next = Orders.CollectFirst(gathering);
+        check(pending == 4 && open.Quantity == 16 && Orders.InBin(fresh, state.Items, true, true) == 0 &&
+            Orders.InBin(target, state.Items, false, true) == 0 && Orders.InBin(target, state.Items, true, false) == 0 &&
+            Orders.InBin(target with { Quality = 1 }, state.Items, true, true) == 0 &&
+            next.Needs!.Single() == fresh && next.Body == gathering.Body && next.Current == 0 && next.Target == 2 &&
+            gathering.Needs!.Length == 2 && Orders.CollectFirst(Order(open, fresh with { Id = C })).Needs!.Length == 2,
+            "only the active exact unit counter uses queued shipments, preserving unrelated demands and the full record");
+        var ready = gathering with { Needs = new[] { open }, Current = 1, Days = 0 };
+        var part = OrderVisits.Ship(ready, open, state, t => t);
+        check(part is { Trip.Map: "Farm", Current: 1, Target: 2, Days: 0 } && part.Trip.Choice == "ship:" + A &&
+            part.Needs!.Single().Quantity == 11 && part.Steps!.Any(s => s.Contains("Another 5")) &&
+            RoutePlanner.Plan(state, new[] { part })?.Path.Pickups.Length == 2 && state.Items.Queued(A) == 4 &&
+            state.Items.Bag(A) == 2, "take the biggest reachable partial shipment across two pickup areas and the bag");
+        check(OrderVisits.Ship(gathering, open, state, t => t) == null &&
+            OrderVisits.Ship(ready, open, state with { Partial = true }, t => t) == null &&
+            OrderVisits.Ship(ready, open, state with { Time = 2550 }, t => t) == null &&
+            OrderVisits.Ship(ready, open, state, t => t with { Map = "Town" }) == null &&
+            OrderVisits.Ship(ready with { GuideOnly = true }, open, state, t => t) == null &&
+            OrderVisits.Ship(ready with { Current = 2 }, open, state, t => t) == null,
+            "never ship ahead of the fresh counter or after a failed access, time or progress check");
+
+        var bin = Snapshot(Item(A, 2));
+        bin.Items.Shipping(new object(), A, 25);
+        check(Orders.InBin(target, bin.Items, true, true) == 20 &&
+            Orders.InBin(target, Snapshot().Items, true, true) == 0,
+            "queue credit is bounded by the missing units and vanishes when goods are withdrawn");
+        var held = ready with { GuideOnly = true, State = State.Blocked, Days = null, Action = "",
+            Needs = null, Steps = new[] { Orders.AwaitCredit } };
+        var manual = new TaskBoard(new Preferences());
+        manual.Publish(new Index(new[] { held }, false), bin);
+        check(manual.Upcoming.Length == 0 && held.History == History.Incomplete,
+            "waiting for overnight processing never re-promotes a due journal task or awards completion");
+        manual.Publish(new Index(new[] { ready }, false), state);
+        check(manual.Add(ready.Id), "withdrawal restores a pending task under its original ID");
+        manual.Publish(new Index(new[] { held }, false), bin);
+        check(manual.Active.Single().Directions().Contains(Orders.AwaitCredit),
+            "a manual pin explains why a queued order is waiting");
+        var mixed = Snapshot(Item(B));
+        mixed.Items.Shipping(new object(), A, 20);
+        var remaining = Need(mixed, B);
+        var mixedNeeds = new[] { target, remaining }.Where(n => n != target ||
+            Orders.InBin(n, mixed.Items, true, true) != n.Quantity).ToArray();
+        var donation = Choose(mixed, gathering with { Needs = mixedNeeds }, Deposit("Box", remaining));
+        check(donation is { Place: "Town", Current: 0, Target: 2 } && donation.Needs!.Single().Id == B,
+            "a fully queued shipment leaves a different ready donation in the same order routable");
+        var watch = new GuideProgress();
+        Page Load(TravelState snapshot, int left)
+        {
+            var amount = Need(snapshot, A, left);
+            return OrderVisits.Ship(Order(amount), amount, snapshot, t => t)!;
+        }
+        var initial = Snapshot(Item(A, 10)) with { Origin = "Farm" };
+        var reduced = Snapshot(Item(A, 9)) with { Origin = "Farm", Time = 1100 };
+        watch.Follow(initial, RoutePlanner.Plan(initial, new[] { Load(initial, 20) }), null);
+        watch.Check(new Index(new[] { Load(reduced, 20) }, false), reduced);
+        check(watch.Deferred(ready.Id), "losing an item does not restart a stalled partial shipment");
+        watch.Check(new Index(new[] { Load(initial, 17) }, false), initial with { Time = 1110 });
+        check(!watch.Deferred(ready.Id), "bin progress releases the hold even when the next load size is unchanged");
+
+        // Compare capacity-based pruning with trying every integer load.
+        // The origin and three farm sites compete for the two pickup slots.
+        string[] sites = { "Town", "Farm", "FarmHouse", "FarmCave" };
+        for (int mask = 0; mask < 16; mask++)
+        foreach (int time in new[] { 900, 2350, 2440, 2500, 2540 })
+        {
+            var sample = Snapshot(Item(A, 1)) with { Time = time };
+            for (int i = 0; i < sites.Length; i++)
+                if ((mask & (1 << i)) != 0) sample.Items.Add(Item(A, i + 1, map: sites[i]));
+            var all = Need(sample, A, 9);
+            var picked = OrderVisits.Ship(Order(all), all, sample, t => t);
+            int expected = 0;
+            for (int quantity = 1; quantity <= all.Quantity; quantity++)
+            {
+                var job = Order(Need(sample, A, quantity)) with { Place = "Farm", Trip = OrderVisits.Bin(A) };
+                if (RoutePlanner.Plan(sample, new[] { job }) != null) expected = quantity;
+            }
+            check((picked?.Needs?.Single().Quantity ?? 0) == expected,
+                $"partial shipment agrees with exhaustive quantity search for storage {mask} at {time}");
+        }
     }
 
     private static void Handoffs(Action<bool, string> check)
