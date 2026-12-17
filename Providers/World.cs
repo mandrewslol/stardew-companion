@@ -175,7 +175,7 @@ internal sealed partial class Scanner
     private void ReadLocation(GameLocation l)
     {
         string loc = l.Name, label = Place(loc);
-        if (!string.IsNullOrEmpty(loc) && !firstLocation.TryAdd(loc, l) && watchHarvests)
+        if (!string.IsNullOrEmpty(loc) && !firstLocation.TryAdd(loc, l))
             (duplicateLocations ??= new(StringComparer.Ordinal)).Add(loc);
         // Read the existing bin for this farmer once. Its items can still be
         // withdrawn today and cannot be packed for another errand.
@@ -232,6 +232,9 @@ internal sealed partial class Scanner
         Dictionary<(string Machine, string Product), List<(string Tile, int Count)>>? ready = null;
         foreach (var (tile, obj) in l.objects.Pairs)
         {
+            if (placedKarts != null && obj.bigCraftable.Value && obj.itemId.Value == "159" && IsPlainObject(obj) &&
+                (loc == "FarmHouse" || ReferenceEquals(l, Game1.currentLocation)))
+                placedKarts.Add(new(loc, (int)tile.X, (int)tile.Y, true));
             if (full && obj.bigCraftable.Value && obj.itemId.Value is "155" or "161" or "162")
                 placedTrades.Add("(BC)" + obj.itemId.Value);
             // Object.placementAction converts the carried kit (O)926 to a temporary (BC)278.

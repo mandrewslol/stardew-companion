@@ -41,6 +41,7 @@ internal sealed partial class Scanner
         {
             if (order == null || order.readyForRemoval.Value || order.questState.Value != SpecialOrderStatus.InProgress ||
                 !order.participants.ContainsKey(p.UniqueMultiplayerID)) continue;
+            if (order.questKey.Value == KartOrder.Key) placedKarts ??= new();
             foreach (var objective in order.objectives)
             {
                 if (objective is not CollectObjective collect || objective.failOnCompletion.Value ||

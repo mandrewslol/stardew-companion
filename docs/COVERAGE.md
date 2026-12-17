@@ -1,4 +1,4 @@
-# Coverage of 1.2.22
+# Coverage of 1.2.23
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -35,10 +35,12 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
 | 130 quests | 54 destination or story examples and 73 action examples | 3 inactive |
-| 83 orders | 63 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 2 unresolved and 4 inactive |
+| 83 orders | 64 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 1 unresolved and 4 inactive |
 | Posting for those same 83 orders | 54 board reviews | 22 script starts, 3 unresolved festival postings and 4 inactive |
 
-All 127 quest definitions classified as active have a paired example. Many exercise a shared action type. They cannot establish that every quest, phase, unlock or schedule works in a running save. Two orders still lack a paired example, one for an arcade score and one for shipment value. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+All 127 quest definitions classified as active have a paired example. Many exercise a shared action type. They cannot establish that every quest, phase, unlock or schedule works in a running save. The shipment value order still lacks a paired example. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+
+The [arcade checks](../Tests/KartChecks.cs) pair the accepted order with a Saloon entrance or another errand at the chosen site. The reader recognizes a placed machine in the player's farmhouse or beside the player in a supported location. Furniture and moving characters can impede access. One attempted run can be planned. The player still has to achieve the score.
 
 The [Spirit Realm checks](../Tests/SpiritChecks.cs) pair each of two different entrance events with one accepted order. They never assume both scenes fire together. Inside, the host gets directions from the observed island to the next outstanding interaction. The [independent search](../Tests/SpiritWalk.cs) checks 1,953 starting position and progress combinations against the installed map. Portal changes, live position, multiplayer credit, event timing and actual travel time need owner tests.
 

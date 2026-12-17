@@ -163,6 +163,13 @@ internal sealed partial class Scanner
             // Prebuilt cart visits need the same checks as every other stop.
             var hint = page.Trip;
             if (hint != null) page = Pages[i] = page with { Trip = null };
+            if (hint?.Choice == KartOrder.Choice &&
+                (chosenKart is not { } cabinet || hint.Map != cabinet.Map || !Cabinet(cabinet)))
+            {
+                Pages[i] = page with { GuideOnly = true, State = State.Check, Steps = null, Action = "",
+                    Uncertain = "Recheck the cabinet before starting." };
+                continue;
+            }
             if (page.Harvest is { } spot)
             {
                 if (hint != null && StillPresent(spot) && AccessibleTrip(hint, page.Id) is { } permitted &&

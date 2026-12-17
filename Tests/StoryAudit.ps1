@@ -214,6 +214,26 @@ try {
     Assert-MachineMethods $game
     Assert-HuntMethods $game
     Assert-WineMethod $game
+    $kart = $game.MainModule.GetType('StardewValley.Minigames.MineCart')
+    $score = $game.MainModule.GetType('StardewValley.SpecialOrders.Objectives.JKScoreObjective')
+    Assert-MethodEvidence $score '_Register' @('ldfld StardewValley.SpecialOrders.SpecialOrder::onJKScoreAchieved',
+        'ldvirtftn StardewValley.SpecialOrders.Objectives.JKScoreObjective::OnNewValue')
+    Assert-MethodEvidence $score 'OnNewValue' @('ldfld StardewValley.SpecialOrders.Objectives.OrderObjective::currentCount',
+        'call System.Math::Max','call System.Math::Min','callvirt StardewValley.SpecialOrders.Objectives.OrderObjective::SetCount')
+    Assert-MethodEvidence $kart 'submitHighScore' @('ldfld StardewValley.SpecialOrders.SpecialOrder::onJKScoreAchieved',
+        'ldfld StardewValley.Minigames.MineCart::score')
+    $submit = ($kart.Methods | Where-Object Name -CEQ 'Die').Body.Instructions |
+        Where-Object { $_.Operand -is [Mono.Cecil.MethodReference] -and $_.Operand.Name -ceq 'submitHighScore' }
+    Assert-Story ($submit.Previous.Previous.OpCode.Name -clike 'bne.un*' -and
+        $submit.Previous.Previous.Previous.OpCode.Name -ceq 'ldc.i4.2') 'endless mode submits the score'
+    foreach ($award in @(@('CollectFruit',1000),@('UpdateFruitsSummary',5000),@('CollectCoin',30))) {
+        $ops = ($kart.Methods | Where-Object Name -CEQ $award[0]).Body.Instructions
+        $bonus = $ops | Where-Object { $_.OpCode.Name -like 'ldc.i4*' -and $_.Operand -eq $award[1] }
+        Assert-Story ($bonus.Next.OpCode.Name -ceq 'add' -and $bonus.Next.Next.Operand.Name -ceq 'score') "arcade scoring $($award[0])"
+    }
+    $item = $game.MainModule.GetType('StardewValley.Object')
+    Assert-MethodEvidence $item 'checkForAction' @('ldstr (BC)159','callvirt StardewValley.Object::CheckForActionOnJunimoKartArcadeSystem')
+    Assert-MethodEvidence $item 'CheckForActionOnJunimoKartArcadeSystem' @('ldstr Endless','ldstr MinecartGame')
     $museum = $game.MainModule.GetType('StardewValley.Locations.LibraryMuseum')
     Assert-MethodEvidence $museum 'IsItemSuitableForDonation' @('ldstr museum_donatable','ldstr not_museum_donatable',
         'ldstr item_type_arch','ldstr item_type_minerals','call StardewValley.Locations.LibraryMuseum::HasDonatedArtifact')
@@ -266,6 +286,13 @@ try {
         'ldfld StardewValley.Locations.Railroad::witchStatueGone','ldstr witchStatueGone',
         'ldfld StardewValley.Farmer::mailReceived','call StardewValley.GameLocation::removeTile')
     $location = $game.MainModule.GetType('StardewValley.GameLocation')
+    Assert-MethodEvidence $location 'performAction' @('ldstr Arcade_Minecart','callvirt StardewValley.Farmer::get_hasSkullKey',
+        'ldstr Endless','ldstr MinecartGame')
+    Assert-MethodEvidence $location 'answerDialogueAction' @('ldstr MinecartGame_Endless','newobj StardewValley.Minigames.MineCart::.ctor')
+    $choice = ($location.Methods | Where-Object Name -CEQ 'answerDialogueAction').Body.Instructions |
+        Where-Object { $_.OpCode.Name -ceq 'ldstr' -and $_.Operand -ceq 'MinecartGame_Endless' }
+    Assert-Story ($choice.Next.Next.Operand.Next.OpCode.Name -ceq 'ldc.i4.2' -and
+        $choice.Next.Next.Operand.Next.Next.Operand.DeclaringType.Name -ceq 'MineCart') 'Endless starts mode 2'
     Assert-MethodEvidence $location 'performTouchAction' @('ldstr MagicalSeal','ldstr krobusUnseal')
     Assert-MethodEvidence $location 'setUpLocationSpecificFlair' @('ldstr BugLand',
         'callvirt StardewValley.Farmer::get_hasDarkTalisman','callvirt StardewValley.GameLocation::CanItemBePlacedHere',
@@ -312,6 +339,10 @@ $baseOrders = $cm.Load[System.Collections.Generic.Dictionary[string,StardewValle
 Assert-MineEvidence $baseQuests $baseOrders
 Assert-HuntOrders $baseOrders
 $giftOrder = $baseOrders['QiChallenge7']
+$arcade = $baseOrders['QiChallenge3']
+Assert-Story ($arcade.OrderType -ceq 'Qi' -and !$arcade.SpecialRule -and $arcade.Duration.ToString() -ceq 'Week' -and
+    $arcade.Objectives.Count -eq 1 -and $arcade.Objectives[0].Type -ceq 'JKScore' -and
+    $arcade.Objectives[0].RequiredCount -ceq '50000' -and $arcade.Objectives[0].Data['AcceptedContextTags'] -ceq 'placeholder') 'best run goal'
 Assert-Story ($giftOrder.OrderType -ceq 'Qi' -and !$giftOrder.SpecialRule -and $giftOrder.Objectives.Count -eq 1 -and
     $giftOrder.Objectives[0].Type -ceq 'Gift' -and $giftOrder.Objectives[0].RequiredCount -ceq '50' -and
     $giftOrder.Objectives[0].Data.Count -eq 1 -and $giftOrder.Objectives[0].Data['MinimumLikeLevel'] -ceq 'Loved') 'loved gift goal'
@@ -761,7 +792,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq '44D9A9A34276CFA4DC0C3F66920C2F1431460A06514CD1386356E83D3BD97307') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq '3AF600D5BA398EB69AA037F2F0689AB0BE4A222F824CF52F3F2701961BE30A54') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

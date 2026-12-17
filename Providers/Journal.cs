@@ -732,6 +732,15 @@ internal sealed partial class Scanner
         int days = done || failed || !timed ? 0 : order.dueDate.Value - WorldDate.GetDaysPlayed(Game1.year, Game1.season, day);
         string duration = timed ? Conditions.Duration(days) : "No time limit";
         bool changed = !done && !failed && !ChoicesAgree();
+        bool kart = key == KartOrder.Key && !changed && !done && !failed &&
+            order.questState.Value == SpecialOrderStatus.InProgress &&
+            data?.OrderType == type && data.Duration.ToString() == "Week" &&
+            string.IsNullOrEmpty(data.SpecialRule) && string.IsNullOrEmpty(order.specialRule.Value) &&
+            data.Objectives is { Count: 1 } &&
+            data.Objectives[0] is { Type: "JKScore", RequiredCount: "50000" } scoreTerms &&
+            order.objectives.Count == 1 && order.objectives[0] is JKScoreObjective score &&
+            !score.failOnCompletion.Value && KartOrder.Counter(type, scoreTerms.Data?.GetValueOrDefault("AcceptedContextTags"),
+                score.maxCount.Value, score.currentCount.Value, days);
         string? title = changed ? null : ReadText(order.questName.Value);
         bool uncertain = title == null || order.objectives.Count == 0 || changed;
         string check = changed ? "Confirm the selected targets and counters in the journal." : "", locked = "";
@@ -805,7 +814,11 @@ internal sealed partial class Scanner
                 else
                 {
                     remaining += (long)objective.maxCount.Value - objective.currentCount.Value;
-                    if (!board && objective is SlayObjective hunt)
+                    if (kart)
+                    {
+                        if (board) text += "\n" + KartOrder.RulesText + "\nCheck the Skull Key or a placed cabinet before accepting.\n";
+                    }
+                    else if (!board && objective is SlayObjective hunt)
                     {
                         descent = ReadHunt(OrderHunt(order, data, hunt, days, ReadText), out check);
                         if (descent != null) place = descent.Visit.Map;
@@ -952,6 +965,15 @@ internal sealed partial class Scanner
         }
         // The board copies the generation seed into the accepted order. The due date can change.
         journalOrders[key] = taskId;
+        if (kart && !board && !prior && !uncertain && locked == "" && check == "")
+        {
+            var journal = new Page(taskId, Subject.Journal, Clean(title!), Clean(text), State.Check, History.Incomplete,
+                Source: pack, GuideOnly: true, Pack: pack, Catalogue: !optional);
+            int index = Pages.Count;
+            Pages.Add(journal);
+            Try("arcade", () => Pages[index] = PlanKart(journal, order.objectives[0].currentCount.Value, days));
+            return;
+        }
         if (key == SpiritRoute.Order && !board && !prior && !timed && !done && !failed)
         {
             bool valid = !changed && order.questState.Value == SpecialOrderStatus.InProgress &&

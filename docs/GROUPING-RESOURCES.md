@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Arcade visits for 1.2.23
+
+The installed game registers `JKScoreObjective` with the special order's score callback. `OnNewValue` takes the larger of the incoming score and the current counter, capped at the goal. Endless selects mode 2. On a loss that mode submits the score. The [metadata checks](../Tests/StoryAudit.ps1) also cover the point additions for fruit, a full set and coins. The live order counter is the only evidence of progress.
+
+The [map checks](../Tests/MapDoors.ps1) verify the noon door in the base game and both Expanded town layouts. Both Saloon interiors have the same action, arcade position and exit. A placed cabinet uses a different object action. Starting a run ends the group so no timed stop depends on its duration.
+
 ## Ridgeside portal for 1.2.22
 
 Ridgeside 2.5.17 starts the host order after 75160256. Its Collect line names a placeholder tag. The actual action stores a coordinate on the location and counts the cleared sites. At five it checks order completion and starts 75160263. Returning to Ridge Falls can then trigger 75160264. Two friendship scenes use the portal entrance. A single visit permits at most one.

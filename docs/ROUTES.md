@@ -25,6 +25,8 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 **After the shrine.** With Secrets on, the host can combine the trip through the portal with one eligible entrance scene. Once inside, expand the active task for compass directions and tile coordinates. Use the action button beside each pad. Directions start at your last observed position and then at each landing. After an interaction, give the guide a moment to update. It checks the whole remaining route before suggesting the next island. It leaves two hours before the end of the day for getting home.
 
+**Arcade.** When you accept the Junimo Kart order, Companion checks the Saloon and any available home cabinet. It suggests the site you can start at sooner, with the arcade attempt last in the group. Pick Endless and aim for 50,000 in one run. The checklist shows the best score credited to this order.
+
 **Trading visits.** With Secrets enabled, the island trading quest can share a stop with another errand. Carry the current quest item and let the conversation finish. The next recipient appears when the guide sees the new item and a reachable visit. If the route pauses, check the trading sequence in the guide. You may need to travel to another region first.
 
 **Gift visits.** Choose people under Relationships in **F8**. If you have a gift someone loves, the same visit can count toward a birthday, the first gift quest and an accepted gift order. The checklist asks you to bring one copy. After you give it, the guide uses the updated counter and gift limits to plan the next visit. If two people want the last copy of an item, the guide looks for another favorite for one of them.

@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.23 compare the accepted arcade order before and after noon with and without a placed cabinet. Try a lower score and a higher score. Check that only an improved best moves the counter and that errands precede the arcade attempt. Verify the Saloon door and a placed cabinet in co-op.
+
 For 1.2.22 check the accepted follow-up order with Secrets off, then on. Verify each direction against your actual position, take a different teleporter, exit partway through and return. Each cleared site should retire after a refresh. Compare the host and farmhand counters. Check the last interaction, the automatic scene and the next visit to the falls.
 
 For 1.2.21 compare the host and a farmhand at the Ridgeside shrine. Before the bridge opens, after the night meeting, after a season changes and after the portal opens, check the actual pending tasks. Try the two rod searches in one visit, an already occupied pedestal and an incomplete set from storage. Check that the scene and the follow-up order start in the game. Turning Secrets off must conceal the solutions.
@@ -153,6 +155,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.23 arcade visits
+
+Compare seven paired rounds against v1.2.22. Only QiChallenge3 changes to `FixtureScore`. The phase fingerprint is `3AF600D5BA398EB69AA037F2F0689AB0BE4A222F824CF52F3F2701961BE30A54`. The report SHA-256 is `571B31A0AC7B0A354AAEFEF5C80D11A7712BD292CDEC098F6F864A93FE968C6E`.
+
+The [arcade cases](../Tests/KartChecks.cs) cover 64 Saloon gate combinations, the alternative cabinet, closing time, board terms, prior completion, a near miss, a stalled attempt and an improved score. They pair the attempt with a preceding scene and errands at both locations. The tests inspect the installed metadata without starting a game.
 
 ## 1.2.22 Ridgeside portal
 

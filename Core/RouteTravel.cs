@@ -363,7 +363,14 @@ internal static class RouteTravel
         {
             var trip = pages[i].Trip;
             if (trip == null || !trip.ValidDuration || !Locate(trip.Map, out int map)) return null;
-            if (trip.Map == SpiritRoute.Map && trip.Choice is SpiritRoute.Choice or SpiritRoute.Local)
+            if (trip.Choice == KartOrder.Choice)
+            {
+                // Reserve time to start. Do not assume the run will end in
+                // time for another appointment, especially in multiplayer.
+                if (last != 0 || !KartOrder.Attempt(pages[i])) return null;
+                last = 1 << i;
+            }
+            else if (trip.Map == SpiritRoute.Map && trip.Choice is SpiritRoute.Choice or SpiritRoute.Local)
             {
                 // Entering the maze or reaching its next flame ends this leg.
                 // The next scan will know which island the player is on.

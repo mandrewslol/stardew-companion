@@ -49,6 +49,12 @@ internal sealed class TaskEffort
     {
         long missing = 0, work = Band(page.Mine is { IsCavern: true, Combat: null } run ? run.Goal : page.Remaining), batches = 0;
         int difficulty = 0, visited = 0;
+        if (page.Id.StartsWith("order:" + KartOrder.Key + ".", StringComparison.Ordinal) && page.Target == KartOrder.Goal)
+        {
+            // Each attempt starts at zero, even when the previous score was close.
+            difficulty = 4;
+            work = Band(KartOrder.Goal);
+        }
         HashSet<string>? stops = null, path = null;
         Dictionary<string, long>? reserved = null;
         // Cap extreme custom data to bound arithmetic and traversal on the game thread.

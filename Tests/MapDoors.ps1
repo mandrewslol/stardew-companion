@@ -30,12 +30,20 @@ $content = [Microsoft.Xna.Framework.Content.ContentManager]::new(
     [Microsoft.Xna.Framework.GameServiceContainer]::new(), (Join-Path $GamePath 'Content'))
 try {
     Assert-TileAction Town 43 56 'LockedDoorWarp 6 29 SeedShop 900 2100'
+    Assert-TileAction Town 45 70 'LockedDoorWarp 14 24 Saloon 1200 2400'
+    Assert-TileAction Saloon 35 17 'Arcade_Minecart'
+    Assert-PlayerWarps Saloon '14 25 Town 45 71'
     Assert-TileAction Town 101 89 'LockedDoorWarp 3 14 ArchaeologyHouse 800 1800'
     Assert-TileAction ArchaeologyHouse 3 9 Gunther
     Assert-PlayerWarps ArchaeologyHouse '3 15 Town 101 90'
     $maps = Join-Path $GamePath 'Mods/Stardew Valley Expanded/[CP] Stardew Valley Expanded/Assets/Maps/Locations'
     $museums = @($content.Load[xTile.Map]('Maps/ArchaeologyHouse'))
     if (Test-Path -LiteralPath $maps -PathType Container) {
+        $saloon = [xTile.Format.FormatManager]::Instance.LoadMap((Join-Path $maps 'Saloon.tbin'))
+        if ([string]$saloon.Properties['Warp'] -cnotmatch '\b14 25 Town 45 71\b' -or
+            [string]$saloon.GetLayer('Buildings').Tiles[35,17].Properties['Action'] -cne 'Arcade_Minecart') {
+            throw 'Review the Expanded Saloon cabinet and exit.'
+        }
         $expanded = [xTile.Format.FormatManager]::Instance.LoadMap((Join-Path $maps 'ArchaeologyHouse.tbin'))
         if ([string]$expanded.Properties['Warp'] -cnotmatch '\b3 15 Town 101 90\b' -or
             [string]$expanded.GetLayer('Buildings').Tiles[5,9].Properties['Action'] -cne 'Gunther') {
@@ -43,6 +51,8 @@ try {
         }
         foreach ($file in 'Town.tmx','Town_Joja.tmx') {
             [xml]$town = [IO.File]::ReadAllText((Join-Path $maps $file))
+            $door = $town.SelectSingleNode('//object[@x="720" and @y="1120"]/properties/property[@name="Action"]')
+            if ($door.value -cne 'LockedDoorWarp 14 24 Saloon 1200 2400') { throw "Review Saloon entrance in $file" }
             $path = '//object[@x="1616" and @y="1424"]/properties/property[@name="Action"]'
             if ($town.SelectSingleNode($path).value -cne 'LockedDoorWarp 3 14 ArchaeologyHouse 800 1800') {
                 throw "Review museum entrance in $file"

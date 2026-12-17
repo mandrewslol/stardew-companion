@@ -165,6 +165,7 @@ GiftVisitChecks.Run(Check);
 IslandTradeChecks.Run(Check);
 RidgeShrineChecks.Run(Check);
 SpiritChecks.Run(Check);
+KartChecks.Run(Check);
 IntroductionChecks.Run(Check);
 StackDeliveryChecks.Run(Check);
 OrderVisitChecks.Run(Check);

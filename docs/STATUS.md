@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.22 (`dist/StardewCompanion-1.2.22-D0FA426A.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `D0FA426A824AABF19E833A0777773E48EBAAB0CF2243FBE6DE5E7601EB63A846` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.23. Trace the arcade order, score logic, key, cabinet location and compatible visits. Continue shipment value, postings, remaining phases and event variants. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.23 (`dist/StardewCompanion-1.2.23-7F1164D6.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `7F1164D60F12661A4E8C4869BFF8CC3621C167C06C1A2C94BA7CECDD8ECFE029` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.24. Trace the shipment value order, freshness, cooking and credit. Continue postings, remaining phases and event variants. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.23 • Arcade visits
+
+The [reader](../Providers/KartOrder.cs) checks the live Saloon door, key and any supported placed cabinets. The [planner](../Core/KartOrder.cs) compares start times and puts a high score attempt after other errands. Duplicate map names are recorded on every location pass.
+
+The [release checks](TESTS.md#1223-arcade-visits) passed 9,428 checks, 1,953 portal paths, 287 lifecycle assertions including 22 interruptions, 139 event cases, preference and compiled safety checks, both HUD previews and T16 with zero warnings or errors. The compiled audit reached 349 method bodies or signatures from 221 roots. No game launch, deployment or save access. Live cabinet access, scoring and the multiplayer clock need owner tests.
+
+Seven synthetic pairs per profile against v1.2.22 matched task IDs and order. Median final times in ms were 75.745 to 75.507 for the panel, 104.161 to 103.875 for the guide and 116.712 to 116.891 with all categories. These exclude farm loading. Only QiChallenge3 changed among 1,116 IDs. There are paired examples for 127 of 130 quests, 78 of 83 orders and 817 of 896 events. The 76 target slots and 42 harvest inputs were retained. See [coverage limits](COVERAGE.md#journal-pairings).
 
 ## 1.2.22 • Ridgeside portal
 
