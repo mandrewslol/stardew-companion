@@ -768,6 +768,16 @@ internal sealed partial class Scanner
         }
         if (done) text += "Completed. Check your journal for rewards.\n";
         string taskId = "order:" + key + "." + order.generationSeed.Value;
+        if (!board && !done && !failed && key==MonsterCrops.Key && !p.team.completedSpecialOrders.Contains(key))
+        {
+            var record=new Page(taskId,Subject.Journal,Clean(title ?? "Monster Crops"),"Confirm the four deliveries in the journal.",
+                State.Check,History.Incomplete,Source:"SVE",GuideOnly:true,Pack:"SVE",Catalogue:true);
+            journalOrders[key]=taskId;
+            int position=Pages.Count;
+            Pages.Add(record);
+            if (!changed && !timed) Try("monster crops",()=>Pages[position]=ReadMonsterCrops(record,order,data));
+            return;
+        }
         if (!board && !done && !failed && key == DaiaOrder.Key && !p.team.completedSpecialOrders.Contains(key))
         {
             var record = new Page(taskId, Subject.Journal, Clean(title ?? "Village request"), "Check the active order in your journal.",

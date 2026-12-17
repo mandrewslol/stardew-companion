@@ -276,6 +276,11 @@ internal sealed partial class Scanner
             try
             {
                 bool posted = offerIds.Contains(page.Id);
+                if (page.Id==monsterOrder)
+                {
+                    Pages[i]=PlanMonsterCrops(page);
+                    continue;
+                }
                 if (!posted && page.Subject == Subject.Journal && harvestTargets.TryGetValue(page.Id, out var targets) &&
                     HarvestVisit(page, targets.Counters, targets.LaterBox) is { } harvest)
                 {

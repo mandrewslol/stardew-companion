@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Monster Crops for 1.2.40
+
+[MonsterCrops](../Core/MonsterCrops.cs) reads the four delivery lines from Lance.json against the active order. It retains all missing items for cart checks, then chooses the largest feasible handoff using the recipient's observed window. An arrival at the Highlands can precede delivery at the outpost. Physical supplies and bag space limit the subset.
+
+The [installed crop evidence](../Tests/MonsterCropEvidence.ps1) checks names, exact tags, season and growth. Slime Berry and Monster Mushroom normally take 13 days, Monster Fruit takes 25 and Void Root takes eight. The extra seed guide checks the installed SVE spawn alternatives, including the shadow friendship switch and the separate betrayal flag. These are possible sources. Only a ripe observed plant or a verified delivery produces a timed stop in this pass.
+
 ## Expanded northern hunt for 1.2.39
 
 [HighlandKey](../Core/HighlandKey.cs) uses the installed SVE 1.15.11 FTM entries Highlands Boss and Custom_Highlands monster area 1. Both use the same 13,000 HP Pepper Rex. Only the first lists Golden Key, and any player's rescue switches off that table. Farm Type Manager 1.26.1 replaces the normal drops in ApplyMonsterSettings. The guide never queries the private loot tracker.

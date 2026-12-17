@@ -449,6 +449,11 @@ internal sealed partial class TaskBoard
                     steps = steps.Concat(page.Steps);
                 if (others == null) steps = steps.Append("Recheck your progress after fishing.");
             }
+            else if (MonsterCrops.Owns(page.Id) && page.Trip.Map is Highlands.Field or Highlands.Post)
+            {
+                if (trip.Departure(i) is not (Highlands.Field or Highlands.Post)) steps = steps.Append(Highlands.Sail);
+                steps = steps.Concat(Suggestion.From(original).Directions().Where(s=>s!=Highlands.Sail));
+            }
             else if (page.Subject == Subject.Bundles && page.Options > 0 && page.Needs?.Length > 0)
                 steps = steps.Append("Donate the items reserved for this bundle in the route packing list.");
             else

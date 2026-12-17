@@ -43,6 +43,8 @@ internal sealed partial class Scanner
                 !order.participants.ContainsKey(p.UniqueMultiplayerID)) continue;
             if (order.questKey.Value == KartOrder.Key) placedKarts ??= new();
             if (order.questKey.Value == FreshOrder.Key) watchCooking = true;
+            if (order.questKey.Value == MonsterCrops.Key && !p.team.completedSpecialOrders.Contains(MonsterCrops.Key))
+                foreach (var crop in MonsterCrops.Lines) Watch(crop.Product);
             if (order.questKey.Value == DaiaOrder.Key && prefs.SecretsEnabled)
                 foreach (var line in DaiaOrder.Lines)
                     if (line.How is DaiaOrder.Method.Flower or DaiaOrder.Method.Ground) Watch(line.Item);

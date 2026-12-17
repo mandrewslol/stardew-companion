@@ -13,6 +13,8 @@ In Stardew Valley Expanded, a short boat trip can share a group with a task at t
 
 For the northern Highlands search, the clock estimate gets shorter as you follow the trail. Stay near the listed waypoints. The guide can lose track of a detour and allow time for the full walk again. Related hunts show their own counters, and the game decides which ones advance.
 
+When Monster Crops is active, the guide checks each crop separately. If Lance is nearby, it packs as many deliveries as you can make before he moves. Otherwise it looks for a ripe crop you still need. The guide lists planting dates at base speed. The optional seed sources page appears under Secrets.
+
 The guide uses your enabled categories. Turning on the guide leaves the gear, relationship choices and spoiler settings alone. Each morning it starts again with the new date and season. It also checks changes to your location, inventory, money, postings, weather and time as the day progresses. Updates follow game events and periodic scans, so a change can take a moment to appear.
 
 A task disappearing could mean it expired or someone else took it. Companion only reports completion when it has evidence. A scan missing a critical input pauses the guide until it can try again. A missing optional record can show **Partial coverage** while verified steps continue.

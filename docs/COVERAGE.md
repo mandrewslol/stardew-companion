@@ -1,4 +1,4 @@
-# Coverage of 1.2.39
+# Coverage of 1.2.40
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -15,6 +15,8 @@ Fishing checks compare reachable time windows using observed transport. If the e
 **Together** joins consecutive compatible visits on the same map, including expansion stops. Foraging groups with different items currently cover eligible seasonal sources in Cindersap Forest, Pelican Town, the Mountain, the Beach, the Bus Stop and the Backwoods. They require an observed, accessible area. Unknown custom maps, hidden sources, quality requirements and recipe ingredients cannot establish a shared forage area. Spawns vary. The compact scan also checks passive festival dates for substituted fishing maps. A custom condition can suppress an actual festival while Companion still conservatively withholds ordinary fishing there.
 
 ## Story route coverage
+
+Lance's four Monster Crops deliveries now have separate checks for stock, backpack space and harvesting. One reachable handoff can cover several crops. The other crops stay in the guide and cart demand. Growing dates and possible seed drops are guidance. Planting and combat for seeds still need separate route checks.
 
 The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example visit test](../Tests/Lifecycle/SceneRouteAudit.cs). It supplies a matching event trigger, visits, access, transport and a synthetic delivery. A pair must pass the planner and the displayed checklist. The visit is then hidden to check that its title and grouping disappear. Each example uses one destination per ID and a generous time window.
 

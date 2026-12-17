@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.40 try an active Monster Crops order with a carried item, a stored item and a ripe crop. Check the cart before supplying Lance. Compare the delivery list before and after his next move and watch for the next unfinished crop. Check the seed guide with and without Secrets.
+
 For 1.2.39 compare the key hunt on a disposable copy before and after a teammate rescues the prisoner. Try a full backpack, a stored key and a partial walk. Confirm that turning Secrets off conceals the search while keeping ordinary combat objectives available.
 
 For 1.2.38 compare the dock before and after the boat patch, a first meeting without a key and a rescue with the registered key. Check a reentry from the outpost, an unarmed trip, insufficient return time, and the farmhouse visit after Monster Crops. Confirm each visit retires. Use only a disposable backed-up copy.
@@ -187,6 +189,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.40 Monster Crops
+
+[MonsterCropChecks](../Tests/MonsterCropChecks.cs) compares 256 combinations of carried, stored, missing and delivered items at five backpack capacities and two appointment lengths. It also checks all 448 season and crop dates, ripeness, the outpost visit, changing doors and a hidden source branch. The installed crop, object, order and spawn checks passed. The story report matches 1.2.39.
 
 ## 1.2.39 Northern hunt
 

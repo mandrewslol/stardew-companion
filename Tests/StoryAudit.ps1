@@ -27,6 +27,7 @@ function New-StringSet {
 . "$PSScriptRoot\PondwoodEvidence.ps1"
 . "$PSScriptRoot\BadlandsEvidence.ps1"
 . "$PSScriptRoot\HighlandsEvidence.ps1"
+. "$PSScriptRoot\MonsterCropEvidence.ps1"
 . "$PSScriptRoot\MineralEvidence.ps1"
 . "$PSScriptRoot\CollectionEvidence.ps1"
 . "$PSScriptRoot\PotEvidence.ps1"
@@ -557,6 +558,7 @@ foreach ($pack in $roots.Keys) {
                     '^data/specialorders$' {
                         if (!$orders.ContainsKey($id)) { $orders[$id] = @{Pack=$pack} }
                         if ($pack -ceq 'SVE' -and $id -ceq 'Olivia') { Assert-CellarOrder $row.Value }
+                        if ($pack -ceq 'SVE' -and $id -ceq 'Lance') { Assert-MonsterCrops $row.Value $path }
                         if ($pack -ceq 'SVE' -and $id -ceq 'HenchmanHouseRepaired') { Assert-SwampOrder $row.Value }
                         if ($pack -ceq 'RSV') {
                             Assert-RidgePotOrder $id $row.Value

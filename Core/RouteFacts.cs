@@ -109,7 +109,14 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
-        if (trip.Choice == HighlandKey.Choice || id == HighlandKey.Id)
+        if (map is Highlands.Field or Highlands.Post && MonsterCrops.Owns(id))
+        {
+            if (!expanded || !visited || !restrictedAccess || trip.Note != Moving || trip.Choice != "" ||
+                trip.Cost != 0 || trip.Minutes is <10 or >40 || trip.Minutes%10!=0) return null;
+            trip = trip with { Close=Math.Min(trip.Close,2200) };
+        }
+        else if (map == Highlands.Post) return null;
+        else if (trip.Choice == HighlandKey.Choice || id == HighlandKey.Id)
         {
             if (!expanded || !visited || !restrictedAccess || id != HighlandKey.Id ||
                 trip != HighlandKey.Search && (!atMap || !trip.ValidDuration ||

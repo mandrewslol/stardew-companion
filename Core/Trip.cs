@@ -23,6 +23,7 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
     internal static bool SameOuting(Trip first, Trip second, int gap)
     {
         if (first.Map == second.Map) return !second.Entry && second.Choice != HighlandKey.Choice && gap is >= 0 and <= 10;
+        if (first.Map == Highlands.Field && second.Map == Highlands.Post && !second.Entry && gap is >=20 and <=30) return true;
         if (Pondwood.Together(first,second,gap)) return true;
         if (Badlands.Together(first,second,gap)) return true;
         if (ApproachMap(second.Map) == first.Map && second.Entry ||

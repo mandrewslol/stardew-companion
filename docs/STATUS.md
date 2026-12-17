@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.39 (`dist/StardewCompanion-1.2.39-1DDC7A56.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `1DDC7A561936543C89656DD9DA76399C89A1977967701D5373E8C7A6A6BCFA09` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.40. Check Monster Crops, Legendary Trio including 1337932 and 1337931, six remaining entrances, scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.40 (`dist/StardewCompanion-1.2.40-47958127.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `47958127CD969C3A9B927638B9DDDA0BC4D6213534F312EFF49209CFD47AF396` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.41. Verify planting and combat for Monster Crops, Legendary Trio including 1337932 and 1337931, six remaining entrances, scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.40 • Monster Crops
+
+[Monster Crops](../Core/MonsterCrops.cs) packs up to four deliveries in one visit to Lance, including a checked outpost connection. A ripe pickup can advance the order while Lance is unavailable. The guide lists missing crops, applicable seed and growing advice and a separate spoiler-protected page for enemy drops.
+
+The [checks](TESTS.md#1240-monster-crops) passed 58,039 assertions, 287 lifecycle checks including 22 interruptions, 223 event cases, 1,953 portal paths, preference checks, both previews and T16 with 223 roots and 351 bodies or signatures. No warnings or errors. No deployment, game launch or save access. Lance's actual movement, timed handoffs, mature plots and combat sources still need owner checks.
+
+Seven synthetic pairs against v1.2.39 matched IDs and order. Median final times in ms were 76.120 to 75.993 for the panel, 106.237 to 107.252 for the guide and 119.793 to 119.969 overall. These exclude live farm loading. The 1,116-row report matches the previous release.
 
 ## 1.2.39 • Northern hunt
 

@@ -37,6 +37,41 @@ if ($age) {
 
 $sve = Read-ExpansionInput 'Stardew Valley Expanded/[FTM] Stardew Valley Expanded/content.json'
 if ($sve) {
+    $areas=$sve.Monster_Spawn_Settings.Areas
+    foreach ($season in 'Spring','Summer','Fall','Winter') {
+        $seeds=@($areas | Where-Object UniqueAreaID -ceq "Highlands Slime Berry and Monster Fruit seeds [$season]")
+        $dust=if ($season -eq 'Winter') { 'Fungus Seed - winter' } else { 'Highlands Ruins Seed Spawns' }
+        $ruins=@($areas | Where-Object UniqueAreaID -ceq $dust)
+        if ($seeds.Count -ne 1 -or $ruins.Count -ne 1 -or $seeds[0].MapName -cne 'Custom_Highlands' -or
+            $ruins[0].MapName -cne 'Custom_Highlands' -or $seeds[0].ExtraConditions.Seasons -cnotcontains $season -or
+            $ruins[0].ExtraConditions.Seasons -cnotcontains $season -or
+            $seeds[0].MonsterTypes[0].MonsterName -cne 'green slime' -or
+            $seeds[0].MonsterTypes[0].Settings.Loot -cnotcontains 'Slime Seed' -or
+            $seeds[0].MonsterTypes[1].MonsterName -cne 'Wilderness Golem' -or
+            $seeds[0].MonsterTypes[1].Settings.Loot -cnotcontains 'Stalk Seed' -or
+            $ruins[0].MonsterTypes[0].MonsterName -cne 'Dust Spirit' -or
+            $ruins[0].MonsterTypes[0].Settings.Loot -cnotcontains 'Fungus Seed') {
+            throw "Review Highlands seed enemies for $season."
+        }
+    }
+    $ordinary=@($areas | Where-Object UniqueAreaID -ceq 'Highlands Cavern Monster Seeds')
+    $betrayal=@($areas | Where-Object UniqueAreaID -ceq 'Highlands Cavern Monster Seeds - betrayed')
+    $roots=@($sve.Forage_Spawn_Settings.Areas | Where-Object UniqueAreaID -ceq 'Highland Caverns Void Root spawns')
+    if ($ordinary.Count -ne 1 -or $betrayal.Count -ne 1 -or $roots.Count -ne 1 -or !$sve.ForageSpawnEnabled -or
+        $roots[0].MapName -cne 'Custom_HighlandsCavern' -or $roots[0].ExtraConditions.CPConditions.HasSeenEvent -cne '1090508' -or
+        $ordinary[0].ExtraConditions.CPConditions['HasSeenEvent |contains=1090508'] -cne 'false' -or
+        $betrayal[0].ExtraConditions.CPConditions['HasSeenEvent |contains=1090508'] -cne 'true' -or
+        $betrayal[0].ExtraConditions.CPConditions['HasFlag |contains=SVE_BetrayalShrineActivated'] -cne 'true') {
+        throw 'Review the alternate cavern sources.'
+    }
+    foreach ($area in $ordinary+$betrayal) {
+        if ($area.MapName -cne 'Custom_HighlandsCavern' -or $area.MonsterTypes.Count -ne 3) { throw 'Cavern source changed.' }
+        foreach ($enemy in $area.MonsterTypes) {
+            if ($enemy.MonsterName -cnotlike 'Shadow *' -or $enemy.Settings.Loot -cnotcontains 'Void Seed') {
+                throw 'Check shadow monster seed drops.'
+            }
+        }
+    }
     $boss = @($sve.Monster_Spawn_Settings.Areas | Where-Object UniqueAreaID -ceq 'Highlands Boss')
     $repeat = @($sve.Monster_Spawn_Settings.Areas | Where-Object UniqueAreaID -ceq 'Custom_Highlands monster area 1')
     if (!$sve.MonsterSpawnEnabled -or $boss.Length -ne 1 -or $repeat.Length -ne 1 -or

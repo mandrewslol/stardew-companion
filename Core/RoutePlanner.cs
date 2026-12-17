@@ -7,10 +7,14 @@ internal sealed record RoutePlan(Journey Path, string[] Packing, string Origin, 
 {
     public string[] Ids => Path.Order.Select(p => p.Id).ToArray();
     private string From(int i) => i > 0 ? Path.Order[i - 1].Trip!.Map : Origin;
-    public string Walk(int i)
+    internal string Departure(int i)
     {
         int pickup = Array.LastIndexOf(Path.PickupBefore, i);
-        string from = pickup < 0 ? From(i) : Path.Pickups[pickup];
+        return pickup < 0 ? From(i) : Path.Pickups[pickup];
+    }
+    public string Walk(int i)
+    {
+        string from = Departure(i);
         var trip = Path.Order[i].Trip!;
         if (trip.FarmApproach)
         {

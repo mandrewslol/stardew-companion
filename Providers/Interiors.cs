@@ -64,6 +64,7 @@ internal sealed partial class Scanner
         if (entrances.TryGetValue(map, out bool open)) return open;
         try
         {
+            if (map == Highlands.Post) return entrances[map] = InteriorAccess(Highlands.Field);
             if (map is Highlands.Field or Highlands.Prison)
             {
                 if (!ExpandedRoutesInstalled() || !UniqueLocation(Highlands.Summit) || !UniqueLocation(Highlands.Field) ||
