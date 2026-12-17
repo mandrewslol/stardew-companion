@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][string] $Output
 )
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot\ReadPack.ps1"
 foreach ($lib in 'MonoGame.Framework','StardewValley.GameData','smapi-internal\Mono.Cecil') {
     [void][Reflection.Assembly]::LoadFrom((Join-Path $GamePath "$lib.dll"))
 }
@@ -19,51 +20,104 @@ function Assert-Story([bool]$valid, [string]$label) {
 function New-StringSet {
     return ,([Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal))
 }
+# Preserve exact case and leading zeros. Patches can reuse an ID across
+# multiple maps or replace a base row, so collect their evidence together.
+$records = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+function Add-StoryDefinition([string]$source, [string]$pack, [string]$id, [bool]$conditional = $false) {
+    $key = "$source/$id"
+    if (!$records.ContainsKey($key)) {
+        Assert-Story ($id -cmatch '\A[A-Za-z0-9_][A-Za-z0-9_.:-]{0,511}\z') "unsafe $source identifier"
+        $records[$key] = [pscustomobject]@{
+            Source=$source; Pack=$pack; Id=$id; Map=''; After=''; ExampleRoute='Untested'
+            Class=[Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
+            Starts=[Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
+            Ends=[Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
+            Next=[Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
+            Flags=[Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
+        }
+    } else {
+        [void]$records[$key].Flags.Add('multiple-rows')
+        if ($records[$key].Pack -cne $pack) { [void]$records[$key].Flags.Add("patched-by-$pack") }
+    }
+    if ($conditional) { [void]$records[$key].Flags.Add('patch-condition') }
+    return $records[$key]
+}
+function Add-QuestEvidence([string]$pack, [string]$id, [string]$body, [bool]$conditional = $false) {
+    $record = Add-StoryDefinition Quest $pack $id $conditional
+    $parts = $body.Split('/')
+    if ($parts[0] -cmatch '\A[A-Za-z][A-Za-z0-9_.:-]{0,127}\z') {
+        [void]$record.Class.Add($parts[0])
+    } else { [void]$record.Flags.Add('unresolved-class') }
+    foreach ($next in $rules.GetMethod('Next').Invoke($null, [object[]]@([string]$parts[5]))) {
+        [void]$record.Next.Add($next.Item1)
+        if ($next.Item2) { [void]$record.Flags.Add('host-successor') }
+    }
+}
+function Add-OrderEvidence([string]$pack, [string]$id, [string]$type, [string]$tags, $objectives, [bool]$conditional = $false) {
+    $record = Add-StoryDefinition Order $pack $id $conditional
+    if ($rules.GetMethod('DormantOrder').Invoke($null, [object[]]@($id,$type,$tags))) {
+        [void]$record.Flags.Add('dormant')
+    }
+    if ($tags) { [void]$record.Flags.Add('required-tags') }
+    if ($type -eq '') { $type = 'Town' }
+    [void]$record.Class.Add($type)
+    foreach ($objective in $objectives) {
+        $kind = if ($objective -is [Newtonsoft.Json.Linq.JObject]) { [string]$objective['Type'] } else { [string]$objective.Type }
+        if ($kind -cmatch '\A[A-Za-z][A-Za-z0-9_.:-]{0,127}\z') {
+            [void]$record.Flags.Add("objective-$kind")
+        } else { [void]$record.Flags.Add('unresolved-objective') }
+    }
+}
 $mods = Join-Path $GamePath 'Mods'
 $roots = [ordered]@{
     AGE = "[CP] Adventurer's Guild Expanded for 1.6"
     RSV = 'Ridgeside Village\[CP] Ridgeside Village'
     SVE = 'Stardew Valley Expanded\[CP] Stardew Valley Expanded'
 }
-$quests = @{}
-$orders = @{}
+$quests = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+$orders = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
 $starts = New-StringSet
+$mailStarts = New-StringSet
 $entries = New-StringSet
 $deletions = New-StringSet
 $commands = [Collections.Generic.List[object]]::new()
 $stats = @{ Conditional=0; ScriptBranches=0; Mail=0; Successors=0; Stubs=0; Removed=0; Other=0; Hooks=0 }
-function Read-Entry([string]$key, [string]$body) {
+function Read-Entry([string]$key, [string]$body, [string]$pack, [bool]$conditional = $false) {
     $id = $key.Split('/')[0]
     $entry = $key.Contains('/') -or $key -match '^\d+$'
-    if ($entry) { [void]$entries.Add($id) }
+    if ($entry) {
+        [void]$entries.Add($id)
+        $record = Add-StoryDefinition Event $pack $id $conditional
+    }
     foreach ($hit in [regex]::Matches($body, '(?i)(?:^|/)(addQuest|removeQuest)\s+([\w.]+)')) {
         if (!$entry) { $stats.ScriptBranches++ }
+        else { [void]$record.Flags.Add('quest-command') }
         $commands.Add([pscustomobject]@{Id=$hit.Groups[2].Value; Scene=$id.Split('_')[0]; Action=$hit.Groups[1].Value; Branch=!$entry})
     }
 }
 function Read-Letter([string]$letter) {
     $id = Read-Rule QuestMail $letter
-    if ($id) { [void]$starts.Add($id); $stats.Mail++ }
+    if ($id) { [void]$starts.Add($id); [void]$mailStarts.Add($id); $stats.Mail++ }
 }
 function New-ContentReader([string]$path) {
     [Microsoft.Xna.Framework.Content.ContentManager]::new([Microsoft.Xna.Framework.GameServiceContainer]::new(), $path)
 }
 $cm = New-ContentReader (Join-Path $GamePath 'Content')
 foreach ($pair in $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Quests').GetEnumerator()) {
-    $quests[$pair.Key] = @{ Pack='Base'; Body=$pair.Value }
+    $quests[$pair.Key] = @{ Pack='Base' }
+    Add-QuestEvidence Base $pair.Key $pair.Value
 }
 foreach ($pair in $cm.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.SpecialOrders.SpecialOrderData]]('Data/SpecialOrders').GetEnumerator()) {
     $orders[$pair.Key] = @{ Pack='Base'; Type=$pair.Value.OrderType; Tags=$pair.Value.RequiredTags }
+    Add-OrderEvidence Base $pair.Key $pair.Value.OrderType $pair.Value.RequiredTags $pair.Value.Objectives
 }
 foreach ($letter in $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Mail').Values) { Read-Letter $letter }
 foreach ($file in Get-ChildItem -LiteralPath (Join-Path $GamePath 'Content\Data\Events') -File -Filter '*.xnb') {
     if ($file.BaseName.Contains('.')) { continue }
     foreach ($pair in $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Events/' + $file.BaseName).GetEnumerator()) {
-        Read-Entry $pair.Key $pair.Value
+        Read-Entry $pair.Key $pair.Value Base
     }
 }
-$base = New-StringSet
-$base.UnionWith($entries)
 Write-Output "Story Base: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) event IDs"
 foreach ($id in $entries) { Assert-Story ((Read-Rule EventPack $id) -eq 'Base') "base event $id" }
 $known = @{}
@@ -79,18 +133,20 @@ foreach ($pack in $roots.Keys) {
         if ($file.FullName -match '[\\/](i18n|Translations)[\\/]' -or $file.Name -eq 'CutContent.json') { continue }
         $raw = [IO.File]::ReadAllText($file.FullName)
         if ($raw -notmatch 'data/(events/|quests|specialorders|mail)') { continue }
-        $doc = [Newtonsoft.Json.Linq.JToken]::Parse($raw)
+        $doc = Read-CompanionPackJson $raw $file.Name
+        if ($null -eq $doc) { continue }
         foreach ($target in $doc.SelectTokens('$..Target')) {
             $name = $target.ToString()
             if ($name -notmatch '^data/(events/.+|quests|specialorders|mail)$') { continue }
             $patch = $target.Parent.Parent
+            $conditional = $null -ne $patch['When']
             if ($name -match '^data/events/' -and $patch['Action'].ToString() -eq 'Load') {
                 $from = $patch['FromFile'].ToString()
                 if ($from -match '^assets/XNBs/[\w.]+\.xnb$') {
                     $asset = $from.Substring(0, $from.Length - 4)
                     foreach ($pair in $reader.Load[System.Collections.Generic.Dictionary[string,string]]($asset).GetEnumerator()) {
                         if ($pair.Key -like '100000000000/*FlashShifter.StardewValleyExpandedCP.0000') { $stats.Stubs++; continue }
-                        Read-Entry $pair.Key $pair.Value
+                        Read-Entry $pair.Key $pair.Value $pack $conditional
                     }
                 }
                 continue
@@ -100,27 +156,26 @@ foreach ($pack in $roots.Keys) {
                 $id = $row.Name
                 if ($row.Value.Type -eq 'Null') {
                     $stats.Removed++
-                    [void]$deletions.Add($id.Split('/')[0])
+                    if ($name -match '^data/events/') { [void]$deletions.Add('Event/' + $id.Split('/')[0]) }
+                    elseif ($name -eq 'data/quests') { [void]$deletions.Add("Quest/$id") }
+                    elseif ($name -eq 'data/specialorders') { [void]$deletions.Add("Order/$id") }
                     continue
                 }
-                if ($null -ne $patch['When']) { $stats.Conditional++ }
+                if ($conditional) { $stats.Conditional++ }
                 switch -Regex ($name) {
                     '^data/quests$' {
                         if (!$quests.ContainsKey($id)) { $quests[$id] = @{Pack=$pack} }
-                        $quests[$id].Body = $row.Value.ToString()
+                        Add-QuestEvidence $pack $id $row.Value.ToString() $conditional
                     }
                     '^data/specialorders$' {
                         if (!$orders.ContainsKey($id)) { $orders[$id] = @{Pack=$pack} }
                         $orders[$id].Type = [string]$row.Value['OrderType']
                         $orders[$id].Tags = [string]$row.Value['RequiredTags']
+                        Add-OrderEvidence $pack $id $orders[$id].Type $orders[$id].Tags $row.Value['Objectives'] $conditional
                     }
                     '^data/mail$' { Read-Letter $row.Value.ToString() }
                     '^data/events/' {
-                        Read-Entry $id $row.Value.ToString()
-                        $eventId = $id.Split('/')[0]
-                        if (($id.Contains('/') -or $id -match '^\d+$') -and !$base.Contains($eventId)) {
-                            Assert-Story ((Read-Rule EventPack $eventId) -eq $pack) "$pack event $eventId"
-                        }
+                        Read-Entry $id $row.Value.ToString() $pack $conditional
                     }
                 }
             }
@@ -128,23 +183,71 @@ foreach ($pack in $roots.Keys) {
     }
     Write-Output "Story $pack additions: $($quests.Count-$q) quests, $($orders.Count-$o) orders, $($entries.Count-$n) event IDs"
 }
+# Compare both directions against the compiled index. Its map and prior
+# scene are one known example, never a claim that a door is open today.
+$eventIndex = $dll.GetType('StardewCompanion.StorySources').GetField('Events', [Reflection.BindingFlags]'Static,NonPublic').GetValue($null)
+$expectedEvents = New-StringSet
+foreach ($eventRow in $eventIndex.GetEnumerator()) {
+    $scene = $eventRow.Value
+    if ($scene.Pack -ceq 'Base' -or $known.ContainsKey($scene.Pack)) {
+        [void]$expectedEvents.Add($eventRow.Key)
+    }
+}
+if (!$entries.SetEquals($expectedEvents)) {
+    $extra = foreach ($id in $entries) {
+        if (!$expectedEvents.Contains($id)) { "$($records["Event/$id"].Pack)/$id" }
+    }
+    $absent = foreach ($id in $expectedEvents) { if (!$entries.Contains($id)) { $id } }
+    throw "Story event inventory differs. Raw IDs outside the index: $extra. Indexed IDs missing in raw data: $absent."
+}
+# Join against the independent board fixture for this build. Only the
+# example map is exercised. Keep untested tasks and missing definitions explicit.
+$doors = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+foreach ($row in Import-Csv -LiteralPath (Join-Path $PSScriptRoot 'Lifecycle/bin/Release/net10.0/scene-doors.tsv') -Delimiter "`t") {
+    Assert-Story ($row.Result -cin 'Grouped','Linked','Script','NoDoor','LocalOnly','NoWalk') 'example result'
+    $doors.Add($row.Id, $row)
+}
+Assert-Story ($doors.Count -eq $eventIndex.Count) 'all example IDs'
+foreach ($id in $entries) {
+    $scene = $eventIndex[$id]
+    $record = $records["Event/$id"]
+    Assert-Story ($record.Pack -ceq $scene.Pack) "event origin $id"
+    $sample = $doors["event:$id"]
+    Assert-Story ($sample.Pack -ceq $scene.Pack -and $sample.ExampleMap -ceq $scene.Map -and
+        ($sample.Result -ceq 'Script') -eq $scene.Script) "route fixture $id"
+    $record.ExampleRoute = $sample.Result
+    $record.Map = $scene.Map
+    $record.After = $scene.After
+    if ($record.After -and !$entries.Contains($record.After)) { [void]$record.Flags.Add('external-prior') }
+    if ($scene.Optional) { [void]$record.Flags.Add('optional') }
+    if ($scene.Script) {
+        [void]$record.Class.Add('ScriptOrRepeat')
+        [void]$record.Flags.Add('script-or-repeat')
+        if (Read-Rule ScriptGuide $id) { [void]$record.Flags.Add('script-guide') }
+    } else { [void]$record.Class.Add('Entry') }
+}
 foreach ($pair in $quests.GetEnumerator()) {
     Assert-Story ((Read-Rule QuestPack $pair.Key) -eq $pair.Value.Pack) "source for quest $($pair.Key)"
-    $chain = $pair.Value.Body.Split('/')[5]
-    foreach ($next in $rules.GetMethod('Next').Invoke($null, [object[]]@([string]$chain))) {
-        Assert-Story ($quests.ContainsKey($next.Item1)) "continuation $($next.Item1)"
-        [void]$starts.Add($next.Item1)
+    $record = $records['Quest/' + $pair.Key]
+    foreach ($next in $record.Next) {
+        Assert-Story ($quests.ContainsKey($next)) "continuation $next"
+        [void]$starts.Add($next)
         $stats.Successors++
     }
 }
 foreach ($cmd in $commands) {
     Assert-Story ($quests.ContainsKey($cmd.Id)) "event uses undefined quest $($cmd.Id)"
+    $record = $records['Quest/' + $cmd.Id]
+    if ($cmd.Branch) { [void]$record.Flags.Add('script-branch') }
     if ($cmd.Action -eq 'addQuest') {
         $first = Read-Rule QuestStart $cmd.Id
         Assert-Story ($first -eq $cmd.Scene -or ($cmd.Id -eq '92800082' -and $cmd.Scene -eq '9280012')) "opening scene $($cmd.Scene) for $($cmd.Id)"
         [void]$starts.Add($cmd.Id)
+        [void]$record.Starts.Add($cmd.Scene)
+        [void]$record.Flags.Add('added-by-script')
     } else {
         # Explicit script cleanup and optional refusal do not prove completion.
+        [void]$record.Flags.Add('removed-by-script')
         if ($cmd.Scene -eq '1028000' -or ($cmd.Id -eq '8280020' -and $cmd.Branch)) { continue }
         $last = Read-Rule QuestEnd $cmd.Id
         $alternative = Read-Rule AlternateEnd $cmd.Id
@@ -152,7 +255,20 @@ foreach ($cmd in $commands) {
     }
 }
 foreach ($id in $quests.Keys) {
-    if ((Read-Rule QuestStart $id) -or (Read-Rule QuestHint $id)) { [void]$starts.Add($id) }
+    $record = $records["Quest/$id"]
+    $first = Read-Rule QuestStart $id
+    $hint = Read-Rule QuestHint $id
+    if ($first -or $hint) { [void]$starts.Add($id) }
+    if ($first) { [void]$record.Starts.Add($first) }
+    foreach ($method in 'QuestEnd','AlternateEnd') {
+        $last = Read-Rule $method $id
+        if ($last) { [void]$record.Ends.Add($last) }
+    }
+    if ($hint) { [void]$record.Flags.Add('guide-hint') }
+    if ($mailStarts.Contains($id)) { [void]$record.Flags.Add('mail-start') }
+    if (Read-Rule DailyQuest $id) { [void]$record.Flags.Add('rotating') }
+    if (Read-Rule DormantQuest $id) { [void]$record.Flags.Add('dormant') }
+    if (Read-Rule ChoiceQuest $id) { [void]$record.Flags.Add('choice') }
     Assert-Story ($starts.Contains($id)) "no start or guidance for quest $id"
 }
 foreach ($pair in $orders.GetEnumerator()) {
@@ -162,9 +278,15 @@ foreach ($pair in $orders.GetEnumerator()) {
     Assert-Story ($origin -eq $pair.Value.Pack) "order source $id"
     $start = Read-Rule OrderStart $id
     if ($start) {
+        $record = $records["Order/$id"]
+        [void]$record.Flags.Add('scripted-start')
+        [void]$record.Starts.Add($start)
         Assert-Story ($entries.Contains($start)) "unknown trigger $start for order $id"
         $last = Read-Rule OrderEnd $id
-        if ($last) { Assert-Story ($entries.Contains($last)) "unknown follow-up $last for order $id" }
+        if ($last) {
+            Assert-Story ($entries.Contains($last)) "unknown follow-up $last for order $id"
+            [void]$record.Ends.Add($last)
+        }
         $stats.Hooks++
     } else {
         Assert-Story ($type -in '','Qi','RSVTownSO','RSVNinjaSO','DesertFestivalMarlon','QF:RSVNonexistent') "unknown board for order $id"
@@ -181,12 +303,14 @@ foreach ($item in 864..869) {
 # are not installed order definitions. RSV adds direct orders by literal ID.
 $missing = New-StringSet
 $verified = New-StringSet
+$modules = New-StringSet
 foreach ($pack in 'SVE','RSV') {
     if (!$known.ContainsKey($pack)) { continue }
     $folder = Split-Path -Parent $known[$pack]
     $fileName = if ($pack -eq 'SVE') { 'StardewValleyExpanded.dll' } else { 'RidgesideVillage.dll' }
     $file = Get-ChildItem -LiteralPath $folder -Recurse -File -Filter $fileName | Select-Object -First 1
     if ($null -eq $file) { Write-Warning "$pack code module unavailable"; continue }
+    [void]$modules.Add($pack)
     $asm = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($file.FullName)
     try {
         foreach ($type in $asm.MainModule.Types) {
@@ -197,7 +321,16 @@ foreach ($pack in 'SVE','RSV') {
                     Assert-Story ($table.Count % 3 -eq 0) 'SVE hook table layout'
                     for ($i=0; $i -lt $table.Count; $i+=3) {
                         $key = $table[$i]
-                        if (!$orders.ContainsKey($key)) { [void]$missing.Add($key); continue }
+                        if (!$orders.ContainsKey($key)) {
+                            Assert-Story ($missing.Add($key)) 'duplicate unmatched hook'
+                            $record = Add-StoryDefinition UnmatchedHook $pack $key
+                            $record.ExampleRoute = 'NoDefinition'
+                            [void]$record.Class.Add('OrderHook')
+                            [void]$record.Flags.Add('no-order-definition')
+                            if ($table[$i+1]) { [void]$record.Starts.Add($table[$i+1]) }
+                            if ($table[$i+2]) { [void]$record.Ends.Add($table[$i+2]) }
+                            continue
+                        }
                         Assert-Story ((Read-Rule OrderStart $key) -eq $table[$i+1] -and (Read-Rule OrderEnd $key) -eq $table[$i+2]) "SVE hook $key"
                         [void]$verified.Add($key)
                     }
@@ -212,6 +345,10 @@ foreach ($pack in 'SVE','RSV') {
         }
     } finally { $asm.Dispose() }
 }
+foreach ($id in $verified) { [void]$records["Order/$id"].Flags.Add('verified-hook') }
+foreach ($key in $deletions) {
+    if ($records.ContainsKey($key)) { [void]$records[$key].Flags.Add('removal-row') }
+}
 Write-Output "Story code hooks with definitions $($verified.Count), standalone hooks excluded $($missing.Count)"
 # Check other installed mod folders for additional direct patches. They are
 # reported separately, never evaluated as enabled content or copied to disk.
@@ -224,4 +361,74 @@ foreach ($dir in Get-ChildItem -LiteralPath $mods -Directory) {
 }
 Write-Output "Story audit: $($quests.Count) quests, $($orders.Count) orders, $($stats.Hooks) scripted orders, $($stats.Mail) mail starts, $($stats.Successors) continuations"
 Write-Output "Event commands $($commands.Count), branch commands $($stats.ScriptBranches), patch-local conditional rows $($stats.Conditional), removal keys $($stats.Removed), stubs $($stats.Stubs), other direct patch files $($stats.Other)"
+# Expected source counts for this installation. A missing optional pack
+# remains a warning above. Losing records in a present pack fails the audit.
+$expectedCounts = [ordered]@{ Base=@(66,33,177); AGE=@(24,0,51); RSV=@(40,35,333); SVE=@(0,15,335) }
+foreach ($pack in $expectedCounts.Keys) {
+    if ($pack -cne 'Base' -and !$known.ContainsKey($pack)) { continue }
+    $n = $expectedCounts[$pack]
+    $actual = @(0,0,0)
+    foreach ($value in $quests.Values) { if ($value.Pack -ceq $pack) { $actual[0]++ } }
+    foreach ($value in $orders.Values) { if ($value.Pack -ceq $pack) { $actual[1]++ } }
+    foreach ($id in $entries) { if ($eventIndex[$id].Pack -ceq $pack) { $actual[2]++ } }
+    Assert-Story (($n -join ',') -ceq ($actual -join ',')) "$pack quests/orders/events expected $n found $actual"
+}
+if ($known.Count -eq 3) { Assert-Story ($entries.Count -eq 896) 'all expansion event IDs' }
+if ($modules.Contains('SVE')) { Assert-Story ($missing.Count -eq 7) 'standalone SVE hook count' }
+if ($modules.Count -eq 2) { Assert-Story ($verified.Count -eq 22) 'verified order hook count' }
+
+# One ID per source. Namespace collisions (e.g. a quest and a scene with
+# the same number) are legitimate. Each list is sorted ordinally. Allow
+# only plain ID tokens in cells, rejecting spreadsheet formula prefixes,
+# quotes, control characters and any accidentally selected text or scripts.
+function Test-StoryCell([string]$value) {
+    return $value.Length -eq 0 -or $value -cmatch '\A[A-Za-z0-9_][A-Za-z0-9_.:-]*(?:,[A-Za-z0-9_][A-Za-z0-9_.:-]*)*\z'
+}
+foreach ($bad in '=1','+2','-3','@name',' =key',('id' + [char]9 + 'text'),('line' + [char]10),'x,=1') {
+    Assert-Story (!(Test-StoryCell $bad)) 'unsafe TSV sample'
+}
+$expectedIds = New-StringSet
+foreach ($id in $quests.Keys) { [void]$expectedIds.Add("Quest/$id") }
+foreach ($id in $orders.Keys) { [void]$expectedIds.Add("Order/$id") }
+foreach ($id in $entries) { [void]$expectedIds.Add("Event/$id") }
+foreach ($id in $missing) { [void]$expectedIds.Add("UnmatchedHook/$id") }
+Assert-Story ($expectedIds.SetEquals($records.Keys)) 'evidence keys must match the raw ID inventory'
+$keys = [string[]]@($records.Keys)
+[Array]::Sort($keys, [StringComparer]::Ordinal)
+$lines = [Collections.Generic.List[string]]::new()
+$lines.Add(('Source','Pack','Id','Class','Map','After','Starts','Ends','Next','Flags','ExampleRoute' -join [char]9))
+foreach ($key in $keys) {
+    $r = $records[$key]
+    $fields = @($r.Source,$r.Pack,$r.Id,($r.Class -join ','),$r.Map,$r.After,
+        ($r.Starts -join ','),($r.Ends -join ','),($r.Next -join ','),($r.Flags -join ','),$r.ExampleRoute)
+    foreach ($cell in $fields) { Assert-Story (Test-StoryCell $cell) "unsafe field for $key" }
+    $lines.Add(($fields -join [char]9))
+}
+# Build.ps1 uses a fresh local obj directory and explicitly stages only the
+# DLL and manifest. Refuse writes to an installation, a package, or links.
+$obj = Join-Path (Split-Path -Parent $PSScriptRoot) 'obj'
+$destination = Get-Item -LiteralPath $Output
+$parent = $destination
+while ($null -ne $parent) {
+    Assert-Story ($parent -is [IO.DirectoryInfo] -and !($parent.Attributes -band [IO.FileAttributes]::ReparsePoint)) 'output directory'
+    if ([StringComparer]::OrdinalIgnoreCase.Equals($parent.FullName,$obj)) { break }
+    $parent = $parent.Parent
+}
+Assert-Story ($null -ne $parent) 'output must be under workspace obj'
+$report = Join-Path $destination.FullName 'story-ids.tsv'
+if (Test-Path -LiteralPath $report) {
+    $prior = Get-Item -LiteralPath $report -Force
+    Assert-Story (!$prior.PSIsContainer -and !$prior.LinkType -and !($prior.Attributes -band [IO.FileAttributes]::ReparsePoint)) 'existing TSV path'
+}
+$utf8 = [Text.UTF8Encoding]::new($false,$true)
+[IO.File]::WriteAllText($report, ($lines -join [char]10) + [char]10, $utf8)
+$saved = [IO.File]::ReadAllLines($report, $utf8)
+Assert-Story ($saved.Length -eq $expectedIds.Count + 1 -and $saved[0] -ceq $lines[0]) 'TSV header and row count'
+for ($i=1; $i -lt $saved.Length; $i++) {
+    $fields = $saved[$i].Split([char]9)
+    Assert-Story ($fields.Length -eq 11 -and [StringComparer]::Ordinal.Equals($saved[$i],$lines[$i])) "TSV round trip at row $i"
+    Assert-Story ($expectedIds.Remove($fields[0] + '/' + $fields[2])) "unexpected or duplicate ID at row $i"
+}
+Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
+Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

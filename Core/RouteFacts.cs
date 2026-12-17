@@ -103,10 +103,12 @@ internal static class RouteFacts
         if (!ValidClock(trip.Open) || !ValidClock(trip.Close)) return null;
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
-        bool scene = trip.Choice.StartsWith("event:", StringComparison.Ordinal) && trip.Choice == "event:" + map;
+        bool scene = trip.Entry;
+        if (!scene && Interiors.LobbyFor(map) != null) return null;
         if (scene) atMap = false;
         if (festival && map is not ("Farm" or "FarmHouse")) return null;
-        if (map == "SeedShop" && day % 7 == 3 && !shoppingWednesday) return null;
+        if (map is "SeedShop" or "Sunroom" && day % 7 == 3 && !shoppingWednesday) return null;
+        if (!atMap && Interiors.Known(map) && !restrictedAccess) return null;
         // These quests can ask for the very first visit. Only the exact journal
         // scene, with a confirmed entrance, can replace prior visit evidence.
         if (!atMap && map is "Custom_GE_FlowerParadise" or "Custom_GE_MonsterHouse" or "Custom_Ridgeside_RSVGreenhouse2")
@@ -178,7 +180,7 @@ internal static class RouteFacts
                 "Custom_Ridgeside_SummitFarm" or "Custom_Ridgeside_RSVGreenhouse2" or
                 "CommunityCenter" or "AbandonedJojaMart" or "Sewer" or "Railroad" or "Mine" or "MasteryCave" or
                 "Custom_Ridgeside_RidgesideVillage" or "Custom_Ridgeside_Ridge" or "Custom_Ridgeside_RidgeForest" or
-                "Custom_Ridgeside_RidgeFalls" or "Custom_Ridgeside_RSVTheHike" or "Custom_GrandpasShedRuins" or
+                "Custom_Ridgeside_RidgeFalls" or "Custom_Ridgeside_RSVTheHike" or
                 "Custom_AdventurerSummit" or "Custom_ForestWest" or "Custom_BlueMoonVineyard" => (600, 2600),
             "ArchaeologyHouse" => (800, 1800),
             "ManorHouse" => (830, 2200),
@@ -214,8 +216,8 @@ internal static class RouteFacts
             "SandyHouse" => (900, 2350),
             _ when GroupStops.Island(map) => (600, 2600),
             "Caldera" or "VolcanoDungeon5" or ExpansionSecretRules.Outpost or
-                "Custom_AuroraVineyard" or "Custom_OliviaCellar" or "Custom_ForbiddenMaze" when atMap => (600, 2600),
-            _ => (0, 0)
+                "Custom_OliviaCellar" or "Custom_ForbiddenMaze" when atMap => (600, 2600),
+            _ => Interiors.Hours(map)
         };
     }
 }

@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][string] $Output
 )
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot\ReadPack.ps1"
 foreach ($file in @('MonoGame.Framework','StardewValley.GameData','xTile','smapi-internal\SMAPI.Toolkit.CoreInterfaces','StardewModdingAPI','Stardew Valley')) {
     [void][Reflection.Assembly]::LoadFrom((Join-Path $GamePath "$file.dll"))
 }
@@ -30,7 +31,8 @@ $rows = foreach ($pack in $roots.Keys) {
         if ($file.FullName -match '[\\/]i18n[\\/]' -or $file.Name -eq 'CutContent.json') { continue }
         $raw = [IO.File]::ReadAllText($file.FullName)
         if ($raw -notmatch 'data/(events/|quests|specialorders|secretnotes|bundles)' -or $raw -notmatch '"Entries"') { continue }
-        $doc = [Newtonsoft.Json.Linq.JToken]::Parse($raw)
+        $doc = Read-CompanionPackJson $raw $file.Name
+        if ($null -eq $doc) { continue }
         foreach ($target in $doc.SelectTokens('$..Target')) {
             if ($target.ToString() -match '^data/(quests|specialorders|secretnotes|bundles)$') {
                 $kind = $Matches[1]
@@ -142,9 +144,12 @@ $assertions = 0
 function Confirm-Event([string] $id, [bool] $expected, [string] $state, [string] $when = '') {
     $row = $rows | Where-Object Id -eq $id | Select-Object -First 1
     if (!$row -or ($when -and $row.When -notmatch $when)) { throw "Recheck installed patch for event $id" }
+    Confirm-EventRow $row $expected $state
+}
+function Confirm-EventRow($row, [bool] $expected, [string] $state) {
     $route = Read-EventFixture $row
     if (!$route -or $route.State -ne $state -or (Test-EventSuggestion $row $route) -ne $expected) {
-        throw "Event $id expected state $state and eligibility $expected"
+        throw "Event $($row.Id) in $($row.Map) expected state $state and eligibility $expected"
     }
     $script:assertions++
 }
@@ -208,14 +213,57 @@ if ($installed.SVE) {
     $null = $seen.Add('2554901')
     Confirm-Event 2554902 $true Now
 
+    # SVE records the key on three maps. The prison has two rescue
+    # alternatives around an optional first visit without the key.
+    Reset-EventFixture
+    $markers = @($rows | Where-Object { $_.Pack -eq 'SVE' -and $_.Id -eq '55134261' })
+    $prison = @($rows | Where-Object { $_.Pack -eq 'SVE' -and $_.Map -eq 'Custom_HighlandsCavernPrison' -and
+        $_.Id -in '55134259','55134260' })
+    if (($markers.Map -join ',') -ne 'Custom_HighlandsCavern,Custom_Highlands,FarmHouse' -or
+        ($prison.Id -join ',') -ne '55134259,55134260,55134259') { throw 'Recheck SVE Highlands event variants.' }
+    Confirm-EventRow $prison[1] $false Blocked
+    $null = $flags.Add('HasDwarvishTranslationGuide')
+    Confirm-EventRow $prison[1] $true Now
+    $keyItem = 'FlashShifter.StardewValleyExpandedCP_Golden_Key'
+    $null = $bag.Add($keyItem)
+    foreach ($marker in $markers) { Confirm-EventRow $marker $false Now }
+    Confirm-EventRow $prison[0] $false Blocked
+    $null = $seen.Add('55134261')
+    Confirm-EventRow $prison[0] $true Now
+    Confirm-EventRow $prison[2] $false Blocked
+    $queue = [Activator]::CreateInstance($dll.GetType('StardewCompanion.EventQueue'))
+    $null = $queue.Consider($prison[0].Id, (Read-EventFixture $prison[0]), $facts.Time)
+    $prelude = $queue.Consider($prison[1].Id, (Read-EventFixture $prison[1]), $facts.Time)
+    if ($prelude.State -ne 'Check' -or (Test-EventSuggestion $prison[1] $prelude)) {
+        throw 'The first rescue must take precedence over the optional prison visit.'
+    }
+    $assertions++
+    $null = $seen.Add('55134260')
+    Confirm-EventRow $prison[0] $false Blocked
+    Confirm-EventRow $prison[2] $true Now
+    $null = $bag.Remove($keyItem)
+    Confirm-EventRow $prison[2] $false Blocked
+    $null = $bag.Add($keyItem)
+    $null = $flags.Remove('HasDwarvishTranslationGuide')
+    Confirm-EventRow $prison[2] $false Blocked
+    $null = $seen.Remove('55134260')
+    $null = $seen.Add('55134259')
+    Confirm-Event 55134263 $false Blocked
+    $null = $flags.Add('HasDwarvishTranslationGuide')
+    Confirm-EventRow $prison[1] $false Blocked
+    Confirm-Event 55134263 $true Now
+    $null = $seen.Add('55134263')
+    Confirm-Event 55134263 $false Now
+
     # Compare the shipped gate table against the external patch itself and
     # prove both sides. The synthetic clock is inside each listed scene.
     $table = $dll.GetType('StardewCompanion.EventEntry').GetField('FollowUps', 'Static,NonPublic').GetValue($null)
-    if ($table.Count -lt 19) { throw 'Expansion follow-up coverage dropped.' }
+    if ($table.Count -lt 20) { throw 'Expansion follow-up coverage dropped.' }
     foreach ($entry in $table.GetEnumerator()) {
         Reset-EventFixture
         $id = $entry.Key
         if ($id -eq '3219876') { $facts.Time = 1400 }
+        if ($id -eq '55134263') { $null = $flags.Add('HasDwarvishTranslationGuide') }
         $gate = $entry.Value.Gate
         $condition = if ($entry.Value.Mail) { 'HasFlag' } else { 'HasSeenEvent' }
         Confirm-Event $id $false Blocked ($condition + '.*' + [regex]::Escape($gate))

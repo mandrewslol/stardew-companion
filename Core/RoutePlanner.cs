@@ -10,8 +10,11 @@ internal sealed record RoutePlan(Journey Path, string[] Packing, string Origin, 
     public string Walk(int i)
     {
         int pickup = Array.LastIndexOf(Path.PickupBefore, i);
-        return RouteTravel.WalkFrom(pickup < 0 ? From(i) : Path.Pickups[pickup],
-            Path.Order[i].Trip!.Map, Summit, Access);
+        string from = pickup < 0 ? From(i) : Path.Pickups[pickup];
+        var trip = Path.Order[i].Trip!;
+        if (from == trip.Map && trip.Entry)
+            return $"Leave {RouteTravel.Label(from)} and enter again in the scene window.";
+        return RouteTravel.WalkFrom(from, trip.Map, Summit, Access);
     }
     public IEnumerable<string> PackingFor(int i)
     {

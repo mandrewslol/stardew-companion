@@ -13,7 +13,7 @@ internal static class StorySources
 
     private static Dictionary<string, StorySource> Index()
     {
-        var rows = new Dictionary<string, StorySource>(892, StringComparer.Ordinal);
+        var rows = new Dictionary<string, StorySource>(896, StringComparer.Ordinal);
         string pack = "Base";
         void Scene(string id, string map, string person = "", string after = "", bool optional = false, bool script = false) =>
             rows.Add(id, new(pack, map, person, after, optional, script));
@@ -164,7 +164,7 @@ internal static class StorySources
         Scene("58", "SeedShop", "Harvey");
         Scene("963113", "SeedShop");
         Scene("691039", "Sewer", "Dwarf");
-        Scene("719926", "Sunroom");
+        Scene("719926", "Sunroom", "Caroline");
         Scene("101", "Town", "Clint", after: "97", optional: true);
         Scene("15389722", "Town");
         Scene("191393", "Town", optional: true);
@@ -275,6 +275,10 @@ internal static class StorySources
         Scene("2554907", "Custom_GrandpasShed");
         Scene("2554901", "Custom_GrandpasShedRuins");
         Scene("SVE.Henchman.2heart", "Custom_HenchmanHouse", "SVE_Henchman");
+        Scene("55134261", "Custom_Highlands", script: true);
+        Scene("55134259", "Custom_HighlandsCavernPrison", after: "55134261");
+        Scene("55134260", "Custom_HighlandsCavernPrison", optional: true);
+        Scene("55134263", "Custom_Highlands", after: "55134259");
         Scene("65360186", "Custom_Highlands", after: "65360185");
         Scene("65360190", "Custom_Highlands", "Lance");
         Scene("67363138", "Custom_HighlandsOutpost", after: "65360187");

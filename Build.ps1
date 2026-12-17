@@ -32,6 +32,8 @@ dotnet (Join-Path $PSScriptRoot 'Tests\Safety\bin\Release\net10.0\Safety.dll') $
 if ($LASTEXITCODE) { throw 'Deep read or write boundary checks failed' }
 pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Tests\PreferenceSafety.ps1') -GamePath $GamePath -Output $output
 if ($LASTEXITCODE) { throw 'Preference isolation checks failed' }
+pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Tests\MapDoors.ps1') -GamePath $GamePath
+if ($LASTEXITCODE) { throw 'Map door checks failed' }
 pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Tests\ExpansionEvidence.ps1') -GamePath $GamePath
 if ($LASTEXITCODE) { throw 'Expansion evidence checks failed' }
 pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Tests\Verify.ps1') -GamePath $GamePath -Output $output

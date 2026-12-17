@@ -30,7 +30,7 @@ The bars count completed goals among visible goals with known history. Review ha
 
 ## Evidence for 0.7.0
 
-- The [story index](../Core/StorySources.cs) distinguishes 892 identifiers including 845 possible entry scenes and 47 scripted or repeatable records. The latter include two directly triggered RSV milestones with additional guidance. A static entry cannot establish whether the installed conditions allow the scene on this farm.
+- The original [story index](../Core/StorySources.cs) distinguished 892 identifiers including 845 possible entry scenes and 47 scripted or repeatable records. The latter include two directly triggered RSV milestones with additional guidance. The [current audit](COVERAGE.md#story-route-coverage) includes four additional SVE IDs recovered from a document that begins with a comment. A static entry cannot establish whether the installed conditions allow the scene on this farm.
 - The initial inspection identified 130 distinct quest definition IDs and 83 order IDs across base and pack data before conditional removals. Effective journal and order records override reference pages. Missing historical evidence remains reviewable.
 - The acquisition guide connects recipes to sources, inventory, processing, shops, skills, gifts and seasons. Static inspection found potential learning routes for 321 of 322 distinct rows checked. SVE Gingerbread Man was unconfirmed. Store conditions and recipe grants can change. All 72 base fishing collection entries had a spawn, trap rule or mine hint.
 - [Walnut checks](../Tests/WalnutChecks.cs) cover 130 rewards across 69 sources. The build compares keys and capped counts to the installed hut hint method. Credit from an automatic purchase can obscure individual history.

@@ -4,6 +4,15 @@ using Mono.Cecil;
 // references taken as delegates. Site-specific checks in Program are stricter.
 internal static class Boundary
 {
+    internal static bool Tile(TypeReference type) => type.Scope.Name is "xTile" or "xTile.dll";
+    internal static bool TileReader(MethodReference method) => method.FullName is
+        "xTile.ObjectModel.IPropertyCollection xTile.ObjectModel.Component::get_Properties()" or
+        "xTile.Layers.Layer xTile.Map::GetLayer(System.String)" or
+        "xTile.Tiles.TileArray xTile.Layers.Layer::get_Tiles()" or
+        "xTile.Tiles.Tile xTile.Tiles.TileArray::get_Item(System.Int32,System.Int32)" or
+        "System.Int32 xTile.Dimensions.Rectangle::get_Width()" or
+        "System.Int32 xTile.Dimensions.Rectangle::get_Height()";
+
     internal static bool Smapi(TypeReference type) =>
         type.Scope.Name is "StardewModdingAPI" or "StardewModdingAPI.dll" or
             "SMAPI.Toolkit.CoreInterfaces" or "SMAPI.Toolkit.CoreInterfaces.dll";

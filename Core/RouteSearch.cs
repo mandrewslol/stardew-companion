@@ -31,7 +31,7 @@ internal static partial class RoutePlanner
             spare -= RouteTravel.TravelMinutes(from, pickup, state.Access) + RouteTravel.PickupMinutes;
             from = pickup;
         }
-        return Math.Max(0, spare - RouteTravel.TravelMinutes(from, path.Order[index].Trip!.Map, state.Access));
+        return Math.Max(0, spare - RouteTravel.Approach(from, path.Order[index].Trip!, state.Access));
     }
     internal static bool Waiting(RoutePlan plan, TravelState state) => IdleBefore(plan, state, 0) > 120;
     internal static bool Reconsider(TravelState state, RoutePlan current, Page other)
@@ -49,8 +49,7 @@ internal static partial class RoutePlanner
     // shortage. Shared legs are never charged twice in this lower bound.
     private static int Approach(TravelState state, string from, Page page)
     {
-        string door = page.Trip!.Map;
-        int minimum = RouteTravel.TravelMinutes(from, door, state.Access);
+        int minimum = RouteTravel.Approach(from, page.Trip!, state.Access);
         if (page.Options != 0 || page.Needs == null || ReviewOnly(page) || GroupStops.CatchAttempt(page))
             return minimum;
         foreach (var need in page.Needs)
@@ -61,7 +60,7 @@ internal static partial class RoutePlanner
             {
                 if (lot.Carried || !RouteBudget.Usable(lot, state.Origin, need.LotLabel)) continue;
                 int via = RouteTravel.TravelMinutes(from, lot.Location, state.Access) + RouteTravel.PickupMinutes +
-                    RouteTravel.TravelMinutes(lot.Location, door, state.Access);
+                    RouteTravel.Approach(lot.Location, page.Trip!, state.Access);
                 best = Math.Min(best, via);
             }
             if (best < RouteTravel.Unreachable) minimum = Math.Max(minimum, best);
@@ -114,7 +113,7 @@ internal static partial class RoutePlanner
     {
         var trip = page.Trip!;
         if (!RouteFacts.Fits(trip, state.Time, state.Gold)) return int.MaxValue;
-        int walk = RouteTravel.TravelMinutes(state.Origin, trip.Map, state.Access);
+        int walk = RouteTravel.Approach(state.Origin, trip, state.Access);
         int start = StartMinute(trip, state.Time, walk);
         int end = start + trip.Minutes;
         return end < 26 * 60 && end <= Minutes(trip.Close) ? start : int.MaxValue;
@@ -191,7 +190,7 @@ internal static partial class RoutePlanner
         // The time before departure matters. A long walk can require
         // leaving right now even if arrival is more than two hours away.
         bool Soon(Page p, int earliest) => earliest - Minutes(state.Time) <= 120 +
-            RouteTravel.TravelMinutes(state.Origin, p.Trip!.Map, state.Access);
+            RouteTravel.Approach(state.Origin, p.Trip!, state.Access);
         foreach (var (page, _, urgent) in ready)
             if (urgent) closing.Add(page.Id);
         var soon = ready.Where(x => Soon(x.Page, x.Earliest)).ToArray();
@@ -203,7 +202,7 @@ internal static partial class RoutePlanner
             // even when each one fits on its own after the last stop.
             var path = immediate.Path;
             bool NearFinish(Trip trip) => Minutes(trip.Open) <= Minutes(path.Finish) + 120 +
-                RouteTravel.TravelMinutes(path.Order[^1].Trip!.Map, trip.Map, state.Access);
+                RouteTravel.Approach(path.Order[^1].Trip!.Map, trip, state.Access);
             var expanded = ready.Where(x => Soon(x.Page, x.Earliest) ||
                 Advances(x.Page) && NearFinish(x.Page.Trip!)).ToArray();
             if (expanded.Length == soon.Length) return immediate;

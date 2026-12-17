@@ -10,6 +10,14 @@ internal sealed partial class Scanner
     private TravelAccess? observedTravel;
     internal TravelAccess ReadTravelAccess() => observedTravel ??= ObserveTravelAccess();
 
+    private bool PlayerWarp(string from, string to)
+    {
+        if (!firstLocation.TryGetValue(from, out var location)) return false;
+        foreach (var warp in location.warps)
+            if (warp != null && !warp.npcOnly.Value && warp.TargetName == to) return true;
+        return false;
+    }
+
     private TravelAccess ObserveTravelAccess()
     {
         try
@@ -19,15 +27,7 @@ internal sealed partial class Scanner
             const string summit = "Custom_AdventurerSummit";
             bool HostMail(string flag) => Game1.MasterPlayer.mailReceived.Contains(flag);
             GameLocation? Loaded(string name) => firstLocation.GetValueOrDefault(name);
-            bool Warp(string from, string to)
-            {
-                var location = Loaded(from);
-                if (location == null) return false;
-                foreach (var warp in location.warps)
-                    if (warp != null && !warp.npcOnly.Value && warp.TargetName == to) return true;
-                return false;
-            }
-            bool Connected(string a, string b) => Warp(a, b) && Warp(b, a);
+            bool Connected(string a, string b) => PlayerWarp(a, b) && PlayerWarp(b, a);
 
             // Check existing player warps, never force a map load. SVE's
             // railroad link instead uses paired LoadMap tiles and event 1000077.

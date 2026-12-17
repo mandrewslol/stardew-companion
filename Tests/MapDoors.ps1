@@ -1,0 +1,56 @@
+# PowerShell 7. Read vanilla map metadata without starting the game or executing tile actions.
+param([string]$GamePath = 'C:\Program Files (x86)\Steam\steamapps\common\Stardew Valley')
+$ErrorActionPreference = 'Stop'
+
+function Assert-TileAction([string]$MapName, [int]$X, [int]$Y, [string]$Expected) {
+    $map = $content.Load[xTile.Map]("Maps/$MapName")
+    $actual = [string]$map.GetLayer('Buildings').Tiles[$X,$Y].Properties['Action']
+    if ($actual -cne $Expected) {
+        throw "Review $MapName ($X,$Y) Action. Expected '$Expected', found '$actual'."
+    }
+}
+
+function Assert-PlayerWarps([string]$MapName, [string[]]$Expected) {
+    $map = $content.Load[xTile.Map]("Maps/$MapName")
+    # Warp contains five fields per exit. Exclude NPC-only warps and preserve negative coordinates.
+    $fields = ([string]$map.Properties['Warp']).Trim() -split '\s+'
+    if ($fields.Count % 5) { throw "Unexpected Warp format in $MapName." }
+    $exits = for ($i = 0; $i -lt $fields.Count; $i += 5) {
+        $fields[$i..($i + 4)] -join ' '
+    }
+    foreach ($exit in $Expected) {
+        if ($exits -cnotcontains $exit) { throw "Review $MapName. Missing player Warp '$exit'." }
+    }
+}
+
+foreach ($assembly in 'MonoGame.Framework','xTile') {
+    [void][Reflection.Assembly]::LoadFrom((Join-Path $GamePath "$assembly.dll"))
+}
+$content = [Microsoft.Xna.Framework.Content.ContentManager]::new(
+    [Microsoft.Xna.Framework.GameServiceContainer]::new(), (Join-Path $GamePath 'Content'))
+try {
+    Assert-TileAction Town 43 56 'LockedDoorWarp 6 29 SeedShop 900 2100'
+    Assert-TileAction SeedShop 32 3 'Warp_Sunroom_Door'
+    Assert-PlayerWarps SeedShop '6 30 Town 43 57'
+    Assert-PlayerWarps Sunroom '5 14 SeedShop 32 4'
+
+    Assert-TileAction Mountain 12 25 'LockedDoorWarp 6 24 ScienceHouse 900 2000'
+    Assert-PlayerWarps ScienceHouse '6 25 Mountain 12 26','3 9 Mountain 8 21','12 23 SebastianRoom 1 1','13 23 SebastianRoom 1 1'
+    Assert-TileAction SebastianRoom 1 3 'Door Sebastian'
+    Assert-PlayerWarps SebastianRoom '1 0 ScienceHouse 12 21'
+
+    Assert-TileAction Town 36 55 'LockedDoorWarp 10 19 Hospital 900 1500'
+    Assert-TileAction Hospital 9 5 'Door Harvey'
+    Assert-TileAction Hospital 10 5 'Door Harvey'
+    Assert-PlayerWarps Hospital '10 20 Town 36 56','10 1 HarveyRoom 6 12','9 1 HarveyRoom 6 12'
+    Assert-PlayerWarps HarveyRoom '6 13 Hospital 10 2'
+
+    Assert-TileAction Railroad 10 56 'Warp 5 9 BathHouse_Entry'
+    Assert-PlayerWarps BathHouse_Entry '5 10 Railroad 10 57'
+    Assert-TileAction BathHouse_Entry 2 3 'WarpWomensLocker 13 27 BathHouse_WomensLocker'
+    Assert-TileAction BathHouse_Entry 7 3 'WarpMensLocker 3 27 BathHouse_MensLocker'
+    Assert-PlayerWarps BathHouse_WomensLocker '13 28 BathHouse_Entry 2 4','2 28 BathHouse_Pool 6 0'
+    Assert-PlayerWarps BathHouse_MensLocker '3 28 BathHouse_Entry 7 4','15 28 BathHouse_Pool 21 0'
+    Assert-PlayerWarps BathHouse_Pool '6 -1 BathHouse_WomensLocker 2 27','21 -1 BathHouse_MensLocker 15 27'
+    Write-Output 'Verified vanilla door actions and player warps for the sunroom, Sebastian, Harvey and both spa routes.'
+} finally { $content.Dispose() }

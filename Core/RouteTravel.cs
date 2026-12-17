@@ -18,6 +18,11 @@ internal static class RouteTravel
     private const string Summit = "Custom_AdventurerSummit";
     internal const int Unreachable = 100000;
     internal const int PickupMinutes = 10;
+    // Entering a scene from inside its trigger map requires a trip out
+    // and back. Allow one tick per crossing, even on a local visit.
+    private const int ReentryMinutes = 20;
+    internal static int Approach(string from, Trip trip, TravelAccess access) =>
+        from == trip.Map && trip.Entry ? ReentryMinutes : TravelMinutes(from, trip.Map, access);
 
     static RouteTravel()
     {
@@ -53,8 +58,9 @@ internal static class RouteTravel
         Door("Farm", "Shed", "Shed", 20);
         Door("Farm", "Barn", "Barn", 20);
         Door("Farm", "Coop", "Coop", 20);
-        Door("Farm", "Custom_GrandpasShedRuins", "Grandpa's Shed ruins", 30);
-        Door("Farm", "Custom_GrandpasShed", "Grandpa's Shed", 30);
+        Door("BusStop", "Custom_GrandpasShedOutside", "Shed clearing", 20);
+        Door("Custom_GrandpasShedOutside", "Custom_GrandpasShedRuins", "Grandpa's Shed ruins");
+        Door("Custom_GrandpasShedOutside", "Custom_GrandpasShed", "Grandpa's Shed");
         Door("BusStop", "Tunnel", "Tunnel", 20);
 
         Door("Town", "SeedShop", "Pierre's");
@@ -103,6 +109,7 @@ internal static class RouteTravel
         Door("Mountain", "Tent", "Linus's tent");
         Door("Mountain", "Railroad", "Railroad", 20);
         Door("Railroad", "BathHouse_Entry", "Spa entrance");
+        Door("BathHouse_Entry", "BathHouse_Pool", "Spa pool via changing room", 30);
         Door("Railroad", "Custom_SusanHouse", "Susan's house", 20);
         // The mine entrance depends on SVE configuration. Attach it once
         // per profile so the old entrance cannot create a false shortcut.
@@ -131,10 +138,13 @@ internal static class RouteTravel
         Door(r + "Ridge", r + "RSVNinjaHouse", "Ninja House", 20);
         Door(r + "RSVCliff", r + "KennethHouse", "Kenneth's house");
         Door(village, r + "3Bros", "Three Brothers", 20);
+        Door(r + "3Bros", r + "3Bros2ndFloor", "Three Brothers upstairs");
         Door(village, r + "AguarLab", "Aguar's lab", 20);
+        Door(r + "AguarLab", r + "AguarBasement", "Lab basement");
         Door(village, r + "LogCabinHotelLobby", "Hotel lobby", 20);
         Door(village, r + "PaulaClinic", "Paula's clinic", 20);
         Door(village, r + "PurpleMansion", "Purple Mansion", 20);
+        Door(r + "PurpleMansion", r + "PurpleMansion2ndFloor", "Purple Mansion upstairs");
         Door(village, r + "LolaShed", "Lola's shed", 20);
         Door(village, r + "AlissaShed", "Alissa's shed", 20);
         foreach (string who in new[] { "Alissa", "Bert", "Blair", "Ezekiel", "Faye", "Freddie", "Ian", "Jeric", "Lenny", "Maddie", "Pika", "Shiro" })
@@ -300,7 +310,7 @@ internal static class RouteTravel
     private static int Minutes(int clock) => RouteFacts.ValidClock(clock) ? RouteFacts.Minutes(clock) : -1;
     private static int Clock(int minutes) => minutes / 60 * 100 + minutes % 60;
 
-    private readonly record struct VisitInfo(int Map, int Open, int Close, int Duration);
+    private readonly record struct VisitInfo(int Map, int Open, int Close, int Duration, bool Entry);
 
     // Dependency masks use input task indices. Without reservation evidence
     // both masks default to all tasks, so all pickups must precede the visits.
@@ -323,10 +333,12 @@ internal static class RouteTravel
             return costs[home][index] < Unreachable;
         }
         int Walk(int a, int b) => a == b ? 0 : costs[a][b];
+        int ApproachStop(int from, VisitInfo stop) =>
+            from == stop.Map && stop.Entry ? ReentryMinutes : Walk(from, stop.Map);
 
         int n = pages.Count;
         var visits = new VisitInfo[n];
-        int service = 0;
+        int service = 0, entries = 0;
         for (int i = 0; i < n; i++)
         {
             var trip = pages[i].Trip;
@@ -334,7 +346,8 @@ internal static class RouteTravel
             int open = Minutes(trip.Open), close = Minutes(trip.Close);
             int earliest = Math.Max(now + Walk(home, map), open) + trip.Minutes;
             if (open < 0 || earliest > close || earliest >= 26 * 60) return null;
-            visits[i] = new(map, open, close, trip.Minutes);
+            visits[i] = new(map, open, close, trip.Minutes, trip.Entry);
+            if (visits[i].Entry) entries |= 1 << i;
             service += trip.Minutes;
             for (int j = 0; j < i; j++)
                 if (pages[i].Id == pages[j].Id || !string.IsNullOrEmpty(trip.Choice) && trip.Choice == pages[j].Trip!.Choice)
@@ -371,6 +384,18 @@ internal static class RouteTravel
         // visited, remember which tasks had to be possible without it.
         int bestWalk = Unreachable, bestFinish = Unreachable;
         int chosen = 0;
+        // A handoff or a pickup cannot precede a scene on the same
+        // crossing. An earlier visit outside its window is independent.
+        bool Triggers(int target, int arrival, int used)
+        {
+            for (int remaining = entries & ~used; remaining != 0; remaining &= remaining - 1)
+            {
+                var scene = visits[System.Numerics.BitOperations.TrailingZeroCount((uint)remaining)];
+                if (scene.Map == target && arrival >= scene.Open && arrival + scene.Duration <= scene.Close)
+                    return true;
+            }
+            return false;
+        }
         void Visit(int depth, int used, int from, int clock, int walked, int remaining,
             int beforeFirst, int beforeSecond, int order)
         {
@@ -401,14 +426,16 @@ internal static class RouteTravel
             if (beforeFirst < 0)
             {
                 int leg = Walk(from, firstNode);
-                Visit(depth, used, firstNode, clock + leg + PickupMinutes, walked + leg,
-                    remaining - PickupMinutes, used, beforeSecond, order | (n << shift));
+                if (entries == 0 || leg == 0 || !Triggers(firstNode, clock + leg, used))
+                    Visit(depth, used, firstNode, clock + leg + PickupMinutes, walked + leg,
+                        remaining - PickupMinutes, used, beforeSecond, order | (n << shift));
             }
             if (beforeSecond < 0 && !stay)
             {
                 int leg = Walk(from, secondNode);
-                Visit(depth, used, secondNode, clock + leg + PickupMinutes, walked + leg,
-                    remaining - PickupMinutes, beforeFirst, used, order | ((n + 1) << shift));
+                if (entries == 0 || leg == 0 || !Triggers(secondNode, clock + leg, used))
+                    Visit(depth, used, secondNode, clock + leg + PickupMinutes, walked + leg,
+                        remaining - PickupMinutes, beforeFirst, used, order | ((n + 1) << shift));
             }
             // A pickup after the last handoff could never supply this trip.
             if (blocked == -1 || depth + 1 == n && (beforeFirst < 0 || beforeSecond < 0)) return;
@@ -416,8 +443,9 @@ internal static class RouteTravel
             {
                 if (((used | blocked) & (1 << i)) != 0) continue;
                 var stop = visits[i];
-                if (stay && stop.Map != home) continue;
-                int leg = Walk(from, stop.Map);
+                if (stay && (stop.Map != home || stop.Entry)) continue;
+                int leg = ApproachStop(from, stop);
+                if (entries != 0 && !stop.Entry && leg > 0 && Triggers(stop.Map, clock + leg, used)) continue;
                 int finish = Math.Max(clock + leg, stop.Open) + stop.Duration;
                 if (finish > stop.Close || finish >= 26 * 60) continue;
                 Visit(depth + 1, used | (1 << i), stop.Map, finish, walked + leg, remaining - stop.Duration,
@@ -439,8 +467,9 @@ internal static class RouteTravel
         {
             int index = (chosen >> (i * 3)) & 7;
             int target = index < n ? visits[index].Map : index == n ? firstNode : secondNode;
-            int walk = Walk(previous, target);
-            if (afterTask) saved += Walk(previous, home) + Walk(home, target) - walk;
+            int walk = index < n ? ApproachStop(previous, visits[index]) : Walk(previous, target);
+            if (afterTask)
+                saved += Walk(previous, home) + (index < n ? ApproachStop(home, visits[index]) : Walk(home, target)) - walk;
             previous = target;
             cursor += walk;
             afterTask = index < n;

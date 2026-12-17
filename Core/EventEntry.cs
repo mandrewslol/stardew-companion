@@ -19,6 +19,7 @@ internal static class EventEntry
         ["3219876"] = new("Claire follow-up", "3219875", Person: "Claire"),
         ["3691372"] = new("Scarlett's visit", "3691371", Person: "Scarlett"),
         ["5407921"] = new("Camilla's request follow-up", "CompletedCamillaTask", true),
+        ["55134263"] = new("Highlands Dwarf follow-up", "55134259"),
         ["65360184"] = new("Marlon's boat follow-up", "marlonsBoat", true),
         ["65360188"] = new("Lance's farm visit", "65360187", Person: "Lance"),
         ["65360192"] = new("Lance story follow-up", "65360191", Person: "Lance"),
@@ -52,6 +53,12 @@ internal static class EventEntry
             Relationships = (r.Relationships ?? Array.Empty<string>()).Concat(names).Distinct().ToArray(),
             Safe = false
         };
+        // The friendship check is on the sunroom action, outside the event key.
+        if (id == "719926" && r.Map == "Sunroom")
+        {
+            var visit = Focus("Caroline") with { Person = "Caroline", HasProgressGate = true };
+            return f.Points("Caroline") >= 500 ? visit : Wait(visit, "Reach two hearts with Caroline.");
+        }
         // These RSV 2.5.17 continuation keys require an earlier spouse/date
         // scene but don't name its participant again. Preserve the player's
         // focus choice without assuming the earlier relationship must persist.
@@ -109,6 +116,9 @@ internal static class EventEntry
                 : Wait(r, "The host needs the earlier visit.");
         if (id == "1337310") return Focus("Claire");
         if (id == "1005015") return Focus("Emily");
+        // SVE records the key on arrival at any of three maps. Preserve
+        // its place in the entry queue without suggesting a separate visit.
+        if (id == "55134261") return r with { Safe = false, HasProgressGate = false };
         if (id == "908070" && (!EventRules.Grove(f.Seen, f.Mail) ||
             r.Map != (f.Spouse == "Wizard" ? "FarmHouse" : "Farm")))
             return Wait(r, "Check the introduction requirements and the correct entrance.");
@@ -153,7 +163,7 @@ internal static class EventEntry
         }
         if (!facts.Mail("HasTownKey"))
         {
-            if (route.Map == "SeedShop" && target % 7 == 3 && facts.WednesdayShopping != true)
+            if (route.Map is "SeedShop" or "Sunroom" && target % 7 == 3 && facts.WednesdayShopping != true)
                 return facts.WednesdayShopping == false
                     ? Wait(route, "Pierre's front door is closed on Wednesday.")
                     : Check(route, "Confirm whether Pierre's opens on Wednesdays.");

@@ -6,9 +6,18 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **Selecting a group.** Earlier versions cut off each region at 40 candidate tasks and searched the two tabs separately. The [group selector](../Core/RouteSearch.cs) now filters the combined list for a feasible earliest arrival and lets a player select a specific task. The top trip is chosen before disjoint alternatives. The most useful next group and the best partition of the entire day are different problems.
 
-**Ordering a trip.** The [travel planner](../Core/RouteTravel.cs) checks up to two pickup orders and 120 orders of five stops, with pickups first. It prefers the earliest finish and breaks ties on travel. The comparison assumes separate errands with the same pickups and no trip home at the end. [Packing](../Core/RouteBudget.cs) shares stock across the trip. [The player guide](ROUTES.md) covers access and timing.
+**Ordering a trip.** The [travel planner](../Core/RouteTravel.cs) interleaves up to two pickups with five stops. It prefers the earliest finish and breaks ties on travel. The comparison assumes separate errands with the same pickups and no trip home at the end. [Packing](../Core/RouteBudget.cs) shares stock across the trip. [The player guide](ROUTES.md) covers access and timing.
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
+
+## Entrance evidence for 1.2.4
+
+The [entrance checks](../Core/Interiors.cs) use observed tile properties and existing player warps. Confirming the entrance to an indexed scene can support a first visit. It does not grant access to a bedroom, reveal the scene, satisfy an NPC presence clause or grant its reward.
+
+- The [vanilla map audit](../Tests/MapDoors.ps1) checks actions and exits across thirteen maps. In the installed 1.6.15 assembly, the sunroom action in `GameLocation.performAction` checks Caroline's friendship. The generic private door checks friendship or the specific door permission and can record that permission. Never call the action. The spa requires the Railroad and both changing-room paths in the observed maps.
+- RSV 2.5.17 uses `Assets/Maps/OutdoorMaps/Custom_Ridgeside_RidgesideVillage.tmx` for the front entrances and `Data/MapData/MapWarps.json` for the two-way stairs. The lab has a separate friendship door. Allow one extra tick per floor after opening. Hotel hours use a conservative lobby window. A celebration in the event hall needs separate evidence.
+- SVE 1.15.11 changes the shed approach in `code/OtherEvents/GrandpasShed.json` and the vineyard entrance in `code/OtherEvents/Aurora.json`. The observed tile must lead to the exact destination. The shed check covers the standard Bus Stop approach and requires matching repair progress. Alternate farms can change this connection. The old Farm edge was too optimistic.
+- The pack includes `code/NPCs/asNPCs.json`, which starts with a comment. The [shared audit reader](../Tests/ReadPack.ps1) skips leading comments and comment-only templates. Seven additional SVE event alternatives correspond to four IDs including one progress marker. Their discovery does not prove a travel path.
 
 ## Installed expansion evidence
 

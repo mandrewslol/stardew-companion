@@ -31,6 +31,13 @@ IModHelper Reset()
     return new();
 }
 
+#if STARTUP || SCENES
+if (args is ["--doors"])
+{
+    SceneRouteAudit.Run();
+    return;
+}
+#endif
 if (args is ["--loading", var profile])
 {
     Loading.Measure(Reset(), profile);
@@ -476,6 +483,7 @@ foreach (bool duringRead in new[] { false, true })
         store.Writes == 2, "turning off an invalidated route restores manual mode");
 }
 StartupChecks.Run(Reset(), Check);
+SceneRouteAudit.Run();
 #endif
 Console.WriteLine($"Session lifecycle passed {assertions} assertions including {transitions.Length * 2} interrupted scans.");
 

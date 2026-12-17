@@ -46,7 +46,12 @@ internal sealed partial class Scanner
     }
     private int PersonWindow(string person, string map, int close = 2600)
     {
-        if (map.Length == 0 || RecipientMap(person) != map || !npcs.TryGetValue(person, out var npc)) return 0;
+        if (map.Length == 0 || RecipientMap(person) != map) return 0;
+        return ObservedWindow(person, map, close);
+    }
+    private int ObservedWindow(string person, string map, int close)
+    {
+        if (!npcs.TryGetValue(person, out var npc) || npc.IsInvisible || npcMaps.GetValueOrDefault(person) != map) return 0;
         // The 1.6.15 Schedule getter only reads its backing field. Never load a
         // schedule, inspect path positions, or ask the NPC to advance its route.
         bool unavailable = npc.isSleeping.Value || npc.isMovingOnPathFindPath.Value ||

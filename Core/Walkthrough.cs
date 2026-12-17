@@ -10,6 +10,7 @@ internal sealed partial class TaskBoard
     private readonly HashSet<string> skippedOffers = new(StringComparer.Ordinal);
     private readonly HashSet<string> completed = new(StringComparer.Ordinal);
     private readonly GuideProgress progress = new();
+    private readonly SharedActions sharedActions = new();
     private bool preparing, dayOrder, changedPath;
     public bool Walkthrough => prefs.Walkthrough;
     public bool GuidePaused => Walkthrough && travel?.Partial == true;
@@ -22,7 +23,7 @@ internal sealed partial class TaskBoard
             if (retryRevision != Revision)
             {
                 retryAvailable = Walkthrough && !GuidePaused && progress.HasDeferred &&
-                    VisibleTasks.Any(p => progress.Deferred(p.Id) && !skipped.Contains(p.Id) &&
+                    VisibleTasks.Any(p => (progress.Deferred(p.Id) || sharedActions.Held(p, deferredOnly: true)) && !skipped.Contains(p.Id) &&
                         !routeIds.Contains(p.Id) && Eligible(p) && (Timed(p) || Preparatory(p)));
                 retryRevision = Revision;
             }
@@ -35,6 +36,8 @@ internal sealed partial class TaskBoard
     public bool HasTrip => routeIds.Count != 0;
 
     private bool Timed(Page p) => RoutePlanner.Candidate(p, prefs.SecretsEnabled);
+    private bool Consider(Page p) => Eligible(p) && !skipped.Contains(p.Id) &&
+        !progress.Deferred(p.Id) && !sharedActions.Held(p);
     private bool Eligible(Page p) => IsCandidate(p) && Allowed(p) && p.Action.Length > 0 && p.Uncertain == "" &&
         p.Days is not > 0 && p.Seasonal is not { Wait: > 0 } && !prefs.Dismissed.Contains(p.Id) &&
         !prefs.Snoozed.Contains(p.Id) && !pending.Contains(p.Id) && !completed.Contains(p.Id) &&
@@ -174,6 +177,7 @@ internal sealed partial class TaskBoard
             skipped.Clear();
             skippedOffers.Clear();
             progress.Reset();
+            sharedActions.Reset(newDay: true);
             dayOrder = false;
         }
         if (Walkthrough)
@@ -192,6 +196,7 @@ internal sealed partial class TaskBoard
                     return true;
                 });
             progress.Check(visible, state);
+            if (!state.Partial) sharedActions.Check(visible, progress, completed);
         }
         travel = state;
         Sync(next);
@@ -207,6 +212,7 @@ internal sealed partial class TaskBoard
         if (HasTrip) ClearGroup();
         prefs.Walkthrough = enable;
         progress.Reset();
+        sharedActions.Reset();
         if (book != null) Sync(book);
         else Revision++;
         if (enable && ready && !firstView) AdvanceGuide();
@@ -224,6 +230,7 @@ internal sealed partial class TaskBoard
     {
         if (!CanRetry) return;
         progress.Reset();
+        sharedActions.Reset();
         if (HasTrip) ClearGroup();
         Sync(book!);
         AdvanceGuide();
@@ -232,10 +239,9 @@ internal sealed partial class TaskBoard
     private void ChooseNext()
     {
         if (travel == null || book == null) return;
-        bool Consider(Page p) => Eligible(p) && !skipped.Contains(p.Id) && !progress.Deferred(p.Id);
         // Keep a working trip stable. Reconsider when an urgent new task
         // arrives, a timed step supersedes gathering, or a visit no longer fits.
-        bool Extra(Page p) => !routeIds.Contains(p.Id) && Timed(p) && Consider(p);
+        bool Extra(Page p) => !routeIds.Contains(p.Id) && Timed(p) && !sharedActions.Covered(p.Id) && Consider(p);
         if (CurrentTrip is { } current && !changedPath && !RoutePlanner.Waiting(current, travel) &&
             !VisibleTasks.Any(p => Extra(p) && RoutePlanner.Reconsider(travel, current, p)))
         {
@@ -290,6 +296,7 @@ internal sealed partial class TaskBoard
 
     private void ClearGroup()
     {
+        sharedActions.ClearGroup();
         preparing = dayOrder = false;
         routeIds.Clear();
         CurrentTrip = null;
@@ -312,6 +319,7 @@ internal sealed partial class TaskBoard
             return true;
         }
         if (!routeIds.Remove(id)) return false;
+        sharedActions.HoldTogether(id, skipped: true);
         Skip();
         Expanded = null;
         Sync(book!);
@@ -331,12 +339,13 @@ internal sealed partial class TaskBoard
                 completed.Add(id);
                 return true;
             }
-            return progress.Deferred(id) || !Eligible(page) || (preparing ? !Preparatory(page) : !Timed(page));
+            return !Consider(page) || (preparing ? !Preparatory(page) : !Timed(page));
         });
     }
 
     private void UpdateTrip(RoutePlan? justPlanned)
     {
+        sharedActions.ClearGroup();
         CurrentPrep = null;
         CurrentTrip = null;
         if (travel == null || !HasTrip || GuidePaused) return;
@@ -371,6 +380,7 @@ internal sealed partial class TaskBoard
                 // day or a long wait at the same door is a separate visit.
                 while (end + 1 < trip.Path.Order.Length &&
                     !trip.Path.PickupBefore.Contains(end + 1) &&
+                    !trip.Path.Order[end + 1].Trip!.Entry &&
                     trip.Path.Order[end + 1].Trip!.Map == page.Trip!.Map &&
                     RouteFacts.Minutes(trip.Path.Arrival[end + 1]) <= RouteFacts.Minutes(trip.Path.Arrival[end]) +
                         trip.Path.Order[end].Trip!.Minutes + 10) end++;
@@ -384,10 +394,20 @@ internal sealed partial class TaskBoard
             string walk = trip.Walk(i);
             if (walk.Length > 0) steps = steps.Append("Travel • " + walk);
             if (WhileWaiting(trip, i) is { } forage) steps = steps.Append(forage);
+            Page[]? others = null;
+            if (SharedActions.Supported(page))
+            {
+                var peers = Active.Concat(Upcoming).Where(s => s.Page.Trip?.Choice == page.Trip!.Choice)
+                    .Select(s => book!.Pages[s.Id]);
+                others = sharedActions.Attach(page, trip.Path.Arrival[i], peers, p => Timed(p) && Consider(p));
+            }
+            if (others != null) steps = steps.Concat(SharedActions.Directions(page, others));
             if (page.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal))
                 steps = steps.Append("Read the posting. Choose it only if you want to take the job.");
             else if (page.Trip.Choice.StartsWith("cast:", StringComparison.Ordinal))
-                steps = steps.Append("Recheck your progress after fishing.");
+            {
+                if (others == null) steps = steps.Append("Recheck your progress after fishing.");
+            }
             else if (page.Subject == Subject.Bundles && page.Options > 0 && page.Needs?.Length > 0)
                 steps = steps.Append("Donate the items reserved for this bundle in the route packing list.");
             else
@@ -399,9 +419,9 @@ internal sealed partial class TaskBoard
             ordered.Add(row with
             {
                 Title = $"{i + 1}. {row.Title}",
-                Cue = (end > start ? "Together / " : "") +
+                Cue = (others != null ? $"{others.Length + 1} goals / " : end > start ? "Together / " : "") +
                     $"~{Rules.Time(trip.Path.Arrival[i])} / {RouteTravel.Label(page.Trip!.Map)}",
-                Together = end > start ? start + 1 : 0,
+                Together = end > start || others != null ? start + 1 : 0,
                 Page = page with { Steps = steps.ToArray() }
             });
         }

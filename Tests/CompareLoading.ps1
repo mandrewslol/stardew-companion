@@ -1,7 +1,7 @@
 # Run from a local Git checkout with the selected tag available. Separate builds and fresh
 # processes. The framework and fixture are shared. No game or save is opened.
 param([ValidateRange(1,31)][int]$Rounds = 9,
-    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2')][string]$Baseline = 'v1.2.2')
+    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3')][string]$Baseline = 'v1.2.3')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $env:DOTNET_CLI_HOME = Join-Path $root '.tools'
@@ -18,6 +18,7 @@ $expectedCommit = switch ($Baseline) {
     'v1.2.0' { 'c93f5b92f5c0045b20b17a2950693a8ccdb9654d' }
     'v1.2.1' { '486c89cca82a558e651781729c4966ba16d0ae3d' }
     'v1.2.2' { '6c9a4f33dde7e2ca11c5ca801fbccf3fee698302' }
+    'v1.2.3' { 'ee833ed7d05c86c1d7c558a5fdeaf7527eb28357' }
 }
 $commit = git -C $root rev-parse "$Baseline^{commit}"
 if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baseline' }
@@ -29,7 +30,9 @@ $project = Join-Path $PSScriptRoot 'Lifecycle/Lifecycle.csproj'
 $builds = @{}
 foreach ($name in 'old','new') {
     $source = if ($name -eq 'old') { $prior } else { $root }
-    $symbols = if ($name -eq 'old' -and $Baseline -ne 'v1.2.2') { 'BASELINE_PICKER' } else { 'CURRENT' }
+    $symbols = if ($Baseline -eq 'v1.2.3') { 'SCENES' }
+        elseif ($name -eq 'old' -and $Baseline -ne 'v1.2.2') { 'BASELINE_PICKER' }
+        else { 'CURRENT' }
     $out = Join-Path $work $name
     dotnet build $project -c Release --nologo -v:q -p:UseSharedCompilation=false "-p:CompanionSource=$source" "-p:DefineConstants=$symbols" --artifacts-path "$out/artifacts" -o "$out/bin"
     if ($LASTEXITCODE) { throw "Build failed for $name" }
@@ -77,7 +80,7 @@ if ($Baseline -ne 'v1.1.1') {
             if ($cells.Count -ne 6) { throw "Invalid measurement $row" }
             if ($null -eq $expected) { $expected = $cells[2]; $appointments = $cells[3] }
             if ($expected -cne $cells[2]) { throw "Route results differ for $name" }
-            if ($Baseline -in 'v1.2.1','v1.2.2' -and $appointments -cne $cells[3]) { throw "Appointments differ for $name" }
+            if ($Baseline -in 'v1.2.1','v1.2.2','v1.2.3' -and $appointments -cne $cells[3]) { throw "Appointments differ for $name" }
             if ($name -eq 'new' -and ($cells[4] -ne '2' -or $cells[5] -ne 'True')) { throw "Missed feasible appointment in $row" }
             $samples[$name] += ,$cells
             Add-Content -LiteralPath (Join-Path $work 'routes.txt') -Value "$name|$row"
@@ -91,4 +94,27 @@ if ($Baseline -ne 'v1.1.1') {
         Write-Output ("{0} stops on pickup day {1}/2, protected closing door among twelve visits {2}" -f
             $name,$samples[$name][0][4],$samples[$name][0][5])
     }
+}
+if ($Baseline -eq 'v1.2.3') {
+    foreach ($name in 'old','new') {
+        Write-Output "$name example-map coverage"
+        dotnet $builds[$name] --doors
+        if ($LASTEXITCODE) { throw "Door comparison failed for $name" }
+    }
+    $previous = Import-Csv -LiteralPath (Join-Path $work 'old/bin/scene-doors.tsv') -Delimiter "`t"
+    $current = Import-Csv -LiteralPath (Join-Path $work 'new/bin/scene-doors.tsv') -Delimiter "`t"
+    $byId = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+    foreach ($item in $current) { $byId.Add($item.Id, $item) }
+    $added = 0
+    $reordered = 0
+    foreach ($item in $previous) {
+        $next = $byId[$item.Id]
+        if (!$next -or $item.Pack -cne $next.Pack -or $item.ExampleMap -cne $next.ExampleMap) {
+            throw "Review changes to $($item.Id)"
+        }
+        if ($item.Result -in 'Grouped','EntryOrder' -and $next.Result -ne 'Grouped') { throw "Lost visit $($item.Id)" }
+        if ($item.Result -eq 'EntryOrder' -and $next.Result -eq 'Grouped') { $reordered++ }
+        if ($item.Result -in 'NoDoor','LocalOnly','NoWalk' -and $next.Result -in 'Grouped','Linked') { $added++ }
+    }
+    Write-Output "Matched $($previous.Count) earlier IDs. $added new example pairs, $reordered corrected entrance orders, $($current.Count - $previous.Count) new IDs."
 }

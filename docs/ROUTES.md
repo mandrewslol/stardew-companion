@@ -23,6 +23,10 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 Green brackets connect consecutive tasks in the same area. Look for **Together** under each title. Open any of those tasks to see which numbered stops go together. A pickup in between, or a return later in the day, can split a visit. If a short errand becomes possible while waiting for a door, the guide can fit it in while keeping the original appointments on time.
 
+If one fishing stop or mine descent helps several goals, the row shows a **goal count**. Open it for the individual counters. A fishing request and a first catch can share a half hour at the same spot when both windows fit. Check how many fish you still need before heading back. Mine objectives can share a descent from the same checkpoint. Each objective needs its own evidence of progress. Skipping the shared attempt sets the other labels for that attempt aside too. A later handoff can still appear.
+
+An event can start as you enter a building. When possible the guide puts that scene first, then the handoff inside. If you are already inside, look for the instruction to leave and enter again. The guide allows twenty game minutes to cross out and back. Upstairs scenes and errands in the lobby get separate stops.
+
 When several goals need the same item or you can look for different items in the same place, the guide can show a gathering checklist. Open a foraging task to see what each goal needs. Check each quantity, quality and fresh collection requirement separately. Wild items can grow in the suggested area this season, but a particular item might not have spawned. The guide uses observed stock for handoffs.
 
 For example, if two deliveries need three parsnips each and you own one, the shared instructions say to gather five more. The guide counts that first parsnip once. Flexible donations, fresh catches and special grades stay separate.

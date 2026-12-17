@@ -69,6 +69,7 @@ internal sealed partial class Scanner
                 ponds[$"site:{site.Map}:{pond.tileX.Value},{pond.tileY.Value}"] = request;
         bool HasAccess(string map, string id, bool visited) => map switch
         {
+            _ when Interiors.Known(map) => InteriorAccess(map),
             _ when GroupStops.RemoteAccess(here, map, visited) => true,
             "Woods" => here == "Woods" || axe && p.Items.OfType<Axe>().Any(a =>
                 a.UpgradeLevel >= 2 && ExistingId(a) is { } item && stock.Bag(item) > 0),

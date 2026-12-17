@@ -1,4 +1,4 @@
-# Coverage of 1.2.3
+# Coverage of 1.2.4
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -13,6 +13,20 @@ Eligible journal milestones can suggest the next mine elevator checkpoint. A des
 Fishing checks compare reachable time windows using observed transport. If the early window is too short to get there and fish, a later window may still work. Weather checks follow loaded parent locations. Missing context or a parent cycle leaves weather unknown. Entry scenes require access to the door even when the player is already inside. Fish pond deliveries require a full pond and a matching open request.
 
 **Together** joins consecutive compatible visits on the same map, including expansion stops. Foraging groups with different items currently cover eligible seasonal sources in Cindersap Forest, Pelican Town, the Mountain, the Beach, the Bus Stop and the Backwoods. They require an observed, accessible area. Unknown custom maps, hidden sources, quality requirements and recipe ingredients cannot establish a shared forage area. Spawns vary. The compact scan also checks passive festival dates for substituted fishing maps. A custom condition can suppress an actual festival while Companion still conservatively withholds ordinary fishing there.
+
+## Story route coverage
+
+The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example visit test](../Tests/Lifecycle/SceneRouteAudit.cs). It supplies a matching event trigger, visits, access, transport and a synthetic delivery. A pair must pass the planner and the displayed checklist. The visit is then hidden to check that its title and grouping disappear. Each example uses one destination per ID and a generous time window.
+
+| Source | Same visit | Linked stops | Door unresolved | Local only | Script or repeat |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Base game | 177 | 0 | 0 | 0 | 0 |
+| Stardew Valley Expanded | 273 | 0 | 29 | 8 | 25 |
+| Ridgeside Village | 305 | 9 | 5 | 0 | 14 |
+| Adventurer’s Guild Expanded | 42 | 0 | 0 | 0 | 9 |
+| **Total** | **797** | **9** | **34** | **8** | **48** |
+
+This tests scheduling for 806 of 848 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 42 unresolved or local examples remain open. The 48 script or repeat records stay separate. The same report identifies 130 quest definitions and 83 order definitions as untested by this particular pairing fixture. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
 
 ## How to read a page
 

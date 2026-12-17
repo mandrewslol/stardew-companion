@@ -91,6 +91,7 @@ foreach (var (caller, instruction) in ops)
     if (instruction.Operand is FieldReference field)
     {
         if (Boundary.Smapi(field.DeclaringType)) violations.Add("Unexpected SMAPI field " + field.FullName);
+        if (Boundary.Tile(field.DeclaringType)) violations.Add("Unexpected xTile field " + field.FullName);
         if (Game(field.DeclaringType))
         {
             if (field.FieldType.Namespace == "System" && field.FieldType.Name is "Delegate" or "MulticastDelegate" or "Action" ||
@@ -115,6 +116,8 @@ foreach (var (caller, instruction) in ops)
     if (instruction.Operand is not MethodReference call) continue;
     var host = call.DeclaringType;
     string name = call.Name;
+    if (Boundary.Tile(host) && !Boundary.TileReader(call))
+        violations.Add("Unreviewed xTile call " + call.FullName);
     if (Boundary.Smapi(host) && !Boundary.ApprovedApi(call, events))
         violations.Add("Unreviewed SMAPI call " + call.FullName);
     if (Netcode(host) && !Boundary.NetReader(call))
@@ -336,5 +339,10 @@ foreach (var (type, name) in new[] { ("IDataHelper", "WriteSaveData"), ("IGameCo
     if (examples.Length == 0 || examples.Any(m => !Boundary.Smapi(m.DeclaringType) || Boundary.ApprovedApi(m, events)))
         throw new InvalidOperationException("Missing SMAPI control " + name);
 }
-Console.WriteLine("Verified preference paths, reflection and menu operations. Detected five unsafe readers, virtual, interface, net and delegate mutations, and three SMAPI controls.");
+using var tiles = ModuleDefinition.ReadModule(Path.Combine(args[0], "xTile.dll"), options);
+var setters = tiles.GetType("xTile.Tiles.TileArray").Methods.Where(m => m.Name == "set_Item").ToArray();
+if (setters.Length != 2 || setters.Any(m => !Boundary.Tile(m.DeclaringType) || Boundary.TileReader(m)) ||
+    !refs.Any(m => Boundary.Tile(m.DeclaringType) && m.Name == "GetLayer"))
+    throw new InvalidOperationException("Check xTile access controls.");
+Console.WriteLine("Verified preference paths, reflection and menu operations. Detected five unsafe readers, virtual, interface, net and delegate mutations, two tile setters and three SMAPI controls.");
 return 0;

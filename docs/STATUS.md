@@ -5,11 +5,19 @@
 | Mode | **Continuous route optimization authorized**. Continue [P34](PLAN.md#p34--continuous-route-optimization) across significant patch releases until every task is accounted for in an optimized group. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.3 (`dist/StardewCompanion-1.2.3-73ABDD47.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `73ABDD47BC2DA64B279BC25ADC650BA540B010BC6202E41FA9613AAF2E29D58F` |
-| Next action | P34 starts with per-task grouping evidence and unresolved doors. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.4 (`dist/StardewCompanion-1.2.4-67737143.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `67737143050CF739C5B5430AE9AE1301790218851CB58F6EBD7E4FAF304D4F62` |
+| Next action | Continue P34 for 1.2.5. Use the [ID audit](TESTS.md#124-entrance-and-shared-action-checks) to classify and exercise individual quest and order phases, including additional shared actions. Keep the 42 unresolved entrance examples, alternate triggers and non-story tasks open. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.4 • Shared attempts and building entrances
+
+P34 added [shared attempts](../Core/SharedActions.cs) for compatible fishing and mining goals, [entrance evidence](../Core/Interiors.cs) for fourteen interiors and [crossing time](../Core/RouteTravel.cs) for entry events. The [pack audit](../Tests/ReadPack.ps1) recovered four SVE IDs missed after a leading comment. The per-ID report now contains 130 quests, 83 orders, 896 events and seven unmatched hooks. The [example map comparison](COVERAGE.md#story-route-coverage) retained all 892 earlier event IDs. It corrected the ordering of 780 synthetic delivery and scene pairs and enabled 26 more. Real prerequisites, alternative locations, personal choices and game conditions remain independent. The test assumes those gates are open.
+
+The file-based release build passed 2,954 checks, 216 lifecycle assertions including 22 interruptions, 83 eligibility cases, all three installed pack inputs, both HUD comparisons, the compiled read and preference checks, tile mutation controls and T16. No compiler warnings or errors. Seven paired synthetic runs against v1.2.3 matched task IDs and order in three profiles. Median first guide publication moved from 59.7 to 60.0 ms and final publication from 157.4 to 159.7 ms. The eight-stop chest search moved from 0.106 to 0.108 ms and allocated 25,152 bytes versus 25,104. No measured farm-loading improvement is claimed. No game launch, save access, live testing or deployment.
+
+[Source tag v1.2.4](https://github.com/mandrewslol/stardew-companion/tree/v1.2.4) · Local `StardewCompanion-1.2.4-67737143.zip` · SHA-256 `67737143050CF739C5B5430AE9AE1301790218851CB58F6EBD7E4FAF304D4F62`
 
 ## 1.2.3 • Appointments and pickup order
 

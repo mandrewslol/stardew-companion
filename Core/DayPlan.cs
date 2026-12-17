@@ -132,7 +132,7 @@ internal static partial class RoutePlanner
         var due = new int[n];
         var steps = new int[n];
         var goals = new int[n];
-        int materials = 0;
+        int materials = 0, entries = 0;
         bool storage = false;
         for (int i = 0; i < n; i++)
         {
@@ -149,6 +149,7 @@ internal static partial class RoutePlanner
                 }
             }
             open[i] = Minutes(trip.Open);
+            if (trip.Entry) entries |= 1 << i;
             close[i] = Minutes(trip.Close);
             // On a saturated day, hundreds of all-day jobs would always
             // beat a round trip for one closing door. Keep actual deadlines
@@ -157,10 +158,10 @@ internal static partial class RoutePlanner
             if (overfull && Tight(state, page)) due[i]++;
             steps[i] = Advances(page) ? 1 : 0;
             goals[i] = GoalStep(page, linked) ? 1 : 0;
-            distance[n, i] = RouteTravel.TravelMinutes(state.Origin, trip.Map, state.Access);
+            distance[n, i] = RouteTravel.Approach(state.Origin, trip, state.Access);
             for (int j = 0; j < n; j++)
             {
-                distance[j, i] = RouteTravel.TravelMinutes(pool[j].Trip!.Map, trip.Map, state.Access);
+                distance[j, i] = RouteTravel.Approach(pool[j].Trip!.Map, trip, state.Access);
                 if (trip.Choice.Length > 0 && pool[j].Trip!.Choice == trip.Choice)
                     incompatible[i] |= 1 << j;
             }
@@ -196,6 +197,16 @@ internal static partial class RoutePlanner
         var order = new Page[Math.Min(5, total)];
         var prefix = new Page[order.Length];
         var best = (Due: 0, Steps: 0, Goals: 0, Count: 0, Finish: int.MaxValue, Travel: int.MaxValue);
+        bool Triggers(string map, int arrival, int mask)
+        {
+            for (int pending = entries & ~mask; pending != 0; pending &= pending - 1)
+            {
+                int i = System.Numerics.BitOperations.TrailingZeroCount((uint)pending);
+                var scene = pool[i].Trip!;
+                if (scene.Map == map && arrival >= open[i] && arrival + scene.Minutes <= close[i]) return true;
+            }
+            return false;
+        }
         void Visit(int code, int mask, int from, int count, int clock, int travel, int funds, int urgent, int progress, int linkedSteps)
         {
             for (int i = 0; i < n; i++)
@@ -203,6 +214,7 @@ internal static partial class RoutePlanner
                 var trip = pool[i].Trip!;
                 if (taken[i] == capacity[i] || (incompatible[i] & mask) != 0 || trip.Cost > funds) continue;
                 int leg = distance[from, i];
+                if (entries != 0 && leg > 0 && !trip.Entry && Triggers(trip.Map, clock + leg, mask)) continue;
                 int end = Math.Max(clock + leg, open[i]) + trip.Minutes;
                 if (end > close[i] || end >= 26 * 60) continue;
                 int next = mask | (1 << i);
@@ -232,8 +244,8 @@ internal static partial class RoutePlanner
         for (int i = 0; i < prefix.Length; i++)
         {
             var stop = prefix[i].Trip!;
-            int arrival = cursor + RouteTravel.TravelMinutes(i == 0 ? state.Origin : prefix[i-1].Trip!.Map,
-                stop.Map, state.Access);
+            int arrival = cursor + RouteTravel.Approach(i == 0 ? state.Origin : prefix[i-1].Trip!.Map,
+                stop, state.Access);
             if (i > 0 && Minutes(stop.Open) - arrival > 120) { keep = i; break; }
             cursor = Math.Max(arrival, Minutes(stop.Open)) + stop.Minutes;
         }

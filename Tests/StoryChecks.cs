@@ -40,7 +40,7 @@ internal static class StoryChecks
         check(new[] { "[A]", "[Loop]", "[Grow]", "[Huge]", "[bad", "bad]", "[]", "[Missing]" }
             .All(raw => StoryCache.ResolveOrder(raw, Local) == null), "bounded localization rejects cycles, malformed and oversized replacements");
         var scenes = StorySources.Events;
-        foreach (var (pack, all, entries) in new[] { ("Base", 177, 177), ("SVE", 331, 307), ("RSV", 333, 319), ("AGE", 51, 42) })
+        foreach (var (pack, all, entries) in new[] { ("Base", 177, 177), ("SVE", 335, 310), ("RSV", 333, 319), ("AGE", 51, 42) })
         {
             var known = scenes.Where(x => x.Value.Pack == pack).ToArray();
             check(known.Length == all && known.Count(x => !x.Value.Script) == entries &&

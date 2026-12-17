@@ -47,13 +47,22 @@ internal sealed partial class Scanner
         // on presence clauses (the displayed person may be someone else).
         var triggers = new Dictionary<Route, StoryCache.Clause[]>(ReferenceEqualityComparer.Instance);
         Func<string, string[]> split = Event.SplitPreconditions;
-        Func<string, bool> visited = Visited;
+        // The exact indexed entrance can justify a first visit. Keep the
+        // original visit check for spoilers and for every other variant.
+        bool Confirmed(string map) => Visited(map) && (!Interiors.Known(map) || InteriorAccess(map));
+        Func<string, bool> visited = Confirmed;
+        Func<string, bool> FirstVisit(string example) =>
+            map => map == example ? InteriorAccess(map) : Confirmed(map);
+        // Presence for an entrance scene does not require walking up to the
+        // character. Only use this after confirming the event's own door.
+        int SceneWindow(string person, string map, int end) => Interiors.Known(map) && InteriorAccess(map)
+            ? ObservedWindow(person, map, end) : PersonWindow(person, map, end);
         Func<string, bool> activeQuest = activeQuests.Contains;
         var body = new StringBuilder(512);
-        void DescribeRoute(Route r)
+        void DescribeRoute(Route r, Func<string, bool> access)
         {
             body.Append("Enter ").Append(EventPlace(r.Map)).Append('.');
-            if (!Visited(r.Map)) body.Append(" Access unconfirmed.");
+            if (!access(r.Map)) body.Append(" Access unconfirmed.");
             if (r.Description.Length > 0) body.Append('\n').Append(r.Description);
         }
         foreach (string map in firstLocation.Keys)
@@ -110,11 +119,13 @@ internal sealed partial class Scanner
             bool safe = true;
             foreach (var route in variants)
                 if (!route.Safe || !Visited(route.Map)) { safe = false; break; }
-            var best = EventRules.Best(variants, visited, (int)Game1.season);
+            StorySources.Events.TryGetValue(id, out var scene);
+            var access = scene is { Script: false } && Interiors.Known(scene.Map) ? FirstVisit(scene.Map) : visited;
+            var best = EventRules.Best(variants, access, (int)Game1.season);
             if (!seen && best.Uncertain == "" && best.Locked == "" && best.HasProgressGate &&
                 best.State is State.Check or State.Now or State.Today)
             {
-                if (!Visited(best.Map)) best = EventEntry.Check(best, "Area access unconfirmed.");
+                if (!access(best.Map)) best = EventEntry.Check(best, "Area access unconfirmed.");
                 else if (best.State == State.Check)
                     best = EventEntry.Check(best, "An event condition needs confirmation.");
             }
@@ -123,11 +134,10 @@ internal sealed partial class Scanner
             bool review = best.Locked != "" || best.Uncertain != "";
             bool task = !seen && EventRules.Suggest(facts, id, review
                     ? best with { State = State.Now, Days = 0, Locked = "", Uncertain = "" } : best,
-                review || Visited(best.Map), sve, rsv, age);
+                review || access(best.Map), sve, rsv, age);
             if (task && JournalRoutes.Duplicates(id, activeQuest)) task = false;
             var state = seen ? State.Reference : best.State;
             var (name, origin) = EventName(id, sve, rsv, age);
-            StorySources.Events.TryGetValue(id, out var scene);
             string pack = scene?.Pack ?? origin ?? StoryRules.EventPack(id);
             if (scene?.Script == true) task = false;
             bool optional = scene?.Optional == true;
@@ -143,7 +153,7 @@ internal sealed partial class Scanner
             body.Clear().Append(seen ? "Recorded as seen. The entry conditions below reflect your current farm." :
                 "Unseen. Enter the location when the conditions match. Opening hours, festivals or another event can prevent entry.")
                 .Append("\n\n");
-            if (variants.Count == 1) DescribeRoute(variants[0]);
+            if (variants.Count == 1) DescribeRoute(variants[0], access);
             else
             {
                 // Preserve original order within each group of matching and other routes.
@@ -153,7 +163,7 @@ internal sealed partial class Scanner
                     {
                         if ((route.Map == best.Map && route.State == best.State) != (pass == 0)) continue;
                         if (!first) body.Append("\n\nOR\n\n");
-                        DescribeRoute(route);
+                        DescribeRoute(route, access);
                         first = false;
                     }
             }
@@ -190,19 +200,19 @@ internal sealed partial class Scanner
             if (best.Window != "") steps.Add(best.Window);
             if (state is State.Check or State.Blocked && best.Days == null)
             {
-                if (!Visited(best.Map)) steps.Add("Confirm access first");
+                if (!access(best.Map)) steps.Add("Confirm access first");
                 EventRules.AddMissingSteps(best.Description, steps);
             }
             steps.Add("Enter " + destination);
             Requirement[]? supplies = null;
             if (task && !review && triggers.TryGetValue(best, out var conditions) &&
-                GroupHints.Scene(best, conditions, PersonWindow, facts.Carried, out var bring) is { } trip)
+                GroupHints.Scene(best, conditions, SceneWindow, facts.Carried, out var bring) is { } trip)
             {
                 if (bring.Length > 0) supplies = bring.Select(item => ForTask(item, 1)).ToArray();
                 RouteHint("event:" + id, trip);
             }
             Add("event:" + id, Subject.Events, title, body.ToString(), state, history,
-                EventRules.ActivePlaces(variants, visited), !safe,
+                EventRules.ActivePlaces(variants, access), !safe,
                 links, source: pack, action: action,
                 hint: best.Task != "" || best.Person != null ? destination : best.Window != "" ? best.Window : name ?? destination,
                 days: best.Days, steps: steps.ToArray(), needs: supplies,

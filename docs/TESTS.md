@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.4 check a fishing request that coincides with a missing first catch and two mine goals at the same checkpoint. Expand, skip, retry and switch to manual mode. Verify that counters and selections stay independent. Test a scene from outside and inside its building, an upstairs visit with a lobby errand and a changed entrance. Check the clock, friendship filters and spoiler settings before each attempt.
+
 For 1.2.3 check a timed visit followed by a pickup, two pickups with an errand in between, an expiring scene, and an appointment with time to spare. Change a chest while a step is expanded, advance a quest without removing it, then reload with another farmer. Verify that stale instructions disappear and the new list reflects the current wallet, supplies and quest state.
 
 Use only the latest candidate on a disposable copy with an independent backup. Start with a manual selection. Click **Routes** at the bottom of the checklist. Confirm the single Active list, green shared visits, directions, temporary minus control and absence of manual tabs. Finish a group, skip a stop, let a shop close, move a needed stack, switch maps, cross a season and reload. Check that a missing posting receives no completion credit, manual choices survive turning Routes off and secrets stay hidden on reload. Compare a reachable minecart, a locked one and the Ridgeside cable car. Record observed pickup and finish times.
@@ -116,12 +118,19 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.2.4 entrance and shared action checks
+
+- [Interior checks](../Tests/InteriorChecks.cs) combine fourteen doors with missing exits, changed tiles, permission thresholds, switched layouts and opening hours. [MapDoors](../Tests/MapDoors.ps1) compares installed vanilla map metadata. [Reentry checks](../Tests/ReentryChecks.cs) cover entry before delivery, earlier and later return windows, a pickup inside, the last legal tick and repeated jobs.
+- [Shared actions](../Tests/SharedActionChecks.cs) check visible eligible goals, exact overlap, partial scans, skips, stalls, independent completion and manual mode. Confirm that revoking spoilers removes hidden companion titles immediately.
+- Run `pwsh -NoProfile -File Build.ps1 -Package`. The [board fixture](../Tests/Lifecycle/SceneRouteAudit.cs) writes `scene-doors.tsv` beside the lifecycle binary. [StoryAudit](../Tests/StoryAudit.ps1) reconciles IDs with the release DLL and writes `story-ids.tsv` under the new `obj/verify-*/build` directory. Keep both local. Check the source, class, example map, prior event, starts, ends, continuations, flags and example route. `Untested` means the pairing fixture has no case for that ID. `NoDefinition` means a code hook has no matching order in this installation. See the [coverage breakdown](COVERAGE.md#story-route-coverage).
+- Run `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.3 -Rounds 7`. Compare the three task lists, eight-stop search and appointment cases. Match all earlier event IDs and map examples. The fixture deliberately puts a delivery ahead of an entrance scene in the input. The planner must schedule the scene first when both fit on one crossing. Real triggers, weather and travel are separate checks.
+
 ## 1.2.3 route and interruption checks
 
 - [Busy days](../Tests/BatchPlanChecks.cs) compare the displayed prefix of 64 invented 12–20 job schedules with an independent calculation of the best continuation. Check a full twelve-visit replay, a hundred requests for one item, mutually exclusive visits, skipped work and fitting new errands into idle time.
 - [Pickup ordering](../Tests/InterleaveChecks.cs) compares 240 independently enumerated schedules, including shared supplies, and checks aliases, donations, indoor access and deadlines. [Visit checks](../Tests/RouteCoverageChecks.cs) cover mine attempts, Field Office access, entry clocks and doors.
 - [Lifecycle](../Tests/Lifecycle/Program.cs) interrupts observations with same-count quest and order changes and shared chest updates. The panel checks exercise pending rows and expanded directions. Test the journal and F8 against a replaced session.
-- Run `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Rounds 7` for paired processes against v1.2.2. The three synthetic loading profiles must match on task IDs and order. Compare the fixed chest and appointment cases, then check the two intentionally improved schedules. This benchmark never opens the game or measures time to a visible farm.
+- Run `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.2 -Rounds 7` for paired processes against v1.2.2. The three synthetic loading profiles must match on task IDs and order. Compare the fixed chest and appointment cases, then check the two intentionally improved schedules. This benchmark never opens the game or measures time to a visible farm.
 
 ## 1.2.2 cleanup checks
 

@@ -1,0 +1,94 @@
+#if STARTUP || SCENES
+namespace StardewCompanion;
+
+// This is a structural test for each indexed example map. It supplies a
+// synthetic satisfied trigger, known transport, prior visits and open gates.
+// It does not assert any actual scene has those conditions in a given save.
+internal static class SceneRouteAudit
+{
+    private static readonly TravelAccess Access = new(CableCar: true, RidgeCarts: true,
+        ValleyCarts: true, SummitShortcut: true, SummitFarmCarts: true, MineCarts: true);
+
+    private static string Origin(string map) => map switch
+    {
+        "IslandSouth" => "IslandNorth",
+        "Desert" => "SkullCave",
+        _ when GroupStops.Island(map) => "IslandSouth",
+        _ when GroupStops.Desert(map) => "Desert",
+        "Custom_ClaireHouse" => "Custom_Countryside_ClaireHouse",
+        "Farm" => "Town",
+        _ => "Farm"
+    };
+
+    public static void Run()
+    {
+        var output = new List<string> { "Pack\tId\tExampleMap\tOrigin\tResult" };
+        var results = new List<(string Pack, string Map, string Result)>();
+        foreach (var (id, source) in StorySources.Events.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            string origin = Origin(source.Map);
+            string result = source.Script ? "Script" : Test(id, source, origin);
+            results.Add((source.Pack, source.Map, result));
+            output.Add(string.Join('\t', source.Pack, "event:" + id, source.Map, origin, result));
+        }
+#if STARTUP
+        if (results.Count(r => r.Result is "Grouped" or "Linked") != 806)
+            throw new InvalidOperationException("Reconcile changed example doors and co-visits before release.");
+        if (results.Count != 896 || results.Count(r => r.Result == "Script") != 48)
+#else
+        if ((results.Count, results.Count(r => r.Result == "Script")) is not ((892, 47) or (896, 48)))
+#endif
+            throw new InvalidOperationException("Reconcile story inventory with the installed definition audit.");
+        foreach (var group in results.GroupBy(r => r.Pack).OrderBy(g => g.Key))
+            Console.WriteLine($"Example doors {group.Key} • " + string.Join(", ",
+                group.GroupBy(r => r.Result).OrderBy(g => g.Key).Select(g => g.Key + "=" + g.Count())));
+        foreach (var group in results.Where(r => r.Result is not ("Grouped" or "Linked" or "Script" or "EntryOrder"))
+            .GroupBy(r => r.Result))
+            Console.WriteLine(group.Key + " • " + string.Join(", ", group.GroupBy(r => r.Map)
+                .OrderBy(g => g.Key).Select(g => $"{g.Key} ({g.Count()})")));
+        File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "scene-doors.tsv"), string.Join('\n', output) + "\n");
+    }
+
+    private static string Test(string id, StorySource source, string origin)
+    {
+        string map = source.Map;
+        var trigger = new Route(map, State.Today, "", Array.Empty<string>(), null, true)
+            { Opens = 600, Closes = 2550 };
+        var sceneHint = GroupHints.Scene(trigger, Array.Empty<StoryCache.Clause>(),
+            (_, _, end) => end, _ => 0, out _)!;
+        Trip? Permit(Trip hint) =>
+            RouteFacts.Access(hint, true, false, true, false, false, true, 1, true, "event:" + id);
+        var scene = Permit(sceneHint);
+        if (scene == null) return RouteFacts.Hours(map, true, false, true).Open != 0 ? "LocalOnly" : "NoDoor";
+        if (RouteTravel.TravelMinutes(origin, map, Access) >= RouteTravel.Unreachable) return "NoWalk";
+        var state = new TravelState(origin, 600, 1, new(), 0, Summit: true, Access: Access);
+        var entry = new Page("event:" + id, Subject.Events, "Visit", "", State.Today, History.Incomplete,
+            Place: map, Action: "Enter", Trip: scene, Pack: source.Pack);
+        // On private floors only the entrance scene can be assumed reachable.
+        // Place the synthetic handoff downstairs and require separate visits.
+        string delivery = map switch
+        {
+            "Custom_Ridgeside_LogCabinHotel2ndFloor" or "Custom_Ridgeside_LogCabinHotel3rdFloor" => "Custom_Ridgeside_LogCabinHotelLobby",
+            "Custom_Ridgeside_3Bros2ndFloor" => "Custom_Ridgeside_3Bros",
+            "Custom_Ridgeside_PurpleMansion2ndFloor" => "Custom_Ridgeside_PurpleMansion",
+            _ => map
+        };
+        var partner = new Page("quest:partner", Subject.Journal, "A delivery", "", State.Today,
+            History.Incomplete, Place: delivery, Action: "Deliver", Trip: Permit(new(delivery)));
+        if (RoutePlanner.Search(state, new[] { entry }) == null) return "NoSolo";
+        if (partner.Trip == null) return "NoPartner";
+        var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
+        board.Publish(new Index(new[] { partner, entry }, false, dayOfMonth: 1, here: origin), state);
+        if (board.CurrentTrip is not { Ids.Length: 2 } trip || board.Rows.Length != 2 ||
+            !trip.Ids.Contains(entry.Id) || !trip.Ids.Contains(partner.Id)) return "NoPair";
+        if (map == delivery && trip.Ids[0] != entry.Id) return "EntryOrder";
+        if (!board.Rows.All(row => row.Together == (map == delivery ? 1 : 0))) return "NoBracket";
+        if (RoutePlanner.Plan(state, new[] { entry, entry with { Id = "event:other" } }) != null)
+            throw new InvalidOperationException("Cannot assume two scenes on one entry. " + id);
+        board.Publish(new Index(new[] { partner, entry with { Hidden = true } }, false), state);
+        if (board.Rows.Any(row => row.Id == entry.Id || row.Together != 0))
+            throw new InvalidOperationException("A concealed visit remained in the group. " + id);
+        return map == delivery ? "Grouped" : "Linked";
+    }
+}
+#endif
