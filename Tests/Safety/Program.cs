@@ -340,6 +340,19 @@ foreach (var (type, name) in new[] { ("IDataHelper", "WriteSaveData"), ("IGameCo
         throw new InvalidOperationException("Missing SMAPI control " + name);
 }
 using var tiles = ModuleDefinition.ReadModule(Path.Combine(args[0], "xTile.dll"), options);
+// The trail only reads the two virtual getters on exact StaticTile instances.
+// Pin all three implementations to a single field load before accepting them.
+foreach (var (owner, getter, field) in new[] {
+    ("xTile.Tiles.StaticTile", "get_TileSheet", "m_tileSheet"),
+    ("xTile.Tiles.StaticTile", "get_TileIndex", "m_tileIndex"),
+    ("xTile.ObjectModel.Component", "get_Id", "m_id") })
+{
+    var method = tiles.GetType(owner).Methods.Single(m => m.Name == getter);
+    var readerOps = method.Body.Instructions;
+    if (readerOps.Count != 3 || readerOps[0].OpCode != OpCodes.Ldarg_0 || readerOps[1].OpCode != OpCodes.Ldfld ||
+        readerOps[1].Operand is not FieldReference source || source.Name != field || readerOps[2].OpCode != OpCodes.Ret)
+        throw new InvalidOperationException("Recheck the xTile field reader " + getter);
+}
 var setters = tiles.GetType("xTile.Tiles.TileArray").Methods.Where(m => m.Name == "set_Item").ToArray();
 if (setters.Length != 2 || setters.Any(m => !Boundary.Tile(m.DeclaringType) || Boundary.TileReader(m)) ||
     !refs.Any(m => Boundary.Tile(m.DeclaringType) && m.Name == "GetLayer"))

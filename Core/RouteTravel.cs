@@ -84,6 +84,7 @@ internal static class RouteTravel
         Door("Town", "MovieTheater", "Movie theater", 20);
         Door("Town", "CommunityCenter", "Community Center", 20);
         Door("Town", "Sewer", "Sewers", 20);
+        Door("Sewer", InkTrail.Tunnel, "Mutant Bug Lair", 40);
         Door("Town", CellarOrder.House, "Jenkins residence", 20);
         Door(CellarOrder.House, CellarOrder.Map, "Olivia's cellar");
         Door("Town", "Custom_JojaEmporium", "Joja Emporium", 20);
@@ -99,6 +100,7 @@ internal static class RouteTravel
         Door("Forest", "AnimalShop", "Marnie's ranch");
         Door("Forest", "LeahHouse", "Leah's cottage");
         Door("Forest", "WizardHouse", "Wizard's Tower", 20);
+        Door(InkTrail.Tower, InkTrail.Basement, "Wizard's basement");
         Door("Forest", "Woods", "Secret Woods", 30);
         Door("Forest", "MasteryCave", "Mastery Cave", 20);
         Door("Forest", "Custom_AndyHouse", "Andy's house", 20);
@@ -115,6 +117,7 @@ internal static class RouteTravel
         Door(SwampRoute.Maze, SwampRoute.Clearing, "Maze clearing", SwampRoute.ToClearing);
         Door(SwampRoute.Clearing, SwampRoute.House, "Henchman's home");
         Door(SwampRoute.Maze, SwampRoute.Swamp, "Witch's Swamp", 130);
+        Door(SwampRoute.Swamp, InkTrail.Hut, "Witch's Hut", 20);
         Link(SwampRoute.Clearing, SwampRoute.Swamp, 50);
         Door("Railroad", "BathHouse_Entry", "Spa entrance");
         Door("BathHouse_Entry", "BathHouse_Pool", "Spa pool via changing room", 30);
@@ -264,6 +267,8 @@ internal static class RouteTravel
 
         Both(access.OriginalMine ? "Mountain" : Summit, "Mine", 10, "");
         if (access.DirectSwamp) Both(SwampRoute.Cave, SwampRoute.Swamp, 10, "step on the portal");
+        if (access.HutExit) Connect(Stops[InkTrail.Hut].Index, Stops[InkTrail.Tower].Index, 20,
+            "use the right portal and go upstairs");
         if (access.SummitShortcut) Both("Railroad", Summit, 20, "summit ladder");
         if (access.CableCar) Both(Station, Ridge + "RSVCliff", 20, "ride cable car");
         // Allow two ticks to reach a cart and walk from its landing. The

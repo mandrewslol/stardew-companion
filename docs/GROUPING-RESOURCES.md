@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Passage follow-ups for 1.2.17
+
+The [trail rules](../Core/InkTrail.cs) separate personal journal state from shared passage clearance. The [reader](../Providers/InkTrail.cs) distinguishes a clear search area from a confirmed reward. Krobus removes quest 28 before the chest appears. The guard can still accept the item after the first request leaves the journal. The sewer and swamp allow brief errands en route. The hut exit is directional and uses different basement doors on the two layouts.
+
+The installed Expanded tower variants both use year one and exclude the ink handoff. Entering the tower with the ink can close the basement opportunity before reaching its stairs, so the planner withholds that pair. Observed map changes, multiplayer timing and competing scenes still need live verification.
+
 ## Quest conversations and scene handoffs for 1.2.16
 
 The [journal reader](../Providers/JournalVisits.cs) checks existing NPC observations, the live event key, player flags and the actual supplies. The [passage rules](../Core/PassageVisit.cs) distinguish the stationary guard from the later Expanded villager. The two vanilla portal actions permit a direct cave crossing. Expanded takes the longer route through the maze. A first meeting with Krobus can consume one interaction before the talisman conversation.

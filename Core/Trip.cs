@@ -18,6 +18,9 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
         if (first.Map == second.Map) return !second.Entry && gap is >= 0 and <= 10;
         if (first.Map == SwampRoute.Maze && second.Map == SwampRoute.Clearing)
             return !second.Entry && gap is >= SwampRoute.ToClearing and <= SwampRoute.ToClearing + 10;
+        if (first.Map == "Sewer" && second.Map == InkTrail.Tunnel) return !second.Entry && gap is >= 40 and <= 50;
+        if (first.Map == SwampRoute.Swamp && second.Map == InkTrail.Hut) return !second.Entry && gap is >= 20 and <= 30;
+        if (first.Map == InkTrail.Tower && second.Map == InkTrail.Basement) return second.Entry && gap is >= 10 and <= 20;
         if ((first.Map, second.Map) is (CellarOrder.House, CellarOrder.Map) or (CellarOrder.Map, CellarOrder.House))
             return !second.Entry && gap is >= 10 and <= 20;
         static bool Linked(Trip side, Trip parent, int gap) =>

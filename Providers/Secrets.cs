@@ -9,6 +9,8 @@ internal sealed partial class Scanner
     {
         Try("secret trail", QiTrail);
         yield return 0;
+        Try("passage trail", ReadInkTrail);
+        yield return 0;
         Try("secret notes", NoteRewards);
         yield return 0;
         Try("note collections", NoteCollections);

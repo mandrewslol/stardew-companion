@@ -32,8 +32,9 @@ internal static class SceneRouteAudit
             output.Add(string.Join('\t', source.Pack, "event:" + id, source.Map, origin, result));
         }
 #if STARTUP
-        if (results.Count(r => r.Result is "Grouped" or "Linked") != 814)
-            throw new InvalidOperationException("Reconcile changed example doors and co-visits before release.");
+        if (results.Count(r => r.Result is "Grouped" or "Linked") != 815)
+            throw new InvalidOperationException("Reconcile changed example doors and co-visits before release. " +
+                string.Join(", ", results.Where(r => r.Result is not ("Grouped" or "Linked" or "Script" or "NoDoor" or "LocalOnly"))));
         if (results.Count != 896 || results.Count(r => r.Result == "Script") != 48)
 #else
         if ((results.Count, results.Count(r => r.Result == "Script")) is not ((892, 47) or (896, 48)))
@@ -68,6 +69,7 @@ internal static class SceneRouteAudit
         // Place the synthetic handoff downstairs and require separate visits.
         string delivery = map switch
         {
+            "Custom_WizardBasement" => "WizardHouse",
             "Custom_Ridgeside_LogCabinHotel2ndFloor" or "Custom_Ridgeside_LogCabinHotel3rdFloor" => "Custom_Ridgeside_LogCabinHotelLobby",
             "Custom_Ridgeside_3Bros2ndFloor" => "Custom_Ridgeside_3Bros",
             "Custom_Ridgeside_PurpleMansion2ndFloor" => "Custom_Ridgeside_PurpleMansion",
@@ -82,13 +84,15 @@ internal static class SceneRouteAudit
         if (board.CurrentTrip is not { Ids.Length: 2 } trip || board.Rows.Length != 2 ||
             !trip.Ids.Contains(entry.Id) || !trip.Ids.Contains(partner.Id)) return "NoPair";
         if (map == delivery && trip.Ids[0] != entry.Id) return "EntryOrder";
-        if (!board.Rows.All(row => row.Together == (map == delivery ? 1 : 0))) return "NoBracket";
+        bool grouped = map == delivery || map == "Custom_WizardBasement";
+        if (map == "Custom_WizardBasement" && trip.Ids[0] != partner.Id) return "EntryOrder";
+        if (!board.Rows.All(row => row.Together == (grouped ? 1 : 0))) return "NoBracket";
         if (RoutePlanner.Plan(state, new[] { entry, entry with { Id = "event:other" } }) != null)
             throw new InvalidOperationException("Cannot assume two scenes on one entry. " + id);
         board.Publish(new Index(new[] { partner, entry with { Hidden = true } }, false), state);
         if (board.Rows.Any(row => row.Id == entry.Id || row.Together != 0))
             throw new InvalidOperationException("A concealed visit remained in the group. " + id);
-        return map == delivery ? "Grouped" : "Linked";
+        return grouped ? "Grouped" : "Linked";
     }
 }
 #endif

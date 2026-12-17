@@ -216,7 +216,7 @@ try {
     $person = $game.MainModule.GetType('StardewValley.NPC')
     Assert-MethodEvidence $person 'checkAction' @('ldstr Krobus','ldstr 28','ldstr krobusUnseal',
         'callvirt StardewValley.Farmer::hasQuest','callvirt StardewValley.Farmer::removeQuest',
-        'ldstr Henchman','ldstr 27','callvirt StardewValley.Farmer::addQuest')
+        'ldstr Henchman','ldstr Henchman1','ldstr 27','callvirt StardewValley.Farmer::addQuest')
     Assert-MethodEvidence $person 'tryToReceiveActiveObject' @('ldstr Henchman','ldstr WitchSwamp','ldstr (O)308',
         'ldfld StardewValley.Character::controller','ldfld StardewValley.NPC::removeHenchmanEvent')
     Assert-MethodEvidence $person 'performRemoveHenchman' @('ldstr 27','ldstr henchmanGone',
@@ -224,6 +224,17 @@ try {
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Locations.Railroad')) 'MakeMapModifications' @(
         'ldfld StardewValley.Locations.Railroad::witchStatueGone','ldstr witchStatueGone',
         'ldfld StardewValley.Farmer::mailReceived','call StardewValley.GameLocation::removeTile')
+    $location = $game.MainModule.GetType('StardewValley.GameLocation')
+    Assert-MethodEvidence $location 'performTouchAction' @('ldstr MagicalSeal','ldstr krobusUnseal')
+    Assert-MethodEvidence $location 'setUpLocationSpecificFlair' @('ldstr BugLand',
+        'callvirt StardewValley.Farmer::get_hasDarkTalisman','callvirt StardewValley.GameLocation::CanItemBePlacedHere',
+        'ldfld StardewValley.GameLocation::overlayObjects','newobj StardewValley.Objects.SpecialItem::.ctor')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Objects.SpecialItem')) 'actionWhenReceived' @(
+        'callvirt StardewValley.Farmer::set_hasDarkTalisman')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Farmer')) 'get_hasDarkTalisman' @('ldstr HasDarkTalisman')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Locations.Railroad')) 'checkAction' @(
+        'callvirt StardewValley.Farmer::get_hasDarkTalisman','ldfld StardewValley.Locations.Railroad::witchStatueGone','ldstr witchStatueGone')
+    Assert-MethodEvidence $location 'performAction' @('ldstr MagicInk','ldstr hasPickedUpMagicInk','callvirt StardewValley.Farmer::set_hasMagicInk')
     foreach ($kind in 'Shirt','Pants') {
         $definition = $game.MainModule.GetType("StardewValley.ItemTypeDefinitions.$($kind)DataDefinition")
         $descriptor = $definition.Methods | Where-Object Name -eq 'get_StandardDescriptor'

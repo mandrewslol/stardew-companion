@@ -108,7 +108,11 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
-        bool direct = !expanded && map == SwampRoute.Swamp && id == "quest:27" && !scene && visited;
+        bool direct = !expanded && map == SwampRoute.Swamp && !scene &&
+            (id == "quest:27" && visited || id is "secret:ink:guard" or "secret:ink:offer");
+        if (map == InkTrail.Hut && id != "secret:ink:pickup" ||
+            map == InkTrail.Tunnel && id != "secret:ink:chest" ||
+            map == InkTrail.Basement && (!expanded || !scene || id != "event:1000035")) return null;
         if (SwampRoute.Region(map) && (scene || !atMap) && (!expanded && !direct || !restrictedAccess)) return null;
         if (map == SwampRoute.Clearing && (!SwampRoute.Repair(id) || !restrictedAccess || scene)) return null;
         var side = RidgeErrand.At(map);

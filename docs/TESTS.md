@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.17 compare the search before entering the lair with an actual chest after entry. Check the next directions after claiming it, using the barrier, speaking to the guard and completing the handoff. Test the return from the hut on base and Expanded layouts. Verify that the year-one scene disappears after the return visit. Keep Secrets off for one run and confirm no hidden steps or grouping hints appear. A second farmer may have different personal progress.
+
 For 1.2.16 check the first sewer conversation, the stationary swamp guard, and a forest delivery with Secrets off and on. For the Guild Expanded puzzle leave one ingredient in a reachable chest, then move it out of reach. Check the packing list and a second sewer errand. Confirm only the quest's own encounter retires the corresponding handoff. For the town cake delivery check relationship focus, a rainy day and an expired entry window.
 
 For 1.2.15 try a journey to the Expanded maze during the repair story. Check a trip without a weapon, the first entrance scene, an approach from each portal and a partially stocked delivery. Confirm the guide clears each donated counter and does not promise any forage. After the repair, verify that the box disappears, the new entrance works, and the farm follow-up retires. Check the time estimate against the actual walk. Verify spoiler and relationship settings separately.
@@ -141,6 +143,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.17 passage follow-ups
+
+Run `pwsh -NoProfile -File Build.ps1 -Package` and both HUD previews. Compare with `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.16 -Rounds 7 -PriorJournal <prior> -CurrentJournal <current>`. Only event 1000035 changes. The phase fingerprint stays `A23B215D43D246BD396C93C4097695C8749A459937492DC83B5F3773CBF17685`. The report SHA-256 is `C955CE74618E0F66D34B6BC115AB9091FE841CAF9141BBC7D6CDBC2640767E32`.
+
+The [trail checks](../Tests/InkTrailChecks.cs) exercise retirement across 32 flag combinations, reward evidence, broken reverse links, alternate layouts, approach groups and concealment. The installed event fixtures cover both variations of each tower encounter. [Map checks](../Tests/MapDoors.ps1) and [Expanded evidence](../Tests/SwampEvidence.ps1) pin the passage, barrier, ink action, portal and stairs. The compiled safety check rejects any change to three simple field readers.
 
 ## 1.2.16 story handoffs
 

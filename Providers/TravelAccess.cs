@@ -37,9 +37,10 @@ internal sealed partial class Scanner
             bool station = Mod("Rafseazz.RSVCP") && Mod("Rafseazz.RidgesideVillage") &&
                 Connected("BusStop", CartStop.Cable.Map);
             bool cable = station && Connected(CartStop.Cable.Map, cliff) && Connected(cliff, CartStop.Heaps.Map);
-            bool direct = !Mod("FlashShifter.StardewValleyExpandedCP") && JournalVisited(SwampRoute.Swamp) &&
+            bool direct = !Mod("FlashShifter.StardewValleyExpandedCP") && JournalVisited("Railroad") &&
                 InteriorAccess(SwampRoute.Swamp);
-            var access = new TravelAccess(CableCar: cable, SummitShortcut: ladder, OriginalMine: original, DirectSwamp: direct);
+            var access = new TravelAccess(CableCar: cable, SummitShortcut: ladder, OriginalMine: original,
+                DirectSwamp: direct, HutExit: HutExit());
 
             bool valley = HostMail("ccBoilerRoom");
             bool ridge = station && HostMail("RSV.FixedMinecart");

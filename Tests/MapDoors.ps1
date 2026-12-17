@@ -57,6 +57,22 @@ try {
     Assert-PlayerWarps Forest '-1 6 Woods 59 15','-1 7 Woods 59 15'
     Assert-PlayerWarps Woods '60 15 Forest 0 7','60 16 Forest 0 7'
     Assert-PlayerWarps Railroad '54 33 WitchWarpCave 4 9'
+    Assert-TileAction Railroad 54 35 'WitchCaveBlock'
+    Assert-PlayerWarps Sewer '3 18 BugLand 15 53'
+    Assert-PlayerWarps BugLand '15 55 Sewer 3 19'
+    Assert-TileAction WitchSwamp 20 20 'Warp 7 15 WitchHut'
+    Assert-PlayerWarps WitchHut '7 16 WitchSwamp 20 21'
+    Assert-TileAction WitchHut 4 11 MagicInk
+    $statue = $content.Load[xTile.Map]('Maps/Railroad').GetLayer('Buildings').Tiles[54,35]
+    $floor = $content.Load[xTile.Map]('Maps/BugLand').GetLayer('Back').Tiles[31,5]
+    if ($statue.GetType() -ne [xTile.Tiles.StaticTile] -or $statue.TileSheet.Id -cne 'untitled tile sheet' -or
+        $statue.TileIndex -ne 287 -or $floor.GetType() -ne [xTile.Tiles.StaticTile] -or
+        $floor.TileSheet.Id -cne 'bugTiles' -or $floor.TileIndex -ne 34 -or
+        [string]$content.Load[xTile.Map]('Maps/Sewer').GetLayer('Back').Tiles[3,19].Properties['TouchAction'] -cne 'MagicalSeal' -or
+        [string]$content.Load[xTile.Map]('Maps/WitchHut').GetLayer('Back').Tiles[11,11].Properties['TouchAction'] -cne 'MagicWarp WizardHouseBasement 2 5' -or
+        ([string]$content.Load[xTile.Map]('Maps/WizardHouseBasement').GetLayer('Buildings').Tiles[4,3].Properties['Action']).TrimEnd() -cne 'Warp 4 5 WizardHouse') {
+        throw 'Review the lair, railroad and hut return route.'
+    }
     Assert-PlayerWarps WitchWarpCave '4 10 Railroad 54 34'
     $cave = $content.Load[xTile.Map]('Maps/WitchWarpCave')
     $swamp = $content.Load[xTile.Map]('Maps/WitchSwamp')

@@ -94,7 +94,18 @@ internal static class EventEntry
             if (id == "8280009") return Focus("Zinnia");
             if (id is "8280021" or "8280022") return Focus("Silly");
         }
+        if (id == InkTrail.Return && r.Map == InkTrail.Tower)
+            return f.Mail("hasPickedUpMagicInk") ? r with { Safe = false, HasProgressGate = true }
+                : Wait(r with { Safe = false }, "Collect the ink first.");
         if (!sve) return r;
+        if (id == "1000035" && r.Map == InkTrail.Basement)
+        {
+            r = r with { Safe = false, HasProgressGate = true };
+            if (f.Year != 1 || f.Seen(InkTrail.Return))
+                return Wait(r, "This visit is limited to year one before the ink handoff.");
+            // Entering the tower can retire this scene before the stairs.
+            return f.Mail("hasPickedUpMagicInk") ? Check(r, "The tower visit can close this opportunity.") : r;
+        }
         if (id == "1337728" && r.Map == SwampRoute.Maze)
             return r with { Safe = false, HasProgressGate = true };
         if (id == "1337731" && r.Map == "Farm")

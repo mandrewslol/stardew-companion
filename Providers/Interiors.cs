@@ -63,6 +63,20 @@ internal sealed partial class Scanner
         if (entrances.TryGetValue(map, out bool open)) return open;
         try
         {
+            if (map == InkTrail.Tunnel)
+                return entrances[map] = Has("krobusUnseal") && Armed() &&
+                    (Game1.currentLocation?.Name == "Sewer" || SewerEntrance()) &&
+                    InkTrail.Passage(ExactPlayerWarp, InteriorTile);
+            if (map == InkTrail.Basement)
+                return entrances[map] = Mod("FlashShifter.StardewValleyExpandedCP") &&
+                    JournalVisited(InkTrail.Tower) && InkTrail.Stairs(ExactPlayerWarp);
+            if (map == InkTrail.Hut)
+            {
+                bool inSwamp = Game1.currentLocation?.Name == SwampRoute.Swamp;
+                return entrances[map] = GuardGone && !npcs.ContainsKey("Henchman") &&
+                    (inSwamp ? Game1.currentLocation?.map?.GetLayer("Buildings") is { } walls && walls.Tiles[20, 29] == null
+                        : InteriorAccess(SwampRoute.Swamp)) && InkTrail.HutDoor(ExactPlayerWarp, InteriorTile);
+            }
             if (SwampRoute.Region(map))
             {
                 bool expanded = Mod("FlashShifter.StardewValleyExpandedCP");

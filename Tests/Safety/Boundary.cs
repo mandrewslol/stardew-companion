@@ -10,6 +10,9 @@ internal static class Boundary
         "xTile.Layers.Layer xTile.Map::GetLayer(System.String)" or
         "xTile.Tiles.TileArray xTile.Layers.Layer::get_Tiles()" or
         "xTile.Tiles.Tile xTile.Tiles.TileArray::get_Item(System.Int32,System.Int32)" or
+        "xTile.Tiles.TileSheet xTile.Tiles.Tile::get_TileSheet()" or
+        "System.Int32 xTile.Tiles.Tile::get_TileIndex()" or
+        "System.String xTile.ObjectModel.Component::get_Id()" or
         "System.Int32 xTile.Dimensions.Rectangle::get_Width()" or
         "System.Int32 xTile.Dimensions.Rectangle::get_Height()";
 

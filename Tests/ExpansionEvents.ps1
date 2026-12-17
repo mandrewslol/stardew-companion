@@ -268,6 +268,30 @@ if ($installed.SVE) {
     Confirm-Event 55134263 $false Now
 
     Reset-EventFixture
+    $basement = @($rows | Where-Object Id -eq '1000035')
+    $handoff = @($rows | Where-Object Id -eq '418172')
+    if ($basement.Count -ne 2 -or $handoff.Count -ne 2) { throw 'Review Wizard visit variants.' }
+    foreach ($visit in $basement) {
+        if ($visit.Key -cne '1000035/y 1/k 418172' -or $visit.When -notmatch 'jojaMember') { throw 'Review basement visit.' }
+        Reset-EventFixture
+        Confirm-EventRow $visit $false Blocked
+        $facts.Year = 1
+        Confirm-EventRow $visit $true Now
+        [void]$flags.Add('hasPickedUpMagicInk')
+        Confirm-EventRow $visit $false Check
+        [void]$seen.Add('418172')
+        Confirm-EventRow $visit $false Blocked
+    }
+    foreach ($visit in $handoff) {
+        if ($visit.Key -cne '418172/n hasPickedUpMagicInk') { throw 'Review tower visit.' }
+        Reset-EventFixture
+        Confirm-EventRow $visit $false Blocked
+        [void]$flags.Add('hasPickedUpMagicInk')
+        Confirm-EventRow $visit $true Now
+        [void]$seen.Add('418172')
+        Confirm-EventRow $visit $false Now
+    }
+    Reset-EventFixture
     Confirm-Event 1337728 $true Now 'WitchSwampOverhaulCP'
     $null = $seen.Add('1337728')
     Confirm-Event 1337728 $false Now

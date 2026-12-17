@@ -206,6 +206,15 @@ internal sealed partial class Scanner
             }
             if (sve && SwampRoute.Region(best.Map))
                 steps.AddRange(SwampRoute.Directions(Game1.currentLocation?.Name, best.Map));
+            if (id == "1000035" && best.Map == InkTrail.Basement && access(best.Map))
+                steps.Add("Use the stairs in the southwest corner of the Wizard's Tower.");
+            if (id == InkTrail.Return && best.Map == InkTrail.Tower && Has("hasPickedUpMagicInk"))
+            {
+                string path = HutExit() ? "Step on the portal at (11, 11) inside the hut. Take the stairs up from the basement." :
+                    "Visit the Wizard's Tower in western Cindersap Forest before 11 pm to return the ink.";
+                body.Append("\n\n").Append(path);
+                steps.Add(path);
+            }
             steps.Add("Enter " + destination);
             Requirement[]? supplies = null;
             if (task && !review && triggers.TryGetValue(best, out var conditions) &&
@@ -276,6 +285,7 @@ internal sealed partial class Scanner
         "ArchaeologyHouse" => "Museum",
         "AdventureGuild" => "Adventurer's Guild",
         "WizardHouse" => "Wizard's Tower",
+        InkTrail.Basement => "Wizard's basement",
         "FarmHouse" => "Farmhouse",
         "SeedShop" => "Pierre's store",
         "BusStop" => "Bus Stop",

@@ -19,6 +19,16 @@ internal sealed partial class Scanner
         catch (Exception ex) { Error("sewer entrance", ex); return false; }
     }
 
+    private int PassageWindow(string person, string map, bool roommate)
+    {
+        if (npcMaps.GetValueOrDefault(person) != map || !npcs.TryGetValue(person, out var npc) ||
+            !(npc.GetType() == typeof(NPC)) || npc.IsInvisible || npc.isSleeping.Value ||
+            npc.isMovingOnPathFindPath.Value || npc.controller != null || npc.queuedSchedulePaths is { Count: > 0 })
+            return 0;
+        // A roommate or a patched schedule needs an observed presence window.
+        return !roommate && npc.Schedule is not { Count: > 0 } ? 2600 : ObservedWindow(person, map, 2600);
+    }
+
     private void ReadPassage(string id, string title, string objective, string description)
     {
         bool guard = id == "27";
@@ -26,21 +36,13 @@ internal sealed partial class Scanner
         string person = guard ? "Henchman" : "Krobus";
         string here = Game1.currentLocation?.Name ?? "";
         string map = npcMaps.GetValueOrDefault(person) ?? "";
-        bool done = guard ? Has("henchmanGone") || Game1.netWorldState.Value.IsGoblinRemoved : Has("krobusUnseal");
+        bool done = guard ? GuardGone : Has("krobusUnseal");
         bool expanded = Mod("FlashShifter.StardewValleyExpandedCP");
         bool roommate = !guard && p.spouse == person && map == "FarmHouse" && p.homeLocation.Value == map;
         bool access = !JournalFestival && (guard
             ? map == SwampRoute.Swamp && JournalVisited(map) && (here == map || InteriorAccess(map))
             : roommate || map == "Sewer" && (here == map || SewerEntrance()));
-        int close = 0;
-        if (access && !done && npcs.TryGetValue(person, out var npc) && npc.GetType() == typeof(NPC) &&
-            !npc.IsInvisible && !npc.isSleeping.Value && !npc.isMovingOnPathFindPath.Value &&
-            npc.controller == null && !(npc.queuedSchedulePaths is { Count: > 0 }))
-        {
-            // The stationary guard has no daily departures. A roommate or
-            // a patched schedule still needs an observed presence window.
-            close = !roommate && npc.Schedule is not { Count: > 0 } ? 2600 : ObservedWindow(person, map, 2600);
-        }
+        int close = access && !done ? PassageWindow(person, map, roommate) : 0;
         var visit = PassageVisit.Find(id, person, map, access, done, close, p.friendshipData.ContainsKey(person), expanded, here);
         var need = guard && !done ? ForTask("308", 1) : null;
         string check = done || visit != null ? "" : "Confirm the entrance and the character's location before leaving.";

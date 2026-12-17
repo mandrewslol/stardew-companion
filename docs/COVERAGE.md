@@ -1,4 +1,4 @@
-# Coverage of 1.2.16
+# Coverage of 1.2.17
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -21,12 +21,12 @@ The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example vis
 | Source | Same visit | Linked stops | Door unresolved | Local only | Script or repeat |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Base game | 177 | 0 | 0 | 0 | 0 |
-| Stardew Valley Expanded | 281 | 0 | 27 | 2 | 25 |
+| Stardew Valley Expanded | 282 | 0 | 26 | 2 | 25 |
 | Ridgeside Village | 305 | 9 | 5 | 0 | 14 |
 | Adventurer’s Guild Expanded | 42 | 0 | 0 | 0 | 9 |
-| **Total** | **805** | **9** | **32** | **2** | **48** |
+| **Total** | **806** | **9** | **31** | **2** | **48** |
 
-This tests scheduling for 814 of 848 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 34 unresolved or local examples remain open. The 48 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+This tests scheduling for 815 of 848 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 33 unresolved or local examples remain open. The 48 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
 
 ### Journal pairings
 
@@ -40,7 +40,7 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 
 The five manual examples are the museum introduction, first gift, winter mystery, island trading sequence and a Ridgeside shrine puzzle. The four open orders include one scripted collection and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
 
-The [passage checks](../Tests/PassageChecks.cs) exercise two NPC interactions, the forest and town deliveries, and a four-item Guild Expanded encounter. Two accepted quests can share the sewer when the visit triggers the scene and the other character is present. Different versions of the swamp use separate paths. The quest comparison counts the interaction that removes the quest. Follow-up exploration after a journal entry disappears needs separate coverage.
+The [passage checks](../Tests/PassageChecks.cs) exercise two NPC interactions, the forest and town deliveries, and a four-item Guild Expanded encounter. Two accepted quests can share the sewer when the visit triggers the scene and the other character is present. Different versions of the swamp use separate paths. The quest comparison counts the interaction that removes the quest. [Follow-up checks](../Tests/InkTrailChecks.cs) cover a chest search, the barrier, first contact, recovery after a dropped request and ink collection. These five stages add no extra quest IDs.
 
 The [maze tests](../Tests/SwampChecks.cs) pair a specific entrance scene with a five-line repair order. The planner allows extra time to reach the box. The installed forage tables support seasonal advice for the walk. They cannot predict which items actually spawned. The new event examples still need live checks for competing scenes, player settings, map edits and individual friendship conditions.
 

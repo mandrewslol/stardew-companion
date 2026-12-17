@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.16 (`dist/StardewCompanion-1.2.16-636AAEF5.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `636AAEF5791D7EFF91C1B06393F74447900CFB7B774125EF67CE4D73FD6D2F8E` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.17. Trace the gap after the sewer conversation, the talisman chest, statue, first guard contact and ink handoff. Then check the five manual quests and remaining orders, postings and event variants. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.17 (`dist/StardewCompanion-1.2.17-DE4908E6.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `DE4908E626D9CA86F3CBDAD96E6828DF4DFDE02DFECCD3CBFE4C796F5A36D659` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.18. Check manual journal steps starting with archaeology, the winter mystery and gifts. Continue remaining orders, postings and event variants. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.17 • Between journal entries
+
+The [passage reader](../Providers/InkTrail.cs) follows five stages through gaps in the journal. [Travel estimates](../Core/RouteTravel.cs) use the observed one-way hut exit. The Expanded tower visit can share a trip with the basement before the handoff closes it. The [safety tests](SAFETY.md#1217-static-tiles) pin three additional field readers.
+
+The [release checks](TESTS.md#1217-passage-follow-ups) passed 6,580 checks, 287 lifecycle assertions including 22 interruptions, 124 event cases, preference and safety tests, three expansion inputs, both HUD previews and T16 with zero warnings or errors. No game launch, deployment or save access. Live chest creation, guard state in co-op, competing events and patched maps need owner testing.
+
+Seven synthetic pairs per profile against v1.2.16 matched task IDs and order. Median final times in ms were 75.802 to 76.591 for the panel, 105.378 to 105.133 for the guide and 117.945 to 118.250 for all categories. These exclude farm loading. One new event pair among 1,116 IDs brings the example counts to 815 of 896 events, 122 of 130 quests and 75 of 83 orders. Postings, 76 target slots and 42 harvest inputs were unchanged. [Coverage limits](COVERAGE.md#journal-pairings) still apply.
 
 ## 1.2.16 • Story handoffs
 

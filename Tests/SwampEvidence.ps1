@@ -97,6 +97,16 @@ function Assert-SwampMaps([string]$root, $reader) {
             $patches[[string]$change['FromFile']] = $change
         }
     }
+    $tower = [xTile.Format.FormatManager]::Instance.LoadMap((Join-Path $maps 'Locations/WizardHouse.tbin'))
+    $basement = [xTile.Format.FormatManager]::Instance.LoadMap((Join-Path $maps 'NewLocations/WizardBasement.tbin'))
+    $file = 'assets/Maps/MapPatches/WitchHut_Warp.tbin'
+    $portal = [xTile.Format.FormatManager]::Instance.LoadMap((Join-Path $root $file))
+    $patch = $patches[$file]
+    Assert-Story ([string]$tower.Properties['Warp'] -cmatch '\b2 33 Custom_WizardBasement 4 4\b' -and
+        [string]$basement.Properties['Warp'] -cmatch '\b4 2 WizardHouse 2 31\b' -and
+        [string]$patch['Target'] -ceq 'Maps/WitchHut' -and [int]$patch['ToArea']['X'] -eq 11 -and
+        [int]$patch['ToArea']['Y'] -eq 11 -and
+        [string]$portal.GetLayer('Back').Tiles[0,0].Properties['TouchAction'] -ceq 'MagicWarp Custom_WizardBasement 11 18') 'Expanded hut exit and tower stairs'
     foreach ($name in 'WitchWarpCave','WitchSwamp') {
         $file = "assets/Maps/MapPatches/$($name)_Patch.tbin"
         $patch = $patches[$file]
