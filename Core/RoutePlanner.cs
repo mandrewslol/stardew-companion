@@ -1,7 +1,10 @@
 namespace StardewCompanion;
 
 internal sealed record TravelState(string Origin, int Time, int Day, Stock Items, int? Gold, bool Summit = false,
-    bool Partial = false, TravelAccess Access = default, string Season = "", int Year = 1);
+    bool Partial = false, TravelAccess Access = default, string Season = "", int Year = 1)
+{
+    internal MarlonSupplies? GuildTally { get; init; }
+}
 internal sealed record RoutePlan(Journey Path, string[] Packing, string Origin, bool Summit,
     TravelAccess Access, bool DayOrder, int[] PickupLines)
 {

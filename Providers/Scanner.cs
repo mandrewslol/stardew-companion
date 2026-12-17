@@ -115,7 +115,7 @@ internal sealed partial class Scanner
         stock.Detach();
         var access = full || prefs.Walkthrough ? ReadTravelAccess() : default;
         return new(RouteFacts.Origin(origin), time, day, stock, funds, Mod("FlashShifter.StardewValleyExpandedCP"),
-            Partial, access, season, Game1.year);
+            Partial, access, season, Game1.year) {GuildTally=guildTally};
     }
     internal bool FirstPanel { get; set; }
     private Page? earlyOffer;

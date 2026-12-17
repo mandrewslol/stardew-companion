@@ -472,6 +472,9 @@ internal sealed partial class TaskBoard
                     steps = steps.Append("Separate items needed later before cooking.");
                 steps = steps.Concat(Suggestion.From(original).Directions());
             }
+            if (prefs.SecretsEnabled && Enabled(Subject.Events) && !prefs.Dismissed.Contains(MarlonSupplies.Id) &&
+                !prefs.Snoozed.Contains(MarlonSupplies.Id) && !pending.Contains(MarlonSupplies.Id) &&
+                travel?.GuildTally?.Alongside(page,others) is { } tally) steps=steps.Append(tally);
             bool alternatives = page.Trip!.Choice == FestivalBoard.Choice && others != null;
             ordered.Add(row with
             {

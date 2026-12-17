@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Marlon's board request for 1.2.52
+
+The installed `code/OtherEvents/SpecialOrder.json` ties the town marker 5555295 to the host and the highest qualifying individual monster count. The [game method check](../Tests/MarlonEvidence.ps1) traces the player selector, stat name and inclusive bounds. [MarlonSupplies](../Core/MarlonSupplies.cs) adds that tally to compatible hunts. It never uses the total to advance a specific slay counter. The rotating request has three Guild donations. Completion mail opens the summit follow-up 5407921.
+
+The event reader also checks the farmer variant for the Wizard's letter and both the active Trout Derby and the separate summer dates in Penny's forest scene. Unknown query expressions still require confirmation.
+
 ## Story letters for 1.2.51
 
 Stardew Valley 1.6.15's `Preconditions.SendMail` can enqueue tomorrow's letter and immediately record the event before returning false. [The installed audit](../Tests/ScriptEvidence.ps1) verifies this sequence, 24 SVE and eight AGE mail keys, patch conditions, destinations and letter definitions. [The guide](../Core/StoryLetter.cs) checks earlier conditions as data. Queued mail stays out of the route until delivery. Entry and collection have different time allowances. The shared farm visit and shared mailbox stop retain individual markers. Reading a letter can unlock a linked scene.

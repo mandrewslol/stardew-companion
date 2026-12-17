@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.52 check Marlon's milestone during a hunt as the host, then after any one farmer reaches 1,000 and after the host visits town. Confirm that the board is allowed to rotate independently. Check both event filters, the Wizard's visit after reading his letter and Penny's forest scene around the derby.
+
 For 1.2.51 check a farm return with two eligible letters. Check the day before and after delivery and read one at a time. Try a full bag, a competing scene, a farmhouse visit and a different farmer. Verify the relationship selection and both visibility toggles. Only the chosen reward should appear.
 
 For 1.2.50 compare the first volcano climb with an open summit gate. Check the entry before and after collecting a requested ring, killing a qualifying target and completing a donation. Verify the suggested switches against the current exit, try a side gate, retrace a floor and check a teammate's progress. Try the fifth-floor exit separately. Verify visibility with Events, Quests, Achievements and Secrets off individually.
@@ -209,6 +211,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.52 Story conditions
+
+[Marlon checks](../Tests/MarlonChecks.cs) cover 12,321 paired kill totals, host access, opt-in combat reminders, completed objectives, invalid queries and 224 calendar and festival cases. [Installed checks](../Tests/MarlonEvidence.ps1) verify the game query methods and order. [ExpansionEvents](../Tests/ExpansionEvents.ps1) exercises 320 transitions including alternate choices, notes, conversation topics, the two Wizard variants, the town threshold and the follow-up. Its optional `-TraceConditions` lists unresolved raw keys locally.
 
 ## 1.2.51 Story letters and scripts
 

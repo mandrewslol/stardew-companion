@@ -12,6 +12,9 @@ internal sealed record EventFacts(int Year, string Season, int Day, int Time, ui
     public int? HouseLevel { get; init; }
     public int? Walnuts { get; init; }
     public bool? Joja { get; init; }
+    public int? MostKills { get; init; }
+    public bool? Male { get; init; }
+    public bool? TroutDerby { get; init; }
     internal Cinema? Admission { get; init; }
     internal bool? IslandSun { get; init; }
     internal bool AtReef { get; init; }
@@ -294,6 +297,29 @@ internal static class EventRules
                 "Season" or "NotSeason" or "z" or "d" or "DayOfWeek" or "NotDayOfWeek" or "y" or "Year")) ordinary = false;
             switch (cmd)
             {
+                case "g": case "Gender":
+                    if (rest.Length!=1 || arg is not ("male" or "female")) break;
+                    ok=facts.Male.HasValue ? facts.Male.Value==(arg=="male") : null;
+                    line="Farmer variant • "+arg+".";
+                    break;
+                case "G": case "GameStateQuery": case "gameStateQuery":
+                    // Never call the query registry. Only the two installed
+                    // expressions below have reviewed, side-effect-free reads.
+                    if (rest.SequenceEqual(MarlonSupplies.Query))
+                    {
+                        ok=facts.MostKills is int n && n>=0 ? n>=MarlonSupplies.Goal : null;
+                        line="One farmer needs 1,000 monster defeats. Highest individual count • "+
+                            (facts.MostKills?.ToString() ?? "?")+".";
+                        if (!negate) progressGate=true;
+                    }
+                    else if (rest.SequenceEqual(DerbyQuery))
+                    {
+                        ok=facts.Season=="summer" && facts.Day is >=17 and <=19 ? false : !facts.TroutDerby;
+                        line="Outside the Trout Derby and Summer 17–19.";
+                        if (ok==false) waitingForDate=true;
+                        future=0;
+                    }
+                    break;
                 case "f":
                 case "Friendship":
                     if (rest.Length == 0 || rest.Length % 2 != 0) break;
@@ -601,6 +627,9 @@ internal static class EventRules
             Window = earliest == 600 && latest == 2600 ? "" : $"{Rules.Time(earliest)} - {Rules.Time(latest)}"
         };
     }
+
+    internal const string Derby="!IS_PASSIVE_FESTIVAL_TODAY TroutDerby, !SEASON_DAY summer 17 summer 18 summer 19";
+    private static readonly string[] DerbyQuery=Derby.Split(' ');
 
     private static int FilterDates(EventFacts facts, int season, int future, string cmd, int value, bool negate)
     {

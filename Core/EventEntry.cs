@@ -109,6 +109,15 @@ internal static class EventEntry
                 if (f.Time < 2300) return Wait(visit, "Check the temporary entrance after 11 pm.");
                 return visit;
             }
+            if (id=="75160405") return Focus("Anton","Paula");
+            if (id=="75160431")
+            {
+                var visit=Focus("Irene");
+                if (f.Answered==null) return Check(visit,"Check the earlier dialogue choices.");
+                return f.Answered("7516324") && f.Answered("7516439")
+                    ? Wait(visit,"The earlier conversation selected a different farewell.") : visit;
+            }
+            if (id=="75160449") return Focus("Faye");
             string? followUp = id switch
             {
                 "75160222" => "Alissa", "75160224" => "Corine", "75160226" => "Flor",
@@ -140,6 +149,16 @@ internal static class EventEntry
             return f.Mail("hasPickedUpMagicInk") ? r with { Safe = false, HasProgressGate = true }
                 : Wait(r with { Safe = false }, "Collect the ink first.");
         if (!sve) return r;
+        if (id==MarlonSupplies.Scene)
+        {
+            var visit=r with {Safe=false,HasProgressGate=true};
+            if (r.Map!="Town" || f.MostKills==null) return Check(visit,"Confirm the town visit and individual monster totals.");
+            if (!f.Host) return Wait(visit,"The farm host must enter town.");
+            if (f.Seen(MarlonSupplies.End) || f.Mail(MarlonSupplies.Reward))
+                return Wait(visit,"The order has already advanced.");
+            return f.MostKills>=MarlonSupplies.Goal ? visit : Wait(visit,"Reach 1,000 monster defeats on one farmer.");
+        }
+        if (id=="1724095") return Focus("Wizard");
         if (id is Reef.Intro or Reef.Reminder or Reef.Invite)
         {
             var visit=Focus("Lance") with { HasProgressGate=true };

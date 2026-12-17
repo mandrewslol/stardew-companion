@@ -2,7 +2,8 @@
 # event action or Content Patcher evaluation. Only report counts and fixture IDs.
 param(
     [Parameter(Mandatory)][string] $GamePath,
-    [Parameter(Mandatory)][string] $Output
+    [Parameter(Mandatory)][string] $Output,
+    [switch] $TraceConditions
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\ReadPack.ps1"
@@ -47,6 +48,7 @@ $rows = foreach ($pack in $roots.Keys) {
             if ($target.ToString() -notmatch '^data/events/(.+)$') { continue }
             $map = $Matches[1]
             if ($map -eq 'Farm') { $map = 'Farm' }
+            if ($map -eq 'Town') { $map = 'Town' }
             if ($map -eq 'FarmHouse') { $map = 'FarmHouse' }
             if ($map -eq 'AdventureGuild') { $map = 'AdventureGuild' }
             if ($map -eq 'Saloon') { $map = 'Saloon' }
@@ -78,6 +80,9 @@ function Reset-EventFixture {
     $script:flags = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $script:quests = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $script:dating = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $script:answers = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $script:topics = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $script:notes = [Collections.Generic.HashSet[int]]::new()
     $script:bag = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $script:points = @{}
     $script:green = $false
@@ -101,6 +106,12 @@ function Reset-EventFixture {
     $facts.HouseLevel = 2
     $facts.Walnuts = 10
     $facts.Joja = $false
+    $facts.Male = $false
+    $facts.TroutDerby = $false
+    $facts.MostKills = 0
+    $facts.Answered = [Func[string,bool]]{param($id) $script:answers.Contains($id)}
+    $facts.Dialogue = [Func[string,bool]]{param($id) $script:topics.Contains($id)}
+    $facts.Note = [Func[int,bool]]{param($id) $script:notes.Contains($id)}
     $facts.WednesdayShopping = $false
 }
 function Read-EventFixture($row) {
@@ -128,12 +139,19 @@ foreach ($pack in $roots.Keys) {
     $counts = [ordered]@{ Dynamic=0; Excluded=0; Unverified=0; Blocked=0; Guide=0; Eligible=0 }
     foreach ($item in $items) {
         if ($item.When) { $external++ }
-        if ($item.Key.Contains('{{')) { $counts.Dynamic++; continue }
+        if ($item.Key.Contains('{{')) {
+            if ($TraceConditions) { Write-Output "Dynamic $($item.Key)" }
+            $counts.Dynamic++
+            continue
+        }
         if ($item.Key -match 'InexistentMailFlag|RSVnonexistentMailFlag' -or
             $item.Id -in '75160193','75160403','75160060','75160404','75160175','75160176') { $counts.Excluded++; continue }
         $route = Read-EventFixture $item
         if (!$route) { $counts.Excluded++ }
-        elseif ($route.Description -match 'Check   ') { $counts.Unverified++ }
+        elseif ($route.Description -match 'Check   ') {
+            if ($TraceConditions) { Write-Output "Review $($item.Key)" }
+            $counts.Unverified++
+        }
         elseif (Test-EventSuggestion $item $route) { $counts.Eligible++ }
         elseif ($route.State -eq 'Blocked') { $counts.Blocked++ }
         else { $counts.Guide++ }
@@ -153,7 +171,7 @@ function Confirm-Event([string] $id, [bool] $expected, [string] $state, [string]
 function Confirm-EventRow($row, [bool] $expected, [string] $state) {
     $route = Read-EventFixture $row
     if (!$route -or $route.State -ne $state -or (Test-EventSuggestion $row $route) -ne $expected) {
-        throw "Event $($row.Id) in $($row.Map) expected state $state and eligibility $expected"
+        throw "Event $($row.Id) in $($row.Map) expected state $state and eligibility $expected. Observed $($route.State), $($route.Locked) $($route.Uncertain)"
     }
     $script:assertions++
 }
@@ -183,6 +201,78 @@ if ($installed.AGE) {
     Confirm-Event 9280008 $false Now
 }
 if ($installed.RSV) {
+    Reset-EventFixture
+    $points.Bert=2000
+    [void]$seen.Add('75160067')
+    foreach ($choice in '75160671','75160672') {
+        $answers.Clear()
+        [void]$answers.Add($choice)
+        if ($choice -eq '75160671') {
+            Confirm-Event 75160068 $true Now
+            Confirm-Event 75160069 $false Blocked
+        } else {
+            Confirm-Event 75160068 $false Blocked
+            Confirm-Event 75160069 $true Now
+        }
+    }
+    Reset-EventFixture
+    $facts.Day=28
+    $points.Torts=2500
+    $seen.UnionWith([string[]]@('75160286','75160284','191393'))
+    $notes.UnionWith([int[]]@(-75160,-75161,-75162))
+    $answers.UnionWith([string[]]@('751602801','751602811','751602821','751602832','751602841','751602856'))
+    Confirm-Event 75160287 $true Now
+    foreach ($choice in @($answers)) {
+        [void]$answers.Remove($choice)
+        Confirm-Event 75160287 $false Blocked
+        [void]$answers.Add($choice)
+    }
+    foreach ($note in @($notes)) {
+        [void]$notes.Remove($note)
+        Confirm-Event 75160287 $false Blocked
+        [void]$notes.Add($note)
+    }
+    Reset-EventFixture
+    [void]$seen.Add('75160398')
+    $facts.Time=2000
+    [void]$answers.Add('751603982')
+    Confirm-Event 75160399 $true Now
+    Confirm-Event 75160400 $false Blocked
+    $answers.Clear()
+    [void]$answers.Add('751603981')
+    Confirm-Event 75160399 $false Blocked
+    Confirm-Event 75160400 $true Now
+    Reset-EventFixture
+    [void]$answers.Add('75163044')
+    Confirm-Event 75160405 $false Blocked
+    [void]$answers.Add('75163522')
+    Confirm-Event 75160405 $true Now
+    Reset-EventFixture
+    $facts.Time=900
+    [void]$seen.Add('75160324')
+    foreach ($farewell in @($rows | Where-Object Id -ceq '75160431')) {
+        $answers.Clear()
+        if ($farewell.When -match 'true') { [void]$answers.Add('7516439') }
+        Confirm-EventRow $farewell $false Blocked
+        [void]$answers.Add([regex]::Match($farewell.Key,'/q (\d+)').Groups[1].Value)
+        Confirm-EventRow $farewell $true Now
+        if ($farewell.Key.Contains('/q 7516324/')) {
+            [void]$answers.Add('7516439')
+            Confirm-EventRow $farewell $false Blocked
+        }
+    }
+    foreach ($visit in @($rows | Where-Object Id -in '75160449','75160452','75160453')) {
+        Reset-EventFixture
+        $facts.Time=if ($visit.Id -eq '75160453') {2000} else {1300}
+        $points.Bryle=2000
+        $seen.UnionWith([string[]]@('75160320','75160451','75160452'))
+        [void]$seen.Remove($visit.Id)
+        if ($visit.Key.Contains('/n FayeBryleLoveStory')) { [void]$flags.Add('FayeBryleLoveStory') }
+        $topic=[regex]::Match($visit.Key,'/A (\w+)').Groups[1].Value
+        Confirm-EventRow $visit $true Now
+        [void]$topics.Add($topic)
+        Confirm-EventRow $visit $false Blocked
+    }
     Reset-EventFixture
     Confirm-Event 75160385 $false Blocked
     [void]$seen.Add('75160181')
@@ -249,6 +339,54 @@ if ($installed.RSV) {
     Confirm-Event 75160110 $true Now
 }
 if ($installed.SVE) {
+    Reset-EventFixture
+    [void]$bag.Add('724')
+    Confirm-Event 2120303 $false Blocked
+    [void]$notes.Add(23)
+    Confirm-Event 2120303 $true Now
+    foreach ($entry in @('6184644','3917586')) {
+        Reset-EventFixture
+        $facts.Spouse=if ($entry -eq '6184644') { 'Haley' } else { 'Shane' }
+        [void]$bag.Add('220')
+        $seen.UnionWith([string[]]@('8675611','3917585'))
+        Confirm-Event $entry $true Now
+        $topics.UnionWith([string[]]@('haleyCakewalk2','shaneSaloon2'))
+        Confirm-Event $entry $false Blocked
+    }
+    Reset-EventFixture
+    $facts.MostKills=999
+    Confirm-Event 5555295 $false Blocked
+    $facts.MostKills=1000
+    Confirm-Event 5555295 $true Now
+    $facts.Host=$false
+    Confirm-Event 5555295 $false Blocked
+    $facts.Host=$true
+    [void]$flags.Add('CompletedCamillaTask')
+    Confirm-Event 5555295 $false Blocked
+    Confirm-Event 5407921 $true Now 'CompletedCamillaTask'
+    Reset-EventFixture
+    $variants=@($rows | Where-Object Id -ceq '1724095')
+    if ($variants.Count -ne 2) { throw 'Review wizard letter variants.' }
+    foreach ($variant in $variants) {
+        $facts.Male=$variant.Key.Contains('/g male/')
+        [void]$flags.Remove('ShrineOfIllusionsLetter')
+        Confirm-EventRow $variant $false Blocked
+        [void]$flags.Add('ShrineOfIllusionsLetter')
+        Confirm-EventRow $variant $true Now
+        $facts.Male=!$facts.Male
+        Confirm-EventRow $variant $false Blocked
+    }
+    Reset-EventFixture
+    $points.Penny=2000
+    Confirm-Event 181928 $true Now
+    $facts.TroutDerby=$true
+    Confirm-Event 181928 $false Blocked
+    $facts.TroutDerby=$false
+    foreach ($date in 16,17,18,19,20) {
+        $facts.Day=$date
+        if ($date -in 17,18,19) { Confirm-Event 181928 $false Blocked }
+        else { Confirm-Event 181928 $true Now }
+    }
     Reset-EventFixture
     Confirm-Event 1337932 $false Blocked '1925178'
     $seen.UnionWith([string[]]@('1925178','55134263','1004200'))

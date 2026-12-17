@@ -32,6 +32,7 @@ function New-StringSet {
 . "$PSScriptRoot\ReefEvidence.ps1"
 . "$PSScriptRoot\VolcanoEvidence.ps1"
 . "$PSScriptRoot\ScriptEvidence.ps1"
+. "$PSScriptRoot\MarlonEvidence.ps1"
 . "$PSScriptRoot\TrioEvidence.ps1"
 . "$PSScriptRoot\MonsterCropEvidence.ps1"
 . "$PSScriptRoot\MineralEvidence.ps1"
@@ -233,6 +234,7 @@ try {
     Assert-CinemaMethods $game
     Assert-VolcanoMethods $game
     Assert-SendMail $game
+    Assert-QueryMethods $game
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.SpecialOrders.Objectives.DonateObjective')) 'GetDropboxLocationName' @(
         'ldstr Trailer','ldstr pamHouseUpgrade','callvirt StardewValley.Farmer::hasOrWillReceiveMail','ldstr Trailer_Big')
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Game1')) 'warpFarmer' @(
@@ -620,6 +622,7 @@ if ($known['SVE']) { Assert-Cinema $known['SVE'] $dll $cm }
 if ($known['SVE']) { Assert-Reef $known['SVE'] $dll }
 if ($known['SVE']) { Assert-Volcano $known['SVE'] $dll $cm }
 if ($known['SVE']) { Assert-TrioEvidence $known['SVE'] }
+if ($known['SVE']) { Assert-MarlonEvidence $known['SVE'] $dll }
 Assert-HuntInventory $known
 Assert-MachineEvidence $cm $baseOrders $baseObjects ($known.ContainsKey('SVE'))
 Assert-CollectionEvidence $cm $baseOrders $known['SVE']

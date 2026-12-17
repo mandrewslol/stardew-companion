@@ -25,7 +25,7 @@ internal sealed record StoryLetter(string Id,string Mail,string Title,string Bef
         new("1337003","MarlonLetterBomb","Marlon's bomb delivery","f Marlon 1500","Marlon"),
         new("1337004","MarlonLetterMegaBomb","Marlon's mega bomb delivery","f Marlon 2000","Marlon"),
         new("1337005","MarlonLetterPotions","Marlon's potions","f Marlon 2500","Marlon"),
-        new("1337306","ShrineOfIllusionsLetter","The Wizard's shrine letter","e 1000035/f Wizard 1000","Wizard"),
+        new("1337306","ShrineOfIllusionsLetter","The Wizard's shrine letter","e 1000035/f Wizard 1000","Wizard","1724095"),
         new("1337307","AndyPictureLetter","Andy's picture","e 5000005/f Andy 2500","Andy"),
         new("1337308","JojaSeeds","Joja seeds","e 502261"),
         new("1337310","ThiefOfJusticeMovie","New movie notice","e 4269703"),

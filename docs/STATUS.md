@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.51 (`dist/StardewCompanion-1.2.51-6ACDA9F3.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `6ACDA9F3B50E1883C40734734C1B9A4C8C003D08CE82A3A739E6A53F9EC38D87` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.52. Inspect unverified and dynamic event variants and independent starts. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.52 (`dist/StardewCompanion-1.2.52-FC18CBA9.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `FC18CBA9FFC14A0CC981380DB680CE62914274F4645215159C911888AE1F1B57` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.53. Verify five Ridgeside arrival variants through four specific entrances, followed by nine dynamic keys. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.52 • Individual combat milestone and story conditions
+
+[Marlon's request](../Core/MarlonSupplies.cs), the [event reader](../Providers/Events.cs) and walkthrough now use the highest individual kill count for the host's town marker. Compatible hunts show the personal and highest totals separately. The order remains subject to board rotation. Added Wizard and Penny conditions, Ridgeside focus and dialogue checks.
+
+[Checks](TESTS.md#1252-story-conditions) passed 103,728 assertions, 287 lifecycle checks including 22 interruptions, 320 event cases, 1,953 portal paths, installed evidence and both previews. No warnings or errors. Safety reviewed 231 roots, 358 bodies or signatures and 50 review points. All 1,116 audit rows and 58 script or hook rows matched.
+
+Seven synthetic pairs against v1.2.51 matched IDs and order. Median final ms were 77.370 to 77.378 for the panel, 109.706 to 109.672 for the guide and 123.271 to 122.414 for all. No game, real saves, deployment or live timings. Check multiplayer counters, board rotation, moving characters, admission and time windows in-game. The raw fixture still flags the five arrival variants and three theater rows. Theater admission has separate fixtures.
 
 ## 1.2.51 • Story letters and script inventory
 

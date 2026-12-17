@@ -271,6 +271,13 @@ internal sealed partial class Scanner
             links.Add("event:" + id);
             steps.Add(label + " • " + SceneReference(id));
         }
+        if (key==MarlonSupplies.Order && type=="")
+        {
+            steps.Add(MarlonSupplies.Unlock);
+            Scene(MarlonSupplies.Scene,"Board prerequisite");
+            steps.Add(MarlonSupplies.Donate);
+            Scene(MarlonSupplies.End,"Follow-up after completion");
+        }
         if (StoryRules.OrderStart(key) is { } start)
             Scene(start, key.StartsWith("RSV.", StringComparison.Ordinal) ? "Farm host's starting scene" : "Starting scene");
         else switch (type)

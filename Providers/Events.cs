@@ -6,6 +6,7 @@ namespace StardewCompanion;
 
 internal sealed partial class Scanner
 {
+    private MarlonSupplies? guildTally;
     private IEnumerable<int> Events()
     {
         // A repaired minecart or boat doesn't grant access to every map in that region.
@@ -35,6 +36,9 @@ internal sealed partial class Scanner
             HouseLevel = p.homeLocation.Value == "FarmHouse" ? p.HouseUpgradeLevel : null,
             Walnuts = Game1.netWorldState.Value.GoldenWalnutsFound,
             Joja = Utility.hasFinishedJojaRoute(),
+            Male=p.netGender.Value==Gender.Male,
+            TroutDerby=Game1.netWorldState.Value.activePassiveFestivals.Contains("TroutDerby"),
+            MostKills=sve ? MarlonSupplies.Highest(Game1.getAllFarmers().Select(f=>f.stats.Get(MarlonSupplies.Stat))) : null,
             Festival = festivalDates.ContainsKey(season + day),
             FestivalOn = (s, d) => festivalDates.ContainsKey(s + d),
             Dating = who => p.friendshipData.TryGetValue(who, out var f) && f.IsDating(),
@@ -136,6 +140,15 @@ internal sealed partial class Scanner
                             id,route,green,true,rsv,age);
                     }
                     else route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
+                    if (sve && id==MarlonSupplies.Scene)
+                    {
+                        if (key!=id+"/"+MarlonSupplies.Gate || !ExpandedRoutesInstalled() || map!="Town")
+                            route=EventEntry.Check(route with {Safe=false},"Confirm the changed town visit.");
+                        else if (facts.Host && facts.MostKills is int high && high<MarlonSupplies.Goal &&
+                            !facts.Seen(MarlonSupplies.End) && !Has(MarlonSupplies.Reward) &&
+                            p.stats.Get(MarlonSupplies.Stat) is uint count && count<=high)
+                            guildTally=new((int)count,high);
+                    }
                     if (sve && id==Volcano.Scene)
                     {
                         summit=map==Volcano.Map && key==Volcano.Scene+"/" ? SummitVisit() : null;
@@ -277,6 +290,11 @@ internal sealed partial class Scanner
             else if (!seen && uncertainRoute)
                 body.Append("\n\nThe entry route needs confirmation before this counts as missing.");
             string[] links = variants.Count == 1 ? variants[0].Links : variants.SelectMany(r => r.Links).Distinct().ToArray();
+            if (sve && id==MarlonSupplies.Scene)
+            {
+                body.Append("\n\n").Append(MarlonSupplies.Unlock).Append("\n\n").Append(MarlonSupplies.Donate);
+                links=links.Append("order-guide:"+MarlonSupplies.Order).Append("event:"+MarlonSupplies.End).ToArray();
+            }
             if (age && id == "9280008")
             {
                 links = links.Prepend("quest:9280006").ToArray();
@@ -295,6 +313,11 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (sve && id==MarlonSupplies.Scene && task && !review)
+            {
+                action="Unlock Marlon's board request";
+                steps.Add("As host, enter Pelican Town. The visit can be silent. Check future board rotations for the request.");
+            }
             if (sve && id==Volcano.Scene && best.Map==Volcano.Map && ExpandedRoutesInstalled())
             {
                 bool gate=Game1.MasterPlayer.mailReceived.Contains(Volcano.Gate);
@@ -606,6 +629,8 @@ internal sealed partial class Scanner
             "8050108" => "Discuss the boulder with Clint",
             "8050109" => "Railroad repair follow-up at home",
             "6951319" => "Meet Lance at the volcano summit",
+            MarlonSupplies.Scene => "Marlon's board request",
+            "1724095" => "Visit the Wizard after his shrine letter",
             Townhouse.Offer => "Morris's plans",
             Townhouse.Start => "Start Morris's Iron Bar order",
             Townhouse.Visit => "Visit the finished townhouse",
