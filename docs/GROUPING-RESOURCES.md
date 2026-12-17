@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Expanded train visits for 1.2.36
+
+[Pondwood](../Core/Pondwood.cs) uses the network price, both landing points and ticket actions in [the installed maps](../Tests/PondwoodEvidence.ps1). The Town entry after 8185295 and either ceremony unlocks the train for the team. Station arrival 3691373 registers a visit without a cutscene. The two house entries require the previous heart event. The second has two sunny windows and a rainy daytime variant. Both longer relationship paths require their own previous event.
+
+Travel reserves 40 minutes to the station and 20 per connecting walk. Both the day search and pickup planner prevent leaving and reentering on the same fare. A pending station or village entry on the way can determine the order. Synthetic checks cover a real combination of station and village keys, separate character focus, exact fare and a second purchase. The return sign, weather, networking and actual clock still need a live check.
+
 ## Expanded forest paths for 1.2.35
 
 [ForestVisits](../Core/ForestVisits.cs) checks the two touch actions in the woods after any player has seen 191393. The spring exit exists before the path opens. The reader checks both map exits, any of five story markers in the opening patch and 65 consecutive floor tiles. [Installed map checks](../Tests/ForestEvidence.ps1) compare both versions of the path to the compiled method.

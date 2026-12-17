@@ -217,14 +217,17 @@ internal sealed class RouteBudget
         // input indices to communicate each dependency to the path search.
         int[]? indices = origin == null || pages.Count == 1 ? null :
             Enumerable.Range(0, pages.Count).OrderBy(i => pages[i].Id, StringComparer.Ordinal).ToArray();
+        bool ticket = false;
         for (int position = 0; position < pages.Count; position++)
         {
             int index = indices?[position] ?? position;
             var page = pages[index];
             if (page.Trip is not { } trip || string.IsNullOrWhiteSpace(trip.Map) || !ids.Add(page.Id) ||
-                trip.Choice.Length > 0 && !choices.Add(trip.Choice) || trip.Cost < 0 ||
-                trip.Cost > 0 && (long)cost + trip.Cost > gold.GetValueOrDefault()) return false;
-            cost += trip.Cost;
+                trip.Choice.Length > 0 && !choices.Add(trip.Choice) || trip.Cost < 0) return false;
+            int charge = Pondwood.Charge(trip, ticket);
+            if (charge > 0 && (long)cost + charge > gold.GetValueOrDefault()) return false;
+            cost += charge;
+            ticket |= Pondwood.Paid(trip);
             if (MineRun.IsRun(page) && !MineRun.Verified(page)) return false;
             if (page.Harvest != null || trip.Choice.StartsWith("harvest:", StringComparison.Ordinal))
             {

@@ -64,6 +64,7 @@ internal static partial class RoutePlanner
         if (pages.Count is < 1 or > 5 || string.IsNullOrWhiteSpace(state.Origin)) return null;
         long cost = 0;
         bool materials = false;
+        bool ticket = false;
         for (int i = 0; i < pages.Count; i++)
         {
             var page = pages[i];
@@ -71,7 +72,8 @@ internal static partial class RoutePlanner
             if (MineRun.IsRun(page) && !MineRun.Verified(page)) return null;
             if ((page.Harvest != null || trip.Choice.StartsWith("harvest:", StringComparison.Ordinal)) &&
                 !HarvestRoute.Attempt(page)) return null;
-            cost += trip.Cost;
+            cost += Pondwood.Charge(trip, ticket);
+            ticket |= Pondwood.Paid(trip);
             materials |= page.Needs is { Length: > 0 } || page.Options != 0;
         }
         if (cost > 0 && cost > state.Gold.GetValueOrDefault()) return null;

@@ -64,9 +64,12 @@ internal sealed partial class Scanner
         if (entrances.TryGetValue(map, out bool open)) return open;
         try
         {
+            if (Pondwood.Local(map))
+                return entrances[map] = ReadTravelAccess().PondwoodTrain && UniqueLocation(Pondwood.Village) &&
+                    UniqueLocation(map) && Pondwood.Entrance(map,InteriorTile,ExactPlayerWarp);
             if (ForestVisits.Parent(map) is { } approach)
             {
-                if (!ExpandedForestInstalled() || !UniqueLocation(map) || !UniqueLocation(approach))
+                if (!ExpandedRoutesInstalled() || !UniqueLocation(map) || !UniqueLocation(approach))
                     return entrances[map] = false;
                 var area = firstLocation[approach].map;
                 var floor = area?.GetLayer("Back");
@@ -114,6 +117,6 @@ internal sealed partial class Scanner
     }
 
     private bool UniqueLocation(string map) => firstLocation.ContainsKey(map) && duplicateLocations?.Contains(map) != true;
-    private bool ExpandedForestInstalled() =>
+    private bool ExpandedRoutesInstalled() =>
         helper.ModRegistry.Get("FlashShifter.StardewValleyExpandedCP")?.Manifest.Version.ToString() == "1.15.11";
 }

@@ -44,8 +44,23 @@ internal sealed partial class Scanner
 
             bool valley = HostMail("ccBoilerRoom");
             bool ridge = station && HostMail("RSV.FixedMinecart");
-            if (!valley && !ridge) return access;
+            bool train = ExpandedRoutesInstalled() && UniqueLocation("Railroad") && JournalVisited("Railroad") &&
+                UniqueLocation(Pondwood.Station) && Utility.HasAnyPlayerSeenEvent(Pondwood.Unlock);
+            if (!valley && !ridge && !train) return access;
             var networks = Data<Dictionary<string, MinecartNetworkData>>("Minecarts");
+            CartStop? Ticket(string key)
+            {
+                if (!networks.TryGetValue(key, out var network) || network == null ||
+                    !string.IsNullOrEmpty(network.UnlockCondition) || network.Destinations is not { Count: 1 } stops ||
+                    stops[0] is not { } stop) return null;
+                var tile = stop.TargetTile;
+                return new(stop.Id, stop.TargetLocation, tile.X, tile.Y, stop.Condition, stop.Price);
+            }
+            if (train)
+            {
+                try { access = access with { PondwoodTrain = Pondwood.Tickets(Ticket("GrampletonSuburbs"), Ticket("Railroad"), InteriorTile) }; }
+                catch (Exception ex) { Error("train signs", ex); }
+            }
             bool Free(string key, string flag, CartStop expected)
             {
                 if (Loaded(expected.Map) == null || !networks.TryGetValue(key, out var network) ||

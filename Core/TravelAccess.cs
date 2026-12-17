@@ -10,10 +10,11 @@ internal readonly record struct TravelAccess(
     bool SummitFarmCarts = false,
     bool MineCarts = false,
     bool DirectSwamp = false,
-    bool HutExit = false);
+    bool HutExit = false,
+    bool PondwoodTrain = false);
 
-// Only exact, free destinations with understood requirements may affect
-// travel estimates. Unknown or modified conditions are never executed.
+// Only exact destinations with understood requirements affect travel.
+// The Pondwood train accounts for its fare separately.
 internal readonly record struct CartStop(string Id, string Map, int X, int Y, string? Condition = null, int Price = 0)
 {
     public static readonly CartStop Bus = new("Bus", "BusStop", 14, 4);

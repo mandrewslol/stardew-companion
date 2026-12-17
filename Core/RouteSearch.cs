@@ -43,7 +43,7 @@ internal static partial class RoutePlanner
         // A late opening or an explicit reveal can make a side door useful
         // during a visit already in progress. Keep unrelated outings stable.
         if (current.Path.Order.Length < 5 && current.Path.Order[^1].Trip is { } last &&
-            (trip.Entry && Trip.ApproachMap(trip.Map) == last.Map ||
+            (Pondwood.Local(trip.Map) || trip.Entry && Trip.ApproachMap(trip.Map) == last.Map ||
                 last.Entry && !trip.Entry && Trip.ApproachMap(last.Map) == trip.Map))
         {
             int walk = RouteTravel.Approach(last.Map, trip, state.Access);
@@ -322,6 +322,7 @@ internal static partial class RoutePlanner
                     .ThenByDescending(p => GoalStep(p, linked))
                     .ThenBy(p => RouteTravel.TravelMinutes(seed.Trip!.Map, p.Trip!.Map, state.Access)).ToArray();
                 int balance = Math.Max(0, state.Gold.GetValueOrDefault()) - seed.Trip!.Cost;
+                bool ticket = Pondwood.Paid(seed.Trip);
                 while (group.Count < 5 && budget > 0)
                 {
                     RoutePlan? next = null;
@@ -330,7 +331,7 @@ internal static partial class RoutePlanner
                     tried.Clear();
                     foreach (var p in neighbors)
                     {
-                        if (p.Trip!.Cost > balance || !Compatible(p) || !Novel(p)) continue;
+                        if (Pondwood.Charge(p.Trip!, ticket) > balance || !Compatible(p) || !Novel(p)) continue;
                         group.Add(p);
                         var trial = Plan(state, group);
                         group.RemoveAt(group.Count - 1);
@@ -343,7 +344,8 @@ internal static partial class RoutePlanner
                     }
                     if (addition == null) break;
                     group.Add(addition);
-                    balance -= addition.Trip!.Cost;
+                    balance -= Pondwood.Charge(addition.Trip!, ticket);
+                    ticket |= Pondwood.Paid(addition.Trip!);
                     candidate = next!;
                 }
                 if (best == null || Rank(candidate).CompareTo(Rank(best)) < 0) best = candidate;

@@ -20,6 +20,7 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
     internal static bool SameOuting(Trip first, Trip second, int gap)
     {
         if (first.Map == second.Map) return !second.Entry && gap is >= 0 and <= 10;
+        if (Pondwood.Together(first,second,gap)) return true;
         if (ApproachMap(second.Map) == first.Map && second.Entry ||
             ApproachMap(first.Map) == second.Map && first.Entry && !second.Entry)
         {

@@ -126,6 +126,24 @@ internal static class EventEntry
             return f.Mail("hasPickedUpMagicInk") ? r with { Safe = false, HasProgressGate = true }
                 : Wait(r with { Safe = false }, "Collect the ink first.");
         if (!sve) return r;
+        if (id == Pondwood.Unlock && r.Map == "Town")
+        {
+            var unlock = r with { Safe = false, HasProgressGate = true };
+            return f.Seen("8185295") && (f.Seen("191393") || f.Seen("502261"))
+                ? unlock : Wait(unlock, "See Sophia's eight-heart event and the Community Center or Joja ceremony.");
+        }
+        if (Pondwood.Place(id) is { } pond)
+        {
+            var visit = (id == Pondwood.Arrival ? r : Focus("Scarlett")) with { Safe = false, HasProgressGate = true };
+            if (pond != r.Map) return Check(visit, "Confirm the location of the train visit.");
+            if (!(f.AnySeen ?? f.Seen)(Pondwood.Unlock))
+                return Wait(visit, "Wait until the train opens after the Pelican Town visit.");
+            if (id == "3691375" && !f.Seen("3691374") || id == "3691376" && !f.Seen("3691375"))
+                return Wait(visit, "See Scarlett's previous heart event before visiting the house.");
+            if (!f.AtPondwood && f.Money is not (>= Pondwood.Fare))
+                return Wait(visit, "Bring 1,000g for one outbound train ticket.");
+            return visit;
+        }
         if (ForestVisits.Place(id) is { } forest)
         {
             var visit = r with { Safe = false, HasProgressGate = true };

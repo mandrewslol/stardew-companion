@@ -151,6 +151,8 @@ internal static partial class RoutePlanner
         var steps = new int[n];
         var goals = new int[n];
         int materials = 0, entries = 0;
+        int pond = 0, station = 0, village = 0;
+        bool local = Pondwood.Local(state.Origin);
         bool storage = false;
         for (int i = 0; i < n; i++)
         {
@@ -168,6 +170,13 @@ internal static partial class RoutePlanner
             }
             open[i] = Minutes(trip.Open);
             if (trip.Entry) entries |= 1 << i;
+            if (Pondwood.Local(trip.Map))
+            {
+                if (trip.Cost != (local ? 0 : Pondwood.Fare) || !local && (!trip.Entry || !state.Access.PondwoodTrain)) return null;
+                pond |= 1 << i;
+                if (trip.Entry && trip.Map == Pondwood.Station) station |= 1 << i;
+                if (trip.Entry && trip.Map == Pondwood.Village) village |= 1 << i;
+            }
             close[i] = Minutes(trip.Close);
             // On a saturated day, hundreds of all-day jobs would always
             // beat a round trip for one closing door. Keep actual deadlines
@@ -239,7 +248,11 @@ internal static partial class RoutePlanner
             for (int i = 0; i < n; i++)
             {
                 var trip = pool[i].Trip!;
-                if (taken[i] == capacity[i] || (incompatible[i] & mask) != 0 || trip.Cost > funds) continue;
+                if (taken[i] == capacity[i] || (incompatible[i] & mask) != 0) continue;
+                int charge = Pondwood.Charge(trip, (pond & mask) != 0);
+                if (charge > funds) continue;
+                if ((pond & (1 << i)) != 0 && Pondwood.Crosses(from == n ? state.Origin : pool[from].Trip!.Map,
+                    trip.Map, local || (pond & mask) != 0, ~mask, station, village)) continue;
                 int leg = distance[from, i];
                 if (trip.FarmApproach)
                 {
@@ -270,7 +283,7 @@ internal static partial class RoutePlanner
                 }
                 if (trip.LastStop) continue;
                 taken[i]++;
-                Visit(code + stride[i], next, i, count + 1, end, walked, funds - trip.Cost, urgent + due[i],
+                Visit(code + stride[i], next, i, count + 1, end, walked, funds - charge, urgent + due[i],
                     progress + steps[i], linkedSteps + goals[i], shared);
                 taken[i]--;
             }

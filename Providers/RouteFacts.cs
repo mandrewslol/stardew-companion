@@ -103,6 +103,11 @@ internal sealed partial class Scanner
             // observed market visits, but exclude pickups on the replaced map.
             if (RouteFacts.FishingSubstituted(hint, potMaterials.ContainsKey(id), nightMarket, desertFestival)) return null;
             bool atMap = here == hint.Map;
+            if (Pondwood.Local(hint.Map) && !Pondwood.Local(here))
+            {
+                if (!hint.Entry || hint.Cost != 0) return null;
+                hint = hint with { Cost = Pondwood.Fare };
+            }
             bool visited = JournalVisited(SwampRoute.Location(hint.Map));
             if (hint.Map == "FarmHouse" && p.homeLocation.Value != "FarmHouse" && !atMap) return null;
             bool restricted = hint.Choice.StartsWith("errand:", StringComparison.Ordinal)

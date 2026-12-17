@@ -249,6 +249,47 @@ if ($installed.RSV) {
 }
 if ($installed.SVE) {
     Reset-EventFixture
+    Confirm-Event 3691371 $false Blocked '8185295'
+    $null = $seen.Add('8185295')
+    Confirm-Event 3691371 $false Blocked
+    $null = $seen.Add('191393')
+    Confirm-Event 3691371 $true Now
+    $null = $seen.Remove('191393')
+    $null = $seen.Add('502261')
+    Confirm-Event 3691371 $true Now
+    $points.Scarlett = 2500
+    $seen.UnionWith([string[]]@('SVE.Scarlett.10heart.p1','SVE.Scarlett.14heart.p1'))
+    $facts.Spouse = 'Scarlett'
+    foreach ($id in '3691373','3691374','3691375','3691376','SVE.Scarlett.10heart.p2','SVE.Scarlett.14heart.p2') {
+        Confirm-Event $id $false Blocked
+    }
+    $null = $seen.Add('3691371')
+    $facts.Money = 999
+    Confirm-Event 3691373 $false Blocked
+    $facts.AtPondwood = $true
+    Confirm-Event 3691373 $true Now
+    $facts.AtPondwood = $false
+    $facts.Money = 1000
+    Confirm-Event 3691373 $true Now
+    Confirm-Event 3691374 $true Now
+    Confirm-Event 3691375 $false Blocked '3691374'
+    $null = $seen.Add('3691374')
+    Confirm-Event 3691375 $true Now
+    Confirm-Event 3691376 $false Blocked '3691375'
+    $null = $seen.Add('3691375')
+    $six = @($rows | Where-Object Id -ceq '3691376')
+    if ($six.Count -ne 3) { throw 'Review the house visit weather and time variants.' }
+    Confirm-EventRow $six[0] $true Now
+    Confirm-EventRow $six[1] $true Today
+    Confirm-EventRow $six[2] $false Blocked
+    Confirm-Event 'SVE.Scarlett.10heart.p2' $true Now
+    Confirm-Event 'SVE.Scarlett.14heart.p2' $true Now
+    $facts.Spouse = $null
+    Confirm-Event 'SVE.Scarlett.14heart.p2' $false Blocked
+    $facts.Time = 1810
+    Confirm-EventRow $six[0] $false Blocked
+    Confirm-EventRow $six[1] $true Now
+    Reset-EventFixture
     $facts.Time = 700
     $null = $flags.Add('galaxySword')
     $seen.UnionWith([string[]]@('8050109','7502582'))

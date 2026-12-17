@@ -115,6 +115,9 @@ internal static class RouteTravel
         Door("ScienceHouse", "SebastianRoom", "Sebastian's room");
         Door("Mountain", "Tent", "Linus's tent");
         Door("Mountain", "Railroad", "Railroad", 20);
+        Area(Pondwood.Station, "Pondwood station");
+        Door(Pondwood.Station, Pondwood.Village, "Pondwood", 20);
+        Door(Pondwood.Village, Pondwood.House, "Scarlett's house", 20);
         Door("Railroad", SwampRoute.Cave, "Railroad cave", 20);
         Door(SwampRoute.Cave, SwampRoute.Maze, "Forbidden Maze", 10);
         Door(SwampRoute.Maze, SwampRoute.Clearing, "Maze clearing", SwampRoute.ToClearing);
@@ -273,6 +276,8 @@ internal static class RouteTravel
         }
 
         Both(access.OriginalMine ? "Mountain" : Summit, "Mine", 10, "");
+        if (access.PondwoodTrain) Both("Railroad", Pondwood.Station, Pondwood.Ride,
+            "buy one Pondwood ticket at [38,40] for 1,000g", "free train at [35,14]");
         if (access.DirectSwamp) Both(SwampRoute.Cave, SwampRoute.Swamp, 10, "step on the portal");
         if (access.HutExit) Connect(Stops[InkTrail.Hut].Index, Stops[InkTrail.Tower].Index, 20,
             "use the right portal and go upstairs");
@@ -364,10 +369,20 @@ internal static class RouteTravel
         int n = pages.Count;
         var visits = new VisitInfo[n];
         int service = 0, entries = 0, last = 0;
+        int pond = 0, station = 0, village = 0;
+        bool local = Pondwood.Local(origin);
         for (int i = 0; i < n; i++)
         {
             var trip = pages[i].Trip;
             if (trip == null || !trip.ValidDuration || !Locate(trip.Map, out int map)) return null;
+            if (Pondwood.Local(trip.Map))
+            {
+                if (trip.Cost != (local ? 0 : Pondwood.Fare) || !local && (!trip.Entry || !access.PondwoodTrain))
+                    return null;
+                pond |= 1 << i;
+                if (trip.Entry && trip.Map == Pondwood.Station) station |= 1 << i;
+                if (trip.Entry && trip.Map == Pondwood.Village) village |= 1 << i;
+            }
             if (trip.ReturnBox != "")
             {
                 if (last != 0 || !CollectionOrder.ReturnVisit(pages[i], trip)) return null;
@@ -435,6 +450,7 @@ internal static class RouteTravel
         foreach (var map in pickupMaps)
         {
             if (string.IsNullOrWhiteSpace(map)) return null;
+            if (Pondwood.Local(map) && map != origin) return null;
             if (map == first || map == second) continue;
             if (first == null) first = map;
             else if (second == null) second = map;
@@ -521,6 +537,8 @@ internal static class RouteTravel
                 if (((used | blocked) & (1 << i)) != 0 || depth + 1 < n && last == (1 << i)) continue;
                 var stop = visits[i];
                 if (stay && (stop.Map != home || stop.Entry)) continue;
+                if ((pond & (1 << i)) != 0 && Pondwood.Crosses(Maps[from], Maps[stop.Map], local || (pond & used) != 0,
+                    ~used, station, village)) continue;
                 int leg = ApproachStop(from, stop);
                 if (stop.FarmApproach && from != Stops["Farm"].Index &&
                     Triggers(Stops["Farm"].Index, clock + Walk(from, Stops["Farm"].Index), used)) continue;

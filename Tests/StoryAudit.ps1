@@ -24,6 +24,7 @@ function New-StringSet {
 . "$PSScriptRoot\HarvestEvidence.ps1"
 . "$PSScriptRoot\MineEvidence.ps1"
 . "$PSScriptRoot\ForestEvidence.ps1"
+. "$PSScriptRoot\PondwoodEvidence.ps1"
 . "$PSScriptRoot\MineralEvidence.ps1"
 . "$PSScriptRoot\CollectionEvidence.ps1"
 . "$PSScriptRoot\PotEvidence.ps1"
@@ -357,6 +358,16 @@ try {
         'ldfld StardewValley.Locations.Railroad::witchStatueGone','ldstr witchStatueGone',
         'ldfld StardewValley.Farmer::mailReceived','call StardewValley.GameLocation::removeTile')
     $location = $game.MainModule.GetType('StardewValley.GameLocation')
+    Assert-MethodEvidence $location 'performAction' @('ldstr MinecartTransport','call StardewValley.GameLocation::ShowMineCartMenu')
+    Assert-MethodEvidence $location 'ShowMineCartMenu' @(
+        'ldfld StardewValley.GameData.Minecarts.MinecartNetworkData::UnlockCondition',
+        'ldfld StardewValley.GameData.Minecarts.MinecartDestinationData::Condition',
+        'ldfld StardewValley.GameData.Minecarts.MinecartDestinationData::Price')
+    $payment = $game.MainModule.GetType('StardewValley.GameLocation/<>c__DisplayClass398_1')
+    Assert-MethodEvidence $payment '<ShowMineCartMenu>b__1' @('callvirt StardewValley.Farmer::get_Money',
+        'callvirt StardewValley.Farmer::set_Money','call StardewValley.GameLocation::MinecartWarp')
+    $ops = ($payment.Methods | Where-Object Name -CEQ '<ShowMineCartMenu>b__1').Body.Instructions
+    Assert-Story (($ops | Where-Object Offset -EQ 25).OpCode.Name -ceq 'blt.s') 'exact ticket price is affordable'
     Assert-MethodEvidence $location 'performAction' @('ldstr Arcade_Minecart','callvirt StardewValley.Farmer::get_hasSkullKey',
         'ldstr Endless','ldstr MinecartGame')
     Assert-MethodEvidence $location 'answerDialogueAction' @('ldstr MinecartGame_Endless','newobj StardewValley.Minigames.MineCart::.ctor')
@@ -583,6 +594,7 @@ if ($known['SVE']) {
 }
 if ($known['SVE']) { Assert-SwampMaps $known['SVE'] $cm }
 if ($known['SVE']) { Assert-ForestVisits $known['SVE'] $dll }
+if ($known['SVE']) { Assert-Pondwood $known['SVE'] }
 Assert-HuntInventory $known
 Assert-MachineEvidence $cm $baseOrders $baseObjects ($known.ContainsKey('SVE'))
 Assert-CollectionEvidence $cm $baseOrders $known['SVE']

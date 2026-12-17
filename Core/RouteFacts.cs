@@ -108,6 +108,9 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
+        if (Pondwood.Local(map) && (!expanded || !restrictedAccess || (scene
+            ? trip.Minutes != SceneMinutes || !id.StartsWith("event:", StringComparison.Ordinal) || Pondwood.Place(id[6..]) != map
+            : !visited || trip.Cost != 0))) return null;
         if (ForestVisits.Parent(map) != null && (!expanded || !scene || !restrictedAccess || trip.Minutes != SceneMinutes ||
             !id.StartsWith("event:", StringComparison.Ordinal) || ForestVisits.Place(id[6..]) != map)) return null;
         if (RidgeVisits.Scene(map) is { } ridgeId && (!scene || !restrictedAccess || id != "event:" + ridgeId ||

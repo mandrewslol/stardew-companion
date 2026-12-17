@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.35 (`dist/StardewCompanion-1.2.35-E9FDD0B2.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `E9FDD0B2937ACF025923547C89CD34CD816B5C2EEF71E8B8CE1EF0E64DC5DAAB` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.36. Check the Expanded train trip, remaining entrances and script hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.36 (`dist/StardewCompanion-1.2.36-B638D09D.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `B638D09DEAB37E384301849C08367AE6A5CF9DAD3B2A965DE7F5C4C144733D7A` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.37. Check the remaining Expanded entrances, scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.36 • Shared train fare
+
+[Pondwood](../Core/Pondwood.cs) verifies the outbound and return networks, signs, walks and house entrance. The planner keeps a continuous visit on one ticket and checks whether a later window is reachable. The town unlock and first station visit describe the silent markers.
+
+The [release checks](TESTS.md#1236-pondwood-visits) passed 50,818 checks, 1,953 portal paths, 287 lifecycle assertions including 22 interruptions, 197 event cases, preference checks, both HUD previews and T16 with zero warnings or errors. The compiled audit reached 351 bodies or signatures from 223 roots. No game launch, deployment or save access. Live travel, local weather and event order need owner tests.
+
+Seven paired synthetic rounds against v1.2.35 matched IDs and order. Median final times in ms were 77.727 to 77.645 for the panel, 107.045 to 106.424 for the guide and 118.803 to 119.528 with all categories. These exclude farm loading. All 1,116 rows, 76 target slots and 66 harvest inputs remain. Grouped or linked event examples increased from 826 to 832.
 
 ## 1.2.35 • Expanded forest paths
 

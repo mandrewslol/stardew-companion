@@ -44,6 +44,7 @@ internal sealed partial class Scanner
             ActiveQuest = activeQuests.Contains,
             AnyMail = id => Game1.getAllFarmers().Any(f => f.mailReceived.Contains(id)),
             AnySeen = id => Utility.HasAnyPlayerSeenEvent(id),
+            AtPondwood = Pondwood.Local(Game1.currentLocation?.Name ?? ""),
             WednesdayShopping = Utility.HasAnyPlayerSeenEvent("191393"),
             Present = (map, who) => firstLocation.TryGetValue(map, out var location)
                 ? location.characters.Any(npc => npc?.Name == who && !npc.IsInvisible) : null,
@@ -112,8 +113,13 @@ internal sealed partial class Scanner
                 {
                     route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
                     if (sve && (ForestVisits.Parent(map) != null || ForestVisits.Place(id) != null) &&
-                        (!ExpandedForestInstalled() || !ForestVisits.Matches(map, id, key)))
+                        (!ExpandedRoutesInstalled() || !ForestVisits.Matches(map, id, key)))
                         route = EventEntry.Check(route with { Safe = false }, "Confirm the changed forest entrance and event.");
+                    if (sve && (Pondwood.Local(map) || Pondwood.Place(id) != null || id == Pondwood.Unlock) &&
+                        (!ExpandedRoutesInstalled() || !Pondwood.Matches(map,id,key)))
+                        route = EventEntry.Check(route with { Safe = false }, "Confirm the changed train visit.");
+                    else if (sve && Pondwood.Local(map) && route.State is State.Now or State.Today)
+                        route = Pondwood.Window(route, RouteFacts.Origin(Game1.currentLocation?.Name ?? ""), time, ReadTravelAccess());
                     if (rsv && (RidgeVisits.Scene(map) != null || RidgeVisits.Directions(id) != null) &&
                         (!ShrineInstalled() || !RidgeVisits.Matches(map, id, key)))
                         route = EventEntry.Check(route with { Safe = false }, "Confirm the changed Ridgeside event and entrance.");
@@ -214,7 +220,19 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
-            if (sve && ForestVisits.Place(id) == best.Map && ExpandedForestInstalled())
+            if (sve && (Pondwood.Place(id) == best.Map || id == Pondwood.Unlock) && ExpandedRoutesInstalled())
+            {
+                foreach (var direction in Pondwood.Directions(id,Game1.currentLocation?.Name ?? ""))
+                {
+                    steps.Add(direction);
+                    body.Append("\n\n").Append(direction);
+                }
+                if (id is "3691375" or "3691376")
+                    links = links.Append(id == "3691375" ? "event:3691374" : "event:3691375").ToArray();
+                if (id != Pondwood.Unlock && !facts.Seen(Pondwood.Unlock))
+                    links = links.Append("event:" + Pondwood.Unlock).ToArray();
+            }
+            if (sve && ForestVisits.Place(id) == best.Map && ExpandedRoutesInstalled())
             {
                 var path = ForestVisits.Directions(id);
                 steps.Add(path);
@@ -323,6 +341,9 @@ internal sealed partial class Scanner
         RidgeVisits.Hall => "Hotel event hall",
         ForestVisits.Spring => "Sprite Spring",
         ForestVisits.Woods => "Junimo Woods",
+        Pondwood.Station => "Pondwood station",
+        Pondwood.Village => "Pondwood",
+        Pondwood.House => "Scarlett's house",
         SpiritRoute.Map => "Spirit Realm",
         "Custom_AdventurerSummit" => "Adventurer Summit",
         "Custom_GrandpasShedRuins" => "Grandpa's Shed ruins",
@@ -395,6 +416,9 @@ internal sealed partial class Scanner
             "908076" or "908077" => "Grove connection",
             "1000007" => "Abigail's visit",
             "7776008" => "Visit with Apples",
+            Pondwood.Unlock => "Open the Pondwood train",
+            Pondwood.Arrival => "Record a train arrival",
+            "3691374" or "3691375" or "3691376" or "SVE.Scarlett.10heart.p2" or "SVE.Scarlett.14heart.p2" => "Visit with Scarlett",
             "8402752" => "Winery",
             "2554901" => "Explore Grandpa's Shed",
             "2554902" => "Shed inspection",

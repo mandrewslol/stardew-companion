@@ -21,6 +21,8 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 ## What to do together
 
+When Expanded's Pondwood train is available, Routes budgets one 1,000g ticket for a continuous visit. A station arrival and a character visit can share that ticket. On arrival the next scan removes the outbound fare. The return train is free. Leaving and going back requires a new plan. The guide checks the time left to reach the door and can suggest the later sunny visit when the earlier one is too far away.
+
 Expanded forest visits can join a task on the way in. Allow about 40 game minutes from Cindersap Forest or 80 from Forest West for the respective side trips. The guide checks the current entrance and the return. It reevaluates later visits after you see the first event. Time estimates exclude changes such as fallen debris.
 
 Some Ridgeside visits become possible while you're already on the approach. Once the door is open, Routes can add the visit to a stop there if both still fit. Leave at least 20 game minutes to reach the entrance. Date-specific appointments also need an unambiguous reservation for today. Turn on the relevant person in F8 for social visits.

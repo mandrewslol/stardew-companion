@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.36 check the train on a test copy. Compare a wallet below 1,000g with exactly 1,000g, then check the remaining budget after arrival. A station visit can precede a compatible character meeting. Test the later sunny and rainy windows separately. Check that disabling Secrets or the character hides the corresponding visit.
+
 For 1.2.35 compare an unopened forest path with one already open on a test farm. Check the entrance before and after the first visit. Verify that a follow-up uses another entry, that character visits require focus and that turning off Secrets removes all private directions from the route.
 
 For 1.2.34 check the three temporary Ridgeside visits on a test copy. Compare a booking today with another day, the host's late door before and after opening, and the greenhouse with the person disabled and enabled. Check whether a parent stop updates as a door opens and whether late arrivals drop out.
@@ -179,6 +181,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.36 Pondwood visits
+
+[PondwoodChecks](../Tests/PondwoodChecks.cs) tries 960 departure times and 151 balances, including a second expense and a farm pickup. It checks both signs, private focus, the free return, repeated boarding and removal of the fare on arrival. [Map and ticket evidence](../Tests/PondwoodEvidence.ps1) and 197 compiled event cases passed. Six more entries have local pairs. Report SHA-256 `D150DC63977FF9F99B616F0370AD3B243FB48E98244D0F310834EA96C491E2BD`.
 
 ## 1.2.35 Expanded forest visits
 
