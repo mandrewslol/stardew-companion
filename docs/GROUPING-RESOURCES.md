@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Planting for 1.2.41
+
+In 1.6.15, HoeDirt.canPlantThisSeedHere checks current soil and crop seasons. GameLocation.CanPlantSeedsHere uses the location data override or farm flag and may evaluate custom crop conditions. IslandLocation ignores seasons and IslandWest first checks the Back layer's tile sheet. [The scanner](../Providers/MonsterPlanting.cs) checks existing watered plots against those restrictions and rejects crops with custom rules or trellises.
+
+[The selector](../Core/MonsterPlanting.cs) compares up to fifteen subsets per location. Maximize distinct needed crops, then minimize finish time and travel. Break equal trips in favor of crops with longer growing times. Each uses its own plot and reserves one seed. Up to four plots per map are retained. Movement between exact tiles and future watering are estimates. Another player may change a plot after publication.
+
 ## Monster Crops for 1.2.40
 
 [MonsterCrops](../Core/MonsterCrops.cs) reads the four delivery lines from Lance.json against the active order. It retains all missing items for cart checks, then chooses the largest feasible handoff using the recipient's observed window. An arrival at the Highlands can precede delivery at the outpost. Physical supplies and bag space limit the subset.

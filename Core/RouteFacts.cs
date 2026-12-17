@@ -56,6 +56,7 @@ internal static class RouteFacts
         if (page.Action.Length == 0 || page.GuideOnly || page.Locked != "" || page.Uncertain != "" ||
             page.PriorCompletion || page.History == History.Complete || page.Days > 0) return false;
         if (MineRun.IsRun(page)) return MineRun.Verified(page);
+        if (page.Trip?.Choice==MonsterPlanting.Choice) return MonsterPlanting.Valid(page);
         if (page.Id == HighlandKey.Id || page.Trip?.Choice == HighlandKey.Choice) return HighlandKey.Valid(page);
         if (page.Harvest != null || page.Trip?.Choice.StartsWith("harvest:", StringComparison.Ordinal) == true)
             return HarvestRoute.Attempt(page);
@@ -109,6 +110,8 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
+        if (trip.Choice==MonsterPlanting.Choice && (!expanded || !restrictedAccess ||
+            !MonsterPlanting.Visit(trip,id) || map=="IslandWest" && !atMap || map=="Greenhouse" && !visited)) return null;
         if (map is Highlands.Field or Highlands.Post && MonsterCrops.Owns(id))
         {
             if (!expanded || !visited || !restrictedAccess || trip.Note != Moving || trip.Choice != "" ||
@@ -188,7 +191,8 @@ internal static class RouteFacts
             "Sewer" or "AbandonedJojaMart" or "Custom_Ridgeside_PikaHouse" or "Custom_Ridgeside_BlairHouse" or
             "Custom_Ridgeside_EzekielHouse" or "Custom_Ridgeside_LolaShed" or "Custom_Ridgeside_MaddieHouse") return null;
 
-        var (open, close) = HarvestRoute.Interior(map) && trip.Choice.StartsWith("harvest:", StringComparison.Ordinal)
+        var (open, close) = HarvestRoute.Interior(map) &&
+            (trip.Choice==MonsterPlanting.Choice || trip.Choice.StartsWith("harvest:", StringComparison.Ordinal))
             && (restrictedAccess || atMap) ? (600, 2600) : Hours(map, expanded, earlyShop, atMap);
         if (open == 0 || open >= trip.Close || trip.Open >= close) return null;
         // The front door closes before the named tick. Only an entry scene

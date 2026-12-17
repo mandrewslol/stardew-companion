@@ -44,7 +44,10 @@ internal sealed partial class Scanner
             if (order.questKey.Value == KartOrder.Key) placedKarts ??= new();
             if (order.questKey.Value == FreshOrder.Key) watchCooking = true;
             if (order.questKey.Value == MonsterCrops.Key && !p.team.completedSpecialOrders.Contains(MonsterCrops.Key))
+            {
+                plantingBeds ??= new();
                 foreach (var crop in MonsterCrops.Lines) Watch(crop.Product);
+            }
             if (order.questKey.Value == DaiaOrder.Key && prefs.SecretsEnabled)
                 foreach (var line in DaiaOrder.Lines)
                     if (line.How is DaiaOrder.Method.Flower or DaiaOrder.Method.Ground) Watch(line.Item);
@@ -318,6 +321,7 @@ internal sealed partial class Scanner
 
     // One final read before publication catches a Junimo, Automate or another
     // player moving the item between slices. Keep references in this scan only.
-    internal bool HarvestChanged() => chosenSpots.Any(spot => !StillPresent(spot) ||
+    internal bool HarvestChanged() => chosenBeds!=null && !chosenBeds.All(BedPresent) ||
+        chosenSpots.Any(spot => !StillPresent(spot) ||
         spot.Kind == HarvestKind.Scythe && !ScytheCarried() || spot.Kind == HarvestKind.Ginger && !Carried<Hoe>());
 }

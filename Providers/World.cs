@@ -220,6 +220,7 @@ internal sealed partial class Scanner
         void InspectCrop(HoeDirt dirt, Vector2 tile, bool pot = false)
         {
             var c = dirt.crop;
+            if (c==null && !pot && plantingBeds!=null) ObserveBed(l,tile,dirt);
             if (watchHarvests && c != null) ObserveCrop(l, tile, dirt, c, pot);
             if (c == null || c.dead.Value || c.forageCrop.Value || string.IsNullOrEmpty(c.indexOfHarvest.Value)) return;
             var data = c.GetData();

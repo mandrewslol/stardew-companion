@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.41 try Monster Crops with two missing products and two seeds. Leave two empty watered greenhouse plots. Check the two distinct coordinates, then plant one and verify the next scan removes it. Repeat with a dry or occupied plot, a stored seed with a full pack and a late outdoor planting date. On the island compare tilled farmland with a different tile sheet.
+
 For 1.2.40 try an active Monster Crops order with a carried item, a stored item and a ripe crop. Check the cart before supplying Lance. Compare the delivery list before and after his next move and watch for the next unfinished crop. Check the seed guide with and without Secrets.
 
 For 1.2.39 compare the key hunt on a disposable copy before and after a teammate rescues the prisoner. Try a full backpack, a stored key and a partial walk. Confirm that turning Secrets off conceals the search while keeping ordinary combat objectives available.
@@ -189,6 +191,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.41 Planting
+
+[Planting checks](../Tests/MonsterPlantingChecks.cs) compare 6,400 seed, storage, growing, plot and capacity combinations against an independent count. They cover 112 outdoor dates, 128 soil and access combinations, shared visits, seed conflicts, clock limits, changed doors and supplying the product first. The installed pack audit checks all four seed types and planting rules.
 
 ## 1.2.40 Monster Crops
 

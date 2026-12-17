@@ -66,17 +66,21 @@ internal sealed partial class Scanner
             Current=4-needs.Count, Target=4, Needs=needs.ToArray(), Links=links.ToArray() };
     }
 
+    private static bool VerifiedCrop(MonsterCrops.Line line) =>
+        Game1.cropData.TryGetValue(line.Source[3..],out var crop) && crop!=null &&
+        crop.Seasons is { Count:1 } && (int)crop.Seasons[0]==line.Season &&
+        CatalogInput.GrowthDays(crop.DaysInPhase)==line.Days && Rules.ObjectId(crop.HarvestItemId)==line.Product &&
+        crop.HarvestMethod==HarvestMethod.Grab && !crop.IsRaised && crop.NeedsWatering &&
+        crop.PlantableLocationRules is not { Count:>0 } && Game1.objectData.TryGetValue(line.Source[3..],out var seed) &&
+        seed is { Type:"Seeds",Category:-74 } && seed.Name==line.Seed;
+
     private string MonsterCropGuide(MonsterCrops.Line line,bool greenhouse,bool reveals)
     {
         string? plot=null;
         if (crops.TryGetValue(line.Product[3..],out var plants) &&
             plants.Where(g=>g.YieldDays>=0 || g.Verb=="Harvest").MinBy(g=>g.YieldDays ?? 0) is { } growing)
             plot=growing.Spot+". "+growing.Advice;
-        if (!Game1.cropData.TryGetValue(line.Source[3..],out var crop) || crop==null ||
-            crop.Seasons is not { Count:1 } || (int)crop.Seasons[0]!=line.Season ||
-            CatalogInput.GrowthDays(crop.DaysInPhase)!=line.Days || Rules.ObjectId(crop.HarvestItemId)!=line.Product ||
-            crop.HarvestMethod!=HarvestMethod.Grab || !Game1.objectData.TryGetValue(line.Source[3..],out var seed) ||
-            seed?.Name!=line.Seed) return $"Check the installed growing conditions for {line.Name}.";
+        if (!VerifiedCrop(line)) return $"Check the installed growing conditions for {line.Name}.";
         string? summary=stock.Count(line.Source)>0 ? stock.Summary(line.Source) : null;
         return MonsterCrops.Advice(line,seasonNumber,day,summary,plot,greenhouse,reveals,
             p.eventsSeen.Contains("1090508"),Has("SVE_BetrayalShrineActivated"));
@@ -108,6 +112,7 @@ internal sealed partial class Scanner
             t=>permit(t,page.Id));
         if (chosen?.Harvest is { } spot) chosenSpots.Add(spot);
         if (chosen!=null) return chosen;
+        if (PlantMonsterCrops(page,state,slots,t=>permit(t,page.Id)) is { } planting) return planting;
         string reason=slots==0 ? "Make backpack space or deliver a carried crop when Lance is available." :
             page.Needs!.Any(n=>n.Missing==0) ? "Check Lance's location, his schedule and your supplies." :
             "Check the growing and gathering steps for the remaining crops.";

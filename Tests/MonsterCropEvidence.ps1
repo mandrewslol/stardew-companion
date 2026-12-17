@@ -24,12 +24,16 @@ function Assert-MonsterCrops($job, [string]$root) {
         Assert-Story ([string]$line['Type'] -ceq 'Deliver' -and [string]$line['RequiredCount'] -ceq '1' -and
             [string]$line['Data']['AcceptedContextTags'] -ceq $tags[$i] -and [string]$line['Data']['TargetName'] -ceq 'Lance' -and
             $p['Seasons'].Count -eq 1 -and [string]$p['Seasons'][0] -ceq $seasons[$i] -and
+            [string]$p['IsRaised'] -eq 'false' -and $null -eq $p['PlantableLocationRules'] -and
+            [string]$p['NeedsWatering'] -ne 'false' -and
             $days -eq $lengths[$i] -and [string]$p['HarvestMethod'] -ceq 'Grab' -and
             [string]$p['HarvestItemId'] -ceq $item) "Lance delivery and crop $i"
         $source=@($objects['Changes'] | Where-Object { $null -ne $_['Entries'] -and $null -ne $_['Entries'][$seed] })
         $target=@($objects['Changes'] | Where-Object { $null -ne $_['Entries'] -and $null -ne $_['Entries'][$item] })
         Assert-Story ($source.Count -eq 1 -and $target.Count -eq 1 -and
             [string]$source[0]['Entries'][$seed]['Name'] -ceq $seeds[$i] -and
+            [string]$source[0]['Entries'][$seed]['Type'] -ceq 'Seeds' -and
+            [string]$source[0]['Entries'][$seed]['Category'] -ceq '-74' -and
             [string]$target[0]['Entries'][$item]['Name'] -ceq $names[$i]) "Lance seed and item $i"
     }
 }

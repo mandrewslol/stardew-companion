@@ -1,4 +1,4 @@
-# Coverage of 1.2.40
+# Coverage of 1.2.41
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -16,7 +16,7 @@ Fishing checks compare reachable time windows using observed transport. If the e
 
 ## Story route coverage
 
-Lance's four Monster Crops deliveries now have separate checks for stock, backpack space and harvesting. One reachable handoff can cover several crops. The other crops stay in the guide and cart demand. Growing dates and possible seed drops are guidance. Planting and combat for seeds still need separate route checks.
+Lance's four Monster Crops deliveries have separate checks for stock, backpack space and harvesting. One reachable handoff can cover several crops. The other crops stay in the guide and cart demand. If nothing can be handed over or picked, the planner checks seeds and watered plots on the farm, in a visited unlocked greenhouse and on the island farm while there. It excludes pots, dry plots and unverified planting rules. Enemy drops remain guidance.
 
 The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example visit test](../Tests/Lifecycle/SceneRouteAudit.cs). It supplies a matching event trigger, visits, access, transport and a synthetic delivery. A pair must pass the planner and the displayed checklist. The visit is then hidden to check that its title and grouping disappear. Each example uses one destination per ID and a generous time window.
 
