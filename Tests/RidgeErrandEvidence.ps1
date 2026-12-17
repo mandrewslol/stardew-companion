@@ -80,6 +80,7 @@ function Assert-RidgeWalks([string]$root) {
         foreach ($warp in $change['AddWarps']) { [void]$warps.Add("$($change['Target']) $warp") }
     }
     $maps = Join-Path $root 'Assets/Maps'
+    Assert-LolaMaps $maps $warps $baseObjects $cm
     Assert-Story ($warps.Contains("Maps/Custom_Ridgeside_Ridge -1 22 Custom_Ridgeside_RidgeFalls 78 33") -and
         $warps.Contains("Maps/Custom_Ridgeside_RidgeFalls 80 33 Custom_Ridgeside_Ridge 1 22")) 'shrine bridge pair'
     [xml]$bridge = [IO.File]::ReadAllText((Join-Path $maps 'EventMaps/RidgeOpenBridge.tmx'))

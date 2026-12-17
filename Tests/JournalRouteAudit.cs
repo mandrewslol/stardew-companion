@@ -213,6 +213,13 @@ internal static partial class JournalRouteAudit
                 Action: "Enter", Place: map, Trip: Permit(new(map, Minutes: 20, Choice: "event:" + map), state, "event:1337729"))
             : null;
         if (result == null || !Pair(result, state, onWay)) return "OpenPair";
+        if (page.Id == "order:" + LolaOrder.Key + ".1")
+        {
+            if (lines.Length != 4 || lines.Any(l => l.Kind != "Donate" || l.Map != LolaOrder.Shed || l.Count != 1))
+                throw new InvalidDataException("Lola ring lines");
+            LolaChecks.Audit();
+            return "FixtureRings";
+        }
         if (page.Id is "order:Wizard.1" or "order:Wizard2.1")
         {
             bool jelly = page.Id == "order:Wizard2.1";

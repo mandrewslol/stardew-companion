@@ -123,6 +123,15 @@ internal sealed partial class Scanner
     private Requirement? OrderItem(OrderObjective objective, string key)
     {
         if (objective.currentCount.Value < 0 || objective.maxCount.Value <= objective.currentCount.Value) return null;
+        if (key == LolaOrder.Key && objective is DonateObjective { acceptableContextTagSets.Count: 1 } ring)
+        {
+            string match = ring.acceptableContextTagSets[0];
+            for (int i = 0; i < 4; i++)
+                if (LolaOrder.Line(i, match, ring.dropBoxGameLocation.Value, ring.dropBox.Value,
+                    ring.maxCount.Value, ring.currentCount.Value) && match.Split('/').Any(tag => OrderId(tag) == LolaOrder.Item(i)))
+                    return LolaOrder.Loose(i, stock);
+            return null;
+        }
         if (objective is CollectObjective { acceptableContextTagSets.Count: 1 } pot && PotOrders.Known(key))
             return PotOrders.Request(key, objective.maxCount.Value, objective.currentCount.Value, pot.acceptableContextTagSets[0]);
         if (objective is CollectObjective { acceptableContextTagSets.Count: 1 } production && key is "Pam" or "Gunther")

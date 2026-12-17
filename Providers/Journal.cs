@@ -768,6 +768,17 @@ internal sealed partial class Scanner
         }
         if (done) text += "Completed. Check your journal for rewards.\n";
         string taskId = "order:" + key + "." + order.generationSeed.Value;
+        if (!board && !done && !failed && key == LolaOrder.Key && !p.team.completedSpecialOrders.Contains(key))
+        {
+            var record = new Page(taskId, Subject.Journal, Clean(title ?? "Lola's request"), Clean(text),
+                State.Check, History.Incomplete, Pack: "RSV", Source: "RSV", GuideOnly: true, Catalogue: false,
+                Days: days == 1 ? 0 : null);
+            journalOrders[key] = taskId;
+            int position = Pages.Count;
+            Pages.Add(record);
+            if (!changed) Try("Lola's request", () => Pages[position] = ReadLola(record, order, data, days));
+            return;
+        }
         if (!board && !done && !failed && key is WizardOrder.Ghost or WizardOrder.Slime &&
             !p.team.completedSpecialOrders.Contains(key))
         {
@@ -824,7 +835,9 @@ internal sealed partial class Scanner
                     if (need != null)
                     {
                         needs.Add(need);
-                        text += need.Fresh ? $"\nNew collection required • {need.Label} x{need.Quantity}.\n" :
+                        text += key == LolaOrder.Key ?
+                            $"\n{need.Label} • {need.Bag} loose in backpack and {need.Stored} in checked storage.\n" :
+                            need.Fresh ? $"\nNew collection required • {need.Label} x{need.Quantity}.\n" :
                             "\n" + Need(need.Id, need.Quantity) + "\n";
                     }
                 }

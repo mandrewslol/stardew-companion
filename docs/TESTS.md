@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.27 compare Lola's board listing and accepted request. Check both recipes, one equipped ring and a partly filled box. Try a village errand with one free slot and two stored rings. Inside the shed compare the live counters after each donation. On the island try the search with and without a filled watering can.
+
 For 1.2.26 try each accepted Wizard request with an ordinary mine descent. Check the guide before and after the kill, pickup, storage, withdrawal and handoff. Compare with a teammate holding the drop, no room in the backpack, a dangerous mine and a final-day return. Confirm that the journal receives credit independently.
 
 For 1.2.25 compare the Desert Festival postings from the farm, the bus and beside Marlon. Check the first conversation, return visit, fare and actual target names. Compare both slots with the single review in Routes. Skip a review then accept an order and check that both alternatives clear while the accepted work can appear. Repeat with a team member accepting.
@@ -161,6 +163,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.27 Ring donations
+
+Compare seven paired rounds against v1.2.26. Only RSV.SpecialOrder.LolaRings changes from `PartialDonate` to `FixtureRings`. The phase fingerprint is `2C86D776C1E71D658AFC697C12DADA2452D9133E8842D85D0ECDCF1346B07D51`. The report SHA-256 is `CD9FC750A027330498603966329A529AD9FA3947673AD8109E67DC47D368AA4E`.
+
+The [ring tests](../Tests/LolaChecks.cs) exercise 256 donation and stock combinations, slot limits, duplicate crafts in both visit orders, worn items, unavailable storage, closing time and the final island leg. The [definition checks](../Tests/LolaEvidence.ps1) verify the order, recipes, alternative tag branch, chest candidates, maps and a walk to the box.
 
 ## 1.2.26 Wizard requests
 

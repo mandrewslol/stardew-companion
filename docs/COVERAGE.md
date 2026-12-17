@@ -1,4 +1,4 @@
-# Coverage of 1.2.26
+# Coverage of 1.2.27
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -35,10 +35,12 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
 | 130 quests | 54 destination or story examples and 73 action examples | 3 inactive |
-| 83 orders | 66 counter examples, 9 partial pickup cases and 4 later handoffs with earlier requirements assumed complete | 4 inactive |
+| 83 orders | 67 counter examples, 9 partial pickup cases and 3 later handoffs with earlier requirements assumed complete | 4 inactive |
 | Posting for those same 83 orders | 57 board reviews | 22 script starts and 4 inactive |
 
 All 127 quest and 79 order definitions classified as active have a paired example for at least one phase. Many exercise a shared action type. They cannot establish that every quest, phase, unlock or schedule works in a running save. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+
+The [ring cases](../Tests/LolaChecks.cs) check every combination of four recorded donations and four loose rings. They also cover crafting, equipment, a search from the island and pickups for a village trip. Chest rewards, changed friendship gates, inventory changes and the actual donation menu need live checks. The planner excludes combined rings and does not suggest dismantling them.
 
 The [fresh food cases](../Tests/FreshChecks.cs) cover preparing a batch, combining it with a first cook, selecting marked dishes and awaiting overnight credit. One batch uses a single recipe with at most 16 ingredient lines and up to 999 outputs. One load has at most eight item, price and quality combinations. Custom prices, other farmers, modified kitchens, mini bins, cookout kits and the success of the actual shipment need separate confirmation.
 

@@ -363,7 +363,13 @@ internal static class RouteTravel
         {
             var trip = pages[i].Trip;
             if (trip == null || !trip.ValidDuration || !Locate(trip.Map, out int map)) return null;
-            if (pages[i].Mine?.Combat?.Wizard is { Days: 1, Delivered: false })
+            if (trip.Choice == LolaOrder.Hunt)
+            {
+                if (last != 0 || trip.Map != "IslandNorth" || !GroupStops.Island(origin) ||
+                    !pages[i].Id.StartsWith("order:" + LolaOrder.Key + ".", StringComparison.Ordinal)) return null;
+                last = 1 << i;
+            }
+            else if (pages[i].Mine?.Combat?.Wizard is { Days: 1, Delivered: false })
             {
                 if (last != 0 || !MineRun.Verified(pages[i])) return null;
                 last = 1 << i;
@@ -410,7 +416,8 @@ internal static class RouteTravel
             if (visits[i].Entry) entries |= 1 << i;
             service += trip.Minutes;
             for (int j = 0; j < i; j++)
-                if (pages[i].Id == pages[j].Id || !string.IsNullOrEmpty(trip.Choice) && trip.Choice == pages[j].Trip!.Choice)
+                if (pages[i].Id == pages[j].Id || !string.IsNullOrEmpty(trip.Choice) &&
+                    (trip.Choice == pages[j].Trip!.Choice || LolaOrder.Overlap(trip.Choice, pages[j].Trip!.Choice)))
                     return null;
         }
 

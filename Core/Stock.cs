@@ -3,6 +3,7 @@ namespace StardewCompanion;
 internal sealed record Lot(string Id, int Number, int Quality, int Category, string Label, string Location, string Container, bool Carried)
 {
     internal bool PlainObject { get; init; }
+    internal bool PlainRing { get; init; }
     internal bool QuestItem { get; init; }
     internal bool Wine { get; init; }
     internal int FreshValue { get; init; }

@@ -4,7 +4,7 @@
 # From v1.2.7, also check order-choices.tsv. From v1.2.8, check harvest-evidence.tsv.
 param([ValidateRange(1,31)][int]$Rounds = 9,
     [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11','v1.2.12','v1.2.13','v1.2.14','v1.2.15','v1.2.16','v1.2.17','v1.2.18','v1.2.19','v1.2.20','v1.2.21','v1.2.22','v1.2.23','v1.2.24',
-        'v1.2.25')][string]$Baseline = 'v1.2.25',
+        'v1.2.25','v1.2.26')][string]$Baseline = 'v1.2.26',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -13,6 +13,7 @@ if ($PSBoundParameters.ContainsKey('PriorJournal') -ne $PSBoundParameters.Contai
     throw 'Supply both -PriorJournal and -CurrentJournal or omit both.'
 }
 $journalHashes = @{
+    'v1.2.26' = '050A9DC06A2A9E1008FF047D7000F096F5CA04F244831BEC7AF165C87AC4D823'
     'v1.2.5' = 'F14A8B729D7006E6ABF0703A93C7C21936FC6BBCB332BE6D17F353C660A50C7D'
     'v1.2.6' = '39C80CD4F1161F0B27FD5D3BCCBDE669A21233C22BA1C84F6AAAFB21DB1A671D'
     'v1.2.7' = 'CEFB26C9283AD2B27D8B51B6DC2AF7C54F1B8A81A0163D39A357CC0BB3C5DD56'
@@ -36,6 +37,7 @@ $journalHashes = @{
     'v1.2.25' = '49B3F814E94CDD0F9105836D424C06271E9FEA9C5399969E26A0AB76F755423C'
 }
 $reportHashes = @{
+    'v1.2.26' = 'CBC201798731B103ED10CE3501DF08916911EBEAC1BE8CCAE3F3A1F96A2DF573'
     'v1.2.8' = '4D9B3B4E008AB7154D271B27CB02F1335CB2675A28F28C66288781D3709312AF'
     'v1.2.9' = 'F465D0506E576D08A81C1FE193603BBA6857231E08DF468C71AAF3FCD7490A9F'
     'v1.2.10' = '62799B7242F26190F5DA1A5FC3078EAF2582BF335AB1439ACD0D1F6AA6553F69'
@@ -162,6 +164,11 @@ function Compare-JournalReports($Before, $After) {
             $changes++
             # The release audit pins the final result. The comparison can also
             # run against an identical report or an intermediate candidate.
+            if ($key -ceq 'Order/RSV.SpecialOrder.LolaRings' -and $from -ceq 'PartialDonate' -and $to -ceq 'FixtureRings') { continue }
+            if ($Baseline -eq 'v1.2.26') {
+                $lost.Add($change)
+                continue
+            }
             if ($key -ceq 'Order/Wizard' -and $from -ceq 'FixtureDeliver' -and $to -ceq 'FixtureDrop') { continue }
             if ($key -ceq 'Order/Wizard2' -and $from -ceq 'PartialDeliver' -and $to -ceq 'FixtureDrop') { continue }
             if ($Baseline -in 'v1.2.24','v1.2.25') {
@@ -318,6 +325,7 @@ $work = Join-Path $root "obj/load-$([guid]::NewGuid().ToString('N'))"
 $prior = Join-Path $work 'baseline'
 $archive = Join-Path $work 'source.zip'
 $expectedCommit = switch ($Baseline) {
+    'v1.2.26' { '5ab337b0621dc55b7d5c41128d661be33cd8a122' }
     'v1.1.1' { '2dc68fe1b8634a779a2cd4da743225cd78bd7d91' }
     'v1.2.0' { 'c93f5b92f5c0045b20b17a2950693a8ccdb9654d' }
     'v1.2.1' { '486c89cca82a558e651781729c4966ba16d0ae3d' }

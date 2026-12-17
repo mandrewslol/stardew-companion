@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Lola's four rings for 1.2.27
+
+The [installed evidence](../Tests/LolaEvidence.ps1) identifies one donation slot with two alternative names, two recipes and two possible chest drops. The village door has an eight-heart gate outside winter. The map check follows a static walk from the shed entrance to the box. The reader also checks the live door, box and return warp when approaching from outside.
+
+The [planner](../Core/LolaOrder.cs) reserves real ingredients for a shared crafting session. Either output conflicts with a duplicate crafting task. A visit only uses loose rings observed later. If already in the village or on the final day, the planner prefers a feasible handoff. A volcano attempt ends its outing and needs an earlier visit, equipment, water and space. The allotted two hours are an estimate for a search.
+
 ## Wizard requests for 1.2.26
 
 The [installed definitions and method checks](../Tests/HuntEvidence.ps1) distinguish a single delivery from a kill followed by delivery. The ghost branch above floor 50 checks the active order and the host's existing or pending pickup flag. A slime can turn prismatic during mine population and the drop checks for the order key. A registered kill can precede collection. A missing drop after that kill can justify another search.

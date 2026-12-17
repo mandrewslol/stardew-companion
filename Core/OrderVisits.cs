@@ -137,7 +137,7 @@ internal static class OrderVisits
     // the earliest finish including pickups. Each trial goes through the
     // same physical-stack allocator as the subsequent combined trip.
     internal static Page? Choose(Page order, IReadOnlyList<OrderHandIn> parts, TravelState state,
-        Func<Trip, Trip?> permit)
+        Func<Trip, Trip?> permit, int looseItemSlots = int.MaxValue)
     {
         if (!Eligible(order) || parts.Count is < 1 or > 12 || state.Partial) return null;
         var ready = parts.Where(part => part.Map.Length > 0 && part.Until > state.Time &&
@@ -201,6 +201,7 @@ internal static class OrderVisits
             var first = selected[0];
             var needs = selected.SelectMany(s => s.Needs).ToArray();
             if (needs.Length > order.Needs!.Length) return false;
+            if (looseItemSlots != int.MaxValue && needs.Sum(n => n.Collect) > looseItemSlots) return false;
             if (needs.Length > 1)
             {
                 var available = new List<Requirement>(order.Needs);

@@ -30,6 +30,7 @@ function New-StringSet {
 . "$PSScriptRoot\MachineEvidence.ps1"
 . "$PSScriptRoot\HuntEvidence.ps1"
 . "$PSScriptRoot\CellarEvidence.ps1"
+. "$PSScriptRoot\LolaEvidence.ps1"
 . "$PSScriptRoot\SwampEvidence.ps1"
 # Preserve exact case and leading zeros. Patches can reuse an ID across
 # multiple maps or replace a base row, so collect their evidence together.
@@ -214,6 +215,7 @@ try {
     Assert-MachineMethods $game
     Assert-HuntMethods $game
     Assert-WineMethod $game
+    Assert-LolaMethods $game
     $desert = $game.MainModule.GetType('StardewValley.Locations.DesertFestival')
     Assert-MethodEvidence $desert 'SetupFestivalDay' @('ldstr DesertFestivalMarlon',
         'call StardewValley.SpecialOrders.SpecialOrder::UpdateAvailableSpecialOrders')
@@ -509,6 +511,7 @@ foreach ($pack in $roots.Keys) {
                         if ($pack -ceq 'SVE' -and $id -ceq 'HenchmanHouseRepaired') { Assert-SwampOrder $row.Value }
                         if ($pack -ceq 'RSV') {
                             Assert-RidgePotOrder $id $row.Value
+                            if ($id -ceq 'RSV.SpecialOrder.LolaRings') { Assert-LolaOrder $row.Value }
                             Assert-RidgeForageOrder $id $row.Value
                             if ($id -ceq 'RSV.SpecialOrder.SlayViperial') { Assert-RidgeHunt $row.Value }
                         }
@@ -862,7 +865,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq '050A9DC06A2A9E1008FF047D7000F096F5CA04F244831BEC7AF165C87AC4D823') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq '2C86D776C1E71D658AFC697C12DADA2452D9133E8842D85D0ECDCF1346B07D51') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

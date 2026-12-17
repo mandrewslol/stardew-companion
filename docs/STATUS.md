@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.26 (`dist/StardewCompanion-1.2.26-55CA0F64.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `55CA0F64A057A204F560C06024B080A7BF9A44BE1B6E0AB2A1AAE6FA56D40F8A` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.27. Check Ridgeside's LolaRings donation terms and access, then earlier collection phases, missing entrances and script triggers. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.27 (`dist/StardewCompanion-1.2.27-C1498F9A.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `C1498F9A1AFADE0531211FFF636FD3E0357B1A6B22C619B7AFF9719A26704D67` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.28. Check fresh vegetables before Pierre's handoff, then the remaining collection phases, missing entrances and script triggers. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.27 • Ridgeside ring donations
+
+The [reader](../Providers/LolaOrder.cs) checks four live donation lines, equipment, recipes and access. The [planner](../Core/LolaOrder.cs) can prepare both crafts together, suggest a volcano search or add a feasible donation to a village visit. Equipped rings and unobserved outputs cannot supply a trip.
+
+The [release checks](TESTS.md#1227-ring-donations) passed 10,647 checks, 1,953 portal paths, 287 lifecycle assertions including 22 interruptions, 139 event cases, preference and compiled safety checks, both HUD previews and T16 with zero warnings or errors. The compiled audit reached 350 method bodies or signatures from 222 roots. No game launch, deployment or save access. Actual chest drops, equipment changes, live map access and donations need owner tests.
+
+Seven synthetic pairs per profile against v1.2.26 matched task IDs and order. Median final times in ms were 76.362 to 75.989 for the panel, 105.855 to 105.526 for the guide and 119.599 to 119.677 with all categories. These exclude farm loading. Only Lola's order phase changed among 1,116 IDs. The audit retains 57 board reviews, 76 target slots, 42 harvest inputs and 817 event examples. See [coverage limits](COVERAGE.md#journal-pairings).
 
 ## 1.2.26 • Wizard hunts and delivery
 

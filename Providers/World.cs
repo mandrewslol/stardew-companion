@@ -124,6 +124,7 @@ internal sealed partial class Scanner
             stock.Observe(item, new(id, item.Stack, quality, item.Category, Variant(item, id), location, label, bag)
             {
                 PlainObject = IsPlainObject(item),
+                PlainRing = item is Ring && item.GetType() == typeof(Ring),
                 FreshValue = watchCooking ? FreshValue(item, id) : 0,
                 QuestItem = item is StardewValley.Object obj && obj.questItem.Value,
                 Wine = id == "(O)348" && item is StardewValley.Object wine &&
