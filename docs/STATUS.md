@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.14 (`dist/StardewCompanion-1.2.14-7F130DE1.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `7F130DE1380BE6D3DC6851EEF1CC9C3A5D0DF26A87E13981C86C090AC4292CF4` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.15. Check the remaining SVE donation entrance, its actual walk and related events. Keep the remaining story steps, event variants and earlier special order phases open. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.15 (`dist/StardewCompanion-1.2.15-9C3C0673.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `9C3C06734819111D0C9F425915A0612A8E1BD4AC1E370D78560D6F760D25930F` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.16. Trace the base story errands connected to the railroad, sewer and swamp. Check the actual completion triggers and compare base and Expanded access. Keep the remaining orders, event variants and earlier collection phases open. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.15 • Expanded maze and repair order
+
+The [maze rules](../Core/SwampRoute.cs), [entrances](../Providers/Interiors.cs) and [journal](../Providers/Journal.cs) verify the railroad, player warps, portals, weapon, story flags, box and all five donation counters. The [planner](../Core/RouteTravel.cs) budgets the walk to the clearing and groups the eligible entrance encounter ahead of the delivery. The seasonal supply tip lists missing items without counting unobserved forage. The farm follow-up requires the shared repair flag.
+
+The [release checks](TESTS.md#1215-maze-visits) passed 6,487 checks, 287 lifecycle assertions including 22 interrupted scans, 104 event eligibility cases, compiled safety and preference guards, all three expansion inputs, both HUD previews and T16. Zero build warnings or errors. No game launch, save access or deployment. Actual walk times, spawns, competing scenes and multiplayer credit remain owner checks.
+
+Seven synthetic pairs per profile against v1.2.14 preserved task IDs and order. Median final times in ms were 76.341 to 76.558 for the panel, 103.808 to 105.423 for the guide and 117.709 to 117.901 with all categories. These timings exclude farm loading. Only the eight expected event examples and one accepted order changed across 1,116 IDs. Paired examples now cover 117 of 130 quests, 75 of 83 orders and 814 of 896 events. All postings, 76 item and fishing targets and 42 harvest inputs were retained. See the [coverage limits](COVERAGE.md#journal-pairings).
 
 ## 1.2.14 • Expanded cellar donations
 

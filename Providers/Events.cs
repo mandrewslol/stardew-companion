@@ -35,6 +35,7 @@ internal sealed partial class Scanner
             Dialogue = p.activeDialogueEvents.ContainsKey,
             Note = p.secretNotesSeen.Contains,
             ActiveQuest = activeQuests.Contains,
+            AnyMail = id => Game1.getAllFarmers().Any(f => f.mailReceived.Contains(id)),
             WednesdayShopping = Utility.HasAnyPlayerSeenEvent("191393"),
             Present = (map, who) => firstLocation.TryGetValue(map, out var location)
                 ? location.characters.Any(npc => npc?.Name == who && !npc.IsInvisible) : null,
@@ -203,6 +204,8 @@ internal sealed partial class Scanner
                 if (!access(best.Map)) steps.Add("Confirm access first");
                 EventRules.AddMissingSteps(best.Description, steps);
             }
+            if (sve && SwampRoute.Region(best.Map))
+                steps.AddRange(SwampRoute.Directions(Game1.currentLocation?.Name, best.Map));
             steps.Add("Enter " + destination);
             Requirement[]? supplies = null;
             if (task && !review && triggers.TryGetValue(best, out var conditions) &&

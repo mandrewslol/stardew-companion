@@ -3,7 +3,7 @@
 # Optionally supply the two local story-ids.tsv files produced by Build.ps1.
 # From v1.2.7, also check order-choices.tsv. From v1.2.8, check harvest-evidence.tsv.
 param([ValidateRange(1,31)][int]$Rounds = 9,
-    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11','v1.2.12','v1.2.13')][string]$Baseline = 'v1.2.13',
+    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11','v1.2.12','v1.2.13','v1.2.14')][string]$Baseline = 'v1.2.14',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -21,6 +21,7 @@ $journalHashes = @{
     'v1.2.11' = '9AAD23718E00D2C2948F695CC3F1F73D8AB35697436CEB3184F1C1627075BB8B'
     'v1.2.12' = 'F5D4789C080B9DEEE508DC2613DA9BD2C9773A641470B2B85EF5ACF85E257EEE'
     'v1.2.13' = 'B6398D9123051BD60FA3AB2F9FF0DD9E73A89FB568FDE623032F31127D47A393'
+    'v1.2.14' = '6CB7FB85888B24E2A317ABEAE9F5C4F05FE85AC6DC2E4A0B43A88C0B2838AEA8'
 }
 $reportHashes = @{
     'v1.2.8' = '4D9B3B4E008AB7154D271B27CB02F1335CB2675A28F28C66288781D3709312AF'
@@ -29,12 +30,14 @@ $reportHashes = @{
     'v1.2.11' = '0A46F954F745CB0B58DE587E0148C644A7BBD068E730C089AEB67DBC65E63C01'
     'v1.2.12' = '9CF7FB5092D2DF26D693B415333B61FBADCCED351B4342C8D58F5F757333E74A'
     'v1.2.13' = '32CF17AD7AD6B3EA7506EBC7289BA20C9533E018B0889FA5FC10321045F353D4'
+    'v1.2.14' = '63B9A2F3E0D15B502A664948F073D0A6079C49991882AF801EC56279D6162CE3'
 }
 if ($PriorJournal -and !$journalHashes.ContainsKey($Baseline)) {
     throw "No journal phase fingerprint for $Baseline. Omit both journal paths for this baseline."
 }
 
 $release = [version]($Baseline.Substring(1))
+$expectedPairs = if ($release -ge [version]'1.2.15') { 814 } else { 806 }
 $compareChoices = $release -ge [version]'1.2.7'
 $compareHarvest = $release -ge [version]'1.2.8'
 
@@ -106,7 +109,7 @@ function Compare-JournalReports($Before, $After) {
     $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
         [Text.Encoding]::UTF8.GetBytes(($results -join [char]10) + [char]10)))
     if ($hash -cne $journalHashes[$Baseline] -or
-        $Before.Count -ne 1116 -or $events -ne 896 -or $pairs -ne 806) {
+        $Before.Count -ne 1116 -or $events -ne 896 -or $pairs -ne $expectedPairs) {
         throw "Prior journal does not match the full $Baseline audit."
     }
 
@@ -136,6 +139,14 @@ function Compare-JournalReports($Before, $After) {
             $changes++
             # The release audit pins the final result. The comparison can also
             # run against an identical report or an intermediate candidate.
+            if ($Baseline -eq 'v1.2.14') {
+                if ($from -ceq 'OpenDoor' -and $to -ceq 'FixtureDonate' -and $key -ceq 'Order/HenchmanHouseRepaired') { continue }
+                if ($from -ceq 'NoDoor' -and $to -ceq 'Grouped' -and $key -cin 'Event/SVE.Henchman.2heart','Event/SVE.Henchman.10heart') { continue }
+                if ($from -ceq 'LocalOnly' -and $to -ceq 'Grouped' -and $key -cin
+                    'Event/1337728','Event/1337729','Event/1337730','Event/SVE.Henchman.4heart','Event/SVE.Henchman.6heart','Event/SVE.Henchman.8heart.p2') { continue }
+                $lost.Add($change)
+                continue
+            }
             if ($Baseline -eq 'v1.2.13') {
                 if ($wine -and $from -ceq 'OpenDoor' -and $to -ceq 'FixtureDonate') { continue }
                 $lost.Add($change)
@@ -242,6 +253,7 @@ $expectedCommit = switch ($Baseline) {
     'v1.2.11' { '27a3784c1a26caad79366300ce9cb1972393a076' }
     'v1.2.12' { 'c1a1dbb07b18445c7d0e1d7e92a10d337ed41e08' }
     'v1.2.13' { 'b4cb82959b422262ef545aefba8448cf8e106359' }
+    'v1.2.14' { '199e56878ba9b7d7739de2a24c507a8781099530' }
 }
 $commit = git -C $root rev-parse "$Baseline^{commit}"
 if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baseline' }
@@ -353,8 +365,8 @@ if ($compareScenes) {
         if ($item.Result -eq 'EntryOrder' -and $next.Result -eq 'Grouped') { $reordered++ }
         if ($item.Result -in 'NoDoor','LocalOnly','NoWalk' -and $next.Result -in 'Grouped','Linked') { $added++ }
     }
-    if ($release -ge [version]'1.2.4' -and ($previous.Count -ne 896 -or $oldPairs -ne 806 -or $newPairs -lt 806)) {
-        throw "Review $Baseline coverage. Expected 806 paired out of 896 examples, found $oldPairs out of $($previous.Count), current $newPairs."
+    if ($release -ge [version]'1.2.4' -and ($previous.Count -ne 896 -or $oldPairs -ne $expectedPairs -or $newPairs -lt $expectedPairs)) {
+        throw "Review $Baseline coverage. Expected $expectedPairs paired out of 896 examples, found $oldPairs out of $($previous.Count), current $newPairs."
     }
     Write-Output "Matched $($previous.Count) earlier IDs. $added new example pairs, $reordered corrected entrance orders, $($current.Count - $previous.Count) new IDs."
     Write-Output "Grouped or linked examples $oldPairs -> $newPairs"

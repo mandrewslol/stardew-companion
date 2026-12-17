@@ -1,4 +1,4 @@
-# Coverage of 1.2.14
+# Coverage of 1.2.15
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -21,12 +21,12 @@ The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example vis
 | Source | Same visit | Linked stops | Door unresolved | Local only | Script or repeat |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Base game | 177 | 0 | 0 | 0 | 0 |
-| Stardew Valley Expanded | 273 | 0 | 29 | 8 | 25 |
+| Stardew Valley Expanded | 281 | 0 | 27 | 2 | 25 |
 | Ridgeside Village | 305 | 9 | 5 | 0 | 14 |
 | Adventurer’s Guild Expanded | 42 | 0 | 0 | 0 | 9 |
-| **Total** | **797** | **9** | **34** | **8** | **48** |
+| **Total** | **805** | **9** | **32** | **2** | **48** |
 
-This tests scheduling for 806 of 848 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 42 unresolved or local examples remain open. The 48 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+This tests scheduling for 814 of 848 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 34 unresolved or local examples remain open. The 48 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
 
 ### Journal pairings
 
@@ -35,10 +35,12 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
 | 130 quests | 47 destination or story examples and 70 action examples | 2 unresolved, 8 manual and 3 inactive |
-| 83 orders | 60 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 5 unresolved and 4 inactive |
+| 83 orders | 61 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 4 unresolved and 4 inactive |
 | Posting for those same 83 orders | 54 board reviews | 22 script starts, 3 unresolved festival postings and 4 inactive |
 
-The two unresolved quest examples are story steps. The five open orders include one scripted collection, one destination and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+The two unresolved quest examples are story steps. The four open orders include one scripted collection and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+
+The [maze tests](../Tests/SwampChecks.cs) pair a specific entrance scene with a five-line repair order. The planner allows extra time to reach the box. The installed forage tables support seasonal advice for the walk. They cannot predict which items actually spawned. The new event examples still need live checks for competing scenes, player settings, map edits and individual friendship conditions.
 
 The [cellar checks](../Tests/CellarChecks.cs) combine a house visit with a donation in Stardew Valley Expanded. All three lines can travel together when supplied. Each outstanding line can also go separately. The mix of wine flavors and storage locations is synthetic. A custom replacement product or a map without the verified stairs and box can still require manual checking.
 

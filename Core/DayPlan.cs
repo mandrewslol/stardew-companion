@@ -242,6 +242,9 @@ internal static partial class RoutePlanner
                 if (taken[i] == capacity[i] || (incompatible[i] & mask) != 0 || trip.Cost > funds) continue;
                 int leg = distance[from, i];
                 if (entries != 0 && leg > 0 && !trip.Entry && Triggers(trip.Map, clock + leg, mask)) continue;
+                if (entries != 0 && leg > 0 && trip.Map == SwampRoute.Clearing &&
+                    Triggers(SwampRoute.Maze, SwampRoute.Crossing(from == n ? state.Origin : pool[from].Trip!.Map,
+                        clock, clock + leg), mask)) continue;
                 int end = Math.Max(clock + leg, open[i]) + trip.Minutes;
                 if (end > close[i] || end >= 26 * 60) continue;
                 int next = mask | (1 << i);

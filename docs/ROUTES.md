@@ -63,6 +63,8 @@ Green brackets connect consecutive tasks in the same area. Look for **Together**
 
 **Cellar deliveries in Expanded.** When Olivia's order is active, the packing list can combine several flavors of wine and both kinds of cheese. A visit in the house can share the trip. If only one product is ready, you can take that first. Check the order for the remaining amounts and production tips.
 
+**Maze visits in Expanded.** Bring a weapon and check the route before setting out. A scene near the entrance and a repair delivery can share a bracket. The walk to the clearing still takes time. If you have only some of the supplies, the list separates what you can donate from what to look for on the way. You may need several trips.
+
 If one fishing stop or mine descent helps several goals, the row shows a **goal count**. Open it for the individual counters. A fishing request and a first catch can share a half hour at the same spot when both windows fit. Check how many fish you still need before heading back. Mine objectives can share a descent from the same checkpoint. Each objective needs its own evidence of progress. Skipping the shared attempt sets the other labels for that attempt aside too. A later handoff can still appear.
 
 An event can start as you enter a building. When possible the guide puts that scene first, then the handoff inside. If you are already inside, look for the instruction to leave and enter again. The guide allows twenty game minutes to cross out and back. Upstairs scenes and errands in the lobby get separate stops.

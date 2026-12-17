@@ -211,12 +211,14 @@ internal static class OrderVisits
             // tiles. A shared map doesn't make those boxes adjacent.
             bool forest = first.Box != "" && first.Map == "Custom_Ridgeside_RidgeForest";
             int minutes = 10 * selected.Count + (forest ? 40 : 0);
-            var hint = new Trip(first.Map, Close: selected.Min(s => s.Until), Minutes: minutes,
+            bool repair = first.Map == SwampRoute.Maze && first.Box == SwampRoute.Box && SwampRoute.Repair(order.Id);
+            if (first.Map == SwampRoute.Maze && first.Box != "" && !repair) return false;
+            var hint = new Trip(repair ? SwampRoute.Clearing : first.Map, Close: selected.Min(s => s.Until), Minutes: minutes,
                 Note: first.Box == "" ? RouteFacts.Moving : first.Destination);
             var trip = permit(hint);
             if (trip == null || trip.Map != hint.Map || trip.Close > hint.Close || trip.Minutes != minutes ||
                 trip.Choice != hint.Choice || trip.Cost != hint.Cost) return false;
-            var visit = order with { Trip = trip, Needs = needs, Place = trip.Map };
+            var visit = order with { Trip = trip, Needs = needs, Place = first.Map };
             if (RoutePlanner.Plan(state, new[] { visit }) is not { } plan) return false;
             var candidate = (-selected.Count, plan.Path.Finish, plan.Path.TravelMinutes);
             if (candidate.CompareTo(score) >= 0) return true;
@@ -225,6 +227,7 @@ internal static class OrderVisits
             var steps = new List<string> { first.Box == "" || first.Destination == "" ?
                 $"Go to {RouteTravel.Label(trip.Map)}." : first.Destination };
             if (forest) steps.Add("Allow extra time to walk between boxes in the forest.");
+            if (repair) steps.InsertRange(0, SwampRoute.Directions(state.Origin, SwampRoute.Clearing));
             foreach (var line in selected)
             {
                 string items = string.Join(", ", line.Needs.Select(n => $"{n.Quantity} x {n.Label}"));

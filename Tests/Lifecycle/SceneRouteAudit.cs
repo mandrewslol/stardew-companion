@@ -32,7 +32,7 @@ internal static class SceneRouteAudit
             output.Add(string.Join('\t', source.Pack, "event:" + id, source.Map, origin, result));
         }
 #if STARTUP
-        if (results.Count(r => r.Result is "Grouped" or "Linked") != 806)
+        if (results.Count(r => r.Result is "Grouped" or "Linked") != 814)
             throw new InvalidOperationException("Reconcile changed example doors and co-visits before release.");
         if (results.Count != 896 || results.Count(r => r.Result == "Script") != 48)
 #else

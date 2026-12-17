@@ -88,6 +88,7 @@ function Reset-EventFixture {
         2, 'summer', 14, 1300, [uint32]155, [uint32]10000, 1200, $true, $null,
         $saw, $mail, $friends, $carry, $label, $zero, $mail, $false))
     $facts.ActiveQuest = [Func[string,bool]]{param($id) $script:quests.Contains($id)}
+    $facts.AnyMail = $mail
     $facts.Festival = $false
     $facts.FestivalOn = [Func[string,int,bool]]{param($s,$d) $false}
     $facts.Dating = [Func[string,bool]]{param($name) $script:dating.Contains($name)}
@@ -255,6 +256,31 @@ if ($installed.SVE) {
     $null = $seen.Add('55134263')
     Confirm-Event 55134263 $false Now
 
+    Reset-EventFixture
+    Confirm-Event 1337728 $true Now 'WitchSwampOverhaulCP'
+    $null = $seen.Add('1337728')
+    Confirm-Event 1337728 $false Now
+    Confirm-Event 1337729 $false Blocked
+    $null = $seen.Add('1337730')
+    Confirm-Event 1337729 $true Now
+    Confirm-Event 1337731 $false Blocked 'HasFlag: anyPlayer.*HenchmanHouseFixed'
+    $null = $flags.Add('HenchmanHouseFixed')
+    Confirm-Event 1337731 $true Now
+    $null = $seen.Add('1337731')
+    Confirm-Event 1337731 $false Now
+    foreach ($hearts in 2,4,6) {
+        Reset-EventFixture
+        $id = "SVE.Henchman.${hearts}heart"
+        $points['SVE_Henchman'] = $hearts * 250 - 1
+        Confirm-Event $id $false Blocked
+        $points['SVE_Henchman']++
+        if ($hearts -gt 2) {
+            Confirm-Event $id $false Blocked
+            $null = $seen.Add("SVE.Henchman.$($hearts - 2)heart")
+        }
+        Confirm-Event $id $true Now
+    }
+
     # Compare the shipped gate table against the external patch itself and
     # prove both sides. The synthetic clock is inside each listed scene.
     $table = $dll.GetType('StardewCompanion.EventEntry').GetField('FollowUps', 'Static,NonPublic').GetValue($null)
@@ -262,6 +288,7 @@ if ($installed.SVE) {
     foreach ($entry in $table.GetEnumerator()) {
         Reset-EventFixture
         $id = $entry.Key
+        if ($id -ceq 'SVE.Henchman.10heart') { $points['SVE_Henchman'] = 2500 }
         if ($id -eq '3219876') { $facts.Time = 1400 }
         if ($id -eq '55134263') { $null = $flags.Add('HasDwarvishTranslationGuide') }
         $gate = $entry.Value.Gate

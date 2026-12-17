@@ -108,6 +108,8 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
+        if (SwampRoute.Region(map) && (scene || !atMap) && (!expanded || !restrictedAccess)) return null;
+        if (map == SwampRoute.Clearing && (!SwampRoute.Repair(id) || !restrictedAccess || scene)) return null;
         var side = RidgeErrand.At(map);
         if (side is { Search: false } || trip.Choice.StartsWith("errand:", StringComparison.Ordinal))
         {
@@ -228,7 +230,7 @@ internal static class RouteFacts
             "SandyHouse" => (900, 2350),
             _ when GroupStops.Island(map) => (600, 2600),
             "Caldera" or "VolcanoDungeon5" or ExpansionSecretRules.Outpost or
-                CellarOrder.Map or "Custom_ForbiddenMaze" or "Custom_Ridgeside_AguarCave" when atMap => (600, 2600),
+                CellarOrder.Map or "Custom_Ridgeside_AguarCave" when atMap => (600, 2600),
             _ => Interiors.Hours(map)
         };
     }

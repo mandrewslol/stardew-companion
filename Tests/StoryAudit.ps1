@@ -29,6 +29,7 @@ function New-StringSet {
 . "$PSScriptRoot\MachineEvidence.ps1"
 . "$PSScriptRoot\HuntEvidence.ps1"
 . "$PSScriptRoot\CellarEvidence.ps1"
+. "$PSScriptRoot\SwampEvidence.ps1"
 # Preserve exact case and leading zeros. Patches can reuse an ID across
 # multiple maps or replace a base row, so collect their evidence together.
 $records = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -212,6 +213,9 @@ try {
     Assert-MachineMethods $game
     Assert-HuntMethods $game
     Assert-WineMethod $game
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Locations.Railroad')) 'MakeMapModifications' @(
+        'ldfld StardewValley.Locations.Railroad::witchStatueGone','ldstr witchStatueGone',
+        'ldfld StardewValley.Farmer::mailReceived','call StardewValley.GameLocation::removeTile')
     foreach ($kind in 'Shirt','Pants') {
         $definition = $game.MainModule.GetType("StardewValley.ItemTypeDefinitions.$($kind)DataDefinition")
         $descriptor = $definition.Methods | Where-Object Name -eq 'get_StandardDescriptor'
@@ -290,6 +294,7 @@ foreach ($pack in $roots.Keys) {
                     '^data/specialorders$' {
                         if (!$orders.ContainsKey($id)) { $orders[$id] = @{Pack=$pack} }
                         if ($pack -ceq 'SVE' -and $id -ceq 'Olivia') { Assert-CellarOrder $row.Value }
+                        if ($pack -ceq 'SVE' -and $id -ceq 'HenchmanHouseRepaired') { Assert-SwampOrder $row.Value }
                         if ($pack -ceq 'RSV') {
                             Assert-RidgePotOrder $id $row.Value
                             Assert-RidgeForageOrder $id $row.Value
@@ -315,6 +320,7 @@ Assert-PotEvidence $baseOrders $baseObjects $baseFish ($known.ContainsKey('RSV')
 Assert-RidgeForageEvidence $known['RSV'] $baseObjects
 if ($known['RSV']) { Assert-RidgeWalks $known['RSV'] }
 if ($known['SVE']) { Assert-CellarMaps $known['SVE'] $baseObjects $GamePath }
+if ($known['SVE']) { Assert-SwampMaps $known['SVE'] $cm }
 Assert-HuntInventory $known
 Assert-MachineEvidence $cm $baseOrders $baseObjects ($known.ContainsKey('SVE'))
 # Compare both directions against the compiled index. Its map and prior
@@ -636,7 +642,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq '6CB7FB85888B24E2A317ABEAE9F5C4F05FE85AC6DC2E4A0B43A88C0B2838AEA8') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq '78F1BF2279C89282BC3643DA066BAFC55B6D36883A20834AB1996090236AFCA3') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

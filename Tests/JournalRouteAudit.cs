@@ -172,8 +172,10 @@ internal static partial class JournalRouteAudit
         else if (parts[0].Kind is "Donate" or "Deliver")
         {
             bool box = parts[0].Kind == "Donate";
-            var stops = needs.Select(n => new OrderHandIn(map, box ? "" : "Person", box ? "Box" : "",
-                2100, "Drop box", new[] { n })).ToArray();
+            bool repair = SwampRoute.Repair(page.Id);
+            var stops = needs.Select(n => new OrderHandIn(map, box ? "" : "Person",
+                repair ? SwampRoute.Box : box ? "Box" : "",
+                repair ? 2600 : 2100, repair ? SwampRoute.Deposit : "Drop box", new[] { n })).ToArray();
             result = OrderVisits.Choose(page, stops, state, Allow);
             if (OrderVisits.Choose(page, stops, state, _ => null) != null ||
                 OrderVisits.Choose(page, stops, state with { Items = new() }, Allow) != null)
@@ -181,7 +183,11 @@ internal static partial class JournalRouteAudit
             if (result?.Needs?.Length != needs.Length) return "OpenCounters";
         }
         else return "OpenTerms";
-        if (result == null || !Pair(result, state)) return "OpenPair";
+        Page? onWay = SwampRoute.Repair(page.Id)
+            ? new("event:1337729", Subject.Events, "Visit", "", State.Today, History.Incomplete,
+                Action: "Enter", Place: map, Trip: Permit(new(map, Minutes: 20, Choice: "event:" + map), state, "event:1337729"))
+            : null;
+        if (result == null || !Pair(result, state, onWay)) return "OpenPair";
         return page.Id == "order:Linus.1" ? "PartialPot" : prefix + parts[0].Kind;
     }
 }

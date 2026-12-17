@@ -90,7 +90,12 @@ internal sealed partial class Scanner
         }
         if (OrderVisits.Fishing(page, parts.Catches, n => FishingStop(page, n.Id, here, Permit), state) is { } cast)
             return cast;
-        if (OrderVisits.Choose(page, parts.Parts, state, Permit) is { } selected) return selected;
+        if (OrderVisits.Choose(page, parts.Parts, state, Permit) is { } selected)
+        {
+            if (selected.Trip?.Map == SwampRoute.Clearing && MazeForage(page.Needs!) is { } forage)
+                return selected with { Steps = selected.Steps!.Prepend(forage).ToArray() };
+            return selected;
+        }
         if (parts.Catches.Count > 0)
             return page with { State = State.Check, Uncertain = "Confirm a fishing window, access and rod first." };
         if (page.Needs?.Any(n => n.Pool != null) == true)

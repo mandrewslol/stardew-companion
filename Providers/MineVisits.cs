@@ -11,13 +11,15 @@ internal sealed partial class Scanner
     private readonly Dictionary<string, MineRun> mineRuns = new(StringComparer.Ordinal);
     private MineAccess? mineAccess;
 
+    private bool Armed() => p.Items.OfType<MeleeWeapon>().Any(w => w.GetType() == typeof(MeleeWeapon) &&
+        ExistingId(w) is { } id && id.StartsWith("(W)", StringComparison.Ordinal) &&
+        id is not ("(W)47" or "(W)53" or "(W)66") && stock.Bag(id) > 0);
+
     private MineRun? ReadHunt(Hunt? hunt, out string check)
     {
         check = "Confirm the monster, location and active counter in your journal.";
         if (hunt == null) return null;
-        bool weapon = p.Items.OfType<MeleeWeapon>().Any(w => w.GetType() == typeof(MeleeWeapon) &&
-            ExistingId(w) is { } id && id.StartsWith("(W)", StringComparison.Ordinal) &&
-            id is not ("(W)47" or "(W)53" or "(W)66") && stock.Bag(id) > 0);
+        bool weapon = Armed();
         bool bomb = stock.Bag("(O)286") > 0 || stock.Bag("(O)287") > 0 || stock.Bag("(O)288") > 0;
         bool quarry = Game1.MasterPlayer.mailReceived.Contains("ccCraftsRoom") && Has("VisitedQuarryMine");
         var run = MineRun.ForHunt(hunt, ReadMines(), p.deepestMineLevel, quarry, weapon, bomb);

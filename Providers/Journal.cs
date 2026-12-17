@@ -29,6 +29,9 @@ internal sealed partial class Scanner
         return text;
     }
     private bool JournalVisited(string map) => Game1.currentLocation?.Name == map || p.locationsVisited.Contains(map);
+    private string? MazeForage(IEnumerable<Requirement> needs) =>
+        helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString() == "1.15.11"
+            ? SwampRoute.Forage(needs) : null;
     private bool PickaxeObserved => toolLevels.Keys.Any(key => key.EndsWith("Pickaxe", StringComparison.Ordinal));
     private bool? journalFestival;
     private bool JournalFestival => journalFestival ??= Strings("Festivals/FestivalDates").ContainsKey(season + day) ||
@@ -599,18 +602,22 @@ internal sealed partial class Scanner
             // Compare even completed counters. The later handoff can arrive
             // on a different network tick from its collection requirement.
             if (data?.Objectives == null || data.Objectives.Count != order.objectives.Count) return false;
-            if (key == "Olivia")
+            if (key is "Olivia" or SwampRoute.Order)
             {
-                if (type != "" || !string.IsNullOrEmpty(order.specialRule.Value) || order.objectives.Count != 3)
+                bool repair = key == SwampRoute.Order;
+                bool Counter(int index, string? tag, int count, string? map, string? box) => repair
+                    ? SwampRoute.Line(index, tag, count, map, box) : CellarOrder.Counter(index, tag, count, map, box);
+                if (type != (repair ? "StardewValleyExpanded" : "") || !string.IsNullOrEmpty(order.specialRule.Value) ||
+                    order.objectives.Count != (repair ? 5 : 3))
                     return false;
-                for (int i = 0; i < 3; i++)
+                for (int i = 0; i < order.objectives.Count; i++)
                 {
                     if (order.objectives[i] is not DonateObjective part || part.failOnCompletion.Value ||
-                        !CellarOrder.Counter(i, OrderTag(part), part.maxCount.Value,
+                        !Counter(i, OrderTag(part), part.maxCount.Value,
                             part.dropBoxGameLocation.Value, part.dropBox.Value) ||
                         data.Objectives[i] is not { Type: "Donate", Data: { } fields } definition ||
                         !int.TryParse(definition.RequiredCount, out int count) ||
-                        !CellarOrder.Counter(i, fields.GetValueOrDefault("AcceptedContextTags"), count,
+                        !Counter(i, fields.GetValueOrDefault("AcceptedContextTags"), count,
                             fields.GetValueOrDefault("DropBoxGameLocation"), fields.GetValueOrDefault("DropBox")))
                         return false;
                 }
@@ -810,6 +817,18 @@ internal sealed partial class Scanner
                         destination = "Use the drop box in Pika's house.";
                         routes.Add("Pika's house • 8 am to 8 pm. Two hearts needed outside winter.");
                     }
+                    else if (map == SwampRoute.Maze)
+                    {
+                        if (key != SwampRoute.Order || boxKey != SwampRoute.Box || !InteriorAccess(SwampRoute.Clearing))
+                            boxCheck = "Check your weapon, the railroad passage and the repair box.";
+                        else
+                        {
+                            destination = SwampRoute.Deposit;
+                            routes.UnionWith(SwampRoute.Directions(Game1.currentLocation?.Name, SwampRoute.Clearing));
+                            routes.Add(destination);
+                            if (!board) place = map;
+                        }
+                    }
                     else if (map == CellarOrder.Map)
                     {
                         if (key != "Olivia" || boxKey != CellarOrder.Box || !CellarBox())
@@ -871,6 +890,8 @@ internal sealed partial class Scanner
             collections.Count > 0 && order.objectives.All(o => o is CollectObjective or DonateObjective);
         if (check == "") check = boxCheck;
         foreach (string route in routes) text += "\n" + route;
+        if (key == SwampRoute.Order && !board && !done && !failed && !changed && boxCheck == "" && MazeForage(needs) is { } forage)
+            text += "\n" + forage;
         if (needs.Any(n => n.Missing > 0 && n.Id is "(O)Rafseazz.RSVCP_Paradise_Rangpur" or "(O)Rafseazz.RSVCP_Tropi_Ugli_Fruit"))
             text += "\nCheck mature summer fruit trees or other sources. New saplings take longer than this order allows.";
         // The verified action on a board is inspecting the posting, never

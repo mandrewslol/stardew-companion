@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.15 try a journey to the Expanded maze during the repair story. Check a trip without a weapon, the first entrance scene, an approach from each portal and a partially stocked delivery. Confirm the guide clears each donated counter and does not promise any forage. After the repair, verify that the box disappears, the new entrance works, and the farm follow-up retires. Check the time estimate against the actual walk. Verify spoiler and relationship settings separately.
+
 For 1.2.14 try an accepted SVE cellar donation. Split wine between the backpack and a farm chest, mix different flavors and grades, and leave one cheese counter a unit short. Check the packing list, stairs, a visit in the house and the remaining counters after each donation. Try again late, after an inventory transfer and after completion. Verify that the posting alone never sends you to the box.
 
 For 1.2.13 take a Ridgeside forest visit or hotel search if offered. Try a nearby errand on the way in, a late departure, an already open hotel door and an inventory change after the pickup. Check that the route uses the correct entrance, retires only the completed step and shows the return separately. Record whether the actual walking time fits the allowance. Check after a warp, a day change and a reload.
@@ -137,6 +139,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.15 maze visits
+
+Run `pwsh -NoProfile -File Build.ps1 -Package` and both HUD previews. Compare with `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.14 -Rounds 7 -PriorJournal <prior> -CurrentJournal <current>`. Only eight Expanded entrance examples and the five-counter repair order change. The journal phase fingerprint is `78F1BF2279C89282BC3643DA066BAFC55B6D36883A20834AB1996090236AFCA3`. The report SHA-256 is `D99FC8A18998B27DA95C88884F2911E1467465F89191AF25244659E53FD2DBD0`.
+
+The [route checks](../Tests/SwampChecks.cs) cover 32 supply combinations, both approaches, clearance, combat gear, missing exits, the box and replacement door, interrupted scans, scene ordering and the last feasible donation. The [evidence checks](../Tests/SwampEvidence.ps1) verify the five terms, patch conditions, portal tiles, distances and seasonal forage pools. The [expansion tests](../Tests/ExpansionEvents.ps1) exercise the installed event keys on both sides of their gates.
 
 ## 1.2.14 cellar donations
 

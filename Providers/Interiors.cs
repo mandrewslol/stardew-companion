@@ -14,17 +14,19 @@ internal sealed partial class Scanner
             ? action?.ToString() : null;
     }
 
+    private bool ExactPlayerWarp(string from, int x, int y, string to, int tx, int ty)
+    {
+        if (!firstLocation.TryGetValue(from, out var location)) return false;
+        foreach (var exit in location.warps)
+            if (exit != null && !exit.npcOnly.Value && exit.X == x && exit.Y == y &&
+                exit.TargetName == to && exit.TargetX == tx && exit.TargetY == ty) return true;
+        return false;
+    }
+
     private bool ErrandAccess(RidgeErrand path)
     {
         if (!Mod("Rafseazz.RSVCP") || !Mod("Rafseazz.RidgesideVillage") ||
             !firstLocation.ContainsKey(path.Map) || !firstLocation.ContainsKey(path.Via)) return false;
-        bool Warp(string from, int x, int y, string to, int tx, int ty)
-        {
-            foreach (var exit in firstLocation[from].warps)
-                if (exit != null && !exit.npcOnly.Value && exit.X == x && exit.Y == y &&
-                    exit.TargetName == to && exit.TargetX == tx && exit.TargetY == ty) return true;
-            return false;
-        }
         try
         {
             bool roomDoor = false;
@@ -39,7 +41,7 @@ internal sealed partial class Scanner
                 roomDoor = RidgeErrand.SearchDoor(InteriorTile(path.Map, 7, 19, false), here, empty, open);
             }
             return path.Reachable(JournalVisited(path.Via), path.Search && InteriorAccess(path.Map),
-                roomDoor, Warp);
+                roomDoor, ExactPlayerWarp);
         }
         catch (Exception ex) { Error("quest entrance", ex); return false; }
     }
@@ -61,6 +63,16 @@ internal sealed partial class Scanner
         if (entrances.TryGetValue(map, out bool open)) return open;
         try
         {
+            if (SwampRoute.Region(map))
+            {
+                return entrances[map] = Mod("FlashShifter.StardewValleyExpandedCP") &&
+                    !Mod("Aimon111.WitchSwampOverhaulCP") && firstLocation.ContainsKey(SwampRoute.Location(map)) &&
+                    firstLocation.GetValueOrDefault("Railroad") is StardewValley.Locations.Railroad rail &&
+                    SwampRoute.Access(map, rail.witchStatueGone.Value || Game1.MasterPlayer.mailReceived.Contains("witchStatueGone"),
+                        Armed(), JournalVisited("Railroad"), ExactPlayerWarp, InteriorTile,
+                        () => Utility.HasAnyPlayerSeenEvent("418172"),
+                        () => Game1.getAllFarmers().Any(f => f.mailReceived.Contains("HenchmanHouseFixed")));
+            }
             bool repaired = map is "Custom_GrandpasShed" or "Custom_GrandpasShedRuins" &&
                 (Game1.MasterPlayer.eventsSeen.Contains("2554906") || p.eventsSeen.Contains("2554906"));
             open = firstLocation.ContainsKey(map) && Interiors.Enter(map, JournalVisited, PlayerWarp, InteriorTile,

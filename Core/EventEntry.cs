@@ -12,6 +12,9 @@ internal static class EventEntry
     {
         ["1056732"] = new("Willy's town visit", "5553214"),
         ["1090506"] = new("Krobus follow-up", "1090505", Person: "Krobus"),
+        ["1337730"] = new("Check for a repair request", "1105729"),
+        ["SVE.Henchman.8heart.p2"] = new("Henchman follow-up", "SVE.Henchman.8heart.p1", Person: "SVE_Henchman"),
+        ["SVE.Henchman.10heart"] = new("Henchman's swamp visit", "SVE.Henchman.8heart.p2", Person: "SVE_Henchman"),
         ["1337098"] = new("Marlon's guild visit", "galaxySword", true),
         ["2468004"] = new("Gunther follow-up", "2468003", Person: "GuntherSilvian"),
         ["2554906"] = new("Shed repair update", "ShedRepaired", true),
@@ -92,6 +95,12 @@ internal static class EventEntry
             if (id is "8280021" or "8280022") return Focus("Silly");
         }
         if (!sve) return r;
+        if (id == "1337728" && r.Map == SwampRoute.Maze)
+            return r with { Safe = false, HasProgressGate = true };
+        if (id == "1337731" && r.Map == "Farm")
+            return f.AnyMail?.Invoke("HenchmanHouseFixed") == true
+                ? r with { Safe = false, HasProgressGate = true }
+                : Wait(r, "Finish the repair and wait for confirmation.");
         if (FollowUps.TryGetValue(id, out var follow))
         {
             if (follow.Person != null) r = Focus(follow.Person);

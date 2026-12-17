@@ -89,12 +89,12 @@ internal sealed partial class Scanner
         Trip? AccessibleTrip(Trip hint, string id)
         {
             bool harvestInterior = HarvestRoute.Interior(hint.Map) && hint.Choice.StartsWith("harvest:", StringComparison.Ordinal);
-            if (here != hint.Map && !firstLocation.ContainsKey(hint.Map) && !harvestInterior) return null;
+            if (here != hint.Map && !firstLocation.ContainsKey(SwampRoute.Location(hint.Map)) && !harvestInterior) return null;
             // The two passive festivals substitute their own maps. Keep the
             // observed market visits, but exclude pickups on the replaced map.
             if (RouteFacts.FishingSubstituted(hint, potMaterials.ContainsKey(id), nightMarket, desertFestival)) return null;
             bool atMap = here == hint.Map;
-            bool visited = JournalVisited(hint.Map);
+            bool visited = JournalVisited(SwampRoute.Location(hint.Map));
             if (hint.Map == "FarmHouse" && p.homeLocation.Value != "FarmHouse" && !atMap) return null;
             bool restricted = hint.Choice.StartsWith("errand:", StringComparison.Ordinal)
                 ? RidgeErrand.At(hint.Map) is { } path && ErrandAccess(path)

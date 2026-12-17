@@ -10,6 +10,7 @@ internal static class RouteTravel
     private static readonly int[][] Walking;
     private static readonly int[,] Next;
     private static readonly string[] Names;
+    private static readonly string[] Maps;
     private sealed record Paths(int[][] Cost, int[,] First, Dictionary<(int, int), string> Directions);
     private static readonly Dictionary<TravelAccess, Paths> Profiles = new();
     private const string Ridge = "Custom_Ridgeside_";
@@ -109,6 +110,12 @@ internal static class RouteTravel
         Door("ScienceHouse", "SebastianRoom", "Sebastian's room");
         Door("Mountain", "Tent", "Linus's tent");
         Door("Mountain", "Railroad", "Railroad", 20);
+        Door("Railroad", SwampRoute.Cave, "Railroad cave", 20);
+        Door(SwampRoute.Cave, SwampRoute.Maze, "Forbidden Maze", 10);
+        Door(SwampRoute.Maze, SwampRoute.Clearing, "Maze clearing", SwampRoute.ToClearing);
+        Door(SwampRoute.Clearing, SwampRoute.House, "Henchman's home");
+        Door(SwampRoute.Maze, SwampRoute.Swamp, "Witch's Swamp", 130);
+        Link(SwampRoute.Clearing, SwampRoute.Swamp, 50);
         Door("Railroad", "BathHouse_Entry", "Spa entrance");
         Door("BathHouse_Entry", "BathHouse_Pool", "Spa pool via changing room", 30);
         Door("Railroad", "Custom_SusanHouse", "Susan's house", 20);
@@ -180,6 +187,7 @@ internal static class RouteTravel
         // Cache shortest walks once. Never query live tiles or mutate a game's pathfinder.
         int size = Stops.Count;
         Names = Stops.Values.OrderBy(stop => stop.Index).Select(stop => stop.Label).ToArray();
+        Maps = Stops.Keys.OrderBy(map => Stops[map].Index).ToArray();
         Next = new int[size, size];
         Walking = new int[size][];
         for (int i = 0; i < size; i++)
@@ -454,6 +462,8 @@ internal static class RouteTravel
                 if (stay && (stop.Map != home || stop.Entry)) continue;
                 int leg = ApproachStop(from, stop);
                 if (entries != 0 && !stop.Entry && leg > 0 && Triggers(stop.Map, clock + leg, used)) continue;
+                if (entries != 0 && leg > 0 && pages[i].Trip!.Map == SwampRoute.Clearing &&
+                    Triggers(Stops[SwampRoute.Maze].Index, SwampRoute.Crossing(Maps[from], clock, clock + leg), used)) continue;
                 int finish = Math.Max(clock + leg, stop.Open) + stop.Duration;
                 if (finish > stop.Close || finish >= 26 * 60) continue;
                 Visit(depth + 1, used | (1 << i), stop.Map, finish, walked + leg, remaining - stop.Duration,

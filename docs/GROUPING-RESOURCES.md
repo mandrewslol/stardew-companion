@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Maze visits for 1.2.15
+
+The [installed map checks](../Tests/SwampEvidence.ps1) count four-direction steps around water and solid tiles with the active repair overlay. The southern approach to the box takes 284 steps, the eastern approach 93, and crossing between portals 335. The [planner](../Core/RouteTravel.cs) allows 110, 50 and 130 game minutes respectively. These are estimates. Monsters, speed, the player's starting tile and a later shortcut can all change the walk.
+
+The repair stop has its own distance inside the maze. Entering from either end can trigger an eligible scene before the delivery. The [entrance checks](../Providers/Interiors.cs) require matching player warps, tile actions, a cleared barrier and a weapon. The overgrown box and the restored house use different story conditions. All five ingredients occur in the installed Expanded Farm Type Manager pack's four seasonal lists. The route can mention missing items without reserving a single unobserved pickup.
+
 ## Cellar donations for 1.2.14
 
 In the installed game the wine tag comes from the bottle's preserve field. The [evidence check](../Tests/CellarEvidence.ps1) follows that branch in the file on disk. The [planner](../Core/OrderVisits.cs) can use different flavors and grades for the same counter. A keg takes 10,000 game minutes for the ordinary fruit rule. Cheese presses take milk or goat milk, including large milk. The supply tips use those recipes and make no assumptions about free machine slots.
