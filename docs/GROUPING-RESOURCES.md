@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Gift visits for 1.2.19
+
+The installed NPC interaction handles quest 25 before the regular gift limit checks. The order counter runs through a separate callback after the NPC receives the gift. The [gift reader](../Providers/GiftVisits.cs) requires an open regular gift slot for both. A birthday or spouse can bypass the weekly limit. The daily limit still applies. A pending delivery can intercept the item.
+
+The [matching algorithm](../Core/GiftVisit.cs) assigns available stacks to the people selected in F8. It tries birthdays and short walks first, then reassigns gifts when doing so makes another visit possible. This maximizes the number of individual matches for the supplied options. The travel planner still has to find a feasible sequence and reserve the items with all other tasks. The loved-gift order stays on one counter as recipients change.
+
 ## Museum and winter routes for 1.2.18
 
 The museum accepts an object with an artifact, mineral or donation tag unless excluded or already on display. The installed counter is at (3, 9) on the original map and (5, 9) on Expanded. The front door, return warp, ordinary hours, player lock and a free display matter. The placement handler consumes one item and completes quest 24. [Shared actions](../Core/SharedActions.cs) match that exact item to its collection row.

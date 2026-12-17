@@ -207,7 +207,8 @@ internal sealed partial class Scanner
                 int points = f?.Points ?? 0;
                 bool capped = points >= cap * 250;
                 bool talk = f?.TalkedToToday == true;
-                bool canGive = met && acceptsGifts && !f!.IsDivorced() && Conditions.CanGive(f.GiftsToday, f.GiftsThisWeek, birthday, f.IsMarried());
+                bool canGive = met && acceptsGifts && !f!.IsDivorced() && Conditions.CanGive(f.GiftsToday, f.GiftsThisWeek,
+                    birthday && npc?.Birthday_Day == day && npc.Birthday_Season == season, p.spouse == key);
                 string info = met ? $"{points / 250}/{cap} hearts  -  {points} points\n{f!.Status}. " +
                     (talk ? "Already spoke today." : capped ? "At the current heart limit." :
                         gate == ("", "") ? "Talk today." : "") : "No friendship record yet.";
@@ -269,6 +270,9 @@ internal sealed partial class Scanner
                 string hint = canGive && favorite != null ? "Loves " + favorite : location;
                 // A birthday is a separate calendar opportunity even at maximum hearts.
                 int endVisit = met && located ? PersonWindow(key, loc) : 0;
+                if (endVisit > 0 && canGive && social == true && tastes != null &&
+                    npc?.GetType() == typeof(NPC))
+                    Try("gift availability", () => ObserveGifts(key, title, npc!, loc, endVisit, birthday, tastes));
                 if (endVisit > 0 && !capped && (offerGift || !talk))
                     RouteHint("person:" + key, new(loc, Close: endVisit, Choice: "social:" + key, Note: RouteFacts.Moving));
                 Add("person:" + key, Subject.People, title, info, capped ? State.Reference : state,
@@ -302,5 +306,6 @@ internal sealed partial class Scanner
             });
             yield return 0;
         }
+        if (giftRecipients != null) Try("gift visits", PublishGifts);
     }
 }

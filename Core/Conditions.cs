@@ -27,7 +27,8 @@ internal static class Conditions
         if (funds < price) return (State.Blocked, History.Incomplete, $"Save another {price - funds:N0}g.");
         return (State.Today, History.Incomplete, "Funds available. Check the project form at JojaMart.");
     }
-    public static bool CanGive(int today, int week, bool birthday, bool spouse) => today == 0 && (birthday || spouse || week < 2);
+    public static bool CanGive(int today, int week, bool birthday, bool spouse) =>
+        today == 0 && week >= 0 && (birthday || spouse || week < 2);
     public static bool TooLate(int day, int remaining, bool protectedCrop, bool nextSeason) =>
         !protectedCrop && !nextSeason && day + remaining > 28;
 

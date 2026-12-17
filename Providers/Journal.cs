@@ -185,6 +185,14 @@ internal sealed partial class Scanner
         string title = F(1, q._questTitle), detail = F(3, q._currentObjective);
         string desc = F(2, q._questDescription);
         if (!board && !q.completed.Value && !q.dailyQuest.Value && q.GetType() == typeof(Quest) &&
+            fields.FirstOrDefault() == "Basic" && id == "25" && title.Length > 0)
+        {
+            giftQuest = Pages.Count;
+            Add("quest:25", Subject.Journal, title, detail + "\n" + desc + GiftVisit.Guide, State.Check,
+                History.Incomplete, source: "Base", guideOnly: true, pack: "Base", catalogue: true);
+            return;
+        }
+        if (!board && !q.completed.Value && !q.dailyQuest.Value && q.GetType() == typeof(Quest) &&
             fields.FirstOrDefault() == "Basic" && id is "24" or "31")
         {
             if (id == "24") ReadArchaeology(title, detail, desc);
@@ -572,12 +580,10 @@ internal sealed partial class Scanner
         if (id == "28" && !p.hasRustyKey) return ("", "Sewer access is required.");
         if (id == "130" && !JournalVisited("IslandWest")) return ("Island access unconfirmed.", "");
         if (id == "13" && time >= 1710) return ("", "Visit the beach before 5 pm tomorrow.");
-        if (id == "25" && !npcs.Keys.Any(name => p.friendshipData.ContainsKey(name) && RecipientMap(name) != ""))
-            return ("No familiar recipient located.", "");
         if (quest is SlayMonsterQuest && remaining > 0 && p.deepestMineLevel == 0)
             return ("Monster location unconfirmed.", "");
         if (quest.GetType() == typeof(Quest) && Orders.MineTarget(id) == 0 &&
-            id is not ("1" or "13" or "19" or "20" or "21" or "22" or "25" or "26" or "28" or "30" or "9280006"))
+            id is not ("1" or "13" or "19" or "20" or "21" or "22" or "26" or "28" or "30" or "9280006"))
             return ("Check the journal for story prerequisites.", "");
         return ("", "");
     }
@@ -927,6 +933,24 @@ internal sealed partial class Scanner
         }
         // The board copies the generation seed into the accepted order. The due date can change.
         journalOrders[key] = taskId;
+        if (!board && !prior && !uncertain && locked == "" && timed && days > 0 &&
+            key == GiftVisit.Order && type == "Qi" && order.questState.Value == SpecialOrderStatus.InProgress &&
+            string.IsNullOrEmpty(order.specialRule.Value) && string.IsNullOrEmpty(data?.SpecialRule) &&
+            data?.OrderType == type && data.Objectives is { Count: 1 } && !string.IsNullOrWhiteSpace(title) &&
+            data.Objectives[0] is { Type: "Gift", RequiredCount: "50", Data: { Count: 1 } terms } &&
+            terms.GetValueOrDefault("MinimumLikeLevel") == "Loved" && order.objectives.Count == 1 &&
+            order.objectives[0] is GiftObjective gift && gift.GetType() == typeof(GiftObjective) &&
+            !gift.failOnCompletion.Value && gift.acceptableContextTagSets.Count == 0 &&
+            gift.minimumLikeLevel.Value == GiftObjective.LikeLevels.Loved &&
+            GiftVisit.Counter(gift.currentCount.Value, gift.maxCount.Value))
+        {
+            giftOrder = Pages.Count;
+            int count = gift.currentCount.Value;
+            Add(taskId, Subject.Journal, title!, text + $"\nGive {50 - count} more loved gifts. Each regular gift can count once." +
+                GiftVisit.Guide, State.Check, History.Incomplete, source: pack, days: days == 1 ? 0 : null,
+                guideOnly: true, pack: pack, catalogue: !optional, current: count, target: 50);
+            return;
+        }
         if (descent != null && !prior && !uncertain && check == "" && locked == "")
             mineRuns[taskId] = descent;
         bool live = !board && !done && !failed && !prior && !uncertain && remaining == 0 &&

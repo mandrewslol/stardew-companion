@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.18 (`dist/StardewCompanion-1.2.18-220A4853.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `220A485318D51136E87FC033826E804E24F366F4D30C8B20DBD5A7894C6D7B23` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.19. Check the first gift and the loved-gift order against each player's opt-ins, inventory, availability and gift limits. Continue the island and Ridgeside quests, remaining orders, postings and event variants. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.19 (`dist/StardewCompanion-1.2.19-77EAB027.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `77EAB0276039CFBCB8416FC80751D075A9A1887B5298E573DD63904BC0EB0550` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.20. Check the island trading quest at each handoff, including the return and missing items. Continue the Ridgeside shrine and collection, remaining orders, postings and event variants. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.19 • Gift visits
+
+The [reader](../Providers/GiftVisits.cs) checks focused people, daily and weekly limits, the team counter, current locations and personal favorites. [Matching](../Core/GiftVisit.cs) can switch to another gift to cover more visits. One item can advance the first-gift quest, the loved-gift order and a birthday together. Each goal retains its own completion evidence.
+
+The [release checks](TESTS.md#1219-gift-visits) passed 7,254 checks, 287 lifecycle assertions including 22 interruptions, 132 event cases, preference and compiled safety checks, both HUD previews and T16 with zero warnings or errors. No game launch, deployment or save access. The owner still needs to test live timing, gift overrides, co-op counters and delivery conflicts.
+
+Seven synthetic pairs per profile against v1.2.18 matched task IDs and order. Median final times in ms were 75.101 to 75.655 for the panel, 103.702 to 103.658 for the guide and 115.288 to 114.792 with all categories. These exclude farm loading. Two phases changed among 1,116 IDs. There are paired examples for 125 of 130 quests, 76 of 83 orders and 815 of 896 events. Postings, 76 target slots and 42 harvest inputs were retained. See [coverage limits](COVERAGE.md#journal-pairings).
 
 ## 1.2.18 • Museum and winter visits
 

@@ -24,6 +24,7 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     public Requirement[]? GatherToday { get; init; }
     internal HarvestSpot? Harvest { get; init; }
     internal MineRun? Mine { get; init; }
+    internal GiftVisit? Gift { get; init; }
     // Early Help Wanted previews have no itinerary yet. Acceptance reuses
     // the posting's key, so preserve the distinction before and after routing.
     public bool DailyOffer => Id.StartsWith("board:", StringComparison.Ordinal) &&

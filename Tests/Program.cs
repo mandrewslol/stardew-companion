@@ -156,6 +156,7 @@ SwampChecks.Run(Check);
 PassageChecks.Run(Check);
 InkTrailChecks.Run(Check);
 TownVisitChecks.Run(Check);
+GiftVisitChecks.Run(Check);
 IntroductionChecks.Run(Check);
 StackDeliveryChecks.Run(Check);
 OrderVisitChecks.Run(Check);

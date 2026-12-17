@@ -42,6 +42,7 @@ internal sealed class SharedActions
             p.Trip is not { Cost: 0 } trip || string.IsNullOrWhiteSpace(trip.Note)) return false;
         if (MineRun.IsRun(p)) return MineRun.CanShare(p) && MineRun.Verified(p);
         if (p.Harvest != null) return HarvestRoute.Attempt(p);
+        if (p.Gift != null) return p.Gift.Verified(p);
         if (trip.Choice.StartsWith("museum:", StringComparison.Ordinal)) return TownVisit.SharedDisplay(p);
         if (trip.Choice.StartsWith("ship:(O)", StringComparison.Ordinal))
         {
@@ -89,6 +90,7 @@ internal sealed class SharedActions
             if (p.Mine == null && t.Choice == "mine:descent" && p.Current.HasValue && lead.Current.HasValue && p.Current != lead.Current)
                 continue;
             if (p.Harvest != lead.Harvest) continue;
+            if (p.Gift != lead.Gift) continue;
             if (t.Choice.StartsWith("museum:", StringComparison.Ordinal) &&
                 (lead.Subject == p.Subject || matches != null)) continue;
             // Only the collection and one order can share a physical load.
@@ -109,6 +111,14 @@ internal sealed class SharedActions
 
     internal static IEnumerable<string> Directions(Page lead, Page[] others)
     {
+        if (lead.Gift is { } gift)
+        {
+            yield return $"Give {gift.Name} one {lead.Needs![0].Label} for these goals.";
+            foreach (var page in others.Prepend(lead))
+                yield return page.Title + (page.Subject == Subject.Journal && page.Target == 50 ? $" • {page.Current}/50" : "");
+            yield return "Check the journal and friendship record separately.";
+            yield break;
+        }
         if (TownVisit.SharedDisplay(lead))
         {
             yield return $"Donate one {lead.Needs![0].Label}. Placing it on display can also advance {others.Single().Title}.";

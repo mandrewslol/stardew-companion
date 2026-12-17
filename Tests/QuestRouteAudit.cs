@@ -75,6 +75,11 @@ internal static class QuestRouteAudit
             return Visit(page with { Item = item, Needs = new[] { Acquisition.FromStock(stock, item, "Sample", 1) } },
                 TownVisit.Donate(item), stock, "VisitMuseum");
         }
+        if (type == "Basic" && id == "25")
+        {
+            GiftVisitChecks.Audit(page);
+            return "FixtureGift";
+        }
         if (type == "Basic" && id == "31")
         {
             Require(page, TownVisit.Bush(true, false, true) && !TownVisit.Bush(true, true, true) &&

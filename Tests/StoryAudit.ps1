@@ -229,6 +229,15 @@ try {
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Preconditions')) 'Tile' @(
         'ldsfld StardewValley.Game1::xLocationAfterWarp','ldsfld StardewValley.Game1::yLocationAfterWarp')
     $person = $game.MainModule.GetType('StardewValley.NPC')
+    Assert-MethodEvidence $person 'tryToReceiveActiveObject' @('ldstr 25','callvirt StardewValley.Farmer::completeQuest',
+        'call StardewValley.Friendship::get_GiftsThisWeek','callvirt StardewValley.Friendship::get_GiftsToday')
+    Assert-MethodEvidence $person 'receiveGift' @('callvirt StardewValley.Farmer::onGiftGiven')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Farmer')) 'get_canUnderstandDwarves' @(
+        'call StardewValley.Game1::get_MasterPlayer','ldstr HasDwarvishTranslationGuide')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.SpecialOrders.Objectives.GiftObjective')) 'OnGiftGiven' @(
+        'ldfld StardewValley.SpecialOrders.Objectives.GiftObjective::acceptableContextTagSets',
+        'ldfld StardewValley.SpecialOrders.Objectives.GiftObjective::minimumLikeLevel',
+        'callvirt StardewValley.NPC::getGiftTasteForThisItem','callvirt StardewValley.SpecialOrders.Objectives.OrderObjective::IncrementCount')
     Assert-MethodEvidence $person 'checkAction' @('ldstr Krobus','ldstr 28','ldstr krobusUnseal',
         'callvirt StardewValley.Farmer::hasQuest','callvirt StardewValley.Farmer::removeQuest',
         'ldstr Henchman','ldstr Henchman1','ldstr 27','callvirt StardewValley.Farmer::addQuest')
@@ -257,7 +266,7 @@ try {
     }
 } finally { $game.Dispose() }
 $baseQuests = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Quests')
-foreach ($id in '24','27','28','29','31','127') {
+foreach ($id in '24','25','27','28','29','31','127') {
     Assert-Story ($baseQuests[$id].StartsWith('Basic/')) "passage or story quest class $id"
 }
 $townScenes = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Events/Town')
@@ -273,6 +282,10 @@ Assert-Story ($cake -ccontains 'removeQuest 127' -and $cake -ccontains 'removeIt
 $baseOrders = $cm.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.SpecialOrders.SpecialOrderData]]('Data/SpecialOrders')
 Assert-MineEvidence $baseQuests $baseOrders
 Assert-HuntOrders $baseOrders
+$giftOrder = $baseOrders['QiChallenge7']
+Assert-Story ($giftOrder.OrderType -ceq 'Qi' -and !$giftOrder.SpecialRule -and $giftOrder.Objectives.Count -eq 1 -and
+    $giftOrder.Objectives[0].Type -ceq 'Gift' -and $giftOrder.Objectives[0].RequiredCount -ceq '50' -and
+    $giftOrder.Objectives[0].Data.Count -eq 1 -and $giftOrder.Objectives[0].Data['MinimumLikeLevel'] -ceq 'Loved') 'loved gift goal'
 foreach ($pair in $baseQuests.GetEnumerator()) {
     $quests[$pair.Key] = @{ Pack='Base' }
     Add-QuestEvidence Base $pair.Key $pair.Value
@@ -718,7 +731,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq '1A5192A7B5891D88C2C9FD0A6DD5FFFD3DE6C5D5D5047D1B4C241F7C60405051') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq '08BBED1F83155CDB4FED6E2F0D62B5B61822598E811E791269559F3E57538709') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

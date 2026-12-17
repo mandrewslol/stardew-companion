@@ -402,7 +402,9 @@ internal sealed partial class TaskBoard
                 others = sharedActions.Attach(page, trip.Path.Arrival[i], peers, p => Timed(p) && Consider(p));
             }
             if (others != null) steps = steps.Concat(SharedActions.Directions(page, others));
-            if (page.Mine is { } run)
+            if (page.Gift != null && others != null)
+                steps = steps.Append("Confirm their location and gift limit first.");
+            else if (page.Mine is { } run)
             {
                 // The leg already gives the restrictions and access note.
                 var instructions = run.Steps();

@@ -9,6 +9,8 @@ internal sealed class GuideProgress
     {
         internal static Evidence Read(Page page)
         {
+            if (page.Gift != null && page.Subject == Subject.Journal)
+                return new("gift", page.Current, page.Target, 0, 0, 0, 0, 0, "");
             var needs = page.GatherToday ?? page.Needs;
             long missing = 0, pickup = 0, quantity = 0;
             if (needs != null)

@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.19 select two people in F8 and try a shared favorite with one copy and then two. Check that disabling Relationships removes the gift directions. Compare a birthday with a normal day after the weekly limit. For an accepted loved-gift order, check each increment, moving recipients and the last gift separately. A delivery should never be spent as a gift by the guide. Try a farmhand with the host's translation unlock.
+
 For 1.2.18 check Archaeology with one new artifact and its collection entry. Turn Museum off during the shared trip and confirm the journal visit remains. Try an already donated object, a stored object and a busy museum in co-op. Compare approaching the winter scene from town and from the farm, then verify the hidden follow-up before and after the pickup.
 
 For 1.2.17 compare the search before entering the lair with an actual chest after entry. Check the next directions after claiming it, using the barrier, speaking to the guard and completing the handoff. Test the return from the hut on base and Expanded layouts. Verify that the year-one scene disappears after the return visit. Keep Secrets off for one run and confirm no hidden steps or grouping hints appear. A second farmer may have different personal progress.
@@ -145,6 +147,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.19 gift visits
+
+Run the package and preview checks. Compare seven paired rounds against v1.2.18. Only quest 25 and the loved-gift order change among 1,116 IDs. The phase fingerprint is `08BBED1F83155CDB4FED6E2F0D62B5B61822598E811E791269559F3E57538709`. The report SHA-256 is `26D58BF67B55055E8CDA55E1BE226E9C1B8CA6FC0DAE84EE2CCF1DC27354D15B`.
+
+The [gift checks](../Tests/GiftVisitChecks.cs) compare all 512 possible three-person, three-item preference graphs against exhaustive assignment. Other cases cover inventory capacity, travel, the 50 increments, daily and weekly limits, opt-in, skipped visits, stale evidence and shared credit. The [story audit](../Tests/StoryAudit.ps1) checks separate gift and quest handlers in the installed assembly.
 
 ## 1.2.18 town visits
 
