@@ -155,6 +155,7 @@ RoutePlannerChecks.Run(Check);
 SharedActionChecks.Run(Check);
 ReentryChecks.Run(Check);
 InteriorChecks.Run(Check);
+RidgeVisitChecks.Run(Check);
 RidgeErrandChecks.Run(Check);
 CellarChecks.Run(Check);
 SwampChecks.Run(Check);

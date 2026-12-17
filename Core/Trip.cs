@@ -18,6 +18,9 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
     internal static bool SameOuting(Trip first, Trip second, int gap)
     {
         if (first.Map == second.Map) return !second.Entry && gap is >= 0 and <= 10;
+        if (RidgeVisits.Parent(second.Map) == first.Map && second.Entry ||
+            RidgeVisits.Parent(first.Map) == second.Map && first.Entry && !second.Entry)
+            return gap is >= 20 and <= 30;
         if ((first.Map, second.Map) is (DaiaOrder.Ridge, DaiaOrder.Map) or (DaiaOrder.Map, DaiaOrder.Ridge))
             return !second.Entry && gap is >= 20 and <= 30;
         if (first.Map == DaiaOrder.Ridge && second.Map == DaiaOrder.Forest &&

@@ -21,6 +21,8 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 ## What to do together
 
+Some Ridgeside visits become possible while you're already on the approach. Once the door is open, Routes can add the visit to a stop there if both still fit. Leave at least 20 game minutes to reach the entrance. Date-specific appointments also need an unambiguous reservation for today. Turn on the relevant person in F8 for social visits.
+
 **Forest visits in Ridgeside Village.** With Quests and Secrets enabled, one story order can combine nearby pickups, conversations and a fight. Check the expanded steps for tile coordinates. A search can yield more than one useful item. The checklist waits for the actual pickup or donation to change the counts. Make space before going out, bring a weapon and use the guide for weather and time hints when nothing is visible.
 
 **Hunt for materials.** With no finished output handy, a trip to the Mines can help Gunther or Willy. Bring a weapon and a pickaxe. Look for skeletons on floors 71–79 or grubs and cave flies on 16–29. Check the backpack before heading back. A kill can count even when the item doesn't drop.

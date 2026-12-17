@@ -10,6 +10,10 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Ridgeside doors for 1.2.34
+
+[RidgeVisits](../Core/RidgeVisits.cs) matches three exact event keys in Ridgeside 2.5.17. The [pack evidence](../Tests/RidgeErrandEvidence.ps1) and [assembly checks](../Tests/ShrineEvidence.ps1) cover the edited maps, event patches and booking behavior. Entry 75160385 requires the host's temporary night door, 75160442 requires the first greenhouse unlock and relationship gates, and 75160247 needs today's booking, the matching lobby sign, hotel upgrade and both doors. The last event resets, so it stays optional. A matching substring alone can identify the wrong day or year.
+
 ## Ridgeside hunts for 1.2.33
 
 The [installed assembly checks](../Tests/HuntEvidence.ps1) follow the Farm Type Manager 1.26.1 branch for the forest spawn to the game's dinosaur constructor. Its internal name appears in both Ridgeside slay definitions. The game's quest and special order readers both compare that name. The player can encounter the same target in Skull Cavern. Other mods may change names, spawn limits and credit.

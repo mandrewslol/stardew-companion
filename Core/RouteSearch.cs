@@ -40,6 +40,16 @@ internal static partial class RoutePlanner
         if (MineRun.CanShare(other) && current.Path.Order.Any(p => MineRun.Covers(other, p) || MineRun.Covers(p, other))) return true;
         if (Due(other) || Advances(other) && !current.Path.Order.Any(Advances)) return true;
         if (!Advances(other)) return false;
+        // A late opening or an explicit reveal can make a side door useful
+        // during a visit already in progress. Keep unrelated outings stable.
+        if (current.Path.Order.Length < 5 && current.Path.Order[^1].Trip is { } last &&
+            (trip.Entry && RidgeVisits.Parent(trip.Map) == last.Map ||
+                last.Entry && !trip.Entry && RidgeVisits.Parent(last.Map) == trip.Map))
+        {
+            int walk = RouteTravel.Approach(last.Map, trip, state.Access);
+            int gap = StartMinute(trip, current.Path.Finish, walk) - Minutes(current.Path.Finish);
+            if (Trip.SameOuting(last, trip, gap) && Fits(trip, current.Path.Finish, state.Gold, walk)) return true;
+        }
         // Add a newly observed pickup while still visiting this map.
         if (other.Harvest is { LocalWalk: true } spot && current.Path.Order.Length < 5 &&
             current.Path.Order.Any(p => p.Harvest?.LocalWalk == true && p.Place == spot.Map &&

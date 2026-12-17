@@ -609,7 +609,7 @@ internal static class StorySources
         Scene("75160327", "Custom_Ridgeside_LennyHouse", "Kiarra", after: "75160326");
         Scene("75160328", "Custom_Ridgeside_LennyHouse", "Kiarra", after: "75160327");
         Scene("75160451", "Custom_Ridgeside_LennyHouse", "Bryle", after: "75160450");
-        Scene("75160247", "Custom_Ridgeside_LogCabinEventHall");
+        Scene("75160247", "Custom_Ridgeside_LogCabinEventHall", optional: true);
         Scene("75160128", "Custom_Ridgeside_LogCabinHotel2ndFloor", "Flor");
         Scene("75160132", "Custom_Ridgeside_LogCabinHotel2ndFloor", "Flor", optional: true);
         Scene("75160133", "Custom_Ridgeside_LogCabinHotel2ndFloor", "Flor", after: "75160132", optional: true);

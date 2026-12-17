@@ -71,6 +71,48 @@ function Measure-RidgeWalk([string]$file, [int]$width, [int]$height, [int]$x, [i
     return ,$seen
 }
 
+function Assert-RidgeVisitMaps([string]$root, [string]$maps, $warps) {
+    $file = Join-Path $root 'Data/DynamicChanges/MapChanges.json'
+    $edits = Read-CompanionPackJson ([IO.File]::ReadAllText($file)) 'MapChanges.json'
+    $list = @{}
+    foreach ($edit in $edits['Changes']) {
+        if ([string]$edit['Action'] -cne 'EditMap') { continue }
+        $list[[string]$edit['LogName']] = $edit
+    }
+    $message = $list['RSV: Undreya initial message']
+    $window = $message['MapTiles'][0]
+    Assert-Story ([int]$window['Position']['X'] -eq 57 -and [int]$window['Position']['Y'] -eq 42 -and
+        [string]$window['SetProperties']['Action'] -clike 'MessageOnce 75160181 *' -and
+        [string]$message['When']['HasSeenEvent: hostPlayer |contains=75160384'] -eq 'true' -and
+        [string]$message['When']['Weather'] -ceq 'Sun, Wind') 'host window interaction'
+    $house = $list['RSV: Undreya temp house unlock']
+    $green = $list['RSV: Unlock community greenhouse']
+    $hotel = $list['RSV: Hotel expansion']
+    Assert-Story ([string]$house['When']['Time'] -ceq '{{Range: 2300, 2550}}' -and
+        [string]$house['When']['HasSeenEvent: hostPlayer |contains=75160181'] -eq 'true' -and
+        [string]$house['When']['HasSeenEvent: hostPlayer |contains=75160182, 75160385'] -eq 'false' -and
+        [string]$green['When']['HasFlag: hostPlayer |contains=GH1letter'] -eq 'true' -and
+        [string]$hotel['When']['HasFlag: hostPlayer |contains=RSV.UnlockHotelExpansion'] -eq 'true') 'three host door patches'
+    foreach ($entry in @(
+        @($house,'RSVTheHike',60,42,'Warp 6 10 Custom_Ridgeside_RSVAbandonedHouse','RSVAbandonedHouse 6 12 Custom_Ridgeside_RSVTheHike 60 43'),
+        @($green,'RidgesideVillage',96,73,'Warp 24 31 Custom_Ridgeside_RSVGreenhouse1','RSVGreenhouse1 24 33 Custom_Ridgeside_RidgesideVillage 96 74'),
+        @($hotel,'LogCabinHotelLobby',33,3,'Warp 14 30 Custom_Ridgeside_LogCabinEventHall','LogCabinEventHall 14 32 Custom_Ridgeside_LogCabinHotelLobby 33 4')
+    )) {
+        $patch,$parent,$x,$y,$action,$exit = $entry
+        $asset = [string]$patch['FromFile']
+        Assert-Story ($asset -cmatch '^Assets/Maps/EventMaps/(UndreyaUnlock|UnlockGH1|LogCabinHotelLobbyExpanded)\.tmx$' -and
+            [string]$patch['Target'] -ceq "Maps/Custom_Ridgeside_$parent" -and
+            $warps.Contains("Maps/Custom_Ridgeside_$exit")) "verified visit patch and return $parent"
+        $px = ($x - [int]$patch['ToArea']['X'])*16
+        $py = ($y - [int]$patch['ToArea']['Y'])*16
+        [xml]$map = [IO.File]::ReadAllText((Join-Path $root $asset))
+        $door = $map.SelectNodes("/map/objectgroup[@name='Buildings']/object[@x='$px' and @y='$py']/properties/property[@name='Action']")
+        Assert-Story ($door.Count -eq 1 -and $door[0].value -ceq $action) "verified live door coordinates $parent"
+    }
+    $walk = Measure-RidgeWalk (Join-Path $maps 'EventMaps/LogCabinHotelLobbyExpanded.tmx') 46 18 7 16
+    Assert-Story ($walk[4*46+33] -gt 0 -and $warps.Contains('Maps/Custom_Ridgeside_LogCabinHotelLobby 7 18 Custom_Ridgeside_RidgesideVillage 114 22')) 'hotel lobby crossing'
+}
+
 function Assert-RidgeWalks([string]$root) {
     Assert-Story ($ridgeErrands.Count -eq 4) 'Ridgeside search and location definitions'
     $edits = Get-Content -LiteralPath (Join-Path $root 'Data/MapData/MapWarps.json') -Raw | ConvertFrom-Json -AsHashtable
@@ -80,6 +122,7 @@ function Assert-RidgeWalks([string]$root) {
         foreach ($warp in $change['AddWarps']) { [void]$warps.Add("$($change['Target']) $warp") }
     }
     $maps = Join-Path $root 'Assets/Maps'
+    Assert-RidgeVisitMaps $root $maps $warps
     [xml]$ridge = [IO.File]::ReadAllText((Join-Path $maps 'OutdoorMaps/Custom_Ridgeside_Ridge.tmx'))
     $door = $ridge.SelectNodes('/map/objectgroup[@name="Buildings"]/object[@x="1424" and @y="304"]/properties/property[@name="Action"]')
     Assert-Story ($door.Count -eq 1 -and $door[0].value -ceq 'LockedDoorWarp 8 12 Custom_Ridgeside_RSVNinjaHouse 800 2000' -and

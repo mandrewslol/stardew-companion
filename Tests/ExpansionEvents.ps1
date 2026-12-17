@@ -183,6 +183,44 @@ if ($installed.AGE) {
 }
 if ($installed.RSV) {
     Reset-EventFixture
+    Confirm-Event 75160385 $false Blocked
+    [void]$seen.Add('75160181')
+    Confirm-Event 75160385 $false Blocked
+    $facts.Time = 2300
+    Confirm-Event 75160385 $true Now
+    $facts.Host = $false
+    Confirm-Event 75160385 $false Blocked
+    $facts.Host = $true
+    [void]$seen.Add('75160182')
+    Confirm-Event 75160385 $false Blocked
+    Reset-EventFixture
+    [void]$seen.Add('75160441')
+    $points.Zayne = 2500
+    [void]$dating.Add('Zayne')
+    Confirm-Event 75160442 $false Blocked
+    [void]$flags.Add('GH1letter')
+    Confirm-Event 75160442 $true Now
+    $points.Zayne = 2499
+    Confirm-Event 75160442 $false Blocked
+    $points.Zayne = 2500
+    $dating.Clear()
+    Confirm-Event 75160442 $false Blocked
+    Reset-EventFixture
+    Confirm-Event 75160247 $false Blocked 'Celebrant'
+    [void]$flags.Add('RSV.UnlockHotelExpansion')
+    [void]$flags.Add('RSV.BirthdayBooked')
+    Confirm-Event 75160247 $false Blocked 'Celebrant'
+    $facts.HotelGuest = 'Test'
+    $parties = @($rows | Where-Object Id -CEQ '75160247')
+    if ($parties.Length -ne 3) { throw 'Review Ridgeside birthday variants' }
+    foreach ($party in $parties) {
+        if ($party.When -cnotmatch 'Celebrant' -or $party.Key -cne '75160247') { throw 'Review birthday trigger' }
+        Confirm-EventRow $party $true Now
+    }
+    $facts.Time = 2400
+    [void]$flags.Add('HasTownKey')
+    Confirm-Event 75160247 $false Blocked
+    Reset-EventFixture
     $points.Jio = 2249
     Confirm-Event 75160200 $false Blocked
     $points.Jio = 2250

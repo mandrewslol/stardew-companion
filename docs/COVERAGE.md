@@ -1,4 +1,4 @@
-# Coverage of 1.2.33
+# Coverage of 1.2.34
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -22,11 +22,13 @@ The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example vis
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Base game | 177 | 0 | 0 | 0 | 0 |
 | Stardew Valley Expanded | 282 | 0 | 26 | 2 | 25 |
-| Ridgeside Village | 307 | 9 | 3 | 0 | 14 |
+| Ridgeside Village | 310 | 9 | 0 | 0 | 14 |
 | Adventurer’s Guild Expanded | 42 | 0 | 0 | 0 | 9 |
-| **Total** | **808** | **9** | **29** | **2** | **48** |
+| **Total** | **811** | **9** | **26** | **2** | **48** |
 
-This tests scheduling for 817 of 848 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 31 unresolved or local examples remain open. The 48 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+This tests scheduling for 820 of 848 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 28 unresolved or local examples remain open. The 48 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+
+Ridgeside now has an example for each of its 319 entry IDs. Three depend on temporary or unlocked doors. One booking can repeat and counts as optional. A missing date, changed door, unavailable return or unfocused relationship can still exclude the visit.
 
 ### Journal pairings
 

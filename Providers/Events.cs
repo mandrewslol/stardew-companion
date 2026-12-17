@@ -12,6 +12,12 @@ internal sealed partial class Scanner
         bool Visited(string map) => p.locationsVisited.Contains(map) || Game1.currentLocation?.Name == map;
         bool sve = Mod("FlashShifter.StardewValleyExpandedCP");
         bool rsv = Mod("Rafseazz.RSVCP");
+        if (rsv && p.mailReceived.Contains(RidgeVisits.Booked))
+        {
+            var guest = RidgeVisits.Guest(p.mailReceived, Game1.year, season, day);
+            if (guest != null && npcs.ContainsKey(guest)) hotelGuest = guest;
+            entrances.Remove(RidgeVisits.Hall);
+        }
         bool age = Mod("supert.adventureguildexpanded");
         var activeQuests = p.questLog.Where(q => q != null && !q.destroy.Value && !q.completed.Value)
             .Select(q => q.id.Value).ToHashSet(StringComparer.Ordinal);
@@ -24,6 +30,7 @@ internal sealed partial class Scanner
             Game1.MasterPlayer.hasCompletedCommunityCenter())
         {
             FreeSlots = Math.Max(0, p.MaxItems - p.Items.Count(i => i != null)),
+            HotelGuest = hotelGuest,
             MineTrips = p.timesReachedMineBottom,
             HouseLevel = p.homeLocation.Value == "FarmHouse" ? p.HouseUpgradeLevel : null,
             Walnuts = Game1.netWorldState.Value.GoldenWalnutsFound,
@@ -103,6 +110,9 @@ internal sealed partial class Scanner
                 if (!facts.Seen(id))
                 {
                     route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
+                    if (rsv && (RidgeVisits.Scene(map) != null || RidgeVisits.Directions(id) != null) &&
+                        (!ShrineInstalled() || !RidgeVisits.Matches(map, id, key)))
+                        route = EventEntry.Check(route with { Safe = false }, "Confirm the changed Ridgeside event and entrance.");
                     if (Game1.eventsSeenSinceLastLocationChange.Contains(id) && route.State is State.Now or State.Today)
                         route = EventEntry.Check(route, "Leave the area before checking this scene again.");
                     else route = queue.Consider(id, route, time);
@@ -200,6 +210,11 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (rsv && RidgeVisits.Scene(best.Map) == id && RidgeVisits.Directions(id) is { } entrance)
+            {
+                body.Append("\n\n").Append(entrance);
+                steps.Add(entrance);
+            }
             if (best.Map == SpiritRoute.Map && SpiritRoute.Scene(id))
             {
                 body.Append("\n\n").Append(SpiritRoute.Approach);
@@ -293,6 +308,9 @@ internal sealed partial class Scanner
         "Custom_Ridgeside_RidgesideVillage" => "Ridgeside Village",
         "Custom_Ridgeside_RSVNinjaHouse" => "Ninja House",
         "Custom_Ridgeside_RidgeForest" => "Ridge Forest",
+        RidgeVisits.House => "Cliff house",
+        RidgeVisits.Greenhouse => "Community greenhouse",
+        RidgeVisits.Hall => "Hotel event hall",
         SpiritRoute.Map => "Spirit Realm",
         "Custom_AdventurerSummit" => "Adventurer Summit",
         "Custom_GrandpasShedRuins" => "Grandpa's Shed ruins",

@@ -5,6 +5,7 @@ namespace StardewCompanion;
 internal sealed partial class Scanner
 {
     private readonly Dictionary<string, bool> entrances = new(StringComparer.Ordinal);
+    private string? hotelGuest;
 
     private string? InteriorTile(string name, int x, int y, bool touch)
     {
@@ -63,6 +64,12 @@ internal sealed partial class Scanner
         if (entrances.TryGetValue(map, out bool open)) return open;
         try
         {
+            if (RidgeVisits.Parent(map) is { } parent)
+                return entrances[map] = ShrineInstalled() && UniqueRidgeMap(map) && UniqueRidgeMap(parent) &&
+                    (map != RidgeVisits.Hall || UniqueRidgeMap(RidgeVisits.Village)) &&
+                    RidgeVisits.Enter(map, time, StardewModdingAPI.Context.IsMainPlayer, JournalVisited,
+                        p.eventsSeen.Contains, Game1.MasterPlayer.mailReceived.Contains,
+                        hotelGuest != null && p.mailReceived.Contains(RidgeVisits.Booked), InteriorTile, ExactPlayerWarp);
             if (map == InkTrail.Tunnel)
                 return entrances[map] = Has("krobusUnseal") && Armed() &&
                     (Game1.currentLocation?.Name == "Sewer" || SewerEntrance()) &&

@@ -32,7 +32,7 @@ internal static class SceneRouteAudit
             output.Add(string.Join('\t', source.Pack, "event:" + id, source.Map, origin, result));
         }
 #if STARTUP
-        if (results.Count(r => r.Result is "Grouped" or "Linked") != 817)
+        if (results.Count(r => r.Result is "Grouped" or "Linked") != 820)
             throw new InvalidOperationException("Reconcile changed example doors and co-visits before release. " +
                 string.Join(", ", results.Where(r => r.Result is not ("Grouped" or "Linked" or "Script" or "NoDoor" or "LocalOnly"))));
         if (results.Count != 896 || results.Count(r => r.Result == "Script") != 48)
@@ -70,13 +70,17 @@ internal static class SceneRouteAudit
         string delivery = map switch
         {
             "Custom_WizardBasement" => "WizardHouse",
+            "Custom_Ridgeside_LogCabinEventHall" => "Custom_Ridgeside_LogCabinHotelLobby",
+            "Custom_Ridgeside_RSVAbandonedHouse" => "Custom_Ridgeside_RSVTheHike",
+            "Custom_Ridgeside_RSVGreenhouse1" => "Custom_Ridgeside_RidgesideVillage",
             "Custom_Ridgeside_LogCabinHotel2ndFloor" or "Custom_Ridgeside_LogCabinHotel3rdFloor" => "Custom_Ridgeside_LogCabinHotelLobby",
             "Custom_Ridgeside_3Bros2ndFloor" => "Custom_Ridgeside_3Bros",
             "Custom_Ridgeside_PurpleMansion2ndFloor" => "Custom_Ridgeside_PurpleMansion",
             _ => map
         };
+        bool approach = id is "75160247" or "75160385" or "75160442";
         var partner = new Page("quest:partner", Subject.Journal, "A delivery", "", State.Today,
-            History.Incomplete, Place: delivery, Action: "Deliver", Trip: Permit(new(delivery)));
+            History.Incomplete, Place: delivery, Action: "Deliver", Trip: Permit(new(delivery, Open: approach ? scene.Open : 600)));
         // Keep the comparison harness compilable against pre-portal tags.
         if (map == "Custom_Ridgeside_RSVSpiritRealm")
         {
@@ -93,8 +97,8 @@ internal static class SceneRouteAudit
         if (board.CurrentTrip is not { Ids.Length: 2 } trip || board.Rows.Length != 2 ||
             !trip.Ids.Contains(entry.Id) || !trip.Ids.Contains(partner.Id)) return "NoPair";
         if (map == delivery && trip.Ids[0] != entry.Id) return "EntryOrder";
-        bool grouped = map == delivery || map == "Custom_WizardBasement";
-        if (map == "Custom_WizardBasement" && trip.Ids[0] != partner.Id) return "EntryOrder";
+        bool grouped = map == delivery || map == "Custom_WizardBasement" || approach;
+        if ((map == "Custom_WizardBasement" || approach) && trip.Ids[0] != partner.Id) return "EntryOrder";
         if (!board.Rows.All(row => row.Together == (grouped ? 1 : 0))) return "NoBracket";
         if (RoutePlanner.Plan(state, new[] { entry, entry with { Id = "event:other" } }) != null)
             throw new InvalidOperationException("Cannot assume two scenes on one entry. " + id);

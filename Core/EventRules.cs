@@ -24,6 +24,7 @@ internal sealed record EventFacts(int Year, string Season, int Day, int Time, ui
     public Func<string, bool>? ActiveQuest { get; init; }
     public Func<string, bool>? AnyMail { get; init; }
     public bool? WednesdayShopping { get; init; }
+    public string? HotelGuest { get; init; }
 }
 internal sealed record Route(string Map, State State, string Description, string[] Links, string? Person, bool Safe)
 {

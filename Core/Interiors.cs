@@ -25,6 +25,9 @@ internal static class Interiors
         "SebastianRoom" or R + "3Bros2ndFloor" => (910, 2000),
         R + "PurpleMansion2ndFloor" or R + "AguarBasement" => (810, 2000),
         Second => (710, 2400),
+        RidgeVisits.Hall => (710, 2400),
+        RidgeVisits.House => (2300, 2600),
+        RidgeVisits.Greenhouse => (600, 2600),
         Third => (720, 2400),
         "BathHouse_Pool" or R + "AlissaShed" or "Custom_GrandpasShedRuins" or "Custom_GrandpasShed" or
             "Custom_AuroraVineyard" or "Custom_AuroraVineyardRefurbished" => (600, 2600),
@@ -36,6 +39,7 @@ internal static class Interiors
     internal static string? LobbyFor(string map) => map switch
     {
         Second or Third => Lobby,
+        RidgeVisits.House or RidgeVisits.Hall or RidgeVisits.Greenhouse => RidgeVisits.Parent(map),
         R + "3Bros2ndFloor" => R + "3Bros",
         R + "PurpleMansion2ndFloor" => R + "PurpleMansion",
         _ => null

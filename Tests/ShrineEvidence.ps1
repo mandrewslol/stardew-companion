@@ -1,5 +1,12 @@
 # Metadata and the installed puzzle data only. Never construct a pedestal or run a patch.
 function Assert-ShrineEvidence($assembly, [string]$root, [string]$moduleRoot) {
+    $hotel = $assembly.MainModule.GetType('RidgesideVillage.HotelMenu')
+    Assert-MethodEvidence $hotel 'GetTodaysBirthdayNPC' @('ldstr RSV.BirthdayBooked.',
+        'callvirt StardewModdingAPI.Utilities.SDate::get_Day','callvirt StardewModdingAPI.Utilities.SDate::get_Season',
+        'callvirt StardewModdingAPI.Utilities.SDate::get_Year','ldfld StardewValley.Farmer::mailReceived',
+        'callvirt System.String::Contains','callvirt System.String::Split')
+    Assert-MethodEvidence $hotel 'OnDayStarted' @('ldstr RSV.BirthdayBooked','ldstr 75160247',
+        'ldfld StardewValley.Farmer::eventsSeen','callvirt Netcode.NetHashSet`1<System.String>::Remove')
     Assert-MethodEvidence ($assembly.MainModule.GetType('RidgesideVillage.SpecialOrders')) 'OnEventFinished' @(
         'callvirt StardewValley.Farmer::get_IsMainPlayer', 'ldstr 75160254', 'ldstr RSV.UntimedSpecialOrder.DaiaQuest')
     Assert-MethodEvidence ($assembly.MainModule.GetType('RidgesideVillage.UntimedSO')) 'SpecialOrders_HostHandleQuestEnd_postfix' @(

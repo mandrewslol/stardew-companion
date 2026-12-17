@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.34 check the three temporary Ridgeside visits on a test copy. Compare a booking today with another day, the host's late door before and after opening, and the greenhouse with the person disabled and enabled. Check whether a parent stop updates as a door opens and whether late arrivals drop out.
+
 ### T17
 
 For 1.2.33 compare the two Ridgeside slay requests at a visible forest target and at the cave. Verify both counters after one kill, then the report step. Compare a weapon alone with a weapon and pickaxe. Disable Secrets and check for missing private details.
@@ -175,6 +177,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.34 Ridgeside visits
+
+[RidgeVisitChecks](../Tests/RidgeVisitChecks.cs) covers 112 day and season combinations, ambiguous bookings, changed entry actions and return warps, exclusions and 360 departure times. The built mod passed 154 event eligibility cases. The new report SHA-256 is `DB70809A6025EF95686D61D38EED944D45CED6F4B0411D7F89DE2631E188B4FA`. Compared with 1.2.33 only three doors and one optional classification changed.
 
 ## 1.2.33 Forest hunts
 

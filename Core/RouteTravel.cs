@@ -157,6 +157,9 @@ internal static class RouteTravel
         Door(village, r + "AguarLab", "Aguar's lab", 20);
         Door(r + "AguarLab", r + "AguarBasement", "Lab basement");
         Door(village, r + "LogCabinHotelLobby", "Hotel lobby", 20);
+        Door(RidgeVisits.Lobby, RidgeVisits.Hall, "Hotel event hall", 20);
+        Door(RidgeVisits.Hike, RidgeVisits.House, "Cliff house", 20);
+        Door(village, RidgeVisits.Greenhouse, "Community greenhouse", 20);
         Door(village, r + "PaulaClinic", "Paula's clinic", 20);
         Door(village, r + "PurpleMansion", "Purple Mansion", 20);
         Door(r + "PurpleMansion", r + "PurpleMansion2ndFloor", "Purple Mansion upstairs");

@@ -73,6 +73,28 @@ internal static class EventEntry
         // focus choice without assuming the earlier relationship must persist.
         if (rsv)
         {
+            if (id == RidgeVisits.Party && r.Map == RidgeVisits.Hall)
+            {
+                var visit = r with { Safe = false, HasProgressGate = true };
+                if (!f.HostMail(RidgeVisits.Hotel)) return Wait(visit, "Unlock the hotel expansion first.");
+                if (!f.Mail(RidgeVisits.Booked) || f.HotelGuest is not { Length: > 0 } guest)
+                    return Wait(visit, "A birthday reservation for today is required.");
+                return visit with { Person = guest, Relationships = new[] { guest },
+                    Description = visit.Description + "\nBirthday booking today for " + guest + "." };
+            }
+            if (id == RidgeVisits.Date && r.Map == RidgeVisits.Greenhouse)
+            {
+                var visit = Focus("Zayne");
+                return f.HostMail(RidgeVisits.Green) ? visit : Wait(visit, "Wait for the community greenhouse opening letter.");
+            }
+            if (id == RidgeVisits.Night && r.Map == RidgeVisits.House)
+            {
+                var visit = r with { Safe = false };
+                if (!f.Host || !f.Seen("75160181") || f.Seen("75160182"))
+                    return Wait(visit, "The host must read the cliff house window message before meeting the resident.");
+                if (f.Time < 2300) return Wait(visit, "Check the temporary entrance after 11 pm.");
+                return visit;
+            }
             string? followUp = id switch
             {
                 "75160222" => "Alissa", "75160224" => "Corine", "75160226" => "Flor",
@@ -187,7 +209,7 @@ internal static class EventEntry
                     ? "The entrance requires friendship outside winter."
                     : $"The entrance requires {door.Required / 250} hearts with {door.Person} outside winter.");
         }
-        if (!facts.Mail("HasTownKey"))
+        if (!facts.Mail("HasTownKey") || RidgeVisits.Scene(route.Map) != null)
         {
             if (route.Map is "SeedShop" or "Sunroom" && target % 7 == 3 && facts.WednesdayShopping != true)
                 return facts.WednesdayShopping == false
