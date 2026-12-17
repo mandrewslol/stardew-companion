@@ -1,6 +1,7 @@
-# Run from a local Git checkout with v1.1.1 available. Separate builds and fresh
+# Run from a local Git checkout with the selected tag available. Separate builds and fresh
 # processes. The framework and fixture are shared. No game or save is opened.
-param([ValidateRange(1,31)][int]$Rounds = 9)
+param([ValidateRange(1,31)][int]$Rounds = 9,
+    [ValidateSet('v1.1.1','v1.2.0')][string]$Baseline = 'v1.2.0')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $env:DOTNET_CLI_HOME = Join-Path $root '.tools'
@@ -12,9 +13,10 @@ $work = Join-Path $root "obj/load-$([guid]::NewGuid().ToString('N'))"
 [void][IO.Directory]::CreateDirectory($work)
 $prior = Join-Path $work 'baseline'
 $archive = Join-Path $work 'source.zip'
-$commit = git -C $root rev-parse 'v1.1.1^{commit}'
-if ($LASTEXITCODE -or $commit -ne '2dc68fe1b8634a779a2cd4da743225cd78bd7d91') { throw 'Unrecognized baseline' }
-git -C $root archive --format=zip "--output=$archive" v1.1.1 Core Providers/Session.cs Providers/LiveWorld.cs
+$expectedCommit = if ($Baseline -eq 'v1.2.0') { 'c93f5b92f5c0045b20b17a2950693a8ccdb9654d' } else { '2dc68fe1b8634a779a2cd4da743225cd78bd7d91' }
+$commit = git -C $root rev-parse "$Baseline^{commit}"
+if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baseline' }
+git -C $root archive --format=zip "--output=$archive" $expectedCommit Core Providers/Session.cs Providers/LiveWorld.cs
 if ($LASTEXITCODE) { throw 'Could not export the baseline' }
 Expand-Archive -LiteralPath $archive -DestinationPath $prior
 & (Join-Path $PSScriptRoot 'FileBuild.ps1')
@@ -57,3 +59,26 @@ foreach ($mode in 'panel','guide','all') {
     }
 }
 Write-Output "Matched task IDs and order over $Rounds pairs per profile. Measurements at $work"
+if ($Baseline -eq 'v1.2.0') {
+    $samples = @{old=@(); new=@()}
+    $expected = $null
+    for ($i = 0; $i -lt $Rounds; $i++) {
+        $order = if ($i % 2) { 'new','old' } else { 'old','new' }
+        foreach ($name in $order) {
+            $row = dotnet $builds[$name] --loading routes
+            if ($LASTEXITCODE) { throw "Route comparison failed for $name" }
+            $cells = $row.Split('|')
+            if ($cells.Count -ne 4) { throw "Invalid measurement $row" }
+            if ($null -eq $expected) { $expected = $cells[2] }
+            if ($expected -cne $cells[2]) { throw "Route results differ for $name" }
+            $samples[$name] += ,$cells
+            Add-Content -LiteralPath (Join-Path $work 'routes.txt') -Value "$name|$row"
+        }
+    }
+    foreach ($name in 'old','new') {
+        $times = foreach ($record in $samples[$name]) { [double]$record[0] }
+        $allocations = foreach ($record in $samples[$name]) { [double]$record[1] }
+        Write-Output ('{0} 8-stop chest search {1:F3} ms, {2:N0} bytes, route {3}, separate appointment case {4}' -f
+            $name,(Get-LoadMedian $times),(Get-LoadMedian $allocations),$expected,$samples[$name][0][3])
+    }
+}

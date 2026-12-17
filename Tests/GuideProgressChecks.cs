@@ -50,6 +50,17 @@ internal static class GuideProgressChecks
         check(board.CurrentTrip?.Ids.Length == 2, "new day automatically restores skipped and deferred steps");
 
         Reset();
+        Show(900, offer);
+        board.SkipStop(offer.Id);
+        Show(920, offer);
+        check(!board.HasTrip, "skipping the board sticks while it is an offer");
+        Show(930, delivery);
+        check(Lead() == delivery.Id, "a skipped posting becomes a new step when the player accepts the job");
+        Show(1100, delivery with { Trip = null, Locked = "Closed" });
+        Show(1110, delivery);
+        check(Lead() == delivery.Id && !board.CanRetry, "loss of eligibility does not consume a stop's timeout");
+
+        Reset();
         var count = Job("count") with { Current = 0, Target = 4 };
         Show(900, count);
         count = count with { Current = 1 };
@@ -75,6 +86,14 @@ internal static class GuideProgressChecks
         Reset();
         Page Gather(int stored) => Job("gather") with { Trip = null, State = State.Blocked,
             GatherToday = new[] { new Requirement("(O)24", "Parsnip", 5, 0, stored, "") } };
+        var preview = offer with { Title = "Help wanted • delivery", Trip = null };
+        check(board.ShowFirst(new[] { preview }, 2, "Town") && board.SkipStop(preview.Id),
+            "a posting can be skipped during the first incomplete scan");
+        Show(900, offer);
+        check(!board.HasTrip, "the complete scan respects the preview skip");
+        Show(910, Gather(0) with { Id = offer.Id });
+        check(Lead() == offer.Id, "after accepting the skipped preview, gathering is a new task");
+        Reset();
         Show(900, Gather(0));
         Show(1050, Gather(1));
         Show(1240, Gather(1));
@@ -88,6 +107,12 @@ internal static class GuideProgressChecks
 
         Reset();
         var evening = Job("evening") with { Trip = new("Town", 1800, 2100) };
+        Show(900, evening, Gather(1));
+        check(Lead() == "gather", "use a long gap for gathering");
+        Show(1000, evening, Gather(2));
+        Show(1600, evening, Gather(3));
+        check(Lead() == evening.Id, "return to the scheduled visit when departure approaches");
+        Reset();
         Show(900, evening);
         Show(1800, evening);
         Show(1850, evening);

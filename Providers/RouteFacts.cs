@@ -11,6 +11,21 @@ internal sealed partial class Scanner
     private readonly Dictionary<string, Trip> routeHints = new(StringComparer.Ordinal);
     private void RouteHint(string id, Trip trip) => routeHints[id] = trip;
 
+    // The compact scan skips Calendar. Read the same replacement dates for
+    // fishing, gathering and routing without evaluating mod conditions.
+    private (bool Market, bool Desert)? replacements;
+    private (bool Market, bool Desert) Replacements()
+    {
+        if (replacements is { } known) return known;
+        string? location = Game1.currentLocation?.Name;
+        var festivals = DataLoader.PassiveFestivals(Game1.content);
+        bool Scheduled(string key) => festivals.TryGetValue(key, out var f) &&
+            (f == null || RouteFacts.FestivalDay(f.Season == Game1.season, day, f.StartDay, f.EndDay));
+        replacements = (location == "BeachNightMarket" || Scheduled("NightMarket"),
+            location == "DesertFestival" || Scheduled("DesertFestival"));
+        return replacements.Value;
+    }
+
     // AGE patches the Mine entrance after the introduction and the Bus Stop
     // trapdoor when the room quest starts. A first visit can be its objective.
     private bool GuildEntrance(string map) => map switch
@@ -40,39 +55,29 @@ internal sealed partial class Scanner
         bool festival = JournalFestival;
         bool earlyShop = Has("willyHours");
         bool wednesday = day % 7 != 3 || Utility.HasAnyPlayerSeenEvent("191393");
-        string location = Game1.currentLocation?.Name ?? "";
-        string here = RouteFacts.Origin(location);
-        // The compact scan skips Calendar. Check replacement dates directly
-        // in both modes without evaluating a mod's festival conditions.
-        var festivals = casts.Count != 0 || potMaterials.Count != 0 ? DataLoader.PassiveFestivals(Game1.content) : null;
-        bool Scheduled(string key) => festivals != null && festivals.TryGetValue(key, out var f) &&
-            (f == null || RouteFacts.FestivalDay(f.Season == Game1.season, day, f.StartDay, f.EndDay));
-        bool nightMarket = location == "BeachNightMarket" || Scheduled("NightMarket");
-        bool desertFestival = location == "DesertFestival" || Scheduled("DesertFestival");
-        var maps = locations.Select(l => l.Name).ToHashSet(StringComparer.Ordinal);
-        if (here != "") maps.Add(here);
+        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        var (nightMarket, desertFestival) = casts.Count != 0 || potMaterials.Count != 0 ? Replacements() : default;
         var host = Game1.MasterPlayer;
         bool Carried<T>() where T : Tool => p.Items.OfType<T>().Any(t => ExistingId(t) is { } id && stock.Bag(id) > 0);
         bool hoe = Carried<Hoe>(), axe = Carried<Axe>(), pick = Carried<Pickaxe>();
         bool bridge = host.mailReceived.Contains("Island_UpgradeBridge");
         bool onIsland = GroupStops.Island(here);
         // Removing a fish suspends a request without clearing its item.
-        var ponds = new HashSet<string>(StringComparer.Ordinal);
+        var ponds = new Dictionary<string, (string Item, int Count)>(StringComparer.Ordinal);
         foreach (var site in sites)
-            if (site.Building is FishPond pond && pond.maxOccupants.Value > 0 &&
-                pond.FishCount >= pond.maxOccupants.Value && !pond.hasCompletedRequest.Value &&
-                pond.neededItemCount.Value > 0 && pond.neededItem.Value != null)
-                ponds.Add($"site:{site.Map}:{pond.tileX.Value},{pond.tileY.Value}");
-        bool HasAccess(string map, string id) => map switch
+            if (site.Building is FishPond pond && PondRequest(pond) is { } request)
+                ponds[$"site:{site.Map}:{pond.tileX.Value},{pond.tileY.Value}"] = request;
+        bool HasAccess(string map, string id, bool visited) => map switch
         {
-            _ when GroupStops.RemoteAccess(here, map, JournalVisited(map)) => true,
-            "Woods" => here == "Woods" || p.Items.OfType<Axe>().Any(a => a.UpgradeLevel >= 2),
+            _ when GroupStops.RemoteAccess(here, map, visited) => true,
+            "Woods" => here == "Woods" || axe && p.Items.OfType<Axe>().Any(a =>
+                a.UpgradeLevel >= 2 && ExistingId(a) is { } item && stock.Bag(item) > 0),
             "Custom_Ridgeside_SummitFarm" => host.mailReceived.Contains("RSV.FixedMinecart"),
             "CommunityCenter" => Game1.MasterPlayer.mailReceived.Contains("ccDoorUnlock") &&
                 !Game1.MasterPlayer.mailReceived.Contains("JojaMember"),
             "AbandonedJojaMart" => id.StartsWith("bundle:", StringComparison.Ordinal) || id == "community:Store",
             "BoatTunnel" => Has("willyBackRoomInvitation") || Game1.MasterPlayer.mailReceived.Contains("willyBoatFixed"),
-            "WizardHouse" => Has("wizardJunimoNote") || Has("canReadJunimoText") || JournalVisited(map) || id == "community:next",
+            "WizardHouse" => Has("wizardJunimoNote") || Has("canReadJunimoText") || visited || id == "community:next",
             "Sewer" => p.hasRustyKey,
             "AdventureGuild" => Has("guildMember") || id == "quest:16" && Has("guildQuest"),
             "Custom_GE_MonsterResearchWing" or "Custom_GE_ZinniaRoom" =>
@@ -89,7 +94,7 @@ internal sealed partial class Scanner
         }
         Trip? AccessibleTrip(Trip hint, string id)
         {
-            if (!maps.Contains(hint.Map)) return null;
+            if (here != hint.Map && !firstLocation.ContainsKey(hint.Map)) return null;
             // The two passive festivals substitute their own maps. Keep the
             // observed market visits, but never infer a normal fishing spot.
             if (RouteFacts.FishingSubstituted(hint, potMaterials.ContainsKey(id), nightMarket, desertFestival)) return null;
@@ -100,7 +105,7 @@ internal sealed partial class Scanner
                 ? (visited || JournalVisited("Custom_Ridgeside_RSVTheHike")) &&
                     RouteFacts.GreenhouseEntrance(id, hint, host.mailReceived.Contains("RSV.HauntedGHFix"),
                         host.eventsSeen.Contains("75160266"))
-                : HasAccess(hint.Map, id) || FriendshipAccess(hint.Map, visited);
+                : HasAccess(hint.Map, id, visited) || FriendshipAccess(hint.Map, visited);
             var trip = RouteFacts.Access(hint, expanded, earlyShop, visited, atMap, festival, wednesday, day, restricted, id);
             return trip != null && RouteFacts.Fits(trip, time, funds) ? trip : null;
         }
@@ -133,20 +138,30 @@ internal sealed partial class Scanner
             if (hint != null) page = Pages[i] = page with { Trip = null };
             if (page.GuideOnly || page.Action == "" || page.History == History.Complete ||
                 page.Uncertain != "" || page.Locked != "" || page.PriorCompletion) continue;
+            bool pondVisit = page.Subject == Subject.Farm && page.Id.StartsWith("site:", StringComparison.Ordinal);
+            if (pondVisit && (!ponds.TryGetValue(page.Id, out var current) ||
+                !RouteFacts.SamePondRequest(page.Needs, current)))
+            {
+                Pages[i] = page with { GatherToday = null, Uncertain = "The fish pond request changed. Check the pond again." };
+                continue;
+            }
             if (page.Id == "walnut:BananaShrine") page = page with { Needs = new[] { ForTask("91", 1) } };
             if (page.Id == "drop:CF_Statue") page = page with { Needs = new[] { ForTask("417", 1) } };
             if (potMaterials.TryGetValue(page.Id, out var pot)) page = page with { Needs = pot };
-            if (fishAttempts.ContainsKey(page.Id))
-                hint = FishingStop(page, here, trip => AccessibleTrip(trip, page.Id));
-            else if (hint == null && !routeHints.TryGetValue(page.Id, out hint))
+            if (fishAttempts.TryGetValue(page.Id, out var fish))
+            {
+                // FishingStop already applied the map, access and clock gates.
+                Pages[i] = GroupStops.CastPage(page, FishingStop(page, fish, here, trip => AccessibleTrip(trip, page.Id)));
+                continue;
+            }
+            if (hint == null && !routeHints.TryGetValue(page.Id, out hint))
                 hint = page.Subject switch
                 {
                     Subject.Museum when page.Place == "ArchaeologyHouse" && page.Needs is { Length: 1 } =>
                         new("ArchaeologyHouse", Minutes: 10, Note: "Use the donation counter."),
                     Subject.Shipping when page.Place == "Farm" && page.Needs is { Length: 1 } =>
                         new("Farm", Choice: "ship:" + page.Needs[0].Id, Note: "Use the shipping bin. Credit arrives overnight."),
-                    Subject.Farm when ponds.Contains(page.Id) &&
-                        page.Needs is { Length: 1 } && page.Place is "Farm" or "IslandWest" or "Custom_Ridgeside_SummitFarm" =>
+                    Subject.Farm when pondVisit && page.Place is "Farm" or "IslandWest" or "Custom_Ridgeside_SummitFarm" =>
                         new(page.Place, Minutes: 20, Note: "Take the requested items to the indicated fish pond."),
                     Subject.Skills when page.Id.StartsWith("mastery:", StringComparison.Ordinal) =>
                         new("MasteryCave", Choice: "mastery", Note: "Choose one plaque."),

@@ -13,6 +13,35 @@ internal static partial class RoutePlanner
     private static bool GoalStep(Page p, HashSet<string>? linked) =>
         Advances(p) && (p.Catalogue && p.History == History.Incomplete || linked?.Contains(p.Id) == true);
 
+    private const int DayLimit = 10;
+
+    // Most subsets have just one useful arrival. Only allocate a list when
+    // waiting for a door allowed a shorter walk to finish later.
+    private struct Arrivals
+    {
+        private int clock, walked;
+        private List<(int Clock, int Walk)>? others;
+
+        public bool Admit(int end, int travel)
+        {
+            if (clock != 0 && clock <= end && walked <= travel) return false;
+            if (others != null)
+            {
+                for (int i = others.Count - 1; i >= 0; i--)
+                {
+                    var entry = others[i];
+                    if (entry.Clock <= end && entry.Walk <= travel) return false;
+                    if (end <= entry.Clock && travel <= entry.Walk) others.RemoveAt(i);
+                }
+            }
+            if (clock != 0 && (clock < end || walked < travel))
+                (others ??= new()).Add((clock, walked));
+            clock = end;
+            walked = travel;
+            return true;
+        }
+    }
+
     // Keep the panel at five stops but consider what can still be reached
     // after those stops. Each state fixes the remaining wallet and the set
     // of mutually exclusive choices. A later, longer path to that same state
@@ -21,7 +50,7 @@ internal static partial class RoutePlanner
         HashSet<string>? linked)
     {
         int n = pool.Length;
-        if (n is 0 or > 8) return null;
+        if (n is 0 or > DayLimit) return null;
         var distance = new int[n + 1, n];
         var incompatible = new int[n];
         var open = new int[n];
@@ -30,18 +59,20 @@ internal static partial class RoutePlanner
         var steps = new int[n];
         var goals = new int[n];
         int materials = 0;
+        bool storage = false;
         for (int i = 0; i < n; i++)
         {
             Page page = pool[i];
             var trip = page.Trip!;
-            if (!ReviewOnly(page) && !GroupStops.CatchAttempt(page) && page.Needs is { Length: > 0 } needs)
+            if (!ReviewOnly(page) && !GroupStops.CatchAttempt(page))
             {
-                // Detours and flexible extra donations need the ordinary
-                // five-stop planner to choose and display the actual stacks.
-                // Two stops can each look covered by the backpack but need a
-                // second copy from storage when planned together.
-                if (page.Options > 0 || needs.Any(need => need.Bag < need.Quantity || need.Stored > 0)) return null;
-                materials |= 1 << i;
+                if (page.Options != 0) return null;
+                if (page.Needs is { Length: > 0 } needs)
+                {
+                    if (needs.Any(need => need.Bag < need.Quantity)) return null;
+                    storage |= needs.Any(need => need.Stored > 0);
+                    materials |= 1 << i;
+                }
             }
             open[i] = Minutes(trip.Open);
             close[i] = Minutes(trip.Close);
@@ -56,19 +87,31 @@ internal static partial class RoutePlanner
                     incompatible[i] |= 1 << j;
             }
         }
-        var packed = new bool?[1 << n];
-        packed[0] = true;
+        var claims = new List<Page>(n);
+        bool Carried(int mask)
+        {
+            claims.Clear();
+            for (int i = 0; i < n; i++)
+                if ((mask & (1 << i)) != 0) claims.Add(pool[i]);
+            return RouteBudget.FitsBag(claims, state.Items, state.Gold);
+        }
+        // A single successful reservation proves every subset. If extra
+        // stock might improve a conflicting subset, price its detours in
+        // the pickup planner instead. Bound expensive subset allocations.
+        if (materials != 0 && Carried(materials)) materials = 0;
+        if (materials != 0 && (storage || System.Numerics.BitOperations.PopCount((uint)materials) > 7)) return null;
+        var packed = materials == 0 ? null : new bool?[1 << n];
         bool FitsBag(int mask)
         {
             mask &= materials;
-            if (packed[mask] is bool known) return known;
-            var claims = pool.Where((_, i) => (mask & (1 << i)) != 0).OrderBy(p => p.Id, StringComparer.Ordinal).ToArray();
-            bool valid = RouteBudget.TryPlan(claims, state.Items, state.Gold, out _, out var pickups, state.Origin)
-                && pickups.Length == 0;
+            if (mask == 0) return true;
+            if (packed![mask] is bool known) return known;
+            bool valid = Carried(mask);
             packed[mask] = valid;
             return valid;
         }
-        var seen = new (int Clock, int Travel)[1 << n, n];
+        // The arrival stop's bit is always set. Remove it to halve the table.
+        var seen = new Arrivals[n, 1 << (n - 1)];
         var order = new Page[n];
         var prefix = new Page[Math.Min(5, n)];
         var best = (Due: 0, Steps: 0, Goals: 0, Count: 0, Finish: int.MaxValue, Travel: int.MaxValue);
@@ -83,9 +126,9 @@ internal static partial class RoutePlanner
                 if (end > close[i] || end >= 26 * 60) continue;
                 int next = mask | (1 << i);
                 int walked = travel + leg;
-                var prior = seen[next, i];
-                if (prior.Clock > 0 && prior.Clock <= end && prior.Travel <= walked || !FitsBag(next)) continue;
-                seen[next, i] = (end, walked);
+                int below = (1 << i) - 1;
+                int slot = (mask & below) | ((mask >> 1) & ~below);
+                if (!FitsBag(next) || !seen[i, slot].Admit(end, walked)) continue;
                 order[count] = pool[i];
                 var score = (-urgent - due[i], -progress - steps[i], -linkedSteps - goals[i], -count - 1, end, walked);
                 if (score.CompareTo(best) < 0)
@@ -100,8 +143,20 @@ internal static partial class RoutePlanner
         Visit(0, n, 0, Minutes(state.Time), 0, Math.Max(0, state.Gold.GetValueOrDefault()), 0, 0, 0);
         if (best.Count == 0) return null;
         if (-best.Count < prefix.Length) Array.Resize(ref prefix, -best.Count);
+        // Consider *all* appointments together before dropping a distant
+        // tail. Two jobs may each still fit at noon, but not back to back.
+        int cursor = Minutes(state.Time), keep = prefix.Length;
+        for (int i = 0; i < prefix.Length; i++)
+        {
+            var stop = prefix[i].Trip!;
+            int arrival = cursor + RouteTravel.TravelMinutes(i == 0 ? state.Origin : prefix[i-1].Trip!.Map,
+                stop.Map, state.Access);
+            if (i > 0 && Minutes(stop.Open) - arrival > 120) { keep = i; break; }
+            cursor = Math.Max(arrival, Minutes(stop.Open)) + stop.Minutes;
+        }
+        if (keep < prefix.Length) Array.Resize(ref prefix, keep);
         int active = prefix.Count(p => tracked.Contains(p.Id));
-        var plan = Plan(state, prefix, active == prefix.Length, preserveOrder: -best.Count > 5);
+        var plan = Plan(state, prefix, active == prefix.Length, preserveOrder: -best.Count > keep);
         return plan == null ? null : plan with { Mixed = active > 0 && active < prefix.Length };
     }
 }

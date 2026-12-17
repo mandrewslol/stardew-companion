@@ -58,8 +58,7 @@ internal sealed partial class Scanner
         bool theater = host.hasOrWillReceiveMail("ccMovieTheater");
         bool storeOpen = ceremony && (host.mailReceived.Contains("abandonedJojaMartAccessible") ||
             host.mailReceived.Contains("abandonedJojaMartAccessible%&NL&%")) && !Queued(host, "abandonedJojaMartAccessible");
-        bool festival = Strings("Festivals/FestivalDates").ContainsKey(season + day) ||
-            world.LocationWeather.TryGetValue("Default", out var weather) && weather.Weather == "Festival";
+        bool festival = JournalFestival;
         bool readable = p.hasOrWillReceiveMail("canReadJunimoText");
         bool projectsDone = member && Utility.hasFinishedJojaRoute();
         bool Quest(string id) => p.questLog.Any(q => q != null && q.id.Value == id && !q.destroy.Value && !q.completed.Value);

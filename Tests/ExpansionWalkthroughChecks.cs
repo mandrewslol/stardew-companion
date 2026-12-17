@@ -185,6 +185,9 @@ internal static class ExpansionWalkthroughChecks
         var impossible = rows.Take(140).Select(p => p with { Needs = new[] { exact, category } });
         var solo = RoutePlanner.Search(state with { Items = stock }, impossible.Append(ready), new(), guide: true);
         check(solo.Single().Ids.Single() == ready.Id, "140 conflicts on one physical stack cannot suppress a free local visit");
+        var carried = ready with { Needs = new[] { exact } };
+        check(RoutePlanner.Search(state with { Items = stock }, impossible.Append(carried), new(), guide: true)
+            .Single().Ids.Single() == carried.Id, "alias conflicts cannot suppress a carried delivery either");
 
         stock.Add(new("(O)24", 1, 0, -75, "Parsnip", "Farm", "Green chest", false));
         var shared = Acquisition.FromStock(stock, "24", "Parsnip", 1);
@@ -205,6 +208,29 @@ internal static class ExpansionWalkthroughChecks
         var urgent = RoutePlanner.Search(state with { Origin = Hub }, new[] { longJob, later }, new(), guide: true);
         check(urgent.Single().Ids.SequenceEqual(new[] { later.Id, longJob.Id }),
             "do not strand a last-day appointment beyond the two-hour departure horizon");
+
+        var spending = Enumerable.Range(0, 25).Select(i => Visit("fee:" + i, "Base", Hub) with
+            { Trip = new(Hub, Cost: i < 20 ? 100 : 20) }).ToArray();
+        var cheap = RoutePlanner.Search(state with { Origin = Hub }, spending, new(), guide: true).Single();
+        check(cheap.Ids.Length == 5 && cheap.Path.Order.Sum(p => p.Trip!.Cost) == 100,
+            "a cluster of expensive options cannot hide five short stops within budget");
+        var scarce = new Stock();
+        scarce.Add(new("(O)24", 5, 0, -75, "Parsnip", "", "Backpack", true));
+        var deliveries = spending.Select((p, i) => p with { Trip = new(Hub),
+            Needs = new[] { Acquisition.FromStock(scarce, "24", "Parsnip", i < 20 ? 5 : 1) } }).ToArray();
+        var split = RoutePlanner.Search(state with { Origin = Hub, Items = scarce }, deliveries, new(), guide: true).Single();
+        check(split.Ids.Length == 5 && split.Packing.Length == 5 && scarce.Count("24") == 5,
+            "five deliveries can share one physical stack without consuming it in the scanner");
+        spending[0] = spending[0] with { Days = 0 };
+        check(RoutePlanner.Search(state with { Origin = Hub }, spending, new(), guide: true).Single().Ids.Single() ==
+            spending[0].Id, "the low-cost search cannot override an actual last-day job");
+        var appointments = spending.Take(5).Select((p, i) => p with { Days = null,
+            Trip = i < 3 ? new("Farm", Minutes: 60) : new("Farm", 1130, 1230, 20),
+            Needs = i == 0 ? new[] { shared with { Quantity = 2 } } : null }).ToArray();
+        var together = RoutePlanner.Search(state with { Origin = "Farm", Time = 900, Items = stock },
+            appointments, new(), guide: true).Single();
+        check(together.Ids.Length == 5 && together.Path.Pickups.Single() == "Farm" &&
+            together.Path.Finish == 1310, "later appointments compete even on an itinerary with a chest pickup");
 
         var large = Enumerable.Range(0, 900).Select(i => Visit("stop:" + i, "Base", Hub))
             .Append(shortVisit).ToArray();

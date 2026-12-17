@@ -20,7 +20,7 @@ internal static class ProgressPaths
         // Limit runaway expansion of highly branching or cyclic mod recipes.
         int remaining = 512;
         var path = new HashSet<string> { goal.Id };
-        if (goal.Id.StartsWith("board:") && goal.Title.StartsWith("Help wanted •") ||
+        if (goal.DailyOffer ||
             goal.Id.StartsWith("order:") && goal.Title.StartsWith("Board •"))
             yield return "Check the board and accept the request before collecting items.";
         bool Visible(string id, out Page? page) => index.Pages.TryGetValue(id, out page) && !prefs.Dismissed.Contains(id);

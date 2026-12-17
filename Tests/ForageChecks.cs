@@ -95,6 +95,15 @@ internal static class ForageChecks
             "a reachable time-critical stop supersedes gathering");
         Observe(flowers with { History = History.Complete }, roots, coast);
         check(board.Rows.All(s => s.Id != flowers.Id && s.Together == 0), "completed searches never count as partners");
+        var part = bloom with { Quantity = 3, Bag = 1 };
+        var delivery = Gather(flowers with { Needs = new[] { part } });
+        var second = delivery with { Id = "second" };
+        Observe(delivery, second);
+        check(board.Rows.Length == 2 && board.Rows.All(s =>
+            s.Directions().Any(step => step.Contains("gather 5 more (6 total, 1 owned)"))),
+            "combined gathering counts shared stock only once");
+        Observe(delivery, second with { Options = 1, Subject = Subject.Bundles });
+        check(board.CurrentPrep?.Totals == null, "a flexible bundle option is never added as mandatory stock");
         var deferred = new TaskBoard(new Preferences { Walkthrough = true });
         var early = review with { Trip = null };
         check(deferred.ShowFirst(new[] { early }, 7, "Farm") && deferred.SkipStop(early.Id) && deferred.Rows.Length == 0,

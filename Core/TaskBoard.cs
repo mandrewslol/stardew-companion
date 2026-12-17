@@ -306,7 +306,7 @@ internal sealed partial class TaskBoard
         };
     }
 
-    private void LoadActive()
+    private void LoadActive(RoutePlan? justPlanned = null)
     {
         if (book == null) return;
         Hidden = Review().OrderBy(r => r.Action).ToArray();
@@ -318,7 +318,7 @@ internal sealed partial class TaskBoard
                 return Suggestion.From(page.Needs is { Length: > 0 } ?
                     page with { Steps = ProgressPaths.Steps(book, page, prefs).ToArray() } : page);
             }).ToArray();
-        UpdateTrip();
+        UpdateTrip(justPlanned);
         if (Walkthrough && firstView)
             guided = Active.Concat(Upcoming).Where(s => !skipped.Contains(s.Id)).Take(1).ToArray();
         else

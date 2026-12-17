@@ -1,4 +1,4 @@
-# Save safety and mod compatibility for 1.2.0
+# Save safety and mod compatibility for 1.2.1
 
 **Scope** — Windows, Stardew Valley 1.6.15 and SMAPI 4.5.2. See the [current candidate and hash](STATUS.md) for the latest verified build. The review uses compiled code, installed assembly metadata and isolated tests. Live behavior still needs checking in the owner's game.
 
@@ -20,8 +20,14 @@ SMAPI distinguishes JSON files relative to a mod from data attached to a save. C
 3. [Reviewed effects](../Tests/Safety/ReviewedEffects.txt) include temporary parser and collection operations, enumerator bookkeeping, manifest reads and localization caches. The manifest initializer merges asset keys into its own cache. Unrecognized effects flagged by the scanner fail the build. Recheck each effect after an assembly update. Menu lifecycle methods receive separate review. Static analysis cannot fully trace collection aliases, dynamically patched code, indirect delegates, other mod callbacks or arbitrary framework methods.
 4. The compiled analyzer checks fourteen unsafe cases including changes through interfaces, network collections, deferred callbacks and forbidden SMAPI methods. NPC position, location and display-name getters can apply pending network state, cache a location or consume game randomness. The money getter can create a farmhand wallet. The shipping percentage helper creates an item and updates a static field. The test inspects these methods without executing them. Companion reads existing positions, map membership, plain labels, balances and shipment records directly.
 5. [PreferenceSafety.ps1](../Tests/PreferenceSafety.ps1) uses the installed SMAPI data helper and serializer in a disposable workspace fixture. It checks 70 numeric paths, 17 serialized fields, missing and damaged inputs, repeated writes, legacy JSON, session-only secrets, schema changes and three rejected path escapes. The tests compare hashes and modification times for two mock saves, a mock config, another farmer's preferences and a second farm's preferences. A malformed input must remain unchanged after a failed read.
-6. [Session lifecycle fixtures](../Tests/Lifecycle/Program.cs) exercise the actual session, live guard and scheduler with stand-ins for the game, providers and SMAPI. They interrupt reads and publication in ten ways, check that routes require a new scan after suspension, and cover nested preference callbacks and failed reads and writes. The fixtures never open a real save.
+6. [Session lifecycle fixtures](../Tests/Lifecycle/Program.cs) exercise the actual session, live guard and scheduler with stand-ins for the game, providers and SMAPI. They interrupt reads and publication in eleven ways, check that routes require a new scan after suspension, and cover nested preference callbacks and failed reads and writes. The fixtures never open a real save.
 7. The optional replay opens a main save read-only with external XML resolution disabled. A separate earlier before-and-after comparison matched every file inspected in the live Saves directory. This checks the offline audit itself. Only the [owner test](TESTS.md#owner-testing) can evaluate the running game with the deployed mods.
+
+## 1.2.1 interruptions and preference isolation
+
+The entry point suspends scanning and panel input during saves and cutscenes. A new clear render is required to resume. A replacement farmer must pass the identity checks again, including after reading preferences. The compiled analyzer checks that the write path and preferences come from the same session. The filename and JSON format are unchanged.
+
+The session checks for inventory changes during manual and automatic scans. A change to the observed quest counts or wallet at publication blocks the previous route's skip targets. Repeated inventory changes can delay publication, with up to six update ticks between retries outside the guide menu. Supply reservations and simulated journeys remain local to each calculation. No itinerary or skip is stored in the save.
 
 ## 1.2.0 first frame and route toggle
 

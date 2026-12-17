@@ -150,6 +150,8 @@ RouteModeChecks.Run(Check);
 GuideProgressChecks.Run(Check);
 ExpansionWalkthroughChecks.Run(Check);
 DayPlanChecks.Run(Check);
+TripFeasibilityChecks.Run(Check);
+VisitSafetyChecks.Run(Check);
 PackRouteChecks.Run(Check);
 CatalogChecks.Run(Check);
 WorldChecks.Run(Check);

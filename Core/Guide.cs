@@ -22,6 +22,10 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     // Only inputs with a verified way to start gathering today. This is
     // independent of whether the final handoff is ready or its venue is open.
     public Requirement[]? GatherToday { get; init; }
+    // Early Help Wanted previews have no itinerary yet. Acceptance reuses
+    // the posting's key, so preserve the distinction before and after routing.
+    public bool DailyOffer => Id.StartsWith("board:", StringComparison.Ordinal) &&
+        (Trip?.Choice == "board:daily" || Title.StartsWith("Help wanted •", StringComparison.Ordinal));
     public bool Active => Locked == "" && Uncertain == "" && State is State.Now or State.Today;
     public string Label => History == History.Complete && !Active ? "Done" :
         Locked != "" ? "Locked" : Uncertain != "" ? "Check" : State switch

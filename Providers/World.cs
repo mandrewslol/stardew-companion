@@ -282,6 +282,10 @@ internal sealed partial class Scanner
         }
     }
 
+    private static (string Item, int Count)? PondRequest(FishPond pond) =>
+        RouteFacts.PondRequest(pond.FishCount, pond.maxOccupants.Value, pond.hasCompletedRequest.Value,
+            pond.neededItem.Value is { } item ? ExistingId(item) : null, pond.neededItemCount.Value);
+
     private void BuildingPage(Building b, string loc, string label, string map)
     {
         var key = b.buildingType.Value;
@@ -298,9 +302,9 @@ internal sealed partial class Scanner
         if (b is FishPond pond)
         {
             text += $"\nFish count • {pond.FishCount}/{pond.maxOccupants.Value}.";
-            int count = pond.neededItemCount.Value;
-            if (!pond.hasCompletedRequest.Value && count > 0 && pond.neededItem.Value is { } need && ExistingId(need) is { } needId)
+            if (PondRequest(pond) is { } request)
             {
+                var (needId, count) = request;
                 text += "\nBring " + Need(needId, count);
                 state = stock.Bag(needId) >= count ? State.Now : stock.Count(needId) >= count ? State.Today :
                     stock.Complete ? State.Blocked : State.Check;
@@ -308,6 +312,11 @@ internal sealed partial class Scanner
                 action = $"Bring {Name(needId)} x{count}";
                 needs = new[] { ForTask(needId, count) };
                 steps = new[] { "Go to " + spot + ".", "Give the items to the pond." };
+            }
+            else if (!pond.hasCompletedRequest.Value && pond.neededItemCount.Value > 0)
+            {
+                state = State.Check;
+                text += "\nCheck the request again when the pond is full.";
             }
             if (pond.output.Value is { } reward && ExistingId(reward) is { } rewardId)
             {

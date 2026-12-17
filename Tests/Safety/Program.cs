@@ -78,7 +78,10 @@ static bool ReadAddress(FieldReference field, Instruction op)
             ("FarmAnimalData", "HarvestType", "ToString") or
             ("SpecialOrderData", "Duration", "ToString");
 }
+// A split-screen write must pair the current session's path with its own
+// preferences. Matching field names alone could allow another screen's data.
 static bool PreferencePath(Instruction? op) => op?.OpCode.Code == Code.Ldfld &&
+    op.Previous?.OpCode.Code == Code.Ldarg_0 &&
     op.Operand is FieldReference { Name: "path", DeclaringType.FullName: "StardewCompanion.Session" };
 foreach (var (caller, instruction) in ops)
 {
@@ -147,9 +150,10 @@ foreach (var (caller, instruction) in ops)
     if (host.Name == "IDataHelper" && name == "WriteJsonFile")
     {
         jsonWrites++;
-        if (owner != "Session.Persist" || call is not GenericInstanceMethod generic ||
+        if (owner != "Session.Persist" || !caller.HasThis || call is not GenericInstanceMethod generic ||
             generic.GenericArguments.Single().FullName != "StardewCompanion.Preferences" ||
-            instruction.Previous.Operand is not MethodReference { Name: "get_Prefs", DeclaringType.Name: "Session" } ||
+            instruction.Previous.Operand is not MethodReference { Name: "get_Prefs", DeclaringType.FullName: "StardewCompanion.Session" } ||
+            instruction.Previous.Previous?.OpCode.Code != Code.Ldarg_0 ||
             !PreferencePath(instruction.Previous?.Previous?.Previous))
             violations.Add("Unreviewed preference write at " + owner);
     }

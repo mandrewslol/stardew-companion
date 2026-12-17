@@ -94,6 +94,57 @@ namespace StardewCompanion
             check(Starts(4) && helper.Path == "preferences/456-42.json" && host.Subscriptions(1),
                 "repeated loads reuse the same handlers and read the current farm once");
             host.Title();
+
+            host.Load();
+            host.Render();
+            Game1.fadeToBlackAlpha = .5f;
+            host.Tick();
+            Game1.fadeToBlackAlpha = 0;
+            host.Tick();
+            check(Starts(4), "a fade between the clear frame and the update cancels startup");
+            host.Render();
+            host.Tick(8);
+            check(Starts(5), "another clear frame restores startup");
+
+            foreach (var pause in new Action<bool>[] { b => Game1.game1.IsSaving = b, b => Game1.eventUp = b })
+            {
+                int scans = Scanner.Releases;
+                pause(true);
+                host.Tick(3);
+                pause(false);
+                host.Tick();
+                host.Hud();
+                check(Scanner.Releases == scans && TaskOverlay.Draws == 2,
+                    "saving or a cutscene suspends the old HUD and waits for a new frame");
+                host.Render();
+                host.Tick(8);
+                check(Scanner.Releases == scans + 1 && helper.Reads == 6 && helper.Writes == 0,
+                    "resume refreshes the same farmer without writing or reloading preferences");
+            }
+            int before = Scanner.Releases;
+            Game1.player = new Farmer { UniqueMultiplayerID = 44 };
+            host.Tick(3);
+            host.Hud();
+            check(helper.Reads == 6 && Scanner.Releases == before && TaskOverlay.Draws == 2,
+                "a replaced farmer cannot borrow the previous frame or HUD");
+            host.Render();
+            host.Tick(8);
+            check(Scanner.Releases == before + 1 && helper.Path == "preferences/456-44.json",
+                "the replacement farmer gets a new session after rendering");
+            host.Load();
+            host.Render();
+            helper.OnRead = host.Title;
+            host.Tick();
+            helper.OnRead = null;
+            host.Tick(3);
+            check(Scanner.Releases == before + 1 && helper.Reads == 8,
+                "a title reset during the preference read cancels startup before providers run");
+            host.Load();
+            host.Render();
+            host.Tick(8);
+            check(Scanner.Releases == before + 2 && helper.Reads == 9 && helper.Writes == 0 && host.Subscriptions(1),
+                "the interrupted load recovers without retaining the abandoned session");
+            host.Title();
         }
     }
 

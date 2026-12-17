@@ -25,6 +25,11 @@ internal static class DayPlanChecks
         // finish by 10:20, including the walk back from the trapdoor.
         var urgent = Enumerable.Repeat(new Visit(0, 0, 240), 5).Append(new Visit(2, 0, 20)).ToArray();
         Compare(check, "sixth visit forces a different first stop", urgent, 0, 0);
+        Compare(check, "both appointments fit only if one flexible job moves to the afternoon",
+            Enumerable.Repeat(new Visit(0, 0, 600, 60), 3)
+                .Concat(Enumerable.Repeat(new Visit(0, 150, 200, 20), 2)).ToArray(), 0, 0);
+        Compare(check, "all ten visits fit across the four packs",
+            Enumerable.Range(0, 10).Select(i => new Visit(i % Places.Length, 0, 750, Due: i == 8)).ToArray(), 0, 3);
 
         var random = new Random(61221);
         for (int day = 0; day < 72; day++)
@@ -43,6 +48,18 @@ internal static class DayPlanChecks
                     random.Next(3) == 0, random.Next(open ? 4 : 11) * 10, choice);
             }
             Compare(check, $"mixed visit day {day + 1}", stops, open ? 240 : 180, day % 4);
+        }
+        // Independent exhaustive search with windows beyond the old horizon.
+        for (int day = 0; day < 64; day++)
+        {
+            var stops = new Visit[9 + day % 2];
+            for (int i = 0; i < stops.Length; i++)
+            {
+                int after = i == 0 ? 0 : random.Next(18) * 10;
+                stops[i] = new(i % Places.Length, after, after + random.Next(5, 19) * 10,
+                    random.Next(1, 4) * 10, random.Next(3) == 0, random.Next(5) * 10, i < 2 ? 1 : 0);
+            }
+            Compare(check, $"extended schedule {day + 1}", stops, 140, day % 4);
         }
     }
 

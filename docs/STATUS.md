@@ -2,13 +2,23 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Planning only** after P29 and P30. No further implementation authorized. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
+| Mode | **Planning only**. P31 is complete. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.0 (`dist/StardewCompanion-1.2.0-514A0E51.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `514A0E51A0E5FFC436C81F2C062E79E8F0E500F7468C7381BB9168341DF184FD` |
-| Next action | T17 [owner tests](TESTS.md#owner-testing). Compare selecting the save to the first visible farm, and test both modes, the shared brackets, Retry, skipping, seasonal changes and expansion visits. |
+| Release | Stardew Companion 1.2.1 (`dist/StardewCompanion-1.2.1-3D55C2F3.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `3D55C2F3DB5D11E65D245BFFF92EB78AC2688BBC1E4051AF7599E12FF3A985D3` |
+| Next action | T17 [owner tests](TESTS.md#owner-testing). Check shared pickups, time windows, accepted postings, expansion access, interrupted scans and the interval from selecting the save to seeing the farm. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.1 • Route planning, stability and save protection
+
+P31 expands [day planning](../Core/DayPlan.cs) to ten simple visits and compares afternoon windows before selecting the displayed stops. [Search](../Core/RouteSearch.cs) tests higher-priority groups first, tries a less expensive starting point on busy days and checks competing physical claims. [Packing](../Core/RouteBudget.cs) compares nearby and alternate pickup areas. [Walkthrough](../Core/Walkthrough.cs) reuses the fresh plan, combines compatible gathering quantities, recognizes accepted postings after a skip and fills long waits with preparation. [Visit checks](../Providers/RouteFacts.cs) cover fishing, festival replacements, door access, weather and changing pond requests. [Session](../Providers/Session.cs) discards invalidated scans and [ModEntry](../ModEntry.cs) waits for a new clear frame after interruptions.
+
+The Windows file-based package build passed 2,469 checks and 180 lifecycle assertions including 22 interrupted scans. The [compiled guards](SAFETY.md) checked 2,288 member references, 323 game methods or signatures and 299 signatures in an independent traversal. The preference guard verifies the originating session. Isolated tests covered 70 numeric paths and 17 fields. All three expansion inputs, 64 event transitions, both HUD comparisons and T16 passed. The story audit found 130 quest IDs and 83 order IDs with seven standalone hooks excluded. No compiler warnings or errors. The ZIP contains only the DLL and manifest.
+
+In [nine paired comparisons](TESTS.md#121-route-timing-and-interruption-checks) against v1.2.0, the median eight-candidate chest search fell from 1.970 to 0.222 ms and 2,121,624 to 88,968 allocated bytes. Both plans picked the same five deliveries and finished at 10:50. A separate schedule fit all five visits by 13:10, including two appointments missed by the old three-stop plan. First-task medians were 33.17 to 33.22 ms for the panel, 33.27 to 33.27 ms for Routes and 34.65 to 35.11 ms with all categories. Final task IDs and order matched in all three profiles. These synthetic measurements exclude the game loader and first draw. No live speedup, complete coverage or absolute protection against third-party changes is established. No game launch, save edits or Vortex deployment.
+
+[Source tag v1.2.1](https://github.com/mandrewslol/stardew-companion/tree/v1.2.1) · Local `StardewCompanion-1.2.1-3D55C2F3.zip` · SHA-256 `3D55C2F3DB5D11E65D245BFFF92EB78AC2688BBC1E4051AF7599E12FF3A985D3`
 
 ## 1.2.0 • One adaptive route and first frame
 

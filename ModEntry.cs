@@ -10,6 +10,8 @@ public sealed partial class ModEntry : Mod
     private Settings settings = new();
     private bool watching;
     private readonly FirstFrame frames = new();
+    private static bool ClearWorld => Game1.currentLocation != null && Game1.activeClickableMenu == null &&
+        !Game1.eventUp && !Game1.game1.takingMapScreenshot && Game1.fadeToBlackAlpha <= 0f;
     private static Microsoft.Xna.Framework.Point UiPoint(ICursorPosition cursor) =>
         Utility.ModifyCoordinatesForUIScale(cursor.ScreenPixels).ToPoint();
 
@@ -24,9 +26,7 @@ public sealed partial class ModEntry : Mod
         // also works for players who have hidden the standard HUD.
         helper.Events.Display.Rendered += (_, _) =>
         {
-            if (!frames.Ready(Context.ScreenId) && Live && Game1.currentLocation != null &&
-                Game1.activeClickableMenu == null && !Game1.eventUp && !Game1.game1.takingMapScreenshot &&
-                Game1.fadeToBlackAlpha <= 0f)
+            if (!frames.Ready(Context.ScreenId) && Live && ClearWorld)
                 frames.Drawn(Context.ScreenId);
         };
         void Reset()
@@ -40,36 +40,52 @@ public sealed partial class ModEntry : Mod
         helper.Events.GameLoop.ReturnedToTitle += (_, _) => Reset();
         helper.Events.GameLoop.UpdateTicked += (_, e) =>
         {
-            if (!frames.Ready(Context.ScreenId)) return;
-            if (!watching)
-            {
-                if (!Live || !Context.CanPlayerMove || Game1.eventUp || Game1.activeClickableMenu != null) return;
-                long control = System.Diagnostics.Stopwatch.GetTimestamp();
-                WatchFarm(helper);
-                watching = true;
-                Update(helper, e.Ticks, control);
-                return;
-            }
-            Update(helper, e.Ticks, 0);
+            if (frames.Ready(Context.ScreenId)) Update(helper, e.Ticks);
         };
     }
 
-    private void Update(IModHelper helper, uint tick, long control)
+    private void Update(IModHelper helper, uint tick)
     {
-        if (!Live)
+        int screen = Context.ScreenId;
+        var session = watching ? sessions.Value : null;
+        if (!Live || Game1.eventUp)
         {
-            sessions.Value?.Suspend();
+            // Release iterators once at the boundary instead of carrying them
+            // across a cutscene or repeating cleanup every tick of a save.
+            frames.Reset(screen);
+            session?.Suspend();
             return;
         }
-        var session = sessions.Value;
-        if (session == null || !session.Current)
+        if (session is { Current: false })
         {
-            session?.Dispose();
-            if (!Context.CanPlayerMove || Game1.eventUp || Game1.activeClickableMenu != null) return;
-            sessions.Value = session = new Session(helper, Monitor,
-                control == 0 ? System.Diagnostics.Stopwatch.GetTimestamp() : control);
+            // A replacement farmer can arrive before the ordinary load event.
+            // A clear frame from the previous farmer does not count.
+            frames.Reset(screen);
+            session.Dispose();
+            sessions.Value = null;
+            return;
         }
-        if (!Game1.eventUp) session.Tick(tick);
+        if (session == null)
+        {
+            if (!ClearWorld) { frames.Reset(screen); return; }
+            if (!Context.CanPlayerMove) return;
+            long control = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (!watching)
+            {
+                WatchFarm(helper);
+                watching = true;
+            }
+            session = new Session(helper, Monitor, control);
+            // Reading preferences can run host callbacks, including a reset.
+            if (!frames.Ready(screen) || !session.Current)
+            {
+                frames.Reset(screen);
+                session.Dispose();
+                return;
+            }
+            sessions.Value = session;
+        }
+        session.Tick(tick);
         if (!session.Current || !session.Drag.Dragging) return;
         if (!CanUsePanel || !session.Prefs.PanelVisible) { session.Drag.Cancel(); return; }
         var point = UiPoint(helper.Input.GetCursorPosition());
@@ -109,7 +125,7 @@ public sealed partial class ModEntry : Mod
         }
         events.Input.ButtonPressed += (_, e) =>
         {
-            if (!Live || sessions.Value is not { Current: true } s ||
+            if (!frames.Ready(Context.ScreenId) || !Live || sessions.Value is not { Current: true } s ||
                 !Context.CanPlayerMove || Game1.activeClickableMenu != null ||
                 Game1.keyboardDispatcher?.Subscriber?.Selected == true || Game1.chatBox?.isActive() == true || Game1.eventUp) return;
             if (e.IsSuppressed()) return;
@@ -132,7 +148,7 @@ public sealed partial class ModEntry : Mod
         };
         events.Input.MouseWheelScrolled += (_, e) =>
         {
-            if (CanUsePanel && sessions.Value is { Current: true } s && s.Prefs.WheelPaging &&
+            if (frames.Ready(Context.ScreenId) && CanUsePanel && sessions.Value is { Current: true } s && s.Prefs.WheelPaging &&
                 s.Prefs.PanelVisible && !s.Prefs.Collapsed && s.Overlay.Over(UiPoint(e.Position)))
             {
                 helper.Input.SuppressScrollWheel();
@@ -141,7 +157,7 @@ public sealed partial class ModEntry : Mod
         };
         events.Display.RenderedHud += (_, e) =>
         {
-            if (!Live || sessions.Value is not { Current: true } s) return;
+            if (!frames.Ready(Context.ScreenId) || !Live || sessions.Value is not { Current: true } s) return;
             if (CanDrawPanel && s.Prefs.PanelVisible) s.Overlay.Draw(e.SpriteBatch, settings, UiPoint(helper.Input.GetCursorPosition()));
             else s.Overlay.Hide();
         };

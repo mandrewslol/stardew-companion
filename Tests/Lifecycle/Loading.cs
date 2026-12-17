@@ -66,9 +66,47 @@ internal static class Loading
         stock.Detach();
     }
 
+    // Hold the selected route constant for the price comparison. Measure the
+    // change in scheduling decisions on a separate, untimed example.
+    private static void MeasureRoutes()
+    {
+        var stock = new Stock();
+        stock.Add(new("(O)24", 8, 0, -75, "Parsnip", "Farm", "Blue chest", false));
+        var item = Acquisition.FromStock(stock, "24", "Parsnip", 1);
+        var state = new TravelState("Farm", 900, 1, stock, 500);
+        var tracked = new HashSet<string>();
+        var jobs = Enumerable.Range(0, 8).Select(i => new Page("job" + i, Subject.Journal,
+            "Visit " + i, "", State.Today, History.Incomplete, Action: "Deliver", Days: i < 4 ? 0 : null,
+            Trip: new(i < 5 ? "Town" : "Blacksmith"), Needs: new[] { item })).ToArray();
+        RoutePlan Search() => RoutePlanner.Search(state, jobs, tracked, guide: true).Single();
+        RoutePlan plan = Search();
+        for (int i = 0; i < 5; i++) Search();
+        const int samples = 15;
+        var times = new double[samples];
+        var allocations = new long[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            long allocated = GC.GetAllocatedBytesForCurrentThread();
+            long start = Stopwatch.GetTimestamp();
+            plan = Search();
+            times[i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            allocations[i] = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        }
+        Array.Sort(times);
+        Array.Sort(allocations);
+        if (plan.Path.Order.Length != 5 || !plan.Path.Pickups.SequenceEqual(new[] { "Farm" }))
+            throw new InvalidOperationException("Expected one pickup and five deliveries");
+        var appointments = jobs.Take(5).Select((p, i) => p with { Needs = null, Days = null,
+            Trip = i < 3 ? new("Farm", Minutes: 60) : new("Farm", 1130, 1220, 20) }).ToArray();
+        var schedule = RoutePlanner.Search(state, appointments, tracked, guide: true).Single();
+        Console.WriteLine($"{times[samples/2]}|{allocations[samples/2]}|" +
+            $"{string.Join(',', plan.Ids)}@{plan.Path.Finish}|{string.Join(',', schedule.Ids)}@{schedule.Path.Finish}");
+    }
+
     public static void Measure(IModHelper store, string profile)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        if (profile == "routes") { MeasureRoutes(); return; }
         Enabled = true;
         store.Value = new() { Walkthrough = profile != "panel", CategoriesConfigured = profile == "all" };
         var elapsed = Stopwatch.StartNew();

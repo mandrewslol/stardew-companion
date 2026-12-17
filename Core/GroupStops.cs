@@ -20,20 +20,61 @@ internal static class GroupStops
         need.Id.StartsWith("(O)", StringComparison.Ordinal) && need.Id.Length > 3 &&
         page.Trip?.Choice == "cast:" + need.Id;
 
+    // A rejected fishing assignment cannot fall back to a generic "gather
+    // today" step with the same inaccessible map or missing equipment.
+    internal static Page CastPage(Page page, Trip? visit)
+    {
+        if (visit != null)
+        {
+            var routed = page with { Trip = visit };
+            if (RouteFacts.Candidate(routed)) return routed;
+        }
+        return page.GatherToday == null && page.Trip == null ? page :
+            page with { GatherToday = null, Trip = null };
+    }
+
     // One attempt, never a guaranteed catch. Data/Fish lists pairs of
     // inclusive starts and exclusive ends. Never merge separate windows.
-    internal static Trip? Cast(string id, string map, string area, string? hours, int time)
+    internal static Trip? Cast(string id, string map, string area, string? hours, int time) =>
+        CastWindows(id, map, area, hours, time).MinBy(t => t.Open);
+
+    internal static IReadOnlyList<Trip> CastWindows(string id, string map, string area, string? hours, int time)
     {
         var parts = hours?.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts == null || parts.Length == 0 || parts.Length % 2 != 0) return null;
-        Trip? best = null;
+        if (parts == null || parts.Length == 0 || parts.Length % 2 != 0) return Array.Empty<Trip>();
+        var windows = new List<Trip>(parts.Length / 2);
         for (int i = 0; i < parts.Length; i += 2)
         {
             if (!int.TryParse(parts[i], out int start) || !int.TryParse(parts[i + 1], out int end) ||
-                start < 0 || start % 100 >= 60 || end <= start || end > 2600 || end % 100 >= 60) return null;
+                start < 0 || start % 100 >= 60 || end <= start || end > 2600 || end % 100 >= 60) return Array.Empty<Trip>();
             var visit = new Trip(map, Math.Max(600, start), end, 30, "cast:" + id,
                 Note: "Try a few casts" + area + ". A catch is not guaranteed. Recheck the journal before delivery.");
-            if (RouteFacts.Fits(visit, time, null) && (best == null || visit.Open < best.Open)) best = visit;
+            if (RouteFacts.Fits(visit, time, null)) windows.Add(visit);
+        }
+        return windows;
+    }
+
+    // Keep every interval until door, festival and travel checks have run.
+    // A later local window can lose to a reachable spot that opens sooner.
+    internal static Trip? ChooseCast(IEnumerable<Trip> options, Func<Trip, Trip?> eligible,
+        string here, int time, TravelAccess access)
+    {
+        Trip? best = null;
+        int bestStart = int.MaxValue, bestWalk = int.MaxValue;
+        foreach (var option in options)
+        {
+            if (eligible(option) is not { } trip) continue;
+            int walk = RouteTravel.TravelMinutes(here, trip.Map, access);
+            if (!RouteFacts.Fits(trip, time, null, walk)) continue;
+            int start = RouteFacts.StartMinute(trip, time, walk);
+            if (best == null || start < bestStart ||
+                start == bestStart && (walk < bestWalk || walk == bestWalk &&
+                    (trip.Close > best.Close || trip.Close == best.Close && string.CompareOrdinal(trip.Map, best.Map) < 0)))
+            {
+                best = trip;
+                bestStart = start;
+                bestWalk = walk;
+            }
         }
         return best;
     }

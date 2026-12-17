@@ -49,13 +49,27 @@ internal static partial class RoutePlanner
         ((!page.Hidden && page.Subject != Subject.Secrets) || secrets) && page.Trip.Map.Length > 0;
     public static RoutePlan? Plan(TravelState state, IReadOnlyList<Page> pages, bool existing, bool preserveOrder = false)
     {
-        if (pages.Count is < 1 or > 5 || state.Origin == "" || pages.Any(p => p.Trip == null)) return null;
-        string[] packing = Array.Empty<string>(), pickups = Array.Empty<string>();
-        if (pages.Any(p => p.Needs is { Length: > 0 } || p.Trip!.Cost != 0 || p.Options != 0) &&
-            !RouteBudget.TryPlan(pages.OrderBy(p => p.Id, StringComparer.Ordinal).ToArray(),
-                state.Items, state.Gold, out packing, out pickups, state.Origin)) return null;
-        var journey = RouteTravel.Plan(state.Origin, state.Time, pages, pickups, state.Access, preserveOrder);
-        if (journey != null && pickups.Contains(state.Origin) && journey.Pickups[0] != state.Origin) return null;
+        if (pages.Count is < 1 or > 5 || string.IsNullOrWhiteSpace(state.Origin)) return null;
+        long cost = 0;
+        bool materials = false;
+        for (int i = 0; i < pages.Count; i++)
+        {
+            var page = pages[i];
+            if (page.Trip is not { } trip || trip.Cost < 0) return null;
+            cost += trip.Cost;
+            materials |= page.Needs is { Length: > 0 } || page.Options != 0;
+        }
+        if (cost > 0 && cost > state.Gold.GetValueOrDefault()) return null;
+        Journey? journey;
+        string[] packing;
+        if (materials)
+            journey = RouteBudget.PlanTrip(state, pages, preserveOrder, out packing);
+        else
+        {
+            // Pure visits and purchases need no stack allocation or sorting.
+            journey = RouteTravel.Plan(state.Origin, state.Time, pages, Array.Empty<string>(), state.Access, preserveOrder);
+            packing = cost > 0 && journey != null ? new[] { $"Budget {cost:N0}g" } : Array.Empty<string>();
+        }
         return journey == null ? null : new(journey, packing, existing, state.Origin, state.Summit, state.Access,
             DayOrder: preserveOrder);
     }

@@ -16,33 +16,6 @@ internal sealed partial class Scanner
         var activeQuests = p.questLog.Where(q => q != null && !q.destroy.Value && !q.completed.Value)
             .Select(q => q.id.Value).ToHashSet(StringComparer.Ordinal);
         var festivalDates = Strings("Festivals/FestivalDates");
-        var currentMaps = new Dictionary<string, GameLocation>(locations.Count, StringComparer.Ordinal);
-        foreach (var location in locations)
-            if (location != null && StoryCache.ValidId(location.Name)) currentMaps.TryAdd(location.Name, location);
-        // GetLocationContextId and GetWeather may load a map or add net fields.
-        // Follow the already loaded map and parent references only.
-        (bool? Rain, bool? Green) Weather(string name)
-        {
-            for (int n = 0; n < 8 && currentMaps.TryGetValue(name, out var map); n++)
-            {
-                string? context = map.locationContextId;
-                if (context == null)
-                {
-                    if (map.map?.Properties.TryGetValue("LocationContext", out var value) == true)
-                        context = value?.ToString();
-                    else if (map.parentLocationName.Value is { Length: > 0 } parent)
-                    {
-                        name = parent;
-                        continue;
-                    }
-                    else if (map.map != null || TownMaps.Contains(name)) context = "Default";
-                }
-                if (context != null && Game1.netWorldState.Value.LocationWeather.TryGetValue(context, out var weather))
-                    return (weather.IsRaining, weather.IsRaining && weather.IsGreenRain);
-                break;
-            }
-            return (null, null);
-        }
         var facts = new EventFacts(Game1.year, season, day, time, p.stats.DaysPlayed, p.totalMoneyEarned, funds,
             Context.IsMainPlayer, p.spouse, p.eventsSeen.Contains, Has,
             who => p.friendshipData.TryGetValue(who, out var f) ? f.Points : null, id => stock.Bag(id), Name,
@@ -63,7 +36,7 @@ internal sealed partial class Scanner
             Note = p.secretNotesSeen.Contains,
             ActiveQuest = activeQuests.Contains,
             WednesdayShopping = Utility.HasAnyPlayerSeenEvent("191393"),
-            Present = (map, who) => currentMaps.TryGetValue(map, out var location)
+            Present = (map, who) => firstLocation.TryGetValue(map, out var location)
                 ? location.characters.Any(npc => npc?.Name == who && !npc.IsInvisible) : null,
             StockSummary = id => stock.Summary(id),
             EventLabel = id => EventName(id, sve, rsv, age).Name
@@ -83,8 +56,9 @@ internal sealed partial class Scanner
             if (!Visited(r.Map)) body.Append(" Access unconfirmed.");
             if (r.Description.Length > 0) body.Append('\n').Append(r.Description);
         }
-        foreach (string map in currentMaps.Keys)
+        foreach (string map in firstLocation.Keys)
         {
+            if (!StoryCache.ValidId(map)) continue;
             try
             {
                 if (!eventCache.ContainsKey(map))
@@ -98,7 +72,7 @@ internal sealed partial class Scanner
             catch (Exception ex) { Error("event assets", ex); }
             if (!eventCache.TryGetValue(map, out var keys) || keys.Length == 0) { yield return 0; continue; }
             bool? rain = null, green = null;
-            try { (rain, green) = Weather(map); }
+            try { (rain, green, _) = LocalWeather(map); }
             catch (Exception ex) { Error("event weather", ex); }
             var queue = new EventQueue();
             void ReadEntry(string key)

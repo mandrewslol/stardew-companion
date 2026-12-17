@@ -35,6 +35,9 @@ if (args is ["--loading", var profile])
 Action[] transitions =
 {
     () => Game1.game1.IsSaving = true,
+#if STARTUP
+    () => Game1.eventUp = true,
+#endif
     () => Game1.gameMode = 6,
     () => Game1.showingEndOfNightStuff = true,
     () => Context.IsWorldReady = false,
@@ -321,6 +324,52 @@ foreach (bool fail in new[] { false, true })
 {
     var store = Reset();
     using var session = new Session(store, new());
+    for (uint i = 1; i <= 8; i++) session.Tick(i);
+    var before = session.Book;
+    Scanner.Reset();
+    Scanner.Omit = true;
+    Scanner.Finish = session.Refresh;
+    session.Refresh();
+    for (uint i = 100; i < 120; i++) session.Tick(i);
+    Check(ReferenceEquals(before, session.Book) && session.Board.Upcoming.Single().Id == "test" &&
+        Scanner.Releases is > 0 and < 12 && session.RouteOutdated && store.Writes == 0,
+        "warm manual scans discard changed supplies without restarting on every update");
+    Scanner.Reset();
+    Scanner.Omit = true;
+    for (uint i = 120; i < 136; i++) session.Tick(i);
+    Check(!session.Board.Upcoming.Any() && !session.RouteOutdated && Scanner.Releases == 1,
+        "a settled inventory replaces the manual list promptly");
+}
+foreach (bool duringRead in new[] { false, true })
+{
+    var store = Reset();
+    store.Value = new() { Walkthrough = true };
+    using var session = new Session(store, new());
+    for (uint i = 1; i <= 8; i++) session.Tick(i);
+    var before = session.Book;
+    bool changed = false;
+    void Change()
+    {
+        changed = true;
+        Game1.player.questLog.Add(1);
+        Scanner.Probe = null;
+    }
+    Scanner.Finish = () =>
+    {
+        Scanner.Finish = null;
+        if (duringRead) Scanner.Probe = Change;
+        else Change();
+    };
+    for (uint i = 700; i < 720 && !changed; i++) session.Tick(i);
+    Check(changed && ReferenceEquals(before, session.Book) && session.RouteOutdated && !session.RouteReady,
+        "a periodic scan rejected at its final input check immediately disables the old skip targets");
+    for (uint i = 720; i < 736; i++) session.Tick(i);
+    Check(!ReferenceEquals(before, session.Book) && !session.RouteOutdated && session.RouteReady && store.Writes == 0,
+        "the next complete observation reopens the route without a preference write");
+}
+{
+    var store = Reset();
+    using var session = new Session(store, new());
     for (uint i = 1; i <= 6; i++) session.Tick(i);
     Check(!session.Indexed && !session.RouteReady && !session.Board.Walkthrough, "initial compact manual list");
     session.Board.SetWalkthrough(true, session.RouteReady);
@@ -364,11 +413,17 @@ namespace StardewModdingAPI
         public int Reads, Writes;
         public bool ReadFailure, WriteFailure;
         public Action? OnWrite;
+#if STARTUP
+        public Action? OnRead;
+#endif
         internal Preferences? Value;
         public T? ReadJsonFile<T>(string path) where T : class
         {
             Reads++;
             Path = path;
+#if STARTUP
+            OnRead?.Invoke();
+#endif
             return ReadFailure ? throw new InvalidDataException() : Value as T;
         }
         internal void WriteJsonFile(string path, Preferences value)

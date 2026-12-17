@@ -29,11 +29,12 @@ internal sealed partial class Scanner
         if (spot.Map == "Mine") return;
         if (!StandardRodCarried && (stock.Bag("(T)TrainingRod") == 0 ||
             TaskAccess.TrainingRod(false, spot.CanUseTrainingRod, fields) != true)) return;
-        var trip = GroupStops.Cast(id, spot.Map, spot.Area,
+        var windows = GroupStops.CastWindows(id, spot.Map, spot.Area,
             spot.IgnoreFishData ? "600 2600" : fields.ElementAtOrDefault(5), time);
-        if (trip == null) return;
+        if (windows.Count == 0) return;
         if (!casts.TryGetValue(id, out var choices)) casts[id] = choices = new();
-        if (!choices.Contains(trip)) choices.Add(trip);
+        foreach (var trip in windows)
+            if (!choices.Contains(trip)) choices.Add(trip);
         if (hidden) hiddenCasts.Add(id);
     }
 
@@ -47,16 +48,10 @@ internal sealed partial class Scanner
         RouteHint(pageId, trip);
     }
 
-    private Trip? FishingStop(Page page, string here, Func<Trip, Trip?> eligible)
+    private Trip? FishingStop(Page page, string id, string here, Func<Trip, Trip?> eligible)
     {
-        if (!fishAttempts.TryGetValue(page.Id, out var id) || !casts.TryGetValue(id, out var choices) ||
+        if (!casts.TryGetValue(id, out var choices) ||
             !page.Hidden && hiddenCasts.Contains(id) || FishGate(id) != ("", "")) return null;
-        // Prefer the current map and region. Select after door checks so
-        // one inaccessible map cannot mask a second verified fishing spot.
-        string region = RouteTravel.Region(here);
-        return choices.Select(eligible).OfType<Trip>()
-            .OrderBy(t => t.Map == here ? 0 : RouteTravel.Region(t.Map) == region ? 1 : 2)
-            .ThenBy(t => Math.Max(time, t.Open)).ThenByDescending(t => t.Close)
-            .ThenBy(t => t.Map, StringComparer.Ordinal).FirstOrDefault();
+        return GroupStops.ChooseCast(choices, eligible, here, time, ReadTravelAccess());
     }
 }

@@ -26,9 +26,7 @@ internal sealed partial class Scanner
         if (!JournalVisited(map) || !firstLocation.TryGetValue(map, out var location) ||
             !location.IsOutdoors || location.map == null) return false;
         string from = Game1.currentLocation?.Name ?? "";
-        bool market = map == "Beach" && (from == "BeachNightMarket" ||
-            DataLoader.PassiveFestivals(Game1.content).TryGetValue("NightMarket", out var data) &&
-            data != null && data.Season == Game1.season && day >= data.StartDay && day <= data.EndDay);
+        bool market = map == "Beach" && Replacements().Market;
         return ForageEvidence.Reachable(RouteFacts.Origin(from), map, time, festival, market);
     }
 

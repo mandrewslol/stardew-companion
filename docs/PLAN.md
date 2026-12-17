@@ -143,3 +143,7 @@ For 1.1.2 target half the elapsed time of 1.1.1. Measure startup, first panel an
 After the 1.1.2 performance pass the owner authorized 1.2.0. Replace the route picker with a Routes toggle in the HUD and F8. Keep the manual tabs intact when off. When on, show only the adaptive Active list and identify tasks to do together, including related gathering objectives. Preserve tracking, filters, safety and spoiler rules. Retire the old picker and check the new view with long names, small viewports, mode switches and interrupted observations.
 
 For loading, prioritize the interval from selecting the save to the first visible world frame. Delay the first farm scan until a subsequent update after a clear frame and player control. Keep the loader, game files, and other mods untouched. The owner declined a separate timing mod. Compare like timestamps and report the limits of SMAPI logs.
+
+### P31 • 1.2.1 maintenance and route optimization
+
+Build on P30. Review route selection, feasibility, timetables, shared stock, deferrals and changed observations in depth. Correct bugs and improve speed, stability and save protection. Follow the [safety boundaries](EVIDENCE.md#read-only-hazards) and [file-based rule](../AGENTS.md). Compare against 1.2.0 using invented inputs, check the [route rules](ROUTES.md) and [test suite](TESTS.md), repeat T16, and leave live testing and deployment with the owner.

@@ -1,4 +1,4 @@
-# Coverage of 1.2.0
+# Coverage of 1.2.1
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -6,7 +6,9 @@ Read the [Completion and Traveling Cart notes](COMPLETION.md) for the quest, ord
 
 The optional [walkthrough](ROUTES.md) uses currently enabled actions. It can group an accepted order, a nearby donation or a time-sensitive visit together. It uses these same checks for expansion content. A completion record, never-seen event or map name alone cannot establish a visit. Some rewards have no reliable completion signal. See [the research](GROUPING-RESOURCES.md) for supported examples and limits.
 
-The guide can set aside a stalled step and resume after new evidence or **Retry** beside Routes in **F8**. It checks selected first-visit scenes in Adventurer’s Guild Expanded, the host’s greenhouse access in Ridgeside Village and the expanded Blacksmith door hours. Each visit still needs its own prerequisites and enabled categories. Planning looks ahead up to eight stops under [these conditions](ROUTES.md#implementation-and-verification). It cannot guarantee the fastest run across future days or all possible story branches.
+The guide can set aside a stalled step and resume after new evidence or **Retry** beside Routes in **F8**. It checks selected first-visit scenes in Adventurer’s Guild Expanded, the host’s greenhouse access in Ridgeside Village and the expanded Blacksmith door hours. Each visit still needs its own prerequisites and enabled categories. Planning looks ahead up to ten stops under [these conditions](ROUTES.md#implementation-and-verification). It cannot guarantee the fastest run across future days or all possible story branches.
+
+Fishing checks compare reachable time windows using observed transport. If the early window is too short to get there and fish, a later window may still work. Weather checks follow loaded parent locations. Missing context or a parent cycle leaves weather unknown. Entry scenes require access to the door even when the player is already inside. Fish pond deliveries require a full pond and a matching open request.
 
 **Together** joins consecutive compatible visits on the same map, including expansion stops. Foraging groups with different items currently cover eligible seasonal sources in Cindersap Forest, Pelican Town, the Mountain, the Beach, the Bus Stop and the Backwoods. They require an observed, accessible area. Unknown custom maps, hidden sources, quality requirements and recipe ingredients cannot establish a shared forage area. Spawns vary. The compact scan also checks passive festival dates for substituted fishing maps. A custom condition can suppress an actual festival while Companion still conservatively withholds ordinary fishing there.
 

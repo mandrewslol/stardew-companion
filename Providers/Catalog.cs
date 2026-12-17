@@ -520,6 +520,12 @@ internal sealed partial class Scanner
         fishGates[id] = gear;
         if (trap)
         {
+            if (f[4] == "ocean" && Replacements().Market)
+            {
+                const string note = "The Night Market replaces the usual Beach. Check ocean pot access first.";
+                if (gear == ("", "")) fishGates[id] = ("", note);
+                return (State.Check, "\n" + note, "", null);
+            }
             string how = f[4] == "ocean" ? "Set a crab pot in the ocean at the Beach." :
                 f[4] == "freshwater" ? "Set a crab pot in the town river or mountain lake." : $"Set a crab pot in {f[4]}.";
             string bait = luremaster ? "Luremasters need no bait." : "Add bait.";
@@ -535,9 +541,7 @@ internal sealed partial class Scanner
             {
                 bool familiar = Familiar(spot.Map);
                 if (!familiar && !hidden) continue;
-                string? context = firstLocation.GetValueOrDefault(spot.Map)?.locationContextId;
-                if (string.IsNullOrEmpty(context) && TownMaps.Contains(spot.Map)) context = "Default";
-                var weather = context != null && Game1.netWorldState.Value.LocationWeather.TryGetValue(context, out var w) ? w : null;
+                var weather = LocalWeather(spot.Map);
                 bool ordinary = OrdinarySeasons(spot.Map);
                 bool exhausted = spot.CatchLimit >= 0 && caught >= spot.CatchLimit;
                 bool? rodAllowed = TaskAccess.TrainingRod(!hasRod || hasStandardRod, spot.CanUseTrainingRod, f);
@@ -552,14 +556,20 @@ internal sealed partial class Scanner
                 }
                 var result = CatalogRules.Fishing(f, spot.Season, spot.Skill, spot.Condition, spot.IgnoreFishData,
                     spot.MagicBait, season, ordinary ? season : null, time, level,
-                    weather?.IsRaining, weather?.Weather);
+                    weather.Rain, weather.Name);
                 var dates = FishSeasons.Route(spot.Season, spot.Condition, ordinary, familiar && !exhausted,
                     spot.MagicBait, f, spot.IgnoreFishData, spot.Skill, level).WithRod(rodAllowed);
                 var state = exhausted || rodAllowed == false ? State.Blocked :
                     (!familiar || rodAllowed == null) && result.State != State.Blocked ? State.Check : result.State;
+                // Exclude the replaced map from same-day material evidence
+                // too, so a rejected cast cannot return as a gathering task.
+                bool substituted = spot.Map is "Beach" or "Desert" &&
+                    RouteFacts.FishingSubstituted(spot.Map, Replacements().Market, Replacements().Desert);
+                if (substituted && state is State.Now or State.Today) state = State.Check;
                 if (gear == ("", "") && state is State.Now or State.Today && (caught == 0 || requestedFish.Contains(id)))
                     RegisterCast(id, spot, f, hidden);
                 string label = exhausted ? "Catch limit reached" : rodAllowed == false ? "Training rod not accepted" :
+                    substituted ? "Check the festival map" :
                     state switch { State.Now => "Open window", State.Today => "Later today",
                     State.Blocked => "Outside requirements", _ => "Check conditions" };
                 string where = Place(spot.Map) + spot.Area;

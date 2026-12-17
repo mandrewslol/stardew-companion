@@ -77,6 +77,8 @@ Use only the latest candidate on a disposable copy with an independent backup. S
 
 Leave an unaccepted posting first in Active long enough to see the guide move on. Check that pausing the clock holds the step. Try **Retry** beside Routes in **F8**, then skip with the minus. Check that the skip survives another Retry, that accepting the posting normally gives the right next step and that a stalled step never gets completion credit. Try a long trip before a shop closes and check the time remaining after pickups. Where the storyline allows, compare first visits in both quest expansions and the Blacksmith’s hours in SVE.
 
+For 1.2.1, put a needed item in two locations, including a nearby chest. Verify the packing list and order before leaving. Check two competing appointments, a late fishing window and a pond whose request changes. After a cutscene or reload, verify that only the current farmer's controls work and that the guide resumes on a fresh observation.
+
 Also check the existing features.
 
 - **Routes** — Toggle from both the panel and F8. Check that inventories and the real journal remain unchanged and that no competing offers share a trip. Verify a multi-bundle choice, two stops needing the same item, two search targets in one area, a purchase with a tight wallet and a closing shop. Compare real in-game time with the walking estimate. Check shared stops across pages, including long names in expansion areas.
@@ -112,13 +114,22 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.2.1 route, timing and interruption checks
+
+- [Day plans](../Tests/DayPlanChecks.cs) compare both the planner and displayed list with independent enumeration on 139 invented schedules of five to ten visits. Cases include a full ten-stop day across the valley and three expansions, two overlapping late windows, four transit profiles, money limits and incompatible offers.
+- [Supply checks](../Tests/TripFeasibilityChecks.cs) include 225 comparisons of eligible pickup areas and targeted tests for aliases, quality, flexible donations, alternate chests and pickup order. [Crowded days](../Tests/ExpansionWalkthroughChecks.cs) exercise competing jobs against one wallet and one stack. [Gathering checks](../Tests/ForageChecks.cs) distinguish shared quantities from optional donations.
+- [Visit checks](../Tests/VisitSafetyChecks.cs) cover fishing windows, transport, replacement maps, inherited weather, re-entry and pond changes. [Progress checks](../Tests/GuideProgressChecks.cs) include skipped postings that become accepted jobs, eligibility loss and gathering before a later appointment.
+- [Lifecycle](../Tests/Lifecycle/Program.cs) and [entry point](../Tests/Lifecycle/Startup.cs) use a simulated host. They cover interrupted publication, replacement farmers, screens, cutscenes, invalidated manual lists and repeated refreshes. The safety checks use installed assembly metadata and isolated preference files.
+
+Run `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Rounds 9` for the comparison with v1.2.0. Both builds use the same on-disk fixture. The eight-candidate route case has four deadlines and a shared chest. Each fresh process warms the planner, then measures 15 searches. The script compares the medians across nine pairs and checks matching stop IDs, order and finish. The additional pair of short appointments tests the scheduling difference separately. The loading profiles use the timing method below.
+
 ## 1.2.0 mode and first-frame checks
 
 [Startup](../Tests/Lifecycle/Startup.cs) exercises the actual SMAPI entry point under synthetic events. No farm preferences, scanning or HUD work should start until after a clear render. Confirm load and title resets, no duplicate handlers, a hidden HUD and split screens. [Route mode](../Tests/RouteModeChecks.cs) checks toggling, shared visits, clipping, stale clicks, skip behavior and restoration of the manual tab at three sizes. [Forage](../Tests/ForageChecks.cs) checks eligibility, shared goals, alternatives, changed evidence and early day-only skips. The ordinary lifecycle build includes these startup checks. The timing comparison isolates the session after startup.
 
 ## 1.1.2 loading checks
 
-Run `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Rounds 9` in the Git checkout containing v1.1.1. [The script](../Tests/CompareLoading.ps1) exports only the old Core, Session and LiveWorld sources, builds both versions separately on disk and alternates fresh processes. [The fixture](../Tests/Lifecycle/Loading.cs) simulates an invented farm, uses the production session, scheduling, index and task code, and checks final task IDs and order. It has no game loader, SMAPI asset costs or real graphics. Each interval before the publication tick costs the longer of its measured work or one frame at 60 Hz. The last interval ends when the task is available. Compare first usable task, final list, total work and longest update separately.
+Run `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.1.1 -Rounds 9` in the Git checkout containing v1.1.1. [The script](../Tests/CompareLoading.ps1) exports only the old Core, Session and LiveWorld sources, builds both versions separately on disk and alternates fresh processes. [The fixture](../Tests/Lifecycle/Loading.cs) simulates an invented farm, uses the production session, scheduling, index and task code, and checks final task IDs and order. It has no game loader, SMAPI asset costs or real graphics. Each interval before the publication tick costs the longer of its measured work or one frame at 60 Hz. The last interval ends when the task is available. Compare first usable task, final list, total work and longest update separately.
 
 For live tests keep versions, categories, enabled mods and farm state comparable. Restart SMAPI for each cold run. Compare loader synchronization to player control separately from control to tasks. Earlier builds report only completed scan work and update counts. The new trace also reports the first interactive list. Record whether an opening task was available. A fresh task can appear before the automatic route and remaining guide data. Empty panels and loading notices do not count. SMAPI's whole-second timestamps cannot resolve small differences.
 

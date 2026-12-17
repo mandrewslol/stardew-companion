@@ -1,6 +1,6 @@
 namespace StardewCompanion;
 
-internal sealed record Preparation(Page[] Order, string Reason, string? Map = null);
+internal sealed record Preparation(Page[] Order, string Reason, string? Map = null, string[]? Totals = null);
 
 internal sealed partial class TaskBoard
 {
@@ -10,6 +10,7 @@ internal sealed partial class TaskBoard
     private Preparation? preparation;
     private readonly List<string> routeIds = new();
     private readonly HashSet<string> skipped = new(StringComparer.Ordinal);
+    private readonly HashSet<string> skippedOffers = new(StringComparer.Ordinal);
     private readonly HashSet<string> completed = new(StringComparer.Ordinal);
     private readonly GuideProgress progress = new();
     private bool automatic, preparing, dayOrder, changedPath;
@@ -109,10 +110,33 @@ internal sealed partial class TaskBoard
             .ThenBy(g => Distance(g.Key.Map)).ThenBy(g => g.Key.Map, StringComparer.Ordinal).FirstOrDefault();
         if (best.Value == null) return null;
         var pages = best.Value.OrderByDescending(p => p.Id == anchor).ThenByDescending(p => p.Days == 0).Take(5).ToArray();
+        var totals = SharedShortages(pages, best.Key);
         if (best.Key.Map != "")
-            return new(pages, "Forage in " + RouteTravel.Label(best.Key.Map), best.Key.Map);
+            return new(pages, "Forage in " + RouteTravel.Label(best.Key.Map), best.Key.Map, totals);
         var need = pages[0].GatherToday!.First(n => n.Id == best.Key.Id && n.LotLabel == best.Key.Name);
-        return new(pages, "Gather " + need.Label + " • check quantities and quality for each task.");
+        return new(pages, "Gather " + need.Label + " • check quantities and quality for each task.", Totals: totals);
+    }
+
+    // Two goals needing three each with one in stock need five more, even
+    // though each individual task shows a shortage of two. Combine only
+    // mandatory, identical claims that see the same inventory snapshot.
+    private static string[]? SharedShortages(Page[] pages, (string Id, string Name, string Map) key)
+    {
+        if (pages.Length < 2) return null;
+        var lines = new List<string>();
+        var claims = pages.Where(p => p.Options == 0).SelectMany(p => key.Map != "" ? ForageNeeds(p, key.Map)
+            : p.GatherToday!.Where(n => n.Id == key.Id && n.LotLabel == key.Name));
+        foreach (var batch in claims.GroupBy(n => n.Id))
+        {
+            var first = batch.First();
+            if (batch.Count() < 2 || batch.Any(n => n.Fresh || n.Quality != 0 || n.LotLabel.Length != 0 ||
+                n.Bag != first.Bag || n.Stored != first.Stored || n.Label != first.Label)) continue;
+            long target = batch.Sum(n => (long)n.Quantity);
+            long owned = (long)first.Bag + first.Stored;
+            if (owned > 0 && target > owned)
+                lines.Add($"For separate stacks of {first.Label}, gather {target - owned} more ({target} total, {owned} owned).");
+        }
+        return lines.Count == 0 ? null : lines.ToArray();
     }
 
     private static IEnumerable<Requirement> ForageNeeds(Page page, string map)
@@ -137,6 +161,7 @@ internal sealed partial class TaskBoard
             if (shared) steps.Add("Keep separate quantities for each goal.");
         }
         else steps.Add(hint);
+        if (prep.Totals != null) steps.AddRange(prep.Totals);
         steps.AddRange(row.Directions());
         return row with
         {
@@ -152,7 +177,7 @@ internal sealed partial class TaskBoard
     internal void InterruptGuide(bool newDay)
     {
         progress.Pause();
-        if (newDay && travel == null) skipped.Clear();
+        if (newDay && travel == null) { skipped.Clear(); skippedOffers.Clear(); }
     }
 
     public void Publish(Index next, TravelState state)
@@ -163,11 +188,28 @@ internal sealed partial class TaskBoard
             routeIds.Clear();
             completed.Clear();
             skipped.Clear();
+            skippedOffers.Clear();
             progress.Reset();
             dayOrder = false;
             TripMessage = "";
         }
-        if (Walkthrough) progress.Check(next.ForTasks(prefs.SecretsEnabled), state);
+        if (Walkthrough)
+        {
+            var visible = next.ForTasks(prefs.SecretsEnabled);
+            if (!state.Partial)
+                skippedOffers.RemoveWhere(id =>
+                {
+                    // Accepted Help Wanted jobs reuse today's offer ID. A
+                    // missing posting or a closed board isn't acceptance.
+                    if (!visible.Pages.TryGetValue(id, out var job) || job.Subject != Subject.Journal ||
+                        job.History != History.Incomplete || job.DailyOffer ||
+                        job.Trip == null && !Preparatory(job)) return false;
+                    skipped.Remove(id);
+                    progress.Forget(id);
+                    return true;
+                });
+            progress.Check(visible, state);
+        }
         travel = state;
         Sync(next);
         AdvanceGuide();
@@ -213,7 +255,7 @@ internal sealed partial class TaskBoard
         if (HasTrip)
         {
             if (!automatic && (CurrentTrip != null || CurrentPrep != null)) return;
-            if (CurrentTrip is { } current && !(dayOrder && changedPath) && !RoutePlanner.Waiting(current, travel) &&
+            if (CurrentTrip is { } current && !changedPath && !RoutePlanner.Waiting(current, travel) &&
                 !Active.Concat(Upcoming).Any(s => !routeIds.Contains(s.Id) && Timed(s.Page) &&
                     Consider(s.Page) && RoutePlanner.Reconsider(travel, current, s.Page))) return;
         }
@@ -222,8 +264,10 @@ internal sealed partial class TaskBoard
             ? book.Ordered.Where(Goal).SelectMany(p => p.Links!).ToHashSet(StringComparer.Ordinal) : null;
         var plan = RoutePlanner.Search(travel, pool.Where(Timed), prefs.TaskIds.ToHashSet(),
             guide: true, linked: linked).FirstOrDefault();
-        var prep = plan == null || plan.Path.Order.All(p => p.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal))
+        bool waiting = plan != null && RoutePlanner.Waiting(plan, travel);
+        var prep = plan == null || waiting || plan.Path.Order.All(p => p.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal))
             ? Prepare(pool) : null;
+        if (waiting && prep != null) plan = null;
         if (plan != null && prep is { Map: not null, Order.Length: > 1 } && !plan.Path.Order.Any(RoutePlanner.Due))
             plan = null;
         if (plan != null) prep = null;
@@ -237,7 +281,7 @@ internal sealed partial class TaskBoard
             Sync(book);
             return;
         }
-        Begin(ids, prep != null, true, plan?.DayOrder == true);
+        Begin(ids, prep != null, true, plan);
     }
 
     public bool StartTrip(RoutePlan chosen)
@@ -260,12 +304,13 @@ internal sealed partial class TaskBoard
         return true;
     }
 
-    private void Begin(string[] ids, bool gather, bool auto, bool ordered = false)
+    private void Begin(string[] ids, bool gather, bool auto, RoutePlan? planned = null)
     {
+        bool firstGroup = auto && !HasTrip;
         ClearGroup();
         automatic = auto;
         preparing = gather;
-        dayOrder = ordered;
+        dayOrder = planned?.DayOrder == true;
         routeIds.AddRange(ids);
         if (!auto)
         {
@@ -274,7 +319,15 @@ internal sealed partial class TaskBoard
             prefs.TaskIds.AddRange(ids.Except(prefs.TaskIds).ToArray());
         }
         if (!Walkthrough) manualActive = true;
-        Sync(book!);
+        // The automatic search just used this exact filtered book and
+        // inventory. No pins changed. Avoid sorting every task again and
+        // solving the same packing and travel problem a second time.
+        if (firstGroup)
+        {
+            Upcoming = Upcoming.Where(row => !routeIds.Contains(row.Id)).ToArray();
+            LoadActive(planned);
+        }
+        else Sync(book!);
         if (auto) GuideSequence++;
         else
         {
@@ -302,15 +355,20 @@ internal sealed partial class TaskBoard
 
     public bool SkipStop(string id)
     {
-        if (Walkthrough && firstView && guided.Any(s => s.Id == id))
+        void Skip()
         {
             skipped.Add(id);
+            if (book!.Pages.TryGetValue(id, out var page) && page.DailyOffer) skippedOffers.Add(id);
+        }
+        if (Walkthrough && firstView && guided.Any(s => s.Id == id))
+        {
+            Skip();
             Expanded = null;
             LoadActive();
             return true;
         }
         if (!routeIds.Remove(id)) return false;
-        if (Walkthrough) skipped.Add(id);
+        if (Walkthrough) Skip();
         Expanded = null;
         TripMessage = Walkthrough ? "Skipped for the rest of today." : "Stop skipped. Its task stays in Active.";
         Sync(book!);
@@ -339,7 +397,7 @@ internal sealed partial class TaskBoard
         if (!HasTrip) TripMessage = "No remaining tracked stops.";
     }
 
-    private void UpdateTrip()
+    private void UpdateTrip(RoutePlan? justPlanned)
     {
         proposals = null;
         focused = null;
@@ -366,7 +424,9 @@ internal sealed partial class TaskBoard
             .OfType<Page>().Where(p => Eligible(p) && Timed(p)).ToArray();
         if (remaining.Length > 0)
         {
-            if (dayOrder) CurrentTrip = RoutePlanner.Plan(travel, remaining, true, preserveOrder: true);
+            if (justPlanned != null && justPlanned.Ids.SequenceEqual(remaining.Select(p => p.Id)))
+                CurrentTrip = justPlanned with { Existing = true, Mixed = false };
+            else if (dayOrder) CurrentTrip = RoutePlanner.Plan(travel, remaining, true, preserveOrder: true);
             CurrentTrip ??= RoutePlanner.Plan(travel, remaining, true);
         }
         if (CurrentTrip == null)

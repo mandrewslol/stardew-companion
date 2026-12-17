@@ -5,7 +5,12 @@ namespace StardewCompanion;
 
 internal sealed partial class Scanner
 {
-    internal TravelAccess ReadTravelAccess()
+    // The fishing selector and the final itinerary must use the same
+    // observed shortcuts. Each scanner belongs to one observation only.
+    private TravelAccess? observedTravel;
+    internal TravelAccess ReadTravelAccess() => observedTravel ??= ObserveTravelAccess();
+
+    private TravelAccess ObserveTravelAccess()
     {
         try
         {
@@ -13,7 +18,7 @@ internal sealed partial class Scanner
             const string cliff = "Custom_Ridgeside_RSVCliff";
             const string summit = "Custom_AdventurerSummit";
             bool HostMail(string flag) => Game1.MasterPlayer.mailReceived.Contains(flag);
-            GameLocation? Loaded(string name) => locations.FirstOrDefault(location => location.Name == name);
+            GameLocation? Loaded(string name) => firstLocation.GetValueOrDefault(name);
             bool Warp(string from, string to)
             {
                 var location = Loaded(from);

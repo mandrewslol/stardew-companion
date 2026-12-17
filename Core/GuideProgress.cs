@@ -76,7 +76,8 @@ internal sealed class GuideProgress
                 visits.Remove(id);
                 continue;
             }
-            if (id != lead || watch.Left <= 0) continue;
+            if (id != lead || watch.Left <= 0 || p.Trip == null && p.GatherToday == null ||
+                p.Locked != "" || p.Uncertain != "") continue;
             int elapsed = Minutes(state.Time) - observedAt;
             if (elapsed <= 0) continue;
             watch.Left -= elapsed;

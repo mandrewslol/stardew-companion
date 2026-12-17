@@ -13,14 +13,28 @@ internal sealed partial class Scanner
     };
     private bool Familiar(string loc) => Conditions.Familiar(loc, TownMaps.Contains(loc), Game1.currentLocation?.Name,
         p.locationsVisited.Contains, Has);
-    private bool? Raining(string loc)
+    private readonly Dictionary<string, (bool? Rain, bool? Green, string? Name)> localWeather = new(StringComparer.Ordinal);
+
+    // Game weather helpers can load maps or create network state. Read only
+    // existing fields and share one observation between all providers.
+    private (string? Context, string? Parent, bool UseDefault) WeatherSource(string name)
     {
-        var l = locations.FirstOrDefault(m => m.Name == loc);
-        string? context = l?.locationContextId;
-        if (string.IsNullOrEmpty(context) && TownMaps.Contains(loc)) context = "Default";
-        return context != null && Game1.netWorldState.Value.LocationWeather.TryGetValue(context, out var w)
-            ? w.IsRaining : null;
+        if (!firstLocation.TryGetValue(name, out var map)) return default;
+        string? context = map.locationContextId;
+        if (context == null && map.map?.Properties.TryGetValue("LocationContext", out var value) == true)
+            context = value?.ToString();
+        return (context, map.parentLocationName.Value, map.map != null || TownMaps.Contains(name));
     }
+
+    private (bool? Rain, bool? Green, string? Name) LocalWeather(string map)
+    {
+        if (localWeather.TryGetValue(map, out var result)) return result;
+        string? context = RouteFacts.WeatherContext(map, WeatherSource);
+        if (context != null && Game1.netWorldState.Value.LocationWeather.TryGetValue(context, out var weather))
+            result = (weather.IsRaining, weather.IsGreenRain, weather.Weather);
+        return localWeather[map] = result;
+    }
+    private bool? Raining(string loc) => LocalWeather(loc).Rain;
     private IEnumerable<int> Calendar()
     {
         string weather = Game1.netWorldState.Value.LocationWeather.TryGetValue("Default", out var w) ? w.Weather : "Unknown";

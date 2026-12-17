@@ -10,7 +10,7 @@ internal sealed partial class Scanner
         string map = scene.Map;
         bool installed = scene.Village ? Mod("Rafseazz.RSVCP") && Mod("Rafseazz.RidgesideVillage") :
             Mod("supert.adventureguildexpanded");
-        var location = locations.FirstOrDefault(l => l.Name == map);
+        var location = firstLocation.GetValueOrDefault(map);
         // The compact panel scan skips Events. Inspect only the active quest's
         // asset keys, sharing the same invalidated cache as the guide.
         if (installed && location != null && !eventCache.ContainsKey(map))
@@ -21,15 +21,15 @@ internal sealed partial class Scanner
                 : Array.Empty<string>();
         }
         bool loaded = installed && location != null && eventCache.TryGetValue(map, out var keys) && keys.Contains(scene.Key);
-        bool access = JournalVisited(map) || map switch
+        bool access = map switch
         {
             "Farm" or "Town" => true,
             "AdventureGuild" => Has("guildMember"),
             "Custom_GE_MonsterResearchWing" => p.eventsSeen.Contains("9280002") && Has("guildMember"),
             "Custom_GE_FlowerParadise" or "Custom_GE_MonsterHouse" => GuildEntrance(map),
             "Sewer" => p.hasRustyKey,
-            "Custom_Ridgeside_RSVGreenhouse2" => JournalVisited("Custom_Ridgeside_RSVTheHike"),
-            _ => false
+            "Custom_Ridgeside_RSVGreenhouse2" => JournalVisited(map) || JournalVisited("Custom_Ridgeside_RSVTheHike"),
+            _ => JournalVisited(map)
         };
         var facts = new EventFacts(Game1.year, season, day, time, p.stats.DaysPlayed, p.totalMoneyEarned, funds,
             Context.IsMainPlayer, p.spouse, p.eventsSeen.Contains, Has,
@@ -39,13 +39,9 @@ internal sealed partial class Scanner
             ActiveQuest = key => key == id,
             Present = (name, who) => RecipientMap(who) == name
         };
-        string? context = location?.locationContextId;
-        if (context == null && location?.map?.Properties.TryGetValue("LocationContext", out var value) == true)
-            context = value?.ToString();
-        if (context == null && (location?.map != null || TownMaps.Contains(map))) context = "Default";
-        var weather = context != null && Game1.netWorldState.Value.LocationWeather.TryGetValue(context, out var w) ? w : null;
-        var route = JournalRoutes.Evaluate(scene, facts, loaded, access, weather?.IsRaining,
-            weather?.IsGreenRain, Mod("FlashShifter.StardewValleyExpandedCP"));
+        var weather = LocalWeather(map);
+        var route = JournalRoutes.Evaluate(scene, facts, loaded, access, weather.Rain,
+            weather.Green, Mod("FlashShifter.StardewValleyExpandedCP"));
         string locked = !installed ? "The quest's expansion is unavailable." : Orders.StoryGate(id, facts.Seen, installed);
         if (locked == "") locked = route?.Locked ?? "";
         string check = route?.Uncertain ?? "The current quest trigger could not be verified.";

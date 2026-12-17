@@ -7,7 +7,7 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 1. With Routes on, the checklist shows one adaptive **Active** list. At startup an independent first action may appear while the route is being calculated.
 2. Open the first numbered task. Collect the supplies on the list. Check the destination and closing time before leaving.
 3. Play normally. Companion updates the remaining stops when the game reports progress. When you’re finished, the next group appears in Active. If there’s only one useful stop, the guide can pick that too.
-4. Click the minus beside a stop to skip it for the rest of today or until you reload. This preserves your manual selections. Turn Routes off to see your own tasks in their original order.
+4. Click the minus beside a stop to skip it for the rest of today or until you reload. If you skip a Help Wanted posting and then accept the job yourself, the new assignment can still appear. Turn Routes off to see your manual tasks in their original order.
 
 The guide uses your enabled categories. Turning on the guide leaves the gear, relationship choices and spoiler settings alone. Each morning it starts again with the new date and season. It also checks changes to your location, inventory, money, postings, weather and time as the day progresses. Updates follow game events and periodic scans, so a change can take a moment to appear.
 
@@ -25,6 +25,8 @@ Green brackets connect consecutive tasks in the same area. Look for **Together**
 
 When several goals need the same item or you can look for different items in the same place, the guide can show a gathering checklist. Open a foraging task to see what each goal needs. Check each quantity, quality and fresh collection requirement separately. Wild items can grow in the suggested area this season, but a particular item might not have spawned. The guide uses observed stock for handoffs.
 
+For example, if two deliveries need three parsnips each and you own one, the shared instructions say to gather five more. The guide counts that first parsnip once. Flexible donations, fresh catches and special grades stay separate.
+
 ![A shared town visit and a foraging group](Route-preview.png)
 
 *Example drawn with a substitute font and background.*
@@ -33,7 +35,7 @@ When several goals need the same item or you can look for different items in the
 
 The walkthrough favors deadlines today, then actions that advance tasks, including steps linked to enabled completion goals. A request to read a posting carries less weight than a delivery. The guide tries to fit more compatible stops and breaks ties by earlier finish and shorter travel. It usually starts with stops you can leave for within two game hours. It also checks whether that trip would make you miss a later appointment. A new deadline, a missed window or a long wait can change the plan.
 
-Times are estimates between areas. Waiting for a door and time at each stop count toward the finish.
+Times are estimates between areas. Waiting for a door and time at each stop count toward the finish. If a trip leaves more than two hours free before departure, the guide can suggest gathering in the meantime. Walking to the first stop and collecting supplies count as time spent on the trip.
 
 - Each trip has up to five tasks and two pickup areas. Supplies may come from your backpack, current area, farm, farmhouse or farm cave. Collect items from other buildings first. The packing list checks competing uses of the same stack, quality, bundle choices and total gold.
 - Only eligible actions can join. A board stop lets you inspect an offer. A bundle stop can cover one donation. A fishing attempt needs a usable window and equipment. A forecast purchase or future reward cannot supply a later stop.
@@ -42,8 +44,8 @@ Times are estimates between areas. Waiting for a door and time at each stop coun
 
 ## Implementation and verification
 
-[Visit checks](../Providers/RouteFacts.cs) use [observed travel access](../Providers/TravelAccess.cs). [Packing](../Core/RouteBudget.cs) assigns observed stacks to requirements. [Travel](../Core/RouteTravel.cs) compares pickup and visit orders. For up to eight near-term visits with simple carried supplies, the [day planner](../Core/DayPlan.cs) considers the whole sequence and shows the first five stops. This can save a short appointment that would otherwise fall behind five nearby errands.
+[Visit checks](../Providers/RouteFacts.cs) use [observed travel access](../Providers/TravelAccess.cs). [Packing](../Core/RouteBudget.cs) compares the backpack and eligible pickup areas, assigning each observed stack across competing needs. [Travel](../Core/RouteTravel.cs) compares pickup and visit orders. For up to ten visits with simple carried supplies, the [day planner](../Core/DayPlan.cs) compares whole schedules, including afternoon appointments, before showing up to five stops. It can move a flexible errand later so you can make two short appointments in a row. A gap of more than two hours can split the displayed itinerary.
 
-For pickups and flexible donations, [search](../Core/RouteSearch.cs) compares subsets of up to five from pools of eight or fewer. Larger pools use several starting points and a limited number of additions. These shorter searches give extra priority to actions with at most an hour to spare. [Walkthrough](../Core/Walkthrough.cs) shows one group and keeps temporary selections separate from manual choices. [Progress checks](../Core/GuideProgress.cs) expire at the day boundary or reload.
+For pickups, flexible donations and complex supply conflicts, [search](../Core/RouteSearch.cs) compares subsets of up to five from pools of eight or fewer. It checks the best priority tier first and only drops to the next tier if none fit. Larger pools use several starting points and a limited number of additions. One search favors shorter or less expensive tasks so a long list of costly errands has less chance of exhausting the budget. These shorter searches give extra priority to actions with at most an hour to spare. [Walkthrough](../Core/Walkthrough.cs) shows one group and keeps temporary selections separate from manual choices. [Progress checks](../Core/GuideProgress.cs) expire at the day boundary or reload.
 
 [Research notes](GROUPING-RESOURCES.md) explain the assumptions. [Walkthrough tests](../Tests/WalkthroughChecks.cs) compare small trips with an independent calculation. No search covers every combination on a busy day or proves the fastest path to Perfection across seasons. Actual timings and interactions with other mods need [in-game verification](TESTS.md#owner-testing).

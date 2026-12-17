@@ -14,13 +14,42 @@ internal static class RouteFacts
     internal static bool FestivalDay(bool sameSeason, int day, int start, int end) =>
         sameSeason && day >= start && day <= end;
 
+    // Match the loaded context, then the parent area. Never turn an
+    // unresolved parent or a loop in map metadata into valley weather.
+    internal static string? WeatherContext(string name,
+        Func<string, (string? Context, string? Parent, bool UseDefault)> read)
+    {
+        for (int depth = 0; depth < 8 && !string.IsNullOrEmpty(name); depth++)
+        {
+            var (context, parent, useDefault) = read(name);
+            if (context != null) return string.IsNullOrWhiteSpace(context) ? null : context;
+            if (string.IsNullOrEmpty(parent)) return useDefault ? "Default" : null;
+            name = parent;
+        }
+        return null;
+    }
+
+    internal static bool FishingSubstituted(string map, bool nightMarket, bool desertFestival) =>
+        map == "Beach" && nightMarket || map == "Desert" && desertFestival;
+
     internal static bool FishingSubstituted(Trip trip, bool pot, bool nightMarket, bool desertFestival) =>
-        (trip.Map == "Beach" && nightMarket || trip.Map == "Desert" && desertFestival) &&
+        FishingSubstituted(trip.Map, nightMarket, desertFestival) &&
         (pot || trip.Choice.StartsWith("cast:", StringComparison.Ordinal));
 
     internal const string Moving = "Last seen here. Check the map before leaving.";
     internal const string Board = "Review only. Acceptance and fulfillment are separate.";
     internal const string Scene = "Enter from outside. Another scene may play first.";
+
+    // A pond remembers its requested item while a removed fish has suspended
+    // the request. The quantity may also change between two scan slices.
+    internal static (string Item, int Count)? PondRequest(int fish, int capacity, bool complete, string? item, int count) =>
+        capacity > 0 && fish >= capacity && !complete && !string.IsNullOrWhiteSpace(item) && count > 0
+            ? (item, count) : null;
+
+    internal static bool SamePondRequest(Requirement[]? needs, (string Item, int Count)? current) =>
+        needs is { Length: 1 } && current is { } request &&
+        needs[0].Id == request.Item && needs[0].Quantity == request.Count;
+
     internal static bool Candidate(Page page)
     {
         if (page.Action.Length == 0 || page.GuideOnly || page.Locked != "" || page.Uncertain != "" ||
@@ -45,19 +74,25 @@ internal static class RouteFacts
                 page.Subject == Subject.Unlocks && page.Id is "unlock:skull" or "unlock:guild" or "unlock:mines");
     }
 
-    internal static bool Fits(Trip trip, int time, int? wallet)
+    private static bool Valid(int value) => value >= 600 && value <= 2600 && value % 100 < 60;
+    private static int Minutes(int value) => value / 100 * 60 + value % 100;
+    internal static int StartMinute(Trip trip, int time, int walk) => Math.Max(Minutes(time) + walk, Minutes(trip.Open));
+
+    internal static bool Fits(Trip trip, int time, int? wallet, int walk = 0)
     {
-        static bool Valid(int value) => value >= 600 && value <= 2600 && value % 100 < 60;
-        static int Minutes(int value) => value / 100 * 60 + value % 100;
         return trip.Map.Length > 0 && !trip.Map.Contains('|') && Valid(trip.Open) && Valid(trip.Close) && Valid(time) &&
             trip.Minutes is > 0 and <= 120 && trip.Cost >= 0 && (trip.Cost == 0 || wallet >= trip.Cost) &&
-            Minutes(Math.Max(time, trip.Open)) + trip.Minutes <= Minutes(trip.Close);
+            walk is >= 0 and <= 1200 && StartMinute(trip, time, walk) + trip.Minutes <= Minutes(trip.Close);
     }
 
     internal static Trip? Access(Trip trip, bool expanded, bool earlyShop, bool visited, bool atMap,
         bool festival, bool shoppingWednesday, int day, bool restrictedAccess, string id = "")
     {
         string map = trip.Map;
+        if (!Valid(trip.Open) || !Valid(trip.Close)) return null;
+        // An entry scene requires leaving and returning through the door.
+        // Standing inside does not prove that the entrance is available.
+        if (atMap && trip.Choice == "event:" + map) atMap = false;
         if (festival && map is not ("Farm" or "FarmHouse")) return null;
         if (map == "SeedShop" && day % 7 == 3 && !shoppingWednesday) return null;
         // These quests can ask for the very first visit. Only the exact journal

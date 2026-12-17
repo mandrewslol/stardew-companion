@@ -30,6 +30,7 @@ internal sealed class Session : IDisposable
     private int traces;
     private bool published;
     private uint lastScan, failedAt, retryDelay;
+    private uint discardedAt, discardDelay;
     private bool ticking;
     private (bool Daily, int Boards, int Offers, int Quests) lastBoards;
     private (int Year, string Season, int Day, int Time, string Map, int Scenes, int Mail, int Orders, int? Gold) lastProgress;
@@ -42,7 +43,7 @@ internal sealed class Session : IDisposable
     public Index Book { get; private set; } = new(Array.Empty<Page>(), false);
     public bool Revealed { get; private set; }
     public Subject? Only { get; private set; }
-    public bool Current => !Closed && ModEntry.Live && Context.ScreenId == screen &&
+    public bool Current => !Closed && ModEntry.Live && !Game1.eventUp && Context.ScreenId == screen &&
         ReferenceEquals(player, Game1.player) && farm == Game1.uniqueIDForThisGame && farmerId == player.UniqueMultiplayerID;
     public string Here => Game1.currentLocation?.Name ?? "";
     public bool Partial { get; private set; }
@@ -118,7 +119,7 @@ internal sealed class Session : IDisposable
         Overlay.Hide();
         published = false;
         Invalidate(false);
-        retryDelay = 0;
+        retryDelay = discardDelay = lastScan = 0;
         StopScan();
     }
     public void Dispose()
@@ -193,13 +194,19 @@ internal sealed class Session : IDisposable
     // callback. A whole scan can finish inside a single tick.
     private bool InputsChanged()
     {
+        // A wallet read may be wrapped by another mod. Check the remaining
+        // counters afterwards so a change during that read is still observed.
+        int? funds = Scanner.Wallet(player);
         var boards = (player.acceptedDailyQuest.Value, player.team.acceptedSpecialOrderTypes.Count,
             player.team.availableSpecialOrders.Count, player.questLog.Count);
         var progress = (Game1.year, Game1.currentSeason, Game1.dayOfMonth, Game1.timeOfDay, Here, player.eventsSeen.Count,
-            player.mailReceived.Count, player.team.specialOrders.Count, Scanner.Wallet(player));
+            player.mailReceived.Count, player.team.specialOrders.Count, funds);
         if (lastBoards == boards && lastProgress == progress) return false;
         lastBoards = boards;
         lastProgress = progress;
+        // This can be the last check before publication. Block skips on the
+        // previous route immediately, including after a periodic refresh.
+        dirty = true;
         return true;
     }
     public void Tick(uint tick)
@@ -240,6 +247,7 @@ internal sealed class Session : IDisposable
         if (modeChanged)
         {
             checkedRevision = -1;
+            discardDelay = 0;
             StopScan();
             modeChanged = false;
         }
@@ -258,7 +266,6 @@ internal sealed class Session : IDisposable
         {
             StopScan();
             lastScan = 0;
-            dirty = true;
         }
         if (invalidated)
         {
@@ -270,6 +277,9 @@ internal sealed class Session : IDisposable
         }
         if (!job.Running)
         {
+            // Repeated changes during a scan can otherwise restart the same
+            // expensive providers every frame. Retry the first one immediately.
+            if (!guide && unchecked(tick - discardedAt) < discardDelay) return;
             // A paused single-player menu with a published snapshot can wait for
             // a real change. Multiplayer may still be advancing on another screen.
             // A routing failure needs another observation even in a paused
@@ -296,7 +306,12 @@ internal sealed class Session : IDisposable
         if (complete)
         {
             if (!published) ClearEarlyRows();
-            if (published) retryDelay = 0;
+            if (published) retryDelay = discardDelay = 0;
+            else if (dirty && !modeChanged && !invalidated)
+            {
+                discardedAt = tick;
+                discardDelay = Math.Min(6u, discardDelay + 1);
+            }
             lastScan = published && !invalidated ? tick : 0;
             if (published && (traces < 2 || indexed && !loggedFull))
             {
@@ -312,7 +327,7 @@ internal sealed class Session : IDisposable
     {
         // An inventory or settings change can invalidate quantities from
         // earlier slices. Stop at the next yield instead of finishing doomed work.
-        bool Stale() => !Current || invalidated || modeChanged || dirty && (Board.Walkthrough || traces == 0);
+        bool Stale() => !Current || invalidated || modeChanged || dirty;
         if (Stale()) yield break;
         var scanner = new Scanner(helper, player, eventCache, Warn, Prefs, full, cart, storyCache);
         scanner.FirstPanel = traces == 0 && !earlyRows && Prefs.PanelVisible && Board.Enabled(Subject.Journal) &&

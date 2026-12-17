@@ -30,7 +30,8 @@ internal sealed partial class Scanner
     }
     private bool JournalVisited(string map) => Game1.currentLocation?.Name == map || p.locationsVisited.Contains(map);
     private bool PickaxeObserved => toolLevels.Keys.Any(key => key.EndsWith("Pickaxe", StringComparison.Ordinal));
-    private bool JournalFestival => Strings("Festivals/FestivalDates").ContainsKey(season + day) ||
+    private bool? journalFestival;
+    private bool JournalFestival => journalFestival ??= Strings("Festivals/FestivalDates").ContainsKey(season + day) ||
         Game1.netWorldState.Value.LocationWeather.TryGetValue("Default", out var weather) && weather.Weather == "Festival";
     private bool DesertFestivalWindow() => DataLoader.PassiveFestivals(Game1.content).TryGetValue("DesertFestival", out var f)
         && Game1.season == f.Season && day >= f.StartDay && day <= f.EndDay;
