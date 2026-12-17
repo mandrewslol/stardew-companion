@@ -1,4 +1,5 @@
 using static StardewCompanion.Volcano;
+using Cell=StardewCompanion.FieldPath.Cell;
 
 namespace StardewCompanion;
 
@@ -111,5 +112,107 @@ internal static class VolcanoChecks
         board.ToggleSubject(Subject.Secrets);
         Show(climb,hunt,rings);
         check(board.Rows.Length==0,"hidden summit");
+        Switches(check);
+        int[] budgets=[330,300,260,230,190,160,120,90,50];
+        for (int i=1;i<=9;i++)
+        {
+            var here="VolcanoDungeon"+i;
+            var local=island with { Origin=here };
+            var floor=VolcanoFloor.Read(i,new(5,6),new(0,0),false,0,[(new(10,10),false)])!;
+            var up=floor.Guide(climb with {Trip=Start(Ascent,here)});
+            var combat=floor.Guide(hunt with {Trip=Start(Search,here),Place=here});
+            var ring=floor.Guide(Rings(local));
+            bool Warp(string from,int x,int y,string to,int tx,int ty) =>
+                from==here && x==5 && y==4 && (i==9 ? (to,tx,ty)==("Caldera",21,39) :
+                (to,tx,ty)==("VolcanoDungeon"+(i+1),0,1));
+            check(VolcanoFloor.Number(here)==i && RouteFacts.Origin(here)==here &&
+                VolcanoFloor.Exit(i,new(5,6),Warp) && !VolcanoFloor.Exit(i,new(5,4),Warp) &&
+                !VolcanoFloor.Exit(i,new(64,6),Warp),"floor exit "+i);
+            foreach (var page in new[]{up,combat,ring})
+            {
+                Trip? Permit(bool onFloor,bool accessible=true,string? id=null)=>
+                    RouteFacts.Access(page.Trip!,true,false,true,onFloor,false,false,10,accessible,id??page.Id);
+                check(page.Trip?.Map==here && Permit(true)!=null && Permit(false)==null && Permit(true,false)==null &&
+                    Permit(true,id:"event:other")==null && page.VolcanoSteps==i*4 &&
+                    RoutePlanner.Plan(island,[page])==null && RoutePlanner.Plan(local,[page])?.Path.TravelMinutes==0 &&
+                    page.Steps!.Any(s=>s.Contains("[10, 10]")),"only the current floor "+i+" "+page.Id);
+            }
+            check(!Covers(up,hunt) && Covers(up,ring) && Covers(up,combat) &&
+                RoutePlanner.Search(local,[combat,ring,up])?.Ids.Single()==Id,"shared climb "+i);
+            var panel=new TaskBoard(new Preferences {Walkthrough=true,CategoriesConfigured=true,SecretsEnabled=true});
+            panel.Publish(new Index([ring,up,combat],false,dayOfMonth:10,here:here),local);
+            string notes=string.Join(" ",panel.Rows.SelectMany(r=>r.Directions()));
+            check(panel.Rows.Length==1 && panel.Rows[0].Together==1 && notes.Contains("7/150") &&
+                notes.Contains("1/4 donated") && notes.Contains("Volcano floor "+i+" of 9") &&
+                notes.Contains("[5, 4]") && notes.Contains("[10, 10]") &&
+                notes.Contains("fifth-floor shortcut")== (i==5) && notes.Contains("for the caldera.")==(i==9),
+                "live floor notes "+i+" "+notes);
+            for (int j=0;j<120;j++)
+            {
+                var clock=local with {Time=600+j/6*100+j%6*10};
+                int minute=360+10*j;
+                check((RoutePlanner.Plan(clock,[up])!=null)==(minute+budgets[i-1]<=1290) &&
+                    (RoutePlanner.Plan(clock,[combat])!=null)==(minute+Math.Min(120,budgets[i-1])<=1320),
+                    "remaining climb on floor "+i+" at "+clock.Time);
+            }
+            var watch=new GuideProgress();
+            watch.Follow(local,RoutePlanner.Plan(local,[up]),null);
+            watch.Check(new Index([up],true),local with {Time=1200});
+            check(watch.Deferred(Id),"stalled climb "+i);
+            var back=climb with {Trip=Start(Ascent,VolcanoFloor.Name(i-1)),VolcanoSteps=i*4-1};
+            watch.Check(new Index([back],true),local with {Time=1210,Origin=back.Trip!.Map});
+            watch.Check(new Index([up],true),local with {Time=1220});
+            check(watch.Deferred(Id),"backtracking is not progress "+i);
+            var opened=VolcanoFloor.Read(i,new(5,6),new(0,0),true,1,[(new(10,10),true)])!;
+            var progress=opened.Guide(up);
+            watch.Check(new Index([progress],true),local with {Time=1230});
+            check(!watch.Deferred(Id) && !floor.Same(opened) && !progress.Steps!.Any(s=>s.Contains("[10, 10]")),
+                "opening a gate resumes the climb "+i);
+        }
+    }
+
+    private static void Switches(Action<bool,string> check)
+    {
+        foreach (var name in new[]{"","VolcanoDungeon","VolcanoDungeon0","VolcanoDungeon10","VolcanoDungeon01",
+            "VolcanoDungeon9a","VolcanoDungeonX","volcanodungeon1","Custom_VolcanoDungeon1"})
+            check(VolcanoFloor.Number(name)==0,"reject floor alias "+name);
+        Cell a=new(2,6),b=new(6,1),c=new(4,5),bad=new(0,64);
+        check(VolcanoFloor.Read(1,a,b,null,0,[])?.Buttons.Length==0 &&
+            VolcanoFloor.Read(1,a,b,null,0,[(a,false)])==null && VolcanoFloor.Read(1,a,b,false,0,[])==null &&
+            VolcanoFloor.Read(1,a,b,false,0,[(a,false),(a,false)])==null &&
+            VolcanoFloor.Read(1,a,b,false,1,[(a,false)])==null && VolcanoFloor.Read(1,a,b,true,0,[(a,false)])==null &&
+            VolcanoFloor.Read(1,a,b,false,1,[(a,true)])==null && VolcanoFloor.Read(1,a,b,false,0,[(bad,false)])==null &&
+            VolcanoFloor.Read(1,a,b,false,0,[(a,false),(b,false),(c,false),(new(8,8),false)])==null &&
+            VolcanoFloor.Read(0,a,b,null,0,[])==null && VolcanoFloor.Read(10,a,b,null,0,[])==null &&
+            VolcanoFloor.Read(1,b,c,null,0,[])==null && VolcanoFloor.Read(1,a,bad,null,0,[])==null,
+            "inconsistent, out-of-range and transient gate observations");
+        Cell[][] orders=[[a,b,c],[a,c,b],[b,a,c],[b,c,a],[c,a,b],[c,b,a]];
+        for (int mask=0;mask<8;mask++)
+        for (int sx=0;sx<8;sx++)
+        for (int sy=0;sy<8;sy++)
+        {
+            bool Down(Cell cell)=>(mask & (cell==a?1:cell==b?2:4))!=0;
+            var start=new Cell(sx,sy);
+            var door=new Cell(7-sy,sx);
+            int Distance(Cell[] order)
+            {
+                int sum=0;
+                Cell last=start;
+                foreach (var next in order.Append(door))
+                {
+                    sum+=Math.Abs(last.X-next.X)+Math.Abs(last.Y-next.Y);
+                    last=next;
+                }
+                return sum;
+            }
+            var raw=orders[0].Select(cell=>(cell,Down(cell))).ToArray();
+            int pressed=raw.Count(x=>x.Item2);
+            var gate=VolcanoFloor.Read(2,new(door.X,door.Y+2),start,mask==7,pressed,raw)!;
+            var other=VolcanoFloor.Read(2,new(door.X,door.Y+2),new(9,9),mask==7,pressed,raw.Reverse().ToArray());
+            check(gate.Same(other) && gate.Door==door && gate.Buttons.Distinct().Count()==3-pressed &&
+                gate.Buttons.All(s=>!Down(s) && orders[0].Contains(s)) &&
+                Distance(gate.Buttons)==orders.Min(o=>Distance(o.Where(s=>!Down(s)).ToArray())),
+                $"switch order {mask} {start}");
+        }
     }
 }

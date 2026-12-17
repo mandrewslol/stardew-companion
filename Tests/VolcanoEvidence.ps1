@@ -2,6 +2,15 @@
 function Assert-VolcanoMethods($game) {
     $module=$game.MainModule
     $dungeon=$module.GetType('StardewValley.Locations.VolcanoDungeon')
+    Assert-MethodEvidence $dungeon '.ctor' @('ldfld StardewValley.Locations.VolcanoDungeon::level',
+        'call StardewValley.Locations.VolcanoDungeon::GetLevelName','ldfld StardewValley.GameLocation::name')
+    Assert-MethodEvidence $dungeon 'CreateDwarfGate' @('newobj StardewValley.Locations.DwarfGate::.ctor',
+        'ldfld StardewValley.Locations.VolcanoDungeon::dwarfGates')
+    Assert-MethodEvidence ($module.GetType('StardewValley.Locations.DwarfGate')) 'UpdateLocalStates' @(
+        'stfld StardewValley.Locations.DwarfGate::localOpened',
+        'stfld StardewValley.Locations.DwarfGate::localPressedSwitches',
+        'ldfld StardewValley.Locations.DwarfGate::localSwitches',
+        'ldfld StardewValley.Locations.DwarfGate::switches')
     Assert-MethodEvidence ($module.GetType('StardewValley.GameLocation')) 'isCollidingWithWarp' @(
         'ldstr VolcanoEntrance','call StardewValley.Locations.VolcanoDungeon::GetLevelName')
     Assert-MethodEvidence $dungeon 'GenerateLevel' @('ldstr Caldera','ldstr volcanoShortcutUnlocked',
@@ -12,9 +21,17 @@ function Assert-VolcanoMethods($game) {
     Assert-MethodEvidence ($module.GetType('StardewValley.Locations.Caldera')) 'DayUpdate' @(
         'ldstr volcanoShortcutUnlocked','ldfld StardewValley.Locations.Caldera::visited')
     $floor=($dungeon.Methods | Where-Object Name -ceq 'GenerateLevel').Body.Instructions -join ' '
+    Assert-Story ($floor -match 'ldc.i4.0 IL_....: ldarg.0 IL_....: ldflda .{0,140}::endPosition .{0,500}::AddPossibleGateLocation') 'gate zero at the floor exit'
     Assert-Story ($floor -match 'ldc.i4.s 44 IL_....: ldc.i4.s 48 IL_....: ldstr "Caldera" IL_....: ldc.i4.s 11 IL_....: ldc.i4.s 36') 'volcano gate warp'
     $door=$module.GetType('StardewValley.Locations.VolcanoDungeon/<>c__DisplayClass62_0')
     $exit=($door.Methods | Where-Object Name -ceq '<GenerateLevel>b__1').Body.Instructions -join ' '
+    $instructions=($door.Methods | Where-Object Name -ceq '<GenerateLevel>b__1').Body.Instructions
+    $next=@($instructions | Where-Object { $_.Offset -ge 0x6d -and $_.Offset -le 0xa2 })
+    Assert-Story (($next.OpCode.Name -join ' ') -ceq ('ldarg.1 ldarg.2 ldc.i4.2 sub ldarg.0 ldfld ldfld callvirt ldc.i4.1 add call '+
+        'ldarg.1 ldarg.0 ldfld ldflda call ldfld sub ldc.i4.1 ldc.i4.0 ldc.i4.0 newobj') -and
+        $next[6].Operand.Name -ceq 'level' -and $next[10].Operand.Name -ceq 'GetLevelName' -and
+        $next[14].Operand.Name -ceq 'endPosition' -and $next[16].Operand.Name -ceq 'X' -and
+        $next[21].Operand.DeclaringType.FullName -ceq 'StardewValley.Warp') 'current floor exit to next floor'
     Assert-Story ($exit -match 'ldc.i4.s 9 IL_....: bne.un.s .{0,500}ldstr "Caldera" IL_....: ldc.i4.s 21 IL_....: ldc.i4.s 39') 'floor nine exit'
     foreach ($method in 'GenerateEntities','spawnFlyingMonsterOffScreen') {
         $ops=($dungeon.Methods | Where-Object Name -ceq $method).Body.Instructions -join ' '

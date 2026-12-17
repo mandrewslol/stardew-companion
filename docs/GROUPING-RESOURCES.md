@@ -10,6 +10,10 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Generated floors for 1.2.50
+
+The [floor reader](../Providers/Volcano.cs) checks the current dungeon level and the center of the exit two tiles above the generated end position. [Installed evidence](../Tests/VolcanoEvidence.ps1) checks gate zero, the next level's relative entry and the final passage to the caldera. The [planner](../Core/VolcanoFloor.cs) evaluates at most six orders for the remaining switches, including the walk to the exit in each cost. The estimate ignores barriers and future floor layouts. A floor is usable only while standing on it.
+
 ## Volcano for 1.2.49
 
 [Installed checks](../Tests/VolcanoEvidence.ps1) follow the four north entrances into floor zero, the host flag `volcanoShortcutUnlocked`, the warp at [44,48], the upper floor exit and both return warps. The optional fifth-floor exit leads outside. The climb allows six hours and the shorter chest search two. Dynamic floors, monsters and gates determine actual duration.

@@ -288,9 +288,9 @@ internal sealed partial class Scanner
             if (sve && id==Volcano.Scene && best.Map==Volcano.Map && ExpandedRoutesInstalled())
             {
                 bool gate=Game1.MasterPlayer.mailReceived.Contains(Volcano.Gate);
-                if (!GroupStops.Island(Game1.currentLocation?.Name ?? ""))
+                if (!VolcanoFloor.OnIsland(Game1.currentLocation?.Name ?? ""))
                     body.Append("\n\nTravel to Ginger Island and follow the north path from the dock.");
-                foreach (string line in Volcano.Steps(gate))
+                foreach (string line in climbing?.Directions() ?? Volcano.Steps(gate))
                 {
                     steps.Add(line);
                     body.Append("\n\n").Append(line);

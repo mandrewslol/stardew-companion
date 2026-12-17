@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.49 (`dist/StardewCompanion-1.2.49-C1A2C258.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `C1A2C2587F6C9F8B122D7602B5E42763B48B9B340B3392B2C91D477D575E1DBA` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.50. Follow the climb through floors 1 to 9, then check scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.50 (`dist/StardewCompanion-1.2.50-D465D159.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `D465D1596148446EE6E50E51EF6C6B2EF4FE3FE1DC4B96F7732D88FFB20B3DB2` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.51. Audit scripts and unmatched order hooks against actual sources. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.50 • Follow the current volcano floor
+
+[Floor directions](../Core/VolcanoFloor.cs), [scanner](../Providers/Volcano.cs), route access and [progress](../Core/GuideProgress.cs) follow the shared climb through floors 1 to 9. The reader checks the forward exit and accounts for pressed switches. The search minimizes estimated tile distance through the remaining switches to the exit. Backtracking cannot repeatedly reset a stalled lead.
+
+[Checks](TESTS.md#1250-generated-floors) passed 90,688 assertions, 287 lifecycle checks including 22 interruptions, 259 event cases, 1,953 portal paths, installed evidence and both previews. No warnings or errors. The unchanged safety rules reviewed 231 roots, 358 bodies or signatures and 50 review points. All 1,116 report rows matched.
+
+Seven synthetic pairs against v1.2.49 matched IDs and order. Median final ms were 77.472 to 77.427 for the panel, 109.709 to 109.654 for the guide and 122.155 to 122.718 for all. No game, real saves, deployment or live timing checks. Dynamic obstacles, gate sync, shared hunts and chest rewards need in-game testing. The 51 script or repeat records and seven unmatched hooks remain separate from the 845 paired entrance examples.
 
 ## 1.2.49 • Volcano summit and shared climb
 

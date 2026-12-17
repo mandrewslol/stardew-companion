@@ -115,6 +115,10 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
+        if (VolcanoFloor.Number(map)>0)
+            return atMap && restrictedAccess && !festival && (id==Volcano.Id && expanded && Volcano.AscentTrip(trip) ||
+                (id==Volcano.Flames || id.StartsWith("order:"+LolaOrder.Key+".",StringComparison.Ordinal)) &&
+                Volcano.SearchTrip(trip)) ? trip : null;
         if (id is Volcano.Id or Volcano.Flames || trip.Choice==Volcano.Climb || scene && map==Volcano.Map)
             return restrictedAccess && !festival && (id!=Volcano.Id || expanded) &&
                 Volcano.Visit(trip,id) ? trip : null;

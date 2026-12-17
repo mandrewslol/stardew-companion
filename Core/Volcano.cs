@@ -15,8 +15,12 @@ internal static class Volcano
         Note:"Take the north path to the volcano with a weapon, pickaxe and filled watering can.");
     private static readonly Trip InsideSearch=Search with { Map=Base,Note="Start here with a weapon, pickaxe and filled watering can." };
     private static readonly Trip InsideClimb=Ascent with { Map=Base };
-    internal static Trip Start(Trip trip,string here) => here!=Base ? trip :
-        trip==Search ? InsideSearch : trip==Ascent ? InsideClimb : trip;
+    internal static Trip Start(Trip trip,string here)
+    {
+        if (here==Base) return trip==Search ? InsideSearch : trip==Ascent ? InsideClimb : trip;
+        int level=VolcanoFloor.Number(here);
+        return level>0 && (trip==Ascent || trip==Search) ? VolcanoFloor.TripAt(level,trip==Ascent) : trip;
+    }
     internal static bool Entrance(Func<string,int,int,string,int,int,bool> warp)
     {
         for (int x=39;x<=42;x++)
@@ -28,8 +32,8 @@ internal static class Volcano
     internal static bool Equipped(bool weapon,bool pick,int water)=>weapon && pick && water>=10;
     internal static bool Targets(IEnumerable<string> names,int total)=>total==150 &&
         names.OrderBy(n=>n,StringComparer.Ordinal).SequenceEqual(new[]{"Magma Sparker","Magma Sprite"});
-    internal static bool AscentTrip(Trip trip) => trip==Ascent || trip==InsideClimb;
-    internal static bool SearchTrip(Trip trip) => trip==Search || trip==InsideSearch;
+    internal static bool AscentTrip(Trip trip) => trip==Ascent || trip==InsideClimb || VolcanoFloor.Matches(trip,true);
+    internal static bool SearchTrip(Trip trip) => trip==Search || trip==InsideSearch || VolcanoFloor.Matches(trip,false);
     internal static bool Visit(Trip trip,string id) =>
         id==Id ? trip==Shortcut || AscentTrip(trip) : id==Flames && SearchTrip(trip);
     internal static bool Attempt(Page p) => p.Id is Id or Flames || p.Trip?.Choice==Climb;
@@ -39,8 +43,8 @@ internal static class Volcano
             p.Subject==Subject.Achievements && p.Place==t.Map && p.Current is >=0 and <150 &&
             (p.Current!=0 || p.Hidden) && p.Target==150);
     internal static bool Allowed(Page p,string origin,TravelAccess access) =>
-        GroupStops.Island(origin) && Valid(p) && (p.Id==Flames ||
-            (p.Trip==Shortcut)==access.VolcanoGate) && (p.Trip==Shortcut || (origin==Base)==(p.Trip!.Map==Base));
+        VolcanoFloor.OnIsland(origin) && Valid(p) && (p.Id==Flames ? p.Trip==Start(Search,origin) :
+            access.VolcanoGate ? GroupStops.Island(origin) && p.Trip==Shortcut : p.Trip==Start(Ascent,origin));
     internal static bool Run(Page p) => p.Trip is { Choice:Climb or LolaOrder.Hunt } t && (AscentTrip(t) && Valid(p) ||
         SearchTrip(t) && (p.Id==Flames ? Valid(p) :
             p.Id.StartsWith("order:"+LolaOrder.Key+".",StringComparison.Ordinal) &&

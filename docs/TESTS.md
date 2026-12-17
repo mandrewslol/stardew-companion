@@ -71,7 +71,7 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
-For 1.2.49 compare the first volcano climb with an open summit gate. Check the entry before and after collecting a requested ring, killing a qualifying target and completing a donation. Try the fifth-floor exit separately. Verify visibility with Events, Quests, Achievements and Secrets off individually.
+For 1.2.50 compare the first volcano climb with an open summit gate. Check the entry before and after collecting a requested ring, killing a qualifying target and completing a donation. Verify the suggested switches against the current exit, try a side gate, retrace a floor and check a teammate's progress. Try the fifth-floor exit separately. Verify visibility with Events, Quests, Achievements and Secrets off individually.
 
 For 1.2.48 check both reef approaches after their respective unlocks. With the story filters enabled and Lance selected, compare rain, a dry day, the 6 pm boundary and a pending arrival scene. Try the optional evening visit first and check the daytime opportunity on another day. Verify the guest room and compare the checklist with Secrets off.
 
@@ -207,6 +207,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.50 Generated floors
+
+[VolcanoChecks](../Tests/VolcanoChecks.cs) compares switch order against an independent permutation check for 512 start, exit and switch states. It exercises nine floor transitions, 1,080 departure times, one shared row with independent Guild and order totals, rejected gates and the stalled step timer. Backtracking keeps a stalled climb deferred. A newly pressed switch releases it. [Metadata checks](../Tests/VolcanoEvidence.ps1) inspect floor creation, gate state copying and exit construction without creating a game location.
 
 ## 1.2.49 Volcano
 

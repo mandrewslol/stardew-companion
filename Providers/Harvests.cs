@@ -321,7 +321,9 @@ internal sealed partial class Scanner
 
     // One final read before publication catches a Junimo, Automate or another
     // player moving the item between slices. Keep references in this scan only.
-    internal bool HarvestChanged() => TheaterChanged() || selectedHunt!=null && !StillHunting(selectedHunt) ||
+    internal bool HarvestChanged() => TheaterChanged() ||
+        climbing!=null && !climbing.Same(ObserveFloor(Game1.currentLocation?.Name ?? "")) ||
+        selectedHunt!=null && !StillHunting(selectedHunt) ||
         chosenRun!=null && !SeedTargets(chosenRun) ||
         cavernRun!=null && !SeedTargets(cavernRun) ||
         chosenBeds!=null && !chosenBeds.All(BedPresent) ||

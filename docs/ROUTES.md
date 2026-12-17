@@ -25,6 +25,8 @@ Lance's story can take you from the Wizard's Tower or the island farm to Fable R
 
 On Ginger Island the planner checks for an open summit gate. If you need to climb the volcano, it can include your Guild monster tally and Lola's ring search in that trip. Kills, loose rings and donations have independent counters. Use the floor 5 exit only if you're ready to leave the dungeon.
 
+On floors 1 through 9, check the directions for the next passage and any switches still needed at the exit. The suggested order minimizes tile distance to the switches and then to the door. Detour around lava, rocks and enemies. Reaching a higher floor or pressing another switch can bring a stalled climb back into the walkthrough. The guide leaves side gates to you.
+
 When Monster Crops is active, the guide checks each crop separately. If Lance is nearby, it packs as many deliveries as you can make before he moves. Otherwise it looks for a ripe crop you still need. The guide lists planting dates at base speed. The optional seed sources page appears under Secrets.
 
 If you have seeds and no ready handoff or harvest, check the route for planting coordinates. You can plant several kinds in one greenhouse visit. Companion looks for watered, empty soil, skips crops you already have or are growing, and checks the outdoor harvest deadline. It also checks island soil when you are on the island farm. Keep watering and give the harvested crops to Lance for credit.

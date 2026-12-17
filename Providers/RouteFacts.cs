@@ -114,7 +114,9 @@ internal sealed partial class Scanner
             }
             bool visited = JournalVisited(SwampRoute.Location(hint.Map));
             if (hint.Map == "FarmHouse" && p.homeLocation.Value != "FarmHouse" && !atMap) return null;
-            bool restricted = id is Volcano.Id or Volcano.Flames ? VolcanoReady(here,id,hint)
+            bool restricted = hint.Choice==LolaOrder.Hunt && id!=Volcano.Flames
+                ? VolcanoDoor(here) && VolcanoGear() && hint==Volcano.Start(Volcano.Search,here)
+                : id is Volcano.Id or Volcano.Flames ? VolcanoReady(here,id,hint)
                 : hint.Choice==SeedRun.Choice ? SeedRun.Visit(hint,id) &&
                 (id==CavernCrop.Id ? CavernAccess() : seedMask!=0 && HuntingAccess(1))
                 : hint.Choice==FieldHunt.Choice
@@ -301,7 +303,7 @@ internal sealed partial class Scanner
                 Pages[i] = page with { State = State.Check, GuideOnly = true, Action = "", Steps = null };
             if (trip == null) continue;
             var routed = page with { Trip = trip };
-            if (RouteFacts.Candidate(routed)) Pages[i] = routed;
+            if (RouteFacts.Candidate(routed)) Pages[i] = climbing?.Guide(routed) ?? routed;
         }
     }
 }

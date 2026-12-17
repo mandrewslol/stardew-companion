@@ -5,7 +5,7 @@ namespace StardewCompanion;
 internal sealed class GuideProgress
 {
     private sealed record Evidence(string Phase, int? Current, int? Target, long Remaining, int Options,
-        long Missing, long ToPack, long Quantity, string Item)
+        long Missing, long ToPack, long Quantity, string Item,int VolcanoSteps=0)
     {
         internal static Evidence Read(Page page)
         {
@@ -35,14 +35,14 @@ internal sealed class GuideProgress
             if (page.Harvest != null && needs is { Length: 1 }) phase = "harvest:" + needs[0].Id;
             if (page.Id == "unlock:mines") phase = page.Action; // named elevator checkpoint
             return new(phase, page.Current, page.Target, page.Remaining, page.Options, missing, pickup,
-                quantity, page.Item);
+                quantity, page.Item,page.VolcanoSteps);
         }
 
         // Wallet changes, other people's schedules, moving doors and the
         // constantly shifting arrival estimate do not establish progress.
         internal bool Advanced(Evidence next) =>
             Phase != next.Phase || Item != next.Item || Target != next.Target ||
-            Current < next.Current || Remaining > next.Remaining || Options > next.Options ||
+            Current < next.Current || Remaining > next.Remaining || Options > next.Options || VolcanoSteps<next.VolcanoSteps ||
             Missing > next.Missing || ToPack > next.ToPack || Quantity > next.Quantity;
     }
 

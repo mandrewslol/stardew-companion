@@ -253,7 +253,8 @@ internal static class RouteTravel
         }
     }
 
-    public static string Label(string map) => Stops.TryGetValue(map, out var stop) ? stop.Label : map;
+    public static string Label(string map) => Stops.TryGetValue(map, out var stop) ? stop.Label :
+        VolcanoFloor.Number(map) is >0 and var level ? "Volcano "+level : map;
 
     private static Paths For(TravelAccess access)
     {
@@ -433,7 +434,7 @@ internal static class RouteTravel
             }
             else if (trip.Choice == LolaOrder.Hunt)
             {
-                if (last != 0 || trip!=Volcano.Start(Volcano.Search,origin) || !GroupStops.Island(origin) ||
+                if (last != 0 || trip!=Volcano.Start(Volcano.Search,origin) || !VolcanoFloor.OnIsland(origin) ||
                     !pages[i].Id.StartsWith("order:" + LolaOrder.Key + ".", StringComparison.Ordinal)) return null;
                 last = 1 << i;
             }
