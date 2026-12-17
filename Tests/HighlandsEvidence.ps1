@@ -54,4 +54,5 @@ function Assert-Highlands([string]$root, $mod) {
     }
     Assert-Story ($walk.Invoke($null,@($floor)) -and $points.Count -eq 451 -and
         $points.Contains('49,13') -and $points.Contains('129,143')) 'Highlands key trail and warp avoidance'
+    Assert-TrioPath $mod 'Highlands' 156 156 129 143 49 13 450 $floor
 }

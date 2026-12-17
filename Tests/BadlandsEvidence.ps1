@@ -41,4 +41,5 @@ function Assert-Badlands([string]$root, $mod) {
     }
     $valid = $check.Invoke($null,@('Custom_TreasureCave',$seen,$visited,$tile,$warp,$armed,$clear))
     Assert-Story ($valid -and $points.Count -eq 296) 'portal, both railway doors and 295-step path'
+    Assert-TrioPath $mod 'Badlands' $floor.LayerWidth $floor.LayerHeight 228 83 7 135 295 $clear
 }

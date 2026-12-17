@@ -321,7 +321,8 @@ internal sealed partial class Scanner
 
     // One final read before publication catches a Junimo, Automate or another
     // player moving the item between slices. Keep references in this scan only.
-    internal bool HarvestChanged() => chosenBeds!=null && !chosenBeds.All(BedPresent) ||
+    internal bool HarvestChanged() => selectedHunt!=null && !StillHunting(selectedHunt) ||
+        chosenBeds!=null && !chosenBeds.All(BedPresent) ||
         chosenSpots.Any(spot => !StillPresent(spot) ||
         spot.Kind == HarvestKind.Scythe && !ScytheCarried() || spot.Kind == HarvestKind.Ginger && !Carried<Hoe>());
 }

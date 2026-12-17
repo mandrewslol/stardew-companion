@@ -430,6 +430,13 @@ internal static class RouteTravel
                     origin == SpiritRoute.Map) return null;
                 last = 1 << i;
             }
+            else if (trip.Choice==FieldHunt.Choice || pages[i].Hunt!=null)
+            {
+                if (last!=0 || !FieldHunt.Valid(pages[i]) || pages[i].Hunt!.Local!=(origin==trip.Map) ||
+                    trip.Close!=FieldHunt.Deadline(trip.Map,access) ||
+                    origin==trip.Map && (n!=1 || pickupMaps.Length!=0)) return null;
+                last=1<<i;
+            }
             else if (trip.Choice == HighlandKey.Choice || pages[i].Id == HighlandKey.Id)
             {
                 if (last != 0 || !HighlandKey.Valid(pages[i]) ||
@@ -564,6 +571,7 @@ internal static class RouteTravel
                 if (((used | blocked) & (1 << i)) != 0 || depth + 1 < n && last == (1 << i)) continue;
                 var stop = visits[i];
                 if (stay && (stop.Map != home || stop.Entry)) continue;
+                if (pages[i].Hunt!=null && !FieldHunt.From(Maps[from],pages[i].Place)) continue;
                 if ((pond & (1 << i)) != 0 && Pondwood.Crosses(Maps[from], Maps[stop.Map], local || (pond & used) != 0,
                     ~used, station, village)) continue;
                 int leg = ApproachStop(from, stop);

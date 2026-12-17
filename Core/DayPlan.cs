@@ -253,6 +253,8 @@ internal static partial class RoutePlanner
             {
                 var trip = pool[i].Trip!;
                 if (taken[i] == capacity[i] || (incompatible[i] & mask) != 0) continue;
+                if (pool[i].Hunt is { } hunt && (hunt.Local && count!=0 ||
+                    !FieldHunt.From(from==n ? state.Origin : pool[from].Trip!.Map,trip.Map))) continue;
                 int charge = Pondwood.Charge(trip, (pond & mask) != 0);
                 if (charge > funds) continue;
                 if ((pond & (1 << i)) != 0 && Pondwood.Crosses(from == n ? state.Origin : pool[from].Trip!.Map,
@@ -287,7 +289,8 @@ internal static partial class RoutePlanner
                     best = score;
                     Array.Copy(order, prefix, Math.Min(count + 1, prefix.Length));
                 }
-                if (trip.LastStop || trip.Map is Badlands.Cave or Highlands.Prison || trip.Choice == HighlandKey.Choice) continue;
+                if (trip.LastStop || trip.Map is Badlands.Cave or Highlands.Prison ||
+                    trip.Choice is HighlandKey.Choice or FieldHunt.Choice) continue;
                 taken[i]++;
                 Visit(code + stride[i], next, i, count + 1, end, walked, funds - charge, urgent + due[i],
                     progress + steps[i], linkedSteps + goals[i], shared);

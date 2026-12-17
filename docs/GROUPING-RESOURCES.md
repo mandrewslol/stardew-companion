@@ -10,6 +10,14 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Legendary hunts for 1.2.43
+
+Farm Type Manager 1.26.1 uses a RockCrab for the maze target and a RockGolem subclass for both the Highlands slime and Badlands scorpion. [FieldHunt](../Core/FieldHunt.cs) checks the region, class, internal name, maximum and current health and damage. It requires one live sighting. Neither the sprite nor a scheduled spawn proves a particular item will drop. A repeat visit can be useful if another player killed the target or took its loot.
+
+The [pathfinder](../Core/FieldPath.cs) uses Manhattan distance and four-way movement. It prefers shorter prefixes on equal estimates. A search yields after 256 queue removals and stops after 24,000 expanded tiles. It budgets ten minutes per fifteen tiles for the outward and return walks combined, with 70, 100 or 120 minutes for the fight and a 30-minute buffer beyond the estimated trip home. These are planning estimates. Static paths exclude walls, water recorded in the current grid, occupied object and terrain cells, exits and other touch actions. The route can still meet debris, characters, custom obstacles and moving enemies.
+
+Approach work can come first. Local searches begin from the player's estimated tile and have their own return walk. The earliest estimated finish at a regional exit wins. Compare actual health, damage, arrival and the final trip home during owner testing.
+
 ## The Legendary Trio for 1.2.42
 
 MarlonFay.json checks four team milestones for 1337932. The third accepts either 1337731 or 181091231. The 1337930 key requires a personal invitation. Its window begins at 23:00, earlier than the dialogue suggests. The Guild door at [32, 21] on Adventurer Summit opens at noon. The three deliveries give LegendaryTrioSlayed, which gates 1337931 on the farm for any player. The SVE hook table connects the two events to the order.

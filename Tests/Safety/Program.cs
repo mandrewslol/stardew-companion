@@ -301,6 +301,16 @@ void Walk(IEnumerable<MethodDefinition> entries, int limit = int.MaxValue)
     }
 }
 Walk(roots);
+// This game's rectangular array indexer uses Address. Require the exact
+// boolean field read and return, with no other use of the element address.
+var waterRead = roots.Single(m=>m.DeclaringType.FullName=="StardewValley.WaterTiles" && m.Name=="get_Item");
+var waterCode = waterRead.Body.Instructions;
+if (waterRead.IsVirtual || !waterCode.Select(i=>i.OpCode.Code).SequenceEqual(new[] {
+        Code.Ldarg_0,Code.Ldfld,Code.Ldarg_1,Code.Ldarg_2,Code.Call,Code.Ldfld,Code.Ret }) ||
+    waterCode[1].Operand is not FieldReference { Name:"waterTiles" } ||
+    waterCode[4].Operand is not MethodReference { Name:"Address",DeclaringType.IsArray:true } ||
+    waterCode[5].Operand is not FieldReference { Name:"isWater",FieldType.FullName:"System.Boolean" })
+    throw new Exception("Review the water tile lookup before use.");
 Console.WriteLine($"Read closure: {roots.Length} roots, {visited.Count} method bodies/signatures, depth {depth}, {dispatch} virtual targets, {interfaces} interface targets, {delegates} delegate references, {diagnostics} manifest log calls at boundary, {issues.Count} review points.");
 // Exact effects on temporary parsers, collection iterators, lists and asset
 // caches reviewed on 1.6.15. Unknown writes and mutation calls fail the build.

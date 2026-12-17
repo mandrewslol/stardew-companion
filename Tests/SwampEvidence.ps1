@@ -65,7 +65,7 @@ function Measure-MazePaths([bool[]]$floor, [int]$start) {
     return $dist
 }
 
-function Assert-SwampMaps([string]$root, $reader) {
+function Assert-SwampMaps([string]$root, $reader, $mod) {
     $maps = Join-Path $root 'assets/Maps'
     $forageFile = Join-Path (Split-Path -Parent $root) '[FTM] Stardew Valley Expanded/content.json'
     if (Test-Path -LiteralPath $forageFile -PathType Leaf) {
@@ -141,6 +141,8 @@ function Assert-SwampMaps([string]$root, $reader) {
     $east = Measure-MazePaths $floor (141+156*10)
     $clearing = Measure-MazePaths $floor (116+156*10)
     Assert-Story ($south[116+156*10] -eq 284 -and $south[141+156*10] -eq 335 -and $east[116+156*10] -eq 93) 'maze distances'
+    $clear=[Func[int,int,bool]]{ param($x,$y) $floor[$x+156*$y] }
+    Assert-TrioPath $mod 'Maze' 156 156 39 147 116 10 284 $clear
     foreach ($point in (50+156*66),(82+156*72),(99+156*48),(87+156*43)) {
         Assert-Story ($south[$point]+$clearing[$point] -eq 284) 'southern path marker'
     }

@@ -48,8 +48,7 @@ internal static class LegendaryTrio
     internal static Page? Handoff(Page order,TravelState state,int slots,string map,int x,int y,int until,
         Func<Trip,Trip?> permit)
     {
-        const string prefix="order:LegendaryTrio.";
-        if (!order.Id.StartsWith(prefix,StringComparison.Ordinal) || !int.TryParse(order.Id.AsSpan(prefix.Length),out _) ||
+        if (!FieldHunt.Owns(order.Id) ||
             order.Target!=3 || order.Current is not (>=0 and <3) || order.Days!=null || order.Harvest!=null ||
             order.Needs is not { Length:>0 } needs || needs.Length!=3-order.Current ||
             needs.Any(n=>n is not { Quantity:1, Fresh:false, Quality:0, Pool:null } || !Drops.Any(d=>d.Id==n.Id)) ||

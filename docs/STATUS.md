@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.42 (`dist/StardewCompanion-1.2.42-28F2E102.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `28F2E102AA293D28BB4579FFB85CCC72B01987870F6F1A811D12102611EA27BD` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.43. Check live targets and travel for Legendary Trio and Monster Crops, six remaining entrances, scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.43 (`dist/StardewCompanion-1.2.43-43A1062A.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `43A1062A2EB43EC83D263261D537E1A9531D9496FE8AA6446F529000ACACFFE3` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.44. Check combat for Monster Crops and shared walks, six remaining entrances, scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.43 • Legendary hunts
+
+[Field visits](../Providers/FieldHunt.cs) use monster sightings and [bounded path searches](../Core/FieldPath.cs) for the three Legendary Trio regions. A hunt can follow other stops on the approach. A local walk from the current player position must start there. Movement, drops, private patches, obstacles and return estimates still need live verification.
+
+The [checks](TESTS.md#1243-legendary-hunts) passed 74,118 assertions, 287 lifecycle checks including 22 interruptions, 233 event cases, 1,953 portal paths, six installed hunt walks, preference checks, both previews and T16 with 224 roots and 352 bodies or signatures. No warnings or errors. No deployment, game launch or save access.
+
+Seven synthetic pairs against v1.2.42 matched task IDs and order. Median final times in ms were 76.389 to 76.636 for the panel, 107.093 to 107.002 for the guide and 120.589 to 120.578 overall. These exclude live farm loading and live combat. All 1,116 report rows matched, including 839 event examples.
 
 ## 1.2.42 • Legendary Trio
 

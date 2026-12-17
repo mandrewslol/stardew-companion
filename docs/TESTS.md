@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.43 use an already accepted Legendary Trio order with a missing trophy. Compare the last sighting with the loaded area, then move and check the local path. Verify a full backpack, lack of a weapon, late arrivals, an absent enemy and an acquired trophy remove the hunt. Check return time and the stop before the hunt. Confirm no trophy is credited until given to Marlon.
+
 For 1.2.42 check the invitation, Guild meeting at 11 pm and the follow-up on the farm, including a farmhand who has not yet received a personal invitation. Try different trophies and a near departure. Confirm the path west of the counter is open and only a handed-over trophy retires. Verify the guide with Secrets off and on.
 
 For 1.2.41 try Monster Crops with two missing products and two seeds. Leave two empty watered greenhouse plots. Check the two distinct coordinates, then plant one and verify the next scan removes it. Repeat with a dry or occupied plot, a stored seed with a full pack and a late outdoor planting date. On the island compare tilled farmland with a different tile sheet.
@@ -193,6 +195,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.43 Legendary hunts
+
+[FieldHuntChecks](../Tests/FieldHuntChecks.cs) compares 8,192 shortest paths against a separate breadth-first search across every blocked-tile pattern on a 4 by 3 grid. Checks include step continuity, invalid sizes, work limits, identity, arrival and return for 360 clock cases, lost targets, order progress, approach grouping and displayed instructions. Six installed-map checks matched the maze, Badlands and Highlands walks of 284, 295 and 450 steps or one step less for an adjacent target. With the same distances, shorter-prefix tie breaks reduced 256-removal yields from 13 to 12, 86 to 53 and 50 to 37 respectively. Static comparisons do not include live enemies or modded obstacles.
 
 ## 1.2.42 Legendary Trio
 

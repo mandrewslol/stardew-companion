@@ -110,7 +110,9 @@ internal sealed partial class Scanner
             }
             bool visited = JournalVisited(SwampRoute.Location(hint.Map));
             if (hint.Map == "FarmHouse" && p.homeLocation.Value != "FarmHouse" && !atMap) return null;
-            bool restricted = hint.Choice==MonsterPlanting.Choice ? PlantVisit(hint,id)
+            bool restricted = hint.Choice==FieldHunt.Choice
+                ? id==trioOrder && FieldHunt.Visit(hint,id) && HuntingAccess(Array.FindIndex(FieldHunt.Regions,r=>r.Map==hint.Map))
+                : hint.Choice==MonsterPlanting.Choice ? PlantVisit(hint,id)
                 : hint.Choice.StartsWith("errand:", StringComparison.Ordinal)
                 ? RidgeErrand.At(hint.Map) is { } path && ErrandAccess(path)
                 : harvestInterior
@@ -172,6 +174,18 @@ internal sealed partial class Scanner
             // Prebuilt cart visits need the same checks as every other stop.
             var hint = page.Trip;
             if (hint != null) page = Pages[i] = page with { Trip = null };
+            if (page.Hunt is { } hunt)
+            {
+                if (hint!=null && FieldHunt.Valid(page with { Trip=hint }) && StillHunting(hunt) &&
+                    AccessibleTrip(hint,page.Id)==hint) Pages[i]=page with { Trip=hint };
+                else
+                {
+                    selectedHunt=null;
+                    Pages[i]=page with { Hunt=null,State=State.Check,GuideOnly=true,Steps=null,Action="",
+                        Uncertain="Confirm the sighting and the return path." };
+                }
+                continue;
+            }
             if (hint?.Choice == KartOrder.Choice &&
                 (chosenKart is not { } cabinet || hint.Map != cabinet.Map || !Cabinet(cabinet)))
             {

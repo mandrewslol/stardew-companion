@@ -56,6 +56,7 @@ internal static class RouteFacts
         if (page.Action.Length == 0 || page.GuideOnly || page.Locked != "" || page.Uncertain != "" ||
             page.PriorCompletion || page.History == History.Complete || page.Days > 0) return false;
         if (MineRun.IsRun(page)) return MineRun.Verified(page);
+        if (page.Hunt!=null || page.Trip?.Choice==FieldHunt.Choice) return FieldHunt.Valid(page);
         if (page.Trip?.Choice==MonsterPlanting.Choice) return MonsterPlanting.Valid(page);
         if (page.Id == HighlandKey.Id || page.Trip?.Choice == HighlandKey.Choice) return HighlandKey.Valid(page);
         if (page.Harvest != null || page.Trip?.Choice.StartsWith("harvest:", StringComparison.Ordinal) == true)
@@ -112,6 +113,11 @@ internal static class RouteFacts
         bool scene = trip.Entry;
         if (trip.Choice==MonsterPlanting.Choice && (!expanded || !restrictedAccess ||
             !MonsterPlanting.Visit(trip,id) || map=="IslandWest" && !atMap || map=="Greenhouse" && !visited)) return null;
+        if (trip.Choice==FieldHunt.Choice)
+        {
+            if (!expanded || !visited || !restrictedAccess || !FieldHunt.Visit(trip,id) || festival) return null;
+            return trip;
+        }
         if (map is Highlands.Field or Highlands.Post && MonsterCrops.Owns(id))
         {
             if (!expanded || !visited || !restrictedAccess || trip.Note != Moving || trip.Choice != "" ||

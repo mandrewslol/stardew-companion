@@ -597,7 +597,7 @@ if ($known['SVE']) {
     Assert-Story ($counter.Count -eq 1 -and $counter[0].value -ceq 'DesertMarlon' -and
         $desertMap.SelectSingleNode('/map/properties/property[@name="Warp"]').value -ceq '8 5 SkullCave 7 8') 'SVE festival counter and cave'
 }
-if ($known['SVE']) { Assert-SwampMaps $known['SVE'] $cm }
+if ($known['SVE']) { Assert-SwampMaps $known['SVE'] $cm $dll }
 if ($known['SVE']) { Assert-ForestVisits $known['SVE'] $dll }
 if ($known['SVE']) { Assert-Pondwood $known['SVE'] }
 if ($known['SVE']) { Assert-Badlands $known['SVE'] $dll }

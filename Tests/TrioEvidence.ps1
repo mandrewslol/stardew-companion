@@ -1,3 +1,29 @@
+function Assert-TrioPath($mod,[string]$label,[int]$width,[int]$height,[int]$sx,[int]$sy,
+    [int]$tx,[int]$ty,[int]$length,[Func[int,int,bool]]$clear) {
+    # Use the file-built planner on the same dry floor as the independently checked walk.
+    $pathType=$mod.GetType('StardewCompanion.FieldPath')
+    $cell=$mod.GetType('StardewCompanion.FieldPath+Cell').GetConstructors()[0]
+    $from=$cell.Invoke([object[]]@($sx,$sy))
+    $to=$cell.Invoke([object[]]@($tx,$ty))
+    $planner=$pathType.GetConstructors()[0].Invoke([object[]]@())
+    $find=$pathType.GetMethod('Find',[Reflection.BindingFlags]'NonPublic,Instance')
+    $result=$pathType.GetProperty('Path',[Reflection.BindingFlags]'NonPublic,Instance')
+    foreach ($near in $false,$true) {
+        $work=$find.Invoke($planner,[object[]]@($width,$height,$from,$to,$near,$clear))
+        $frames=0
+        foreach ($part in $work) { $frames++ }
+        $route=$result.GetValue($planner)
+        Assert-Story ($route.Length -eq $length+1-[int]$near -and $route[0].Equals($from) -and
+            [Math]::Abs($route[-1].X-$tx)+[Math]::Abs($route[-1].Y-$ty) -eq [int]$near) "hunt approach $label ($near, $($route.Length) tiles)"
+        for ($i=1;$i -lt $route.Length;$i++) {
+            $a=$route[$i-1]
+            $b=$route[$i]
+            Assert-Story ($clear.Invoke($b.X,$b.Y) -and [Math]::Abs($a.X-$b.X)+[Math]::Abs($a.Y-$b.Y) -eq 1) "hunt step $i $label"
+        }
+        Write-Output "Hunt walk $label $($route.Length-1) tiles, $frames yields."
+    }
+}
+
 function Assert-TrioEvidence([string]$root) {
     $file='code/NPCs/MarlonFay.json'
     $doc=Read-CompanionPackJson ([IO.File]::ReadAllText((Join-Path $root $file))) $file
