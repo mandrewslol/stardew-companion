@@ -100,6 +100,11 @@ internal static partial class JournalRouteAudit
     {
         if (lines.Length == 0) return "OpenEmpty";
         if (lines.Any(l => l.Kind == "Failure")) return "OpenFailure";
+        if (page.Id == "order:" + SpiritRoute.Order + ".1" && lines is [{ Kind: "Collect", Form: "Other", Count: 5 }])
+        {
+            SpiritChecks.Audit(page.Id);
+            return "FixtureFlames";
+        }
         if (page.Id == "order:QiChallenge7.1" && lines is [{ Kind: "Gift", Form: "Other", Count: 50 }])
         {
             GiftVisitChecks.Audit(page with { Current = 3, Target = 50 });

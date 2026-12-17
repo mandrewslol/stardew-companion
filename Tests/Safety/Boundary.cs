@@ -8,6 +8,8 @@ internal static class Boundary
     internal static bool TileReader(MethodReference method) => method.FullName is
         "xTile.ObjectModel.IPropertyCollection xTile.ObjectModel.Component::get_Properties()" or
         "xTile.Layers.Layer xTile.Map::GetLayer(System.String)" or
+        "System.Int32 xTile.Layers.Layer::get_LayerWidth()" or
+        "System.Int32 xTile.Layers.Layer::get_LayerHeight()" or
         "xTile.Tiles.TileArray xTile.Layers.Layer::get_Tiles()" or
         "xTile.Tiles.Tile xTile.Tiles.TileArray::get_Item(System.Int32,System.Int32)" or
         "xTile.Tiles.TileSheet xTile.Tiles.Tile::get_TileSheet()" or

@@ -1,4 +1,4 @@
-# Coverage of 1.2.21
+# Coverage of 1.2.22
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -22,11 +22,11 @@ The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example vis
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Base game | 177 | 0 | 0 | 0 | 0 |
 | Stardew Valley Expanded | 282 | 0 | 26 | 2 | 25 |
-| Ridgeside Village | 305 | 9 | 5 | 0 | 14 |
+| Ridgeside Village | 307 | 9 | 3 | 0 | 14 |
 | Adventurer’s Guild Expanded | 42 | 0 | 0 | 0 | 9 |
-| **Total** | **806** | **9** | **31** | **2** | **48** |
+| **Total** | **808** | **9** | **29** | **2** | **48** |
 
-This tests scheduling for 815 of 848 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 33 unresolved or local examples remain open. The 48 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+This tests scheduling for 817 of 848 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 31 unresolved or local examples remain open. The 48 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
 
 ### Journal pairings
 
@@ -35,10 +35,12 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
 | 130 quests | 54 destination or story examples and 73 action examples | 3 inactive |
-| 83 orders | 62 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 3 unresolved and 4 inactive |
+| 83 orders | 63 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 2 unresolved and 4 inactive |
 | Posting for those same 83 orders | 54 board reviews | 22 script starts, 3 unresolved festival postings and 4 inactive |
 
-All 127 quest definitions classified as active have a paired example. Many exercise a shared action type. They cannot establish that every quest, phase, unlock or schedule works in a running save. The three open orders involve an arcade score, shipment value and a scripted collection. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+All 127 quest definitions classified as active have a paired example. Many exercise a shared action type. They cannot establish that every quest, phase, unlock or schedule works in a running save. Two orders still lack a paired example, one for an arcade score and one for shipment value. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+
+The [Spirit Realm checks](../Tests/SpiritChecks.cs) pair each of two different entrance events with one accepted order. They never assume both scenes fire together. Inside, the host gets directions from the observed island to the next outstanding interaction. The [independent search](../Tests/SpiritWalk.cs) checks 1,953 starting position and progress combinations against the installed map. Portal changes, live position, multiplayer credit, event timing and actual travel time need owner tests.
 
 The [Ridgeside shrine checks](../Tests/RidgeShrineChecks.cs) cover nine individual searches and a combined delivery. The two village rod tasks can travel together. The planner needs the host's active quest, supported versions, confirmed pedestals and access. It does not infer that a dropped item reached the backpack. Fishing outcomes and the automatic scene require live verification.
 

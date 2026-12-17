@@ -183,6 +183,20 @@ if ($installed.AGE) {
 }
 if ($installed.RSV) {
     Reset-EventFixture
+    $points.Jio = 2249
+    Confirm-Event 75160200 $false Blocked
+    $points.Jio = 2250
+    Confirm-Event 75160200 $true Now
+    $points.Daia = 1000
+    Confirm-Event 75160202 $false Blocked
+    $null = $seen.Add('75160201')
+    Confirm-Event 75160202 $true Now
+    $points.Daia = 999
+    Confirm-Event 75160202 $false Blocked
+    Confirm-Event 75160262 $false Blocked
+    $null = $seen.Add('75160256')
+    Confirm-Event 75160262 $true Now
+    Reset-EventFixture
     Confirm-Event 75160264 $false Blocked
     $null = $seen.Add('75160263')
     Confirm-Event 75160264 $true Now

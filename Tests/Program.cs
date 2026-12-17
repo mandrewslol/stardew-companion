@@ -1,6 +1,11 @@
 using StardewCompanion;
 using Index = StardewCompanion.Index;
 
+if (args is ["--realm", var file])
+{
+    SpiritWalk.Verify(file);
+    return;
+}
 if (args is ["--journal-routes", ..])
 {
     if (args.Length != 5) throw new ArgumentException("Expected journal, item, selection and harvest evidence files.");
@@ -159,6 +164,7 @@ TownVisitChecks.Run(Check);
 GiftVisitChecks.Run(Check);
 IslandTradeChecks.Run(Check);
 RidgeShrineChecks.Run(Check);
+SpiritChecks.Run(Check);
 IntroductionChecks.Run(Check);
 StackDeliveryChecks.Run(Check);
 OrderVisitChecks.Run(Check);

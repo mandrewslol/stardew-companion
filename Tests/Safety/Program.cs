@@ -343,6 +343,22 @@ foreach (var (type, name) in new[] { ("IDataHelper", "WriteSaveData"), ("IGameCo
         throw new InvalidOperationException("Missing SMAPI control " + name);
 }
 using var tiles = ModuleDefinition.ReadModule(Path.Combine(args[0], "xTile.dll"), options);
+foreach (var dimension in new[] { "Width", "Height" })
+{
+    var reader = tiles.GetType("xTile.Layers.Layer").Methods.Single(m => m.Name == "get_Layer" + dimension);
+    var body = reader.Body.Instructions;
+    if (!Boundary.TileReader(reader) || reader.IsVirtual || body.Count != 4 || body[0].OpCode != OpCodes.Ldarg_0 ||
+        body[1].OpCode != OpCodes.Ldflda || body[1].Operand is not FieldReference { Name: "m_layerSize" } ||
+        body[2].OpCode != OpCodes.Ldfld || body[2].Operand is not FieldReference field || field.Name != dimension ||
+        field.DeclaringType.FullName != "xTile.Dimensions.Size" || body[3].OpCode != OpCodes.Ret)
+        throw new InvalidOperationException("Recheck the layer dimension reader " + dimension);
+}
+var dataGetter = roots.Single(m => m.DeclaringType.FullName == "StardewValley.GameLocation" && m.Name == "get_modData");
+var dataRead = dataGetter.Body.Instructions;
+if (!dataGetter.IsFinal || !dataGetter.IsVirtual || dataRead.Count != 3 || dataRead[0].OpCode != OpCodes.Ldarg_0 ||
+    dataRead[1].OpCode != OpCodes.Ldfld || dataRead[1].Operand is not FieldReference { Name: "<modData>k__BackingField" } ||
+    dataRead[2].OpCode != OpCodes.Ret)
+    throw new InvalidOperationException("Recheck the read-only location data getter");
 // The trail only reads the two virtual getters on exact StaticTile instances.
 // Pin all three implementations to a single field load before accepting them.
 foreach (var (owner, getter, field) in new[] {

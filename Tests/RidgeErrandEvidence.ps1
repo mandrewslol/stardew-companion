@@ -89,6 +89,7 @@ function Assert-RidgeWalks([string]$root) {
     Assert-Story ($back[4] - $town -eq 909 -and $back[5] - $town -eq 1008 -and !$walls[4] -and !$walls[5]) 'open bridge center'
     $crossing = Measure-RidgeWalk (Join-Path $maps 'OutdoorMaps/Custom_Ridgeside_RidgeFalls.tmx') 80 61 78 33 -Shrine
     Assert-Story ($crossing[43*80+15] -gt 0) 'walk to the shrine from the east bridge'
+    Assert-Story ($crossing[44*80+15] -gt 0) 'walk through the center of the ring to the portal'
     foreach ($site in $dll.GetType('StardewCompanion.RidgeShrine').GetField('Ring', 'NonPublic,Static').GetValue($null)) {
         $at = $site.Row*80+$site.Column
         Assert-Story ($crossing[$at-1] -or $crossing[$at+1] -or $crossing[$at-80] -or $crossing[$at+80]) "walk to pedestal $($site.Flag)"

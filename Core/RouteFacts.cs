@@ -108,6 +108,7 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
+        if (map == SpiritRoute.Map && (!restrictedAccess || !SpiritRoute.Allowed(trip, id, atMap))) return null;
         bool direct = !expanded && map == SwampRoute.Swamp && !scene &&
             (id == "quest:27" && visited || id is "secret:ink:guard" or "secret:ink:offer");
         if (map == InkTrail.Hut && id != "secret:ink:pickup" ||
@@ -202,7 +203,7 @@ internal static class RouteFacts
                 "Custom_Ridgeside_SummitFarm" or "Custom_Ridgeside_RSVGreenhouse2" or
                 "CommunityCenter" or "AbandonedJojaMart" or "Sewer" or "Railroad" or "Mine" or "MasteryCave" or
                 "Custom_Ridgeside_RidgesideVillage" or "Custom_Ridgeside_Ridge" or "Custom_Ridgeside_RidgeForest" or
-                "Custom_Ridgeside_RidgeFalls" or "Custom_Ridgeside_RSVTheHike" or
+                "Custom_Ridgeside_RidgeFalls" or "Custom_Ridgeside_RSVTheHike" or SpiritRoute.Map or
                 "Custom_AdventurerSummit" or "Custom_ForestWest" or "Custom_BlueMoonVineyard" => (600, 2600),
             "ArchaeologyHouse" => (800, 1800),
             "ManorHouse" => (830, 2200),

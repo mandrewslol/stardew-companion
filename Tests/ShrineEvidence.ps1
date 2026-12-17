@@ -78,4 +78,57 @@ function Assert-ShrineEvidence($assembly, [string]$root, [string]$moduleRoot) {
     }
     Assert-Story ($matchesFound -eq 1) 'one pearl rule'
     Write-Output 'Ridgeside verified nine pedestal targets, tool and timer hooks, season resets and the pearl area.'
+    $quest = $assembly.MainModule.GetType('RidgesideVillage.Questing.QuestController')
+    Assert-MethodEvidence $quest 'OnEventFinished' @('ldstr 75160256','callvirt StardewValley.Farmer::get_IsMainPlayer',
+        'ldstr RSV.UntimedSpecialOrder.SpiritRealmFlames','call StardewValley.SpecialOrders.SpecialOrder::GetSpecialOrder')
+    $realm = $assembly.MainModule.GetType('RidgesideVillage.SpiritRealm')
+    Assert-MethodEvidence $realm 'Initialize' @('ldstr RSVTeleport','ldstr RSVCorruptedFire',
+        'ldftn RidgesideVillage.SpiritRealm::CleanseCorruptedFire','ldftn RidgesideVillage.SpiritRealm::RSVWarp')
+    Assert-MethodEvidence $realm 'CleanseCorruptedFire' @('ldstr Custom_Ridgeside_RSVSpiritRealm',
+        'ldstr cleansed ','callvirt StardewValley.GameLocation::get_modData','call RidgesideVillage.SpiritRealm::checkForCorruptedFireEvent')
+    Assert-MethodEvidence $realm 'checkForCorruptedFireEvent' @('ldstr cleansed','callvirt System.String::StartsWith',
+        'ldstr RSV.UntimedSpecialOrder.SpiritRealmFlames','ldfld StardewValley.SpecialOrders.Objectives.OrderObjective::currentCount',
+        'callvirt StardewValley.SpecialOrders.SpecialOrder::CheckCompletion','ldstr 75160263','call RidgesideVillage.UtilFunctions::StartEvent')
+    $completion = ($realm.Methods | Where-Object Name -CEQ 'checkForCorruptedFireEvent').Body.Instructions
+    Assert-Story ($completion.OpCode.Name -ccontains 'ldc.i4.5') 'five interactions trigger the ending'
+    $maps = Join-Path $root 'Assets/Maps/QuestMaps'
+    $portal = Read-CompanionPackJson ([IO.File]::ReadAllText((Join-Path $root 'Data/Extras/ShrinePortal.json'))) 'ShrinePortal.json'
+    $open = $portal['Changes'][1]
+    [xml]$patch = [IO.File]::ReadAllText((Join-Path $maps 'RidgeFallsOpenPortal.tmx'))
+    $touch = $patch.SelectSingleNode('/map/objectgroup[@name="Back"]/object[@x="16" and @y="16"]/properties/property[@name="TouchAction"]')
+    Assert-Story ([string]$open['When']['HasFlag:hostPlayer'] -ceq 'RSV.Opened_Portal' -and
+        [string]$open['FromFile'] -ceq 'Assets/Maps/QuestMaps/RidgeFallsOpenPortal.tmx' -and
+        [string]$open['Target'] -ceq 'Maps/Custom_Ridgeside_RidgeFalls' -and
+        [int]$open['ToArea']['X'] -eq 14 -and [int]$open['ToArea']['Y'] -eq 43 -and
+        $touch.value -ceq 'MagicWarp Custom_Ridgeside_RSVSpiritRealm 45 78') 'host portal at 15,44'
+    [xml]$patch = [IO.File]::ReadAllText((Join-Path $maps 'RSVCorruptedFire.tmx'))
+    $tile = $patch.SelectSingleNode('/map/objectgroup[@name="Buildings"]/object[@x="0" and @y="16"]/properties/property[@name="Action"]')
+    Assert-Story ($tile.value -ceq 'RSVCorruptedFire') 'lower flame tile carries action'
+    $expected = New-StringSet
+    foreach ($f in $dll.GetType('StardewCompanion.SpiritPath').GetField('Fires','NonPublic,Static').GetValue($null)) {
+        [void]$expected.Add([string]$f)
+    }
+    $edit = Read-CompanionPackJson ([IO.File]::ReadAllText((Join-Path $root 'Data/DynamicChanges/MapChanges.json'))) 'MapChanges.json'
+    foreach ($change in $edit['Changes']) {
+        if ([string]$change['FromFile'] -cne 'Assets/Maps/QuestMaps/RSVCorruptedFire.tmx') { continue }
+        $to = $change['ToArea']
+        Assert-Story ([string]$change['Target'] -ceq 'Maps/Custom_Ridgeside_RSVSpiritRealm' -and
+            [string]$change['When']['HasSeenEvent: hostPlayer |contains=75160263'] -ceq 'False' -and
+            $expected.Remove([string]([int]$to['X'] + 100 * (1 + [int]$to['Y'])))) 'expected flame overlay and host gate'
+    }
+    Assert-Story (!$expected.Count) 'all flame overlays'
+    $ordersFile = Join-Path $root 'Data/SpecialOrders/SpecialOrders.json'
+    $ordersJson = Read-CompanionPackJson ([IO.File]::ReadAllText($ordersFile)) 'SpecialOrders.json'
+    $matched = 0
+    foreach ($change in $ordersJson['Changes']) {
+        if (!$change['Entries']) { continue }
+        $order = $change['Entries']['RSV.UntimedSpecialOrder.SpiritRealmFlames']
+        if (!$order) { continue }
+        $matched++
+        Assert-Story ([string]$order['OrderType'] -ceq 'QF:RSVNonexistent' -and
+            [string]$order['Objectives'][0]['Data']['AcceptedContextTags'] -ceq 'rsv_nonexistent_tag') 'scripted collection counter'
+    }
+    Assert-Story ($matched -eq 1) 'unique flame order'
+    dotnet (Join-Path $PSScriptRoot 'bin/Release/net10.0/Checks.dll') --realm (Join-Path $maps 'Custom_Ridgeside_RSVSpiritRealm.tmx')
+    Assert-Story ($LASTEXITCODE -eq 0) 'compare the entire puzzle to a reverse tile search'
 }

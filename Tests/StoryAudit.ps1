@@ -761,7 +761,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq '72FE6635AA473366333B6B7897D555C99B7D9CA585B0DA46A3E924A1049AA38D') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq '44D9A9A34276CFA4DC0C3F66920C2F1431460A06514CD1386356E83D3BD97307') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

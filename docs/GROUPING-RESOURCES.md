@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Ridgeside portal for 1.2.22
+
+Ridgeside 2.5.17 starts the host order after 75160256. Its Collect line names a placeholder tag. The actual action stores a coordinate on the location and counts the cleared sites. At five it checks order completion and starts 75160263. Returning to Ridge Falls can then trigger 75160264. Two friendship scenes use the portal entrance. A single visit permits at most one.
+
+The [installed map test](../Tests/SpiritWalk.cs) checks 45 directed transitions and four exits. The [planner](../Core/SpiritPath.cs) measures cardinal steps on each observed island. It compares paths using one unit per tile or interaction and eight per teleport, an estimate for the animation. Position and cleared sites distinguish states. The search stops at the last flame because the game can interrupt the trip there. It excludes exiting and re-entering the map, temporary obstructions and other travel methods. This is a minimum under those assumptions. In-game speed and actual walking time can differ.
+
 ## Ridge Falls for 1.2.21
 
 Ridgeside 2.5.17 adds the shrine quest at the end of event 75160259. The host's bridge patch opens the western exit from the Ridge. In Ridge Falls, three separate footbridges lead west. Their Buildings tiles have explicit permission to walk on them. The [map check](../Tests/RidgeErrandEvidence.ps1) reaches a neighbor of each pedestal while treating all nine pedestals as obstructions.

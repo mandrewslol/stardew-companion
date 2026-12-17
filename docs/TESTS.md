@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.22 check the accepted follow-up order with Secrets off, then on. Verify each direction against your actual position, take a different teleporter, exit partway through and return. Each cleared site should retire after a refresh. Compare the host and farmhand counters. Check the last interaction, the automatic scene and the next visit to the falls.
+
 For 1.2.21 compare the host and a farmhand at the Ridgeside shrine. Before the bridge opens, after the night meeting, after a season changes and after the portal opens, check the actual pending tasks. Try the two rod searches in one visit, an already occupied pedestal and an incomplete set from storage. Check that the scene and the follow-up order start in the game. Turning Secrets off must conceal the solutions.
 
 For 1.2.20 check the island quest with Secrets on and off. Compare a dry visit, a rainy visit, a conversation in progress and a completed handoff. Confirm only the current backpack item drives the next stop, including in co-op. Check the desert and island legs from both sides of the crossing. After the last scene the quest should stay complete.
@@ -151,6 +153,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.22 Ridgeside portal
+
+Compare seven paired rounds against v1.2.21. Only the scripted flame order and events 75160200 and 75160202 change. The phase fingerprint is `44D9A9A34276CFA4DC0C3F66920C2F1431460A06514CD1386356E83D3BD97307`. The report SHA-256 is `14B5111CEF21A8BE9BD723FBDA727F40C3029FD781B7F642006F06C7AD9BDCAE`.
+
+The [gate tests](../Tests/SpiritChecks.cs) cover every combination of the five cleared sites, host and access requirements, mismatched counters, 54 changed actions, late arrival, spoilers and progress after a stalled search. [Map checks](../Tests/SpiritWalk.cs) compare the planner with an independent reverse search from the possible finishing positions. They exercise all 31 unfinished subsets from the entrance, every internal landing and every adjacent flame position. The 1,953 paths agree in cost. This test has no moving objects and uses estimated animation costs.
 
 ## 1.2.21 Ridgeside offerings
 

@@ -32,7 +32,7 @@ internal static class SceneRouteAudit
             output.Add(string.Join('\t', source.Pack, "event:" + id, source.Map, origin, result));
         }
 #if STARTUP
-        if (results.Count(r => r.Result is "Grouped" or "Linked") != 815)
+        if (results.Count(r => r.Result is "Grouped" or "Linked") != 817)
             throw new InvalidOperationException("Reconcile changed example doors and co-visits before release. " +
                 string.Join(", ", results.Where(r => r.Result is not ("Grouped" or "Linked" or "Script" or "NoDoor" or "LocalOnly"))));
         if (results.Count != 896 || results.Count(r => r.Result == "Script") != 48)
@@ -77,9 +77,18 @@ internal static class SceneRouteAudit
         };
         var partner = new Page("quest:partner", Subject.Journal, "A delivery", "", State.Today,
             History.Incomplete, Place: delivery, Action: "Deliver", Trip: Permit(new(delivery)));
+        // Keep the comparison harness compilable against pre-portal tags.
+        if (map == "Custom_Ridgeside_RSVSpiritRealm")
+        {
+            const string guide = "secret:rsv:flames";
+            var visit = RouteFacts.Access(new(map, Close: 2400, Minutes: 20, Choice: "rsv:flames"),
+                true, false, true, false, false, true, 1, true, guide);
+            partner = new(guide, Subject.Secrets, "Flames", "", State.Today, History.Incomplete,
+                Place: map, Hidden: true, Action: "Enter the Spirit Realm", Trip: visit);
+        }
         if (RoutePlanner.Search(state, new[] { entry }) == null) return "NoSolo";
         if (partner.Trip == null) return "NoPartner";
-        var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
+        var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true, SecretsEnabled = partner.Hidden });
         board.Publish(new Index(new[] { partner, entry }, false, dayOfMonth: 1, here: origin), state);
         if (board.CurrentTrip is not { Ids.Length: 2 } trip || board.Rows.Length != 2 ||
             !trip.Ids.Contains(entry.Id) || !trip.Ids.Contains(partner.Id)) return "NoPair";
@@ -89,6 +98,7 @@ internal static class SceneRouteAudit
         if (!board.Rows.All(row => row.Together == (grouped ? 1 : 0))) return "NoBracket";
         if (RoutePlanner.Plan(state, new[] { entry, entry with { Id = "event:other" } }) != null)
             throw new InvalidOperationException("Cannot assume two scenes on one entry. " + id);
+        if (partner.Hidden) board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
         board.Publish(new Index(new[] { partner, entry with { Hidden = true } }, false), state);
         if (board.Rows.Any(row => row.Id == entry.Id || row.Together != 0))
             throw new InvalidOperationException("A concealed visit remained in the group. " + id);

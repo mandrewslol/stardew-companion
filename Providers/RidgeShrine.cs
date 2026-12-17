@@ -23,6 +23,11 @@ internal sealed partial class Scanner
             walls.Tiles[0, 22] == null && walls.Tiles[1, 22] == null;
     }
 
+    private bool ShrineCrossing(int x, int y) =>
+        firstLocation.TryGetValue(RidgeShrine.Falls, out var falls) &&
+        falls.map?.GetLayer("Buildings")?.Tiles[x, y] is { } tile &&
+        tile.GetType() == typeof(xTile.Tiles.StaticTile) && tile.TileIndex is >= 779 and <= 782;
+
     private ShrineSlot[]? ShrinePedestals()
     {
         if (duplicateLocations?.Contains(RidgeShrine.Falls) == true ||
@@ -99,10 +104,7 @@ internal sealed partial class Scanner
         string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
         var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess());
         var permit = AccessChecks(here, Carried<Axe>());
-        bool Crossing(int x, int y) =>
-            firstLocation[RidgeShrine.Falls].map?.GetLayer("Buildings")?.Tiles[x, y] is { } tile &&
-            tile.GetType() == typeof(xTile.Tiles.StaticTile) && tile.TileIndex is >= 779 and <= 782;
-        if ((here == RidgeShrine.Falls || ShrineBridge()) && RidgeShrine.Footbridges(Crossing) &&
+        if ((here == RidgeShrine.Falls || ShrineBridge()) && RidgeShrine.Footbridges(ShrineCrossing) &&
             helper.GameContent.Load<Dictionary<string, string>>("Data/Events/" + RidgeShrine.Falls)
                 .TryGetValue(RidgeShrine.Scene, out var scene) && scene.Contains("RSV.Opened_Portal", StringComparison.Ordinal))
             Pages[index] = RidgeShrine.Offer(guide, slots, state, id => Name(id), t => permit(t, guide.Id));

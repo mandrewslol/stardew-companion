@@ -50,7 +50,8 @@ internal sealed partial class Scanner
         Func<string, string[]> split = Event.SplitPreconditions;
         // The exact indexed entrance can justify a first visit. Keep the
         // original visit check for spoilers and for every other variant.
-        bool Confirmed(string map) => Visited(map) && (!Interiors.Known(map) || InteriorAccess(map));
+        bool Confirmed(string map) => map == SpiritRoute.Map ? SpiritEntrance() :
+            Visited(map) && (!Interiors.Known(map) || InteriorAccess(map));
         Func<string, bool> visited = Confirmed;
         Func<string, bool> FirstVisit(string example) =>
             map => map == example ? InteriorAccess(map) : Confirmed(map);
@@ -155,7 +156,7 @@ internal sealed partial class Scanner
             History history = seen ? History.Complete : uncertainRoute ? History.Unknown : History.Incomplete;
             // Only show ordinary friendship windows in familiar places by default.
             // Even a simple key can sit behind a pack-specific story patch.
-            if (name != null) safe = false;
+            if (name != null || best.Map == SpiritRoute.Map) safe = false;
             string destination = EventPlace(best.Map);
             string title = (name ?? best.Person ?? "Event " + id) + " • " + destination;
             if (body.Capacity > 8192) body = new(512);
@@ -199,6 +200,11 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (best.Map == SpiritRoute.Map && SpiritRoute.Scene(id))
+            {
+                body.Append("\n\n").Append(SpiritRoute.Approach);
+                steps.Add(SpiritRoute.Approach);
+            }
             if (best.Task != "") steps.Add(best.Task);
             if (best.Days is > 0)
             {
@@ -287,6 +293,7 @@ internal sealed partial class Scanner
         "Custom_Ridgeside_RidgesideVillage" => "Ridgeside Village",
         "Custom_Ridgeside_RSVNinjaHouse" => "Ninja House",
         "Custom_Ridgeside_RidgeForest" => "Ridge Forest",
+        SpiritRoute.Map => "Spirit Realm",
         "Custom_AdventurerSummit" => "Adventurer Summit",
         "Custom_GrandpasShedRuins" => "Grandpa's Shed ruins",
         "Custom_GrandpasShed" => "Grandpa's Shed",

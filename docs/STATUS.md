@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.21 (`dist/StardewCompanion-1.2.21-13C1879B.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `13C1879B03317A9744DEC54A58FC996970A3B5213A47AFA8463D4C67D58452FA` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.22. Trace the Ridgeside follow-up collection and two linked map events, including host and access restrictions. Continue remaining orders, postings and event variants. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.22 (`dist/StardewCompanion-1.2.22-D0FA426A.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `D0FA426A824AABF19E833A0777773E48EBAAB0CF2243FBE6DE5E7601EB63A846` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.23. Trace the arcade order, score logic, key, cabinet location and compatible visits. Continue shipment value, postings, remaining phases and event variants. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.22 • Ridgeside portal
+
+The [reader](../Providers/SpiritRoute.cs) checks the host's live order against five location records. With Secrets enabled the [search](../Core/SpiritPath.cs) plans the remaining interactions together and explains the next leg from the player's current island. Each eligible entrance scene can pair with the visit independently.
+
+The [release checks](TESTS.md#1222-ridgeside-portal) passed 9,350 checks, 1,953 path comparisons, 287 lifecycle assertions including 22 interruptions, 139 event cases, preference and compiled safety checks, both HUD previews and T16 with zero warnings or errors. The compiled audit reached 348 method bodies or signatures from 220 roots. The checks pin both new map dimension getters and the location data getter to field reads. No game launch, deployment or save access. Position, automatic transitions and co-op still need owner checks.
+
+Seven synthetic pairs per profile against v1.2.21 matched task IDs and order. Median final times in ms were 75.858 to 75.688 for the panel, 102.758 to 102.741 for the guide and 116.237 to 116.102 with all categories. These exclude farm loading. Three records changed among 1,116 IDs. There are paired examples for 127 of 130 quests, 77 of 83 orders and 817 of 896 events. The 76 target slots and 42 harvest inputs were retained. See [coverage limits](COVERAGE.md#journal-pairings).
 
 ## 1.2.21 • Ridgeside offerings
 

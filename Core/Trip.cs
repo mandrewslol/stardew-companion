@@ -17,6 +17,8 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
     internal static bool SameOuting(Trip first, Trip second, int gap)
     {
         if (first.Map == second.Map) return !second.Entry && gap is >= 0 and <= 10;
+        if (first.Map == RidgeShrine.Falls && second.Map == SpiritRoute.Map)
+            return (second.Entry || second.Choice == SpiritRoute.Choice) && gap is >= 40 and <= 50;
         if (first.Map == SwampRoute.Maze && second.Map == SwampRoute.Clearing)
             return !second.Entry && gap is >= SwampRoute.ToClearing and <= SwampRoute.ToClearing + 10;
         if (first.Map == "Sewer" && second.Map == InkTrail.Tunnel) return !second.Entry && gap is >= 40 and <= 50;

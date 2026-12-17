@@ -952,6 +952,26 @@ internal sealed partial class Scanner
         }
         // The board copies the generation seed into the accepted order. The due date can change.
         journalOrders[key] = taskId;
+        if (key == SpiritRoute.Order && !board && !prior && !timed && !done && !failed)
+        {
+            bool valid = !changed && order.questState.Value == SpecialOrderStatus.InProgress &&
+                type == "QF:RSVNonexistent" && data?.OrderType == type && !data.Repeatable &&
+                string.IsNullOrEmpty(data.SpecialRule) && string.IsNullOrEmpty(order.specialRule.Value) &&
+                data.Objectives is { Count: 1 } &&
+                data.Objectives[0] is { Type: "Collect", RequiredCount: "5" } flameTerms &&
+                flameTerms.Data?.GetValueOrDefault("AcceptedContextTags") == SpiritRoute.Tag &&
+                order.objectives.Count == 1 && order.objectives[0] is CollectObjective counter &&
+                !counter.failOnCompletion.Value && counter.maxCount.Value == 5 &&
+                counter.currentCount.Value is >= 0 and <= 5 && counter.acceptableContextTagSets.Count == 1 &&
+                counter.acceptableContextTagSets[0] == SpiritRoute.Tag;
+            int? count = valid ? order.objectives[0].currentCount.Value : null;
+            Add(taskId, Subject.Journal, title ?? "Special order", text, State.Check, History.Incomplete,
+                source: pack, links: new[] { SpiritRoute.Guide }, guideOnly: true, pack: pack, catalogue: !optional,
+                current: count, target: valid ? 5 : null);
+            if (count is >= 0 and < 5 && prefs.SecretsEnabled)
+                Try("realm route", () => ReadFlames(taskId, count.Value));
+            return;
+        }
         if (!board && !prior && !uncertain && locked == "" && timed && days > 0 &&
             key == GiftVisit.Order && type == "Qi" && order.questState.Value == SpecialOrderStatus.InProgress &&
             string.IsNullOrEmpty(order.specialRule.Value) && string.IsNullOrEmpty(data?.SpecialRule) &&

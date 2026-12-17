@@ -146,6 +146,7 @@ internal static class RouteTravel
         Link(r + "RSVCliff", r + "RSVTheHike", 30);
         Door(village, r + "Ridge", "The Ridge", 40);
         Door(r + "Ridge", r + "RidgeFalls", "Ridge Falls", 30);
+        Door(RidgeShrine.Falls, SpiritRoute.Map, "Spirit Realm", 40);
         Door(r + "Ridge", r + "RidgeForest", "Ridge Forest", 40);
         foreach (var trail in RidgeErrand.Trails)
             Door(trail.Via, trail.Map, trail.Label, trail.Walk);
@@ -362,7 +363,16 @@ internal static class RouteTravel
         {
             var trip = pages[i].Trip;
             if (trip == null || !trip.ValidDuration || !Locate(trip.Map, out int map)) return null;
-            if (trip.LastStop)
+            if (trip.Map == SpiritRoute.Map && trip.Choice is SpiritRoute.Choice or SpiritRoute.Local)
+            {
+                // Entering the maze or reaching its next flame ends this leg.
+                // The next scan will know which island the player is on.
+                if (last != 0 || pages[i].Id != SpiritRoute.Guide || !pages[i].Hidden) return null;
+                if (trip.Choice == SpiritRoute.Local ? origin != SpiritRoute.Map || n != 1 || pickupMaps.Length != 0 :
+                    origin == SpiritRoute.Map) return null;
+                last = 1 << i;
+            }
+            else if (trip.LastStop)
             {
                 if (last != 0 || !MineRun.Verified(pages[i])) return null;
                 last = 1 << i;

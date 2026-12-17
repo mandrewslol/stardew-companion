@@ -64,6 +64,8 @@ internal sealed partial class Scanner
         var host = Game1.MasterPlayer;
         bool HasAccess(string map, string id, bool visited) => map switch
         {
+            SpiritRoute.Map => id == SpiritRoute.Guide && here == SpiritRoute.Map || SpiritEntrance(),
+            RidgeShrine.Falls when id == SpiritRoute.Guide => ShrineApproach(),
             _ when Interiors.Known(map) => InteriorAccess(map),
             _ when GroupStops.RemoteAccess(here, map, visited) => true,
             "Woods" when id == "quest:29" => WoodsEntrance(),
