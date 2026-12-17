@@ -1,7 +1,7 @@
 {
   "Name": "Stardew Companion",
   "Author": "Stardew Companion",
-  "Version": "1.2.23",
+  "Version": "1.2.24",
   "Description": "Work toward 100% in Stardew Valley with a checklist that shows what to do next and groups nearby tasks into trips as you play.",
   "UniqueID": "Local.StardewCompanion",
   "EntryDll": "StardewCompanion.dll",

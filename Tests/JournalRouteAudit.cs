@@ -100,6 +100,11 @@ internal static partial class JournalRouteAudit
     {
         if (lines.Length == 0) return "OpenEmpty";
         if (lines.Any(l => l.Kind == "Failure")) return "OpenFailure";
+        if (page.Id == "order:" + FreshOrder.Key + ".1" && lines is [{ Kind: "Value", Count: FreshOrder.Goal }])
+        {
+            FreshChecks.Audit(page with { Current = 0, Target = FreshOrder.Goal });
+            return "FixtureFood";
+        }
         if (page.Id == "order:" + KartOrder.Key + ".1" && lines is [{ Kind: "JKScore", Form: "Other", Count: KartOrder.Goal }])
         {
             KartChecks.Audit(page);

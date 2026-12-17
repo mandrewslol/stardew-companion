@@ -124,6 +124,7 @@ internal sealed partial class Scanner
             stock.Observe(item, new(id, item.Stack, quality, item.Category, Variant(item, id), location, label, bag)
             {
                 PlainObject = IsPlainObject(item),
+                FreshValue = watchCooking ? FreshValue(item, id) : 0,
                 QuestItem = item is StardewValley.Object obj && obj.questItem.Value,
                 Wine = id == "(O)348" && item is StardewValley.Object wine &&
                     (IsPlainObject(wine) || wine.GetType() == typeof(ColoredObject)) &&
@@ -184,7 +185,7 @@ internal sealed partial class Scanner
             {
                 if (item != null && IsPlainObject(item) &&
                     ExistingId(item) is { } id && id.StartsWith("(O)", StringComparison.Ordinal))
-                    stock.Shipping(item, id, item.Stack);
+                    stock.Shipping(item, id, item.Stack, watchCooking ? FreshValue(item, id) : 0);
             }
         if (l.ParentBuilding is { } owner) label = $"{BuildingLabel(owner.buildingType.Value)} ({owner.tileX.Value}, {owner.tileY.Value})";
         if (l is LibraryMuseum museum)

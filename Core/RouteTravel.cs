@@ -385,6 +385,14 @@ internal static class RouteTravel
                 last = 1 << i;
             }
             int open = Minutes(trip.Open), close = Minutes(trip.Close);
+            if (FreshOrder.Cooking(pages[i]))
+            {
+                // Finish at the kitchen with time to reach the bin, ship and
+                // get inside. A rescan can plan the exact load after cooking.
+                if (last != 0 || trip.Map is not ("FarmHouse" or "IslandFarmHouse")) return null;
+                last = 1 << i;
+                close = Math.Min(close, 26 * 60 - 20 - Walk(map, Stops["Farm"].Index));
+            }
             int earliest = Math.Max(now + Walk(home, map), open) + trip.Minutes;
             if (open < 0 || earliest > close || earliest >= 26 * 60) return null;
             visits[i] = new(map, open, close, trip.Minutes, trip.Entry, trip.FarmApproach);

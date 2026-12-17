@@ -65,6 +65,8 @@ For a delivery to a person, have the whole amount in a single stack. Two stacks 
 
 **Shipping.** Finish any fresh collection requirement first. Routes can pack part of the remaining order from your bag and up to two pickup areas. With Shipping enabled, a load can double as your first shipment of that item. The regular farm bin shows what's pending. If you withdraw an item, the next scan can suggest it again. A manually pinned task stays visible while waiting for overnight credit. Mini shipping bins and custom item classes aren't included in this check.
 
+**Cooking for a shipment.** If an accepted order pays attention to the value of freshly cooked meals, check for the Fresh label. Routes looks for qualifying dishes first. Otherwise it compares batches of recipes you know and can make with your available ingredients. An equally valuable first cook can help your collection too. The kitchen comes last so you have time to take the food to the farm bin. Prices are estimates. Check the journal the next morning for actual credit.
+
 **Flexible donations.** Suppose you have two red items, but another errand needs one of them by name. Routes can reserve that one for the errand and use the other for a color donation. Look for the item, quantity, grade and destination in the packing list. In manual mode a selected order shows one possible mix for that order alone. Recheck the list after changing your supplies.
 
 For widely separated donation boxes in Ridge Forest the guide adds 40 game minutes per stop for walking. Check the indicated box location. This is an allowance for travel across the map, and obstacles or changes to the map can affect it.

@@ -5,6 +5,7 @@ internal sealed record Lot(string Id, int Number, int Quality, int Category, str
     internal bool PlainObject { get; init; }
     internal bool QuestItem { get; init; }
     internal bool Wine { get; init; }
+    internal int FreshValue { get; init; }
     internal string? JuiceParent { get; init; }
 }
 
@@ -21,7 +22,8 @@ internal sealed class Stock
     private readonly Dictionary<object, Lot?> stacks = new(ReferenceEqualityComparer.Instance);
     // The farm bin is neither available stock nor a confirmed shipment.
     // Keep exact counts so a stack withdrawn from a capped total is reversible.
-    private Dictionary<object, (string Id, int Count)>? inBin;
+    private Dictionary<object, (string Id, int Count, long Value)>? inBin;
+    internal long FreshQueued { get; private set; }
     private Dictionary<string, long>? queued;
     // A Stock belongs to one Scanner. Keep quality-specific totals and the
     // formatted container list only until the next newly observed stack.
@@ -66,12 +68,14 @@ internal sealed class Stock
     {
         if (Register(stack, lot)) Add(lot);
     }
-    internal void Shipping(object stack, string id, int count)
+    internal void Shipping(object stack, string id, int count, int freshValue = 0)
     {
         if (!Register(stack, null) || count <= 0 || string.IsNullOrWhiteSpace(id)) return;
         id = Rules.ObjectId(id);
         if (!id.StartsWith("(O)", StringComparison.Ordinal) || id.AsSpan(3).Trim().IsEmpty) return;
-        (inBin ??= new(ReferenceEqualityComparer.Instance)).Add(stack, (id, count));
+        long value = freshValue is > 0 and <= 1000000 && count <= 999 ? (long)count * freshValue : 0;
+        (inBin ??= new(ReferenceEqualityComparer.Instance)).Add(stack, (id, count, value));
+        FreshQueued = checked(FreshQueued + value);
         queued ??= new(StringComparer.Ordinal);
         queued[id] = checked(queued.GetValueOrDefault(id) + count);
     }
@@ -101,7 +105,10 @@ internal sealed class Stock
             if (WildSeeds(old)) Withdraw("-777");
         }
         else if (inBin != null && inBin.Remove(stack, out var sent))
+        {
             queued![sent.Id] -= sent.Count;
+            FreshQueued -= sent.Value;
+        }
         return false;
     }
     private static bool WildSeeds(Lot lot) =>
@@ -126,6 +133,16 @@ internal sealed class Stock
 
     internal IEnumerable<Lot> Get(Requirement need) => need.Pool is not { } pool ? Get(need.Id, need.Quality) :
         ReferenceEquals(pool.Observation, observation) && need.Quality == 0 ? pool.Lots : Array.Empty<Lot>();
+
+    // Restrict a claim to actual matching stacks, retaining their identity
+    // for other uses of the same item or ingredient category on this trip.
+    internal Requirement SelectLots(string id, string label, int quantity, Func<Lot, bool> include)
+    {
+        var selected = Get(id).Where(include).ToArray();
+        int bag = Cap(selected.Where(l => l.Carried).Sum(l => (long)l.Number));
+        int stored = Cap(selected.Where(l => !l.Carried).Sum(l => (long)l.Number));
+        return new(id, label, quantity, bag, stored, "") { Pool = new(observation ??= new object(), selected) };
+    }
 
     internal Requirement? Donation(string label, int quantity, Func<Lot, bool> eligible)
     {

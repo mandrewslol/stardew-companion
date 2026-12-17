@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.23 (`dist/StardewCompanion-1.2.23-7F1164D6.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `7F1164D60F12661A4E8C4869BFF8CC3621C167C06C1A2C94BA7CECDD8ECFE029` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.24. Trace the shipment value order, freshness, cooking and credit. Continue postings, remaining phases and event variants. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.24 (`dist/StardewCompanion-1.2.24-54FF66D8.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `54FF66D83757108EA68557A6E00C095182D58651E7F6E6EE6DB990FF916B1814` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.25. Trace festival postings, selection and acceptance. Continue partial phases, missing entrances and script triggers. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.24 • Fresh cooking and shipping
+
+The [reader](../Providers/FreshOrder.cs) recognizes the active shipment value challenge. The [planner](../Core/FreshOrder.cs) packs marked dishes first or selects a batch of food using observed ingredients. The same batch can advance the recipe collection. A shared route now leaves time for the return to the farm bin.
+
+The [release checks](TESTS.md#1224-fresh-food) passed 9,722 checks, 1,953 portal paths, 287 lifecycle assertions including 22 interruptions, 139 event cases, preference and compiled safety checks, both HUD previews and T16 with zero warnings or errors. The compiled audit reached 349 method bodies or signatures from 221 roots. No game launch, deployment or save access. Live kitchen access, prices, overnight credit and multiplayer need owner tests.
+
+Seven synthetic pairs per profile against v1.2.23 matched task IDs and order. Median final times in ms were 75.323 to 75.452 for the panel, 105.555 to 104.792 for the guide and 117.995 to 118.060 with all categories. These exclude farm loading. Only QiChallenge6 changed among 1,116 IDs. There are paired examples for 127 of 130 quests, 79 of 83 orders and 817 of 896 events. The 76 target slots and 42 harvest inputs were retained. See [coverage limits](COVERAGE.md#journal-pairings).
 
 ## 1.2.23 • Arcade visits
 

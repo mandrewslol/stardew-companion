@@ -237,6 +237,8 @@ internal sealed partial class Scanner
                     Subject.Crafting when page.RecipeAccess && page.Needs is { Length: > 0 } &&
                         page.Id.StartsWith("craft:", StringComparison.Ordinal) && page.Item != "" =>
                         GroupStops.Craft(here, page.Item, page.Needs),
+                    Subject.Cooking when page.Id == sharedRecipe && page.RecipeAccess && page.Needs is { Length: > 0 } &&
+                        kitchenOrder is int order && FreshOrder.Cooking(Pages[order]) => Pages[order].Trip,
                     Subject.Cooking when page.RecipeAccess && page.Needs is { Length: > 0 } &&
                         onIsland && JournalVisited("IslandFarmHouse") && host.mailReceived.Contains("Island_UpgradeHouse") =>
                         new("IslandFarmHouse", Note: "Use the island kitchen."),

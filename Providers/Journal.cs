@@ -732,6 +732,16 @@ internal sealed partial class Scanner
         int days = done || failed || !timed ? 0 : order.dueDate.Value - WorldDate.GetDaysPlayed(Game1.year, Game1.season, day);
         string duration = timed ? Conditions.Duration(days) : "No time limit";
         bool changed = !done && !failed && !ChoicesAgree();
+        bool kitchen = key == FreshOrder.Key && !changed && !done && !failed &&
+            order.questState.Value == SpecialOrderStatus.InProgress && data?.OrderType == type &&
+            data.Duration.ToString() == "TwoWeeks" && data.SpecialRule == FreshOrder.Rule &&
+            data.Objectives is { Count: 1 } && data.Objectives[0] is { Type: "Ship", RequiredCount: "100000" } valueTerms &&
+            valueTerms.Data?.GetValueOrDefault("AcceptedContextTags") == FreshOrder.Tag &&
+            valueTerms.Data.GetValueOrDefault("UseShipmentValue") == "True" &&
+            order.objectives.Count == 1 && order.objectives[0] is ShipObjective sale && !sale.failOnCompletion.Value &&
+            sale.acceptableContextTagSets.Count == 1 &&
+            FreshOrder.Matches(type, order.specialRule.Value, sale.acceptableContextTagSets[0],
+                sale.maxCount.Value, sale.useShipmentValue.Value, sale.currentCount.Value, days);
         bool kart = key == KartOrder.Key && !changed && !done && !failed &&
             order.questState.Value == SpecialOrderStatus.InProgress &&
             data?.OrderType == type && data.Duration.ToString() == "Week" &&
@@ -814,7 +824,11 @@ internal sealed partial class Scanner
                 else
                 {
                     remaining += (long)objective.maxCount.Value - objective.currentCount.Value;
-                    if (kart)
+                    if (kitchen)
+                    {
+                        if (board) text += "\n" + FreshOrder.Terms + "\n";
+                    }
+                    else if (kart)
                     {
                         if (board) text += "\n" + KartOrder.RulesText + "\nCheck the Skull Key or a placed cabinet before accepting.\n";
                     }
@@ -965,6 +979,16 @@ internal sealed partial class Scanner
         }
         // The board copies the generation seed into the accepted order. The due date can change.
         journalOrders[key] = taskId;
+        if (kitchen && watchCooking && !board && !prior && !uncertain && locked == "" && check == "")
+        {
+            var journal = new Page(taskId, Subject.Journal, Clean(title!), Clean(text), State.Check, History.Incomplete,
+                Source: pack, GuideOnly: true, Pack: pack, Catalogue: !optional, Days: days == 1 ? 0 : null,
+                Current: order.objectives[0].currentCount.Value, Target: FreshOrder.Goal);
+            var record = FreshOrder.Record(journal, stock);
+            if (FreshOrder.Gap(record, stock) > 0) kitchenOrder = Pages.Count;
+            Pages.Add(record);
+            return;
+        }
         if (kart && !board && !prior && !uncertain && locked == "" && check == "")
         {
             var journal = new Page(taskId, Subject.Journal, Clean(title!), Clean(text), State.Check, History.Incomplete,

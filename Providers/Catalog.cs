@@ -81,10 +81,20 @@ internal sealed partial class Scanner
     {
         // These are the only roots of ScanScope.Required. With none, avoid
         // loading both recipe assets just to discover an empty closure.
-        if (!full && requests.Count == 0 &&
+        if (!full && kitchenOrder == null && requests.Count == 0 &&
             !Pages.Any(page => page.History != History.Complete && page.Needs is { Length: > 0 }))
             yield break;
         foreach (var step in ReadRecipes()) yield return step;
+        if (kitchenOrder is int index)
+        {
+            using var food = PrepareFood(index).GetEnumerator();
+            while (true)
+            {
+                try { if (!food.MoveNext()) break; }
+                catch (Exception ex) { Error("fresh food", ex); break; }
+                yield return food.Current;
+            }
+        }
         if (!full && requiredItems.Count == 0) yield break;
         var panelObjects = full ? null : PanelObjects().ToArray();
         // Include fish reached through a recipe, even when already caught.

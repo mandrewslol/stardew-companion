@@ -1,4 +1,4 @@
-# Coverage of 1.2.23
+# Coverage of 1.2.24
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -35,10 +35,12 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
 | 130 quests | 54 destination or story examples and 73 action examples | 3 inactive |
-| 83 orders | 64 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 1 unresolved and 4 inactive |
+| 83 orders | 65 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 4 inactive |
 | Posting for those same 83 orders | 54 board reviews | 22 script starts, 3 unresolved festival postings and 4 inactive |
 
-All 127 quest definitions classified as active have a paired example. Many exercise a shared action type. They cannot establish that every quest, phase, unlock or schedule works in a running save. The shipment value order still lacks a paired example. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+All 127 quest and 79 order definitions classified as active have a paired example for at least one phase. Many exercise a shared action type. They cannot establish that every quest, phase, unlock or schedule works in a running save. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+
+The [fresh food cases](../Tests/FreshChecks.cs) cover preparing a batch, combining it with a first cook, selecting marked dishes and awaiting overnight credit. One batch uses a single recipe with at most 16 ingredient lines and up to 999 outputs. One load has at most eight item, price and quality combinations. Custom prices, other farmers, modified kitchens, mini bins, cookout kits and the success of the actual shipment need separate confirmation.
 
 The [arcade checks](../Tests/KartChecks.cs) pair the accepted order with a Saloon entrance or another errand at the chosen site. The reader recognizes a placed machine in the player's farmhouse or beside the player in a supported location. Furniture and moving characters can impede access. One attempted run can be planned. The player still has to achieve the score.
 

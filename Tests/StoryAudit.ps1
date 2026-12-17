@@ -232,6 +232,22 @@ try {
         Assert-Story ($bonus.Next.OpCode.Name -ceq 'add' -and $bonus.Next.Next.Operand.Name -ceq 'score') "arcade scoring $($award[0])"
     }
     $item = $game.MainModule.GetType('StardewValley.Object')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.CraftingRecipe')) 'createItem' @(
+        'ldfld StardewValley.CraftingRecipe::isCookingRecipe','ldstr QI_COOKING',
+        'callvirt StardewValley.FarmerTeam::SpecialOrderRuleActive','ldfld StardewValley.Object::orderData')
+    Assert-MethodEvidence $item '_PopulateContextTags' @('ldstr quality_qi','ldstr QI_COOKING','ldfld StardewValley.Object::orderData')
+    Assert-MethodEvidence $item 'sellToStorePrice' @('ldfld StardewValley.Object::price','call StardewValley.Item::get_Quality',
+        'ldfld StardewValley.Farmer::difficultyModifier')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Game1/<_newDayAfterFade>d__784')) 'MoveNext' @(
+        'callvirt StardewValley.Item::sellToStorePrice','callvirt StardewValley.Item::get_Stack',
+        'ldfld StardewValley.SpecialOrders.SpecialOrder::onItemShipped')
+    $shipping = $game.MainModule.GetType('StardewValley.SpecialOrders.Objectives.ShipObjective')
+    Assert-MethodEvidence $shipping 'OnItemShipped' @('callvirt StardewValley.Item::GetContextTags',
+        'ldfld StardewValley.SpecialOrders.Objectives.ShipObjective::useShipmentValue',
+        'callvirt StardewValley.SpecialOrders.Objectives.OrderObjective::IncrementCount')
+    $credit = ($shipping.Methods | Where-Object Name -CEQ 'OnItemShipped').Body.Instructions |
+        Where-Object { $_.OpCode.Name -ceq 'ldarg.3' -and $_.Next.Operand.Name -ceq 'IncrementCount' }
+    Assert-Story (@($credit).Count -eq 1 -and $credit.Previous.Previous.OpCode.Name -clike 'brfalse*') 'shipment value branch'
     Assert-MethodEvidence $item 'checkForAction' @('ldstr (BC)159','callvirt StardewValley.Object::CheckForActionOnJunimoKartArcadeSystem')
     Assert-MethodEvidence $item 'CheckForActionOnJunimoKartArcadeSystem' @('ldstr Endless','ldstr MinecartGame')
     $museum = $game.MainModule.GetType('StardewValley.Locations.LibraryMuseum')
@@ -339,6 +355,10 @@ $baseOrders = $cm.Load[System.Collections.Generic.Dictionary[string,StardewValle
 Assert-MineEvidence $baseQuests $baseOrders
 Assert-HuntOrders $baseOrders
 $giftOrder = $baseOrders['QiChallenge7']
+$food = $baseOrders['QiChallenge6']
+Assert-Story ($food.OrderType -ceq 'Qi' -and $food.SpecialRule -ceq 'QI_COOKING' -and $food.Duration.ToString() -ceq 'TwoWeeks' -and
+    $food.Objectives.Count -eq 1 -and $food.Objectives[0].Type -ceq 'Ship' -and $food.Objectives[0].RequiredCount -ceq '100000' -and
+    $food.Objectives[0].Data['AcceptedContextTags'] -ceq 'quality_qi' -and $food.Objectives[0].Data['UseShipmentValue'] -ceq 'True') 'fresh food earnings'
 $arcade = $baseOrders['QiChallenge3']
 Assert-Story ($arcade.OrderType -ceq 'Qi' -and !$arcade.SpecialRule -and $arcade.Duration.ToString() -ceq 'Week' -and
     $arcade.Objectives.Count -eq 1 -and $arcade.Objectives[0].Type -ceq 'JKScore' -and
@@ -792,7 +812,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq '3AF600D5BA398EB69AA037F2F0689AB0BE4A222F824CF52F3F2701961BE30A54') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq 'DCD73EF87D829294A1D265565A8EF62F94F3BFF9B7F090AAC0C11D9167794A59') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

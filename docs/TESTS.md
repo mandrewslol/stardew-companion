@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.24 check the accepted shipment value order with ordinary and Fresh dishes of the same kind, a known recipe and a free backpack slot. Confirm the estimate after placing and withdrawing marked food. On a disposable test farm check credit the following day. Compare with seasoning, a reduced profit margin and a separate-wallet farmhand.
+
 For 1.2.23 compare the accepted arcade order before and after noon with and without a placed cabinet. Try a lower score and a higher score. Check that only an improved best moves the counter and that errands precede the arcade attempt. Verify the Saloon door and a placed cabinet in co-op.
 
 For 1.2.22 check the accepted follow-up order with Secrets off, then on. Verify each direction against your actual position, take a different teleporter, exit partway through and return. Each cleared site should retire after a refresh. Compare the host and farmhand counters. Check the last interaction, the automatic scene and the next visit to the falls.
@@ -155,6 +157,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.24 fresh food
+
+Compare seven paired rounds against v1.2.23. Only QiChallenge6 changes to `FixtureFood`. The phase fingerprint is `DCD73EF87D829294A1D265565A8EF62F94F3BFF9B7F090AAC0C11D9167794A59`. The report SHA-256 is `C73B3A686D2C28CAA94A26326C3E51ED6CE046FFEE95489FC0FDB64DA46BC0FF`.
+
+The [cooking cases](../Tests/FreshChecks.cs) cover 96 price combinations, 169 ingredient overlaps, bin aliases, withdrawals, changing quality, mixed loads, sharing a first cook, preserving the remaining order, a late return, an interrupted recommendation and a 300-recipe comparison. The [story audit](../Tests/StoryAudit.ps1) checks installed challenge terms, the freshness marker and the overnight credit branch.
 
 ## 1.2.23 arcade visits
 

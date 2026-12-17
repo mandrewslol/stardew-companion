@@ -11,7 +11,7 @@ internal sealed class SharedActions
         long Remaining);
     private readonly Dictionary<string, Hold> held = new(StringComparer.Ordinal);
 
-    // A first-shipment row can beat a larger order in a tie. Prefer the
+    // A first shipment or first recipe can beat a larger order in a tie. Prefer the
     // larger load only if the whole itinerary still fits the same resources,
     // appointments and walking time. Don't displace a different handoff.
     internal static RoutePlan CombineShipments(TravelState state, RoutePlan plan, Page[] eligible)
@@ -19,11 +19,13 @@ internal sealed class SharedActions
         for (int i = 0; i < plan.Path.Order.Length; i++)
         {
             var first = plan.Path.Order[i];
-            if (first.Subject != Subject.Shipping || !Supported(first)) continue;
+            if (first.Subject is not (Subject.Shipping or Subject.Cooking) || !Supported(first)) continue;
             foreach (var order in eligible.Where(p => p.Subject == Subject.Journal &&
                          p.Trip == first.Trip && Supported(p) && RouteFacts.Candidate(p))
                      .OrderByDescending(RoutePlanner.Due).ThenByDescending(p => p.Needs![0].Quantity))
             {
+                if (first.Subject == Subject.Cooking &&
+                    (first.Item != order.Item || !FreshOrder.SameBatch(first, order))) continue;
                 var trial = plan.Path.Order.ToArray();
                 trial[i] = order;
                 if (RoutePlanner.Plan(state, trial, preserveOrder: true) is not { } combined ||
@@ -43,6 +45,14 @@ internal sealed class SharedActions
         if (MineRun.IsRun(p)) return MineRun.CanShare(p) && MineRun.Verified(p);
         if (p.Harvest != null) return HarvestRoute.Attempt(p);
         if (p.Gift != null) return p.Gift.Verified(p);
+        if (FreshOrder.Cooking(p))
+            return p.Item.StartsWith("(O)", StringComparison.Ordinal) && p.Needs is { Length: > 0 } &&
+                p.Needs.All(n => n.Missing == 0 && n.Quantity > 0 && !n.Fresh) &&
+                trip.Map is "FarmHouse" or "IslandFarmHouse" && trip == FreshOrder.Kitchen(trip.Map, trip.Choice[6..]) &&
+                (p.Subject == Subject.Cooking && p.RecipeAccess && p.Catalogue && p.Id == trip.Choice[6..] &&
+                    p.Current == 0 && p.Target == 1 ||
+                 p.Subject == Subject.Journal && p.Id.StartsWith("order:" + FreshOrder.Key + ".", StringComparison.Ordinal) &&
+                    p.Current is >= 0 and < FreshOrder.Goal && p.Target == FreshOrder.Goal && p.Links?.Contains(trip.Choice[6..]) == true);
         if (trip.Choice.StartsWith("museum:", StringComparison.Ordinal)) return TownVisit.SharedDisplay(p);
         if (trip.Choice.StartsWith("ship:(O)", StringComparison.Ordinal))
         {
@@ -91,6 +101,8 @@ internal sealed class SharedActions
                 continue;
             if (p.Harvest != lead.Harvest) continue;
             if (p.Gift != lead.Gift) continue;
+            if (FreshOrder.Cooking(lead) && (matches != null || lead.Subject == p.Subject ||
+                lead.Item != p.Item || !FreshOrder.SameBatch(lead, p))) continue;
             if (t.Choice.StartsWith("museum:", StringComparison.Ordinal) &&
                 (lead.Subject == p.Subject || matches != null)) continue;
             // Only the collection and one order can share a physical load.
@@ -111,6 +123,12 @@ internal sealed class SharedActions
 
     internal static IEnumerable<string> Directions(Page lead, Page[] others)
     {
+        if (FreshOrder.Cooking(lead))
+        {
+            yield return "The first batch also counts toward your cooking collection. Check for Fresh and ship the food before bed.";
+            yield return "Check the recipe record and overnight earnings separately.";
+            yield break;
+        }
         if (lead.Gift is { } gift)
         {
             yield return $"Give {gift.Name} one {lead.Needs![0].Label} for these goals.";

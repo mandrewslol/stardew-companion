@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Cooking and shipping for 1.2.24
+
+The installed challenge uses one shipment value counter with a freshness tag. The [metadata checks](../Tests/StoryAudit.ps1) trace recipe creation to the order marker, that marker to the qualifying tag, the object's price and quality to the farm margin, and overnight shipment value to the objective. Only marked plain cooked items qualify for an estimate. The data for Bread and Triple Shot Espresso supports two shopping hints if the recipe is known and the inputs and output still match.
+
+The [planner](../Core/FreshOrder.cs) subtracts estimated pending value separately from confirmed credit. It compares accessible loads by remaining gap, finish time, excess value and units. When no load is available it compares single-recipe batches by gap and finish time, preferring an unrecorded recipe on a tie. It tests overlapping ingredient claims against the same physical stacks as deliveries. The trip needs time for a final walk to the farm bin. Later scans decide what can actually be shipped.
+
 ## Arcade visits for 1.2.23
 
 The installed game registers `JKScoreObjective` with the special order's score callback. `OnNewValue` takes the larger of the incoming score and the current counter, capped at the goal. Endless selects mode 2. On a loss that mode submits the score. The [metadata checks](../Tests/StoryAudit.ps1) also cover the point additions for fruit, a full set and coins. The live order counter is the only evidence of progress.
