@@ -13,14 +13,24 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
         ? Map == "SkullCave" && Minutes is 240 or 600
         : Minutes is > 0 and <= 120;
 
+    internal static string? ApproachMap(string map) => RidgeVisits.Parent(map) ?? ForestVisits.Parent(map);
+
     // Only a verified side trip may extend a visit to its approach map.
     // An entry scene on the return journey is a separate appointment.
     internal static bool SameOuting(Trip first, Trip second, int gap)
     {
         if (first.Map == second.Map) return !second.Entry && gap is >= 0 and <= 10;
-        if (RidgeVisits.Parent(second.Map) == first.Map && second.Entry ||
-            RidgeVisits.Parent(first.Map) == second.Map && first.Entry && !second.Entry)
-            return gap is >= 20 and <= 30;
+        if (ApproachMap(second.Map) == first.Map && second.Entry ||
+            ApproachMap(first.Map) == second.Map && first.Entry && !second.Entry)
+        {
+            int walk = (second.Entry ? second.Map : first.Map) switch
+            {
+                ForestVisits.Woods => ForestVisits.WoodsMinutes,
+                ForestVisits.Spring => ForestVisits.SpringMinutes,
+                _ => 20
+            };
+            return gap >= walk && gap <= walk + 10;
+        }
         if ((first.Map, second.Map) is (DaiaOrder.Ridge, DaiaOrder.Map) or (DaiaOrder.Map, DaiaOrder.Ridge))
             return !second.Entry && gap is >= 20 and <= 30;
         if (first.Map == DaiaOrder.Ridge && second.Map == DaiaOrder.Forest &&

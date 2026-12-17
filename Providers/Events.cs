@@ -43,6 +43,7 @@ internal sealed partial class Scanner
             Note = p.secretNotesSeen.Contains,
             ActiveQuest = activeQuests.Contains,
             AnyMail = id => Game1.getAllFarmers().Any(f => f.mailReceived.Contains(id)),
+            AnySeen = id => Utility.HasAnyPlayerSeenEvent(id),
             WednesdayShopping = Utility.HasAnyPlayerSeenEvent("191393"),
             Present = (map, who) => firstLocation.TryGetValue(map, out var location)
                 ? location.characters.Any(npc => npc?.Name == who && !npc.IsInvisible) : null,
@@ -110,6 +111,9 @@ internal sealed partial class Scanner
                 if (!facts.Seen(id))
                 {
                     route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
+                    if (sve && (ForestVisits.Parent(map) != null || ForestVisits.Place(id) != null) &&
+                        (!ExpandedForestInstalled() || !ForestVisits.Matches(map, id, key)))
+                        route = EventEntry.Check(route with { Safe = false }, "Confirm the changed forest entrance and event.");
                     if (rsv && (RidgeVisits.Scene(map) != null || RidgeVisits.Directions(id) != null) &&
                         (!ShrineInstalled() || !RidgeVisits.Matches(map, id, key)))
                         route = EventEntry.Check(route with { Safe = false }, "Confirm the changed Ridgeside event and entrance.");
@@ -210,6 +214,12 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (sve && ForestVisits.Place(id) == best.Map && ExpandedForestInstalled())
+            {
+                var path = ForestVisits.Directions(id);
+                steps.Add(path);
+                body.Append("\n\n").Append(path);
+            }
             if (rsv && RidgeVisits.Scene(best.Map) == id && RidgeVisits.Directions(id) is { } entrance)
             {
                 body.Append("\n\n").Append(entrance);
@@ -311,6 +321,8 @@ internal sealed partial class Scanner
         RidgeVisits.House => "Cliff house",
         RidgeVisits.Greenhouse => "Community greenhouse",
         RidgeVisits.Hall => "Hotel event hall",
+        ForestVisits.Spring => "Sprite Spring",
+        ForestVisits.Woods => "Junimo Woods",
         SpiritRoute.Map => "Spirit Realm",
         "Custom_AdventurerSummit" => "Adventurer Summit",
         "Custom_GrandpasShedRuins" => "Grandpa's Shed ruins",
@@ -378,6 +390,11 @@ internal sealed partial class Scanner
             "908070" => "Enchanted Grove introduction",
             "908071" => "Grove visit with the Wizard",
             "908072" => "Grove entrance",
+            ForestVisits.FirstWoods => "First visit",
+            ForestVisits.FirstSpring => "Record a first visit",
+            "908076" or "908077" => "Grove connection",
+            "1000007" => "Abigail's visit",
+            "7776008" => "Visit with Apples",
             "8402752" => "Winery",
             "2554901" => "Explore Grandpa's Shed",
             "2554902" => "Shed inspection",

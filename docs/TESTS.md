@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.35 compare an unopened forest path with one already open on a test farm. Check the entrance before and after the first visit. Verify that a follow-up uses another entry, that character visits require focus and that turning off Secrets removes all private directions from the route.
+
 For 1.2.34 check the three temporary Ridgeside visits on a test copy. Compare a booking today with another day, the host's late door before and after opening, and the greenhouse with the person disabled and enabled. Check whether a parent stop updates as a door opens and whether late arrivals drop out.
 
 ### T17
@@ -177,6 +179,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.35 Expanded forest visits
+
+[ForestVisitChecks](../Tests/ForestVisitChecks.cs) tries 720 departures, blocks each of 65 path tiles, checks all five opening flags and verifies focus, privacy, timing, refresh and retirement for six events. The release assembly passed 172 event cases and [the map checks](../Tests/ForestEvidence.ps1). The report changed six entrance results. SHA-256 `9700C8CE2B2643BD78B1BE14455E28FD588146C34D8CD11073B0EC47F99DB16C`.
 
 ## 1.2.34 Ridgeside visits
 

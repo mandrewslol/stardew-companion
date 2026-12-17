@@ -43,8 +43,8 @@ internal static partial class RoutePlanner
         // A late opening or an explicit reveal can make a side door useful
         // during a visit already in progress. Keep unrelated outings stable.
         if (current.Path.Order.Length < 5 && current.Path.Order[^1].Trip is { } last &&
-            (trip.Entry && RidgeVisits.Parent(trip.Map) == last.Map ||
-                last.Entry && !trip.Entry && RidgeVisits.Parent(last.Map) == trip.Map))
+            (trip.Entry && Trip.ApproachMap(trip.Map) == last.Map ||
+                last.Entry && !trip.Entry && Trip.ApproachMap(last.Map) == trip.Map))
         {
             int walk = RouteTravel.Approach(last.Map, trip, state.Access);
             int gap = StartMinute(trip, current.Path.Finish, walk) - Minutes(current.Path.Finish);

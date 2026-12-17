@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Expanded forest paths for 1.2.35
+
+[ForestVisits](../Core/ForestVisits.cs) checks the two touch actions in the woods after any player has seen 191393. The spring exit exists before the path opens. The reader checks both map exits, any of five story markers in the opening patch and 65 consecutive floor tiles. [Installed map checks](../Tests/ForestEvidence.ps1) compare both versions of the path to the compiled method.
+
+Keys 1000037 and 1111200 register first entries. The latter has only a short pause. 908076 needs a prior spring entry by any player. 908077 requires this player's first visit and excludes Joja membership. Both need 908072. 1000007 and 7776008 keep their separate character, time and story conditions.
+
 ## Ridgeside doors for 1.2.34
 
 [RidgeVisits](../Core/RidgeVisits.cs) matches three exact event keys in Ridgeside 2.5.17. The [pack evidence](../Tests/RidgeErrandEvidence.ps1) and [assembly checks](../Tests/ShrineEvidence.ps1) cover the edited maps, event patches and booking behavior. Entry 75160385 requires the host's temporary night door, 75160442 requires the first greenhouse unlock and relationship gates, and 75160247 needs today's booking, the matching lobby sign, hotel upgrade and both doors. The last event resets, so it stays optional. A matching substring alone can identify the wrong day or year.

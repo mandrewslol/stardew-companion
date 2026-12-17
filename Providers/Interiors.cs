@@ -64,9 +64,19 @@ internal sealed partial class Scanner
         if (entrances.TryGetValue(map, out bool open)) return open;
         try
         {
+            if (ForestVisits.Parent(map) is { } approach)
+            {
+                if (!ExpandedForestInstalled() || !UniqueLocation(map) || !UniqueLocation(approach))
+                    return entrances[map] = false;
+                var area = firstLocation[approach].map;
+                var floor = area?.GetLayer("Back");
+                var walls = area?.GetLayer("Buildings");
+                return entrances[map] = ForestVisits.Enter(map, JournalVisited, id => Utility.HasAnyPlayerSeenEvent(id),
+                    InteriorTile, ExactPlayerWarp, (x,y) => floor?.Tiles[x,y] != null && walls != null && walls.Tiles[x,y] == null);
+            }
             if (RidgeVisits.Parent(map) is { } parent)
-                return entrances[map] = ShrineInstalled() && UniqueRidgeMap(map) && UniqueRidgeMap(parent) &&
-                    (map != RidgeVisits.Hall || UniqueRidgeMap(RidgeVisits.Village)) &&
+                return entrances[map] = ShrineInstalled() && UniqueLocation(map) && UniqueLocation(parent) &&
+                    (map != RidgeVisits.Hall || UniqueLocation(RidgeVisits.Village)) &&
                     RidgeVisits.Enter(map, time, StardewModdingAPI.Context.IsMainPlayer, JournalVisited,
                         p.eventsSeen.Contains, Game1.MasterPlayer.mailReceived.Contains,
                         hotelGuest != null && p.mailReceived.Contains(RidgeVisits.Booked), InteriorTile, ExactPlayerWarp);
@@ -102,4 +112,8 @@ internal sealed partial class Scanner
         catch (Exception ex) { Error("interior access", ex); open = false; }
         return entrances[map] = open;
     }
+
+    private bool UniqueLocation(string map) => firstLocation.ContainsKey(map) && duplicateLocations?.Contains(map) != true;
+    private bool ExpandedForestInstalled() =>
+        helper.ModRegistry.Get("FlashShifter.StardewValleyExpandedCP")?.Manifest.Version.ToString() == "1.15.11";
 }

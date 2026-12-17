@@ -126,6 +126,21 @@ internal static class EventEntry
             return f.Mail("hasPickedUpMagicInk") ? r with { Safe = false, HasProgressGate = true }
                 : Wait(r with { Safe = false }, "Collect the ink first.");
         if (!sve) return r;
+        if (ForestVisits.Place(id) is { } forest)
+        {
+            var visit = r with { Safe = false, HasProgressGate = true };
+            if (forest != r.Map) return Check(visit, "Confirm the location of this visit.");
+            var any = f.AnySeen ?? f.Seen;
+            if (forest == ForestVisits.Woods && !any("191393"))
+                return Wait(visit, "Attend the Community Center reopening to unlock the forest warp.");
+            if (forest == ForestVisits.Spring && !ForestVisits.SpringOpen(any))
+                return Wait(visit, "Finish returning the magic ink to open the southeast path.");
+            if (id == "908076" && !any(ForestVisits.FirstSpring))
+                return Wait(visit, "Visit the spring first, then leave and return.");
+            if (id == "908077" && (f.Mail("jojaMember") || !f.Seen(ForestVisits.FirstWoods)))
+                return Wait(visit, "Requires the first woods visit on the Community Center path.");
+            return visit;
+        }
         if (id == "1000035" && r.Map == InkTrail.Basement)
         {
             r = r with { Safe = false, HasProgressGate = true };

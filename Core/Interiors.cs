@@ -20,6 +20,7 @@ internal static class Interiors
         CellarOrder.Map => (910, 2200),
         InkTrail.Tunnel or InkTrail.Hut => (600, 2600),
         InkTrail.Basement => (610, 2300),
+        ForestVisits.Woods or ForestVisits.Spring => (600, 2600),
         _ when SwampRoute.Region(map) => (600, 2600),
         "HarveyRoom" => (910, 1500),
         "SebastianRoom" or R + "3Bros2ndFloor" => (910, 2000),

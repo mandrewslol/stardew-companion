@@ -32,7 +32,7 @@ internal static class SceneRouteAudit
             output.Add(string.Join('\t', source.Pack, "event:" + id, source.Map, origin, result));
         }
 #if STARTUP
-        if (results.Count(r => r.Result is "Grouped" or "Linked") != 820)
+        if (results.Count(r => r.Result is "Grouped" or "Linked") != 826)
             throw new InvalidOperationException("Reconcile changed example doors and co-visits before release. " +
                 string.Join(", ", results.Where(r => r.Result is not ("Grouped" or "Linked" or "Script" or "NoDoor" or "LocalOnly"))));
         if (results.Count != 896 || results.Count(r => r.Result == "Script") != 48)
@@ -70,6 +70,8 @@ internal static class SceneRouteAudit
         string delivery = map switch
         {
             "Custom_WizardBasement" => "WizardHouse",
+            "Custom_JunimoWoods" => "Forest",
+            "Custom_SpriteSpring2" => "Custom_ForestWest",
             "Custom_Ridgeside_LogCabinEventHall" => "Custom_Ridgeside_LogCabinHotelLobby",
             "Custom_Ridgeside_RSVAbandonedHouse" => "Custom_Ridgeside_RSVTheHike",
             "Custom_Ridgeside_RSVGreenhouse1" => "Custom_Ridgeside_RidgesideVillage",
@@ -78,7 +80,8 @@ internal static class SceneRouteAudit
             "Custom_Ridgeside_PurpleMansion2ndFloor" => "Custom_Ridgeside_PurpleMansion",
             _ => map
         };
-        bool approach = id is "75160247" or "75160385" or "75160442";
+        bool approach = id is "75160247" or "75160385" or "75160442" ||
+            map is "Custom_JunimoWoods" or "Custom_SpriteSpring2";
         var partner = new Page("quest:partner", Subject.Journal, "A delivery", "", State.Today,
             History.Incomplete, Place: delivery, Action: "Deliver", Trip: Permit(new(delivery, Open: approach ? scene.Open : 600)));
         // Keep the comparison harness compilable against pre-portal tags.

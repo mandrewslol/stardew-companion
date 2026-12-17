@@ -23,6 +23,7 @@ function New-StringSet {
 . "$PSScriptRoot\OrderChoices.ps1"
 . "$PSScriptRoot\HarvestEvidence.ps1"
 . "$PSScriptRoot\MineEvidence.ps1"
+. "$PSScriptRoot\ForestEvidence.ps1"
 . "$PSScriptRoot\MineralEvidence.ps1"
 . "$PSScriptRoot\CollectionEvidence.ps1"
 . "$PSScriptRoot\PotEvidence.ps1"
@@ -581,6 +582,7 @@ if ($known['SVE']) {
         $desertMap.SelectSingleNode('/map/properties/property[@name="Warp"]').value -ceq '8 5 SkullCave 7 8') 'SVE festival counter and cave'
 }
 if ($known['SVE']) { Assert-SwampMaps $known['SVE'] $cm }
+if ($known['SVE']) { Assert-ForestVisits $known['SVE'] $dll }
 Assert-HuntInventory $known
 Assert-MachineEvidence $cm $baseOrders $baseObjects ($known.ContainsKey('SVE'))
 Assert-CollectionEvidence $cm $baseOrders $known['SVE']

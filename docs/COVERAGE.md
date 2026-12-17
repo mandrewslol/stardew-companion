@@ -1,4 +1,4 @@
-# Coverage of 1.2.34
+# Coverage of 1.2.35
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -21,12 +21,14 @@ The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example vis
 | Source | Same visit | Linked stops | Door unresolved | Local only | Script or repeat |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Base game | 177 | 0 | 0 | 0 | 0 |
-| Stardew Valley Expanded | 282 | 0 | 26 | 2 | 25 |
+| Stardew Valley Expanded | 288 | 0 | 20 | 2 | 25 |
 | Ridgeside Village | 310 | 9 | 0 | 0 | 14 |
 | Adventurer’s Guild Expanded | 42 | 0 | 0 | 0 | 9 |
-| **Total** | **811** | **9** | **26** | **2** | **48** |
+| **Total** | **817** | **9** | **20** | **2** | **48** |
 
-This tests scheduling for 820 of 848 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 28 unresolved or local examples remain open. The 48 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+This tests scheduling for 826 of 848 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 22 unresolved or local examples remain open. The 48 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+
+Six Expanded forest visits now have checked approaches. One records a first visit without a cutscene. Grouping requires the matching event key, story progress, a previously reached approach and a working round trip. A later visit can still need a fresh map entry.
 
 Ridgeside now has an example for each of its 319 entry IDs. Three depend on temporary or unlocked doors. One booking can repeat and counts as optional. A missing date, changed door, unavailable return or unfocused relationship can still exclude the visit.
 

@@ -45,11 +45,10 @@ internal sealed partial class Scanner
     private static bool ForestDinosaur(DinoMonster monster) => monster.GetType() == typeof(DinoMonster) &&
         monster.Health > 0 && monster.Name == "Pepper Rex";
 
-    private bool UniqueRidgeMap(string map) => firstLocation.ContainsKey(map) && duplicateLocations?.Contains(map) != true;
 
     private DaiaOrder.Access ForestAccess(string here, bool ridge, bool box, bool armed)
     {
-        bool trail = UniqueRidgeMap(DaiaOrder.Forest) && JournalVisited(DaiaOrder.Forest) &&
+        bool trail = UniqueLocation(DaiaOrder.Forest) && JournalVisited(DaiaOrder.Forest) &&
             (here == DaiaOrder.Forest || ridge && DaiaOrder.ForestGate(ExactPlayerWarp));
         var pos = p.position.Field.Value / Game1.tileSize;
         return new(trail, box, armed, p.MaxItems - p.Items.Count(i => i != null),
@@ -60,7 +59,7 @@ internal sealed partial class Scanner
     {
         if (Partial || !ShrineInstalled()) return null;
         string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
-        var access = ForestAccess(here, UniqueRidgeMap(DaiaOrder.Ridge) && JournalVisited(DaiaOrder.Ridge), false, true);
+        var access = ForestAccess(here, UniqueLocation(DaiaOrder.Ridge) && JournalVisited(DaiaOrder.Ridge), false, true);
         if (!access.ForestOpen || ForestHunt.Nearest(ForestSightings(firstLocation[DaiaOrder.Forest], combatOnly: true),
             here, access) is not { } sight) return null;
         var permit = AccessChecks(here, false);
@@ -109,8 +108,8 @@ internal sealed partial class Scanner
     {
         if (!DaiaTerms(order, data, out int flowers, out int mask)) return record;
         string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
-        bool ridge = UniqueRidgeMap(DaiaOrder.Ridge) && JournalVisited(DaiaOrder.Ridge);
-        bool box = mask != DaiaOrder.All && UniqueRidgeMap(DaiaOrder.Map) && JournalVisited(DaiaOrder.Map) &&
+        bool ridge = UniqueLocation(DaiaOrder.Ridge) && JournalVisited(DaiaOrder.Ridge);
+        bool box = mask != DaiaOrder.All && UniqueLocation(DaiaOrder.Map) && JournalVisited(DaiaOrder.Map) &&
             (here == DaiaOrder.Map || ridge) && FirstBoxOwner(order, DaiaOrder.Box) &&
             DaiaOrder.BoxGate(here == DaiaOrder.Map, InteriorTile, ExactPlayerWarp);
         var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess(), Partial: Partial);

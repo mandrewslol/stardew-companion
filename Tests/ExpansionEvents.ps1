@@ -322,6 +322,33 @@ if ($installed.SVE) {
     Confirm-Event 55134263 $false Now
 
     Reset-EventFixture
+    $facts.Time = 1100
+    $points.Abigail = 2000
+    $points.Apples = 2500
+    $seen.UnionWith([string[]]@('77760017','908072'))
+    foreach ($id in '1000037','1000007','7776008','908077','1111200','908076') {
+        $visit = @($rows | Where-Object Id -ceq $id)
+        if ($visit.Length -ne 1 -or $visit[0].Pack -cne 'SVE') { throw "Review Expanded visit $id" }
+        Confirm-EventRow $visit[0] $false Blocked
+    }
+    $seen.UnionWith([string[]]@('191393','418172'))
+    Confirm-Event 1000037 $true Now
+    Confirm-Event 1111200 $true Now
+    Confirm-Event 908076 $false Blocked '1111200'
+    Confirm-Event 908077 $false Blocked 'jojaMember'
+    Confirm-Event 1000007 $false Blocked
+    Confirm-Event 7776008 $true Now
+    $seen.UnionWith([string[]]@('1000037','1111200'))
+    Confirm-Event 908076 $true Now
+    Confirm-Event 908077 $true Now
+    Confirm-Event 1000007 $true Now
+    $facts.Time = 1200
+    $points.Apples = 2499
+    $null = $flags.Add('jojaMember')
+    Confirm-Event 1000007 $false Blocked
+    Confirm-Event 7776008 $false Blocked
+    Confirm-Event 908077 $false Blocked
+    Reset-EventFixture
     $basement = @($rows | Where-Object Id -eq '1000035')
     $starts = @($rows | Where-Object Key -CEQ '520702/t 600 1600/z spring/z fall/z summer')
     if ($starts.Count -ne 1) { throw 'Review the Expanded winter encounter' }

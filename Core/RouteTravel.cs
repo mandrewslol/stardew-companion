@@ -107,6 +107,8 @@ internal static class RouteTravel
         Door("Forest", "Custom_AndyHouse", "Andy's house", 20);
         Door("Forest", "Custom_MarnieShed", "Marnie's shed");
         Door("Forest", "Custom_ForestWest", "Forest West", 40);
+        Door("Forest", ForestVisits.Woods, "Junimo Woods", ForestVisits.WoodsMinutes);
+        Door(ForestVisits.West, ForestVisits.Spring, "Sprite Spring", ForestVisits.SpringMinutes);
         Door("Custom_ForestWest", "Custom_AuroraVineyard", "Aurora Vineyard", 30);
         Door("Custom_ForestWest", "Custom_AuroraVineyardRefurbished", "Aurora Vineyard", 30);
         Door("Mountain", "ScienceHouse", "Robin's shop");

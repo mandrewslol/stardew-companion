@@ -108,6 +108,8 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
+        if (ForestVisits.Parent(map) != null && (!expanded || !scene || !restrictedAccess || trip.Minutes != SceneMinutes ||
+            !id.StartsWith("event:", StringComparison.Ordinal) || ForestVisits.Place(id[6..]) != map)) return null;
         if (RidgeVisits.Scene(map) is { } ridgeId && (!scene || !restrictedAccess || id != "event:" + ridgeId ||
             trip.Minutes != SceneMinutes)) return null;
         if (map == SpiritRoute.Map && (!restrictedAccess || !SpiritRoute.Allowed(trip, id, atMap))) return null;
