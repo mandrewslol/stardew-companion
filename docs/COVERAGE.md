@@ -1,4 +1,4 @@
-# Coverage of 1.2.28
+# Coverage of 1.2.29
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -35,7 +35,7 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
 | 130 quests | 54 destination or story examples and 73 action examples | 3 inactive |
-| 83 orders | 68 counter examples, 9 partial pickup cases and 2 later handoffs with earlier requirements assumed complete | 4 inactive |
+| 83 orders | 70 counter examples and 9 partial pickup cases | 4 inactive |
 | Posting for those same 83 orders | 57 board reviews | 22 script starts and 4 inactive |
 
 All 127 quest and 79 order definitions classified as active have a paired example for at least one phase. Many exercise a shared action type. They cannot establish that every quest, phase, unlock or schedule works in a running save. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
@@ -80,7 +80,9 @@ The [harvest audit](../Tests/HarvestAudit.cs) retains 42 earlier targets and add
 
 Each of the three Ridgeside greenhouse targets has a separate pairing. The [forage evidence](../Tests/RidgeForageEvidence.ps1) checks the flower definition and available spawn lists. Locations, products, ripe tiles and equipment in route tests are invented. The guide can suggest a tagged egg for collection, but only ordinary chicken eggs enter its donation budget. Auto-Grabber contents, inventory and queued shipments cannot establish a fresh pickup.
 
-The [selection audit](../Tests/RandomAudit.cs) exercises 45 base and 31 Ridgeside target slots. Repeated seasonal choices count separately. Eight of nine randomized orders have paired examples for each target and phase. Aguar’s geode order has four handoff examples and only one pickup example, an Omni Geode. Its classification still credits only the handoff. A paired attempt does not promise success or a particular spawn. The [test notes](TESTS.md#1211-finished-machines) describe the new inputs.
+The [selection audit](../Tests/RandomAudit.cs) exercises 45 base and 31 Ridgeside target slots. Repeated seasonal choices count separately. All nine orders in that audit have examples for every listed target. The [mineral checks](../Tests/MineralChecks.cs) cover Aguar's four targets and Qi's separate shard requirement. All five have independent search and handoff cases. The planner checks a ready Omni Geode output before starting a multi-day search.
+
+The [mineral reader](../Providers/MineralOrder.cs) checks the lab or island box, current order and installed target. Ordinary pickups, treasure, mine layouts, modified elevators and actual credit still need gameplay checks. Desert and island routes start in the corresponding region. A remote search with a required handoff in another region on the last day stays in the guide unless the planner can verify the trip. The example groups do not prove a particular set of orders can roll together.
 
 Compared with 1.2.5 the audit gained eleven examples for color and clothing donations and four handoffs after collection. The new examples use the installed base definitions to find matching item types. Quantities, grades, preserve parents, locations and completed counters are synthetic. The [rule list](../Core/DonationRules.cs) intentionally covers a subset of accepted items. For example, the guide uses bone fragments for a bone donation and avoids suggesting museum artifacts. Color examples use plain objects from selected categories. Colored preserves, unfamiliar combinations and unsupported item types stay out of these suggestions.
 

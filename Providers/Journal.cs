@@ -768,6 +768,18 @@ internal sealed partial class Scanner
         }
         if (done) text += "Completed. Check your journal for rewards.\n";
         string taskId = "order:" + key + "." + order.generationSeed.Value;
+        if (!board && !done && !failed && key is MineralOrder.Aguar or MineralOrder.Qi &&
+            !p.team.completedSpecialOrders.Contains(key))
+        {
+            string source = key == MineralOrder.Qi ? "Base" : "RSV";
+            var record = new Page(taskId, Subject.Journal, Clean(title ?? "Mineral request"), Clean(text),
+                State.Check, History.Incomplete, Pack: source, Source: source, GuideOnly: true, Days: days == 1 ? 0 : null);
+            journalOrders[key] = taskId;
+            int position = Pages.Count;
+            Pages.Add(record);
+            if (!changed) Try("mineral order", () => Pages[position] = ReadMinerals(record, order, data, days));
+            return;
+        }
         if (!done && !failed && key == VegetableOrder.Key && !p.team.completedSpecialOrders.Contains(key))
         {
             if (!board)

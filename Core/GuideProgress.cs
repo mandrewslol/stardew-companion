@@ -21,6 +21,7 @@ internal sealed class GuideProgress
                     quantity += n.Outstanding;
                 }
             var phase = page.Trip?.Choice ?? "gather";
+            if (page.Mine?.PreparingFloor is int lift) phase += ":elevator:" + lift;
             if (page.Trip is { Choice: FestivalBoard.Choice } review)
                 phase += ":" + review.Map + ":" + review.Minutes;
             // A new suggested species or smaller feasible shipment alone

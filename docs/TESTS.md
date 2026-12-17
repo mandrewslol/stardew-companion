@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.29 compare the accepted geode type and recommended mine band. Check an overlapping hunt, a regular floor checkpoint, missing gear, the alternate elevator and the final lab visit. For the shard request compare a desert run with an island handoff. Verify each pickup and donation counter independently of the other goals.
+
 For 1.2.28 try Pierre's order with gold vegetables in storage, ripe crops of different types, a scythe crop with and without the tool, and a greenhouse. Check collection and box credit separately. On the last day compare a closed shop and a feasible walk back before closing. Check that an earlier iridium harvest never counts as gold.
 
 For 1.2.27 compare Lola's board listing and accepted request. Check both recipes, one equipped ring and a partly filled box. Try a village errand with one free slot and two stored rings. Inside the shed compare the live counters after each donation. On the island try the search with and without a filled watering can.
@@ -165,6 +167,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.29 Mineral searches
+
+Compare seven paired rounds against v1.2.28. Only QiChallenge4 and RSV.SpecialOrder.AguarGeodes change to `FixtureShards` and `RandomGeodes`. The phase fingerprint is `8C3A6D150C30119E8468393FECD509736C375DCED2D02364C9323BB0C6E29A69`. The report SHA-256 is `36DD710C866883869066E0BD1C8B014140D2494CC8CE99AFBC2E55D67E7FEAEC`.
+
+The [mineral tests](../Tests/MineralChecks.cs) cover 3,869 pickup and box combinations and 480 elevator cases. The walkthrough combines a floor goal, two searches and a compatible hunt. Check dismissal, changed counters, a deferred elevator, disconnected areas, difficulty and conflicting final-day returns. The [installed data check](../Tests/MineralEvidence.ps1) verifies two box locations, lab walk, room access, five items and the stone and chest branches.
 
 ## 1.2.28 Gold vegetables
 

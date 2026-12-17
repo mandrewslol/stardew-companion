@@ -23,6 +23,7 @@ function New-StringSet {
 . "$PSScriptRoot\OrderChoices.ps1"
 . "$PSScriptRoot\HarvestEvidence.ps1"
 . "$PSScriptRoot\MineEvidence.ps1"
+. "$PSScriptRoot\MineralEvidence.ps1"
 . "$PSScriptRoot\PotEvidence.ps1"
 . "$PSScriptRoot\RidgeForageEvidence.ps1"
 . "$PSScriptRoot\RidgeErrandEvidence.ps1"
@@ -216,6 +217,7 @@ try {
     Assert-HuntMethods $game
     Assert-WineMethod $game
     Assert-LolaMethods $game
+    Assert-MineralMethods $game
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Crop')) 'harvest' @(
         'callvirt StardewValley.TerrainFeatures.HoeDirt::GetFertilizerQualityBoostLevel',
         'callvirt StardewValley.Farmer::get_FarmingLevel','callvirt System.Random::NextDouble',
@@ -409,6 +411,7 @@ Assert-Story ($day.Season.ToString() -ceq 'Spring' -and $day.StartDay -eq 15 -an
     $day.MapReplacements['Desert'] -ceq 'DesertFestival') 'festival board dates and map'
 [void][Reflection.Assembly]::LoadFrom((Join-Path $GamePath 'xTile.dll'))
 $festivalMap = $cm.Load[xTile.Map]('Maps/Desert-Festival')
+Assert-MineralData $baseOrders['QiChallenge4'] $baseObjects $cm
 $pierre = $baseOrders['Pierre']
 Assert-Story ($pierre.Requester -ceq 'Pierre' -and !$pierre.Repeatable -and !$pierre.RequiredTags -and
     !$pierre.OrderType -and !$pierre.SpecialRule -and !$pierre.Condition -and $pierre.Duration.ToString() -ceq 'Month' -and
@@ -539,6 +542,7 @@ foreach ($pack in $roots.Keys) {
                         if ($pack -ceq 'RSV') {
                             Assert-RidgePotOrder $id $row.Value
                             if ($id -ceq 'RSV.SpecialOrder.LolaRings') { Assert-LolaOrder $row.Value }
+                            if ($id -ceq 'RSV.SpecialOrder.AguarGeodes') { Assert-GeodeOrder $row.Value }
                             Assert-RidgeForageOrder $id $row.Value
                             if ($id -ceq 'RSV.SpecialOrder.SlayViperial') { Assert-RidgeHunt $row.Value }
                         }
@@ -894,7 +898,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq 'EE5B78FE9277D582AF435CA3A742FDB0529C4D67C7254B8C69B0765A98571B18') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq '8C3A6D150C30119E8468393FECD509736C375DCED2D02364C9323BB0C6E29A69') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

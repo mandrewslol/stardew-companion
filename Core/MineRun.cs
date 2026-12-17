@@ -17,6 +17,9 @@ internal sealed record MineRun
     internal int Best { get; }
     internal Trip Visit { get; }
     internal Hunt? Combat { get; private init; }
+    internal MineralOrder? Minerals { get; private init; }
+    internal string Extraction => Minerals?.Instruction(Depth) ?? "";
+    internal int? PreparingFloor => Combat?.Preparing == true || Minerals?.Preparing(Depth) == true ? Depth / 5 * 5 : null;
     private int Depth { get; init; }
     internal bool IsOrder => Combat?.IsOrder ?? Key is not ("20" or "30");
     internal bool IsCavern => Visit.Choice == Cavern;
@@ -83,10 +86,18 @@ internal sealed record MineRun
         return new(hunt.Id, hunt.Total, hunt.Killed, visit) { Combat = hunt, Depth = deepest };
     }
 
+    internal static MineRun? ForMineral(MineralOrder order, MineAccess access, int deepest, bool desert, int close) =>
+        order.Visit(access, deepest, desert, close) is { } visit
+            ? new(order.Id, order.Total, order.Collected, visit) { Minerals = order, Depth = deepest } : null;
+
     internal string[] Steps()
     {
-        if (Combat is { Wizard: { } job } wizard)
-            return new[] { wizard.Counter, Visit.Note, wizard.Advice, job.Delivered ?
+        if (Minerals is { } job)
+            return new[] { job.Counter + " " + Extraction, Visit.Note, job.Return ?
+                "Keep the drops and leave time to reach the box today." :
+                "Bring a weapon and pickaxe. Drops vary. Check your backpack and journal before leaving." };
+        if (Combat is { Wizard: { } wizardJob } wizard)
+            return new[] { wizard.Counter, Visit.Note, wizard.Advice, wizardJob.Delivered ?
                 "Check the kill counter before leaving." :
                 "Keep a slot free and check your backpack before returning to the Wizard. Drops are random." };
         if (Combat is { } hunt) return new[] { hunt.Counter, Visit.Note, hunt.Advice,
@@ -110,6 +121,7 @@ internal sealed record MineRun
             p.Needs is { Length: > 0 } || p.Options != 0 || p.Harvest != null || p.CartFor != "" ||
             p.DailyOffer || p.Title.StartsWith("Board •", StringComparison.Ordinal)) return false;
         if (run.Combat != null) return run.Combat.Matches(p);
+        if (run.Minerals != null) return run.Minerals.Matches(p);
         if (!run.IsOrder)
             return p.Id == "quest:" + run.Key && p.Remaining == 0 && p.Current == null && p.Target == null &&
                 (run.Key == "30" ? p.Hidden && p.Subject == Subject.Secrets : p.Subject == Subject.Journal);
@@ -128,7 +140,7 @@ internal sealed record MineRun
 
     // Both rows must have survived the user's filters and their own visit
     // checks. A longer run can carry shorter goals without a second trip.
-    internal static bool CanShare(Page page) => page.Mine is { IsCavern: true } or { Combat: not null } ||
+    internal static bool CanShare(Page page) => page.Mine is { IsCavern: true } or { Combat: not null } or { Minerals: not null } ||
         page.Trip?.Choice == "mine:descent";
 
     internal static bool Covers(Page lead, Page other)
@@ -136,21 +148,23 @@ internal sealed record MineRun
         if (lead.Id == other.Id || other.Mine is not { } b || lead.Trip is not { } trip ||
             trip.Map != b.Visit.Map || trip.Choice != b.Visit.Choice ||
             trip.Minutes < b.Visit.Minutes || !Verified(other)) return false;
-        if (b.Combat?.Wizard != null && trip.Close > b.Visit.Close) return false;
+        if ((b.Combat?.Wizard != null || b.Minerals != null) && trip.Close > b.Visit.Close) return false;
+        if (b.Minerals?.Return == true && lead.Mine?.Minerals?.Return != true) return false;
+        if (lead.Mine?.Minerals?.Return == true && b.Combat?.Wizard is { Days: 1, Delivered: false }) return false;
         if (trip.Note != b.Visit.Note)
         {
-            // Two hunts can use different default elevators. Only the
-            // chosen elevator must serve both targets and be unlocked.
-            return trip.Choice == "mine:descent" && lead.Mine is { Combat: { } primary } job &&
-                b.Combat is { } second && Verified(lead) && second.Overlaps(primary.Checkpoint(job.Depth), b.Depth);
+            // The elevator used by the lead must serve every target.
+            if (trip.Choice != "mine:descent" || lead.Mine is not { } job || !Verified(lead)) return false;
+            int start = job.Combat?.Checkpoint(job.Depth) ?? job.Minerals?.Lift(job.Depth) ?? -1;
+            return b.Combat?.Overlaps(start, b.Depth) ?? b.Minerals?.Overlaps(start, b.Depth) ?? false;
         }
-        if (b.Combat != null)
+        if (b.Combat != null || b.Minerals != null)
         {
             if (lead.Mine != null) return Verified(lead);
             return trip.Choice == "mine:descent" && SharedActions.Supported(lead) && RouteFacts.Candidate(lead) &&
                 trip.Open == b.Visit.Open && trip.Close == b.Visit.Close;
         }
-        return lead.Mine is { IsCavern: true, Combat: null } a && b.IsCavern &&
+        return lead.Mine is { IsCavern: true, Combat: null, Minerals: null } a && b.IsCavern &&
             a.Key != b.Key && a.Goal >= b.Goal && Verified(lead);
     }
 }

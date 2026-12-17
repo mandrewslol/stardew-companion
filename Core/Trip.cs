@@ -18,8 +18,11 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
     internal static bool SameOuting(Trip first, Trip second, int gap)
     {
         if (first.Map == second.Map) return !second.Entry && gap is >= 0 and <= 10;
-        if ((first.Map, second.Map) is (LolaOrder.Village, LolaOrder.Shed) or (LolaOrder.Shed, LolaOrder.Village))
+        if ((first.Map, second.Map) is (LolaOrder.Village, LolaOrder.Shed or MineralOrder.Lab) or
+            (LolaOrder.Shed or MineralOrder.Lab, LolaOrder.Village))
             return !second.Entry && gap is >= 20 and <= 30;
+        if ((first.Map, second.Map) is ("IslandWest", MineralOrder.Room) or (MineralOrder.Room, "IslandWest"))
+            return !second.Entry && gap is >= 30 and <= 40;
         if (first.Map == RidgeShrine.Falls && second.Map == SpiritRoute.Map)
             return (second.Entry || second.Choice == SpiritRoute.Choice) && gap is >= 40 and <= 50;
         if (first.Map == SwampRoute.Maze && second.Map == SwampRoute.Clearing)

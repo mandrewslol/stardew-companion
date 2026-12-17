@@ -7,7 +7,7 @@ internal static class HuntChecks
     private static Page Job(string id) => new(id, Subject.Journal, id, "", State.Today, History.Incomplete, Action: "Track");
     private static Trip? Permit(Trip t) => RouteFacts.Access(t, true, false, true, false, false, true, 15, true);
 
-    private static Hunt Quest(string id, int done = 0)
+    internal static Hunt Quest(string id, int done = 0)
     {
         var (name, total, recipient) = id switch
         {
@@ -34,7 +34,7 @@ internal static class HuntChecks
         return Hunt.Quest(id, term, name, total, done, recipient) ?? throw new InvalidDataException("hunt " + id);
     }
 
-    private static Page Route(Page page, Hunt target, int depth = 120, MineAccess? access = null)
+    internal static Page Route(Page page, Hunt target, int depth = 120, MineAccess? access = null)
     {
         bool festival = target.Id == "order:DesertFestivalMarlon1.1";
         var rules = access ?? Normal with { Festival = festival };

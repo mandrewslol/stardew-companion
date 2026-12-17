@@ -375,7 +375,7 @@ internal static class RouteTravel
                     !pages[i].Id.StartsWith("order:" + LolaOrder.Key + ".", StringComparison.Ordinal)) return null;
                 last = 1 << i;
             }
-            else if (pages[i].Mine?.Combat?.Wizard is { Days: 1, Delivered: false })
+            else if (pages[i].Mine?.Combat?.Wizard is { Days: 1, Delivered: false } || pages[i].Mine?.Minerals?.Return == true)
             {
                 if (last != 0 || !MineRun.Verified(pages[i])) return null;
                 last = 1 << i;

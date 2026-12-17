@@ -153,6 +153,12 @@ internal static partial class JournalRouteAudit
                     throw new InvalidOperationException(page.Id + " overnight shipment offered twice");
             }
             if (!paired || fish && !caught) return "OpenVariable";
+            if (page.Id == "order:RSV.SpecialOrder.AguarGeodes.1")
+            {
+                if (map != MineralOrder.Lab || choice.Count != 30) throw new InvalidDataException("Aguar lab terms");
+                MineralChecks.Audit(item);
+                return "RandomGeodes";
+            }
             return fish ? "RandomFishDonate" : deliver ? "RandomDeliver" : ship ? "RandomHarvestShip" : "RandomPartialDonate";
         }
 

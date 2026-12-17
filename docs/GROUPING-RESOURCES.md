@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Mineral searches for 1.2.29
+
+The [installed evidence](../Tests/MineralEvidence.ps1) checks the mine area thresholds, stone drops, chest candidates and two boxes. A regular geode search uses floors 1–39, frozen 41–79 and magma 81–119. Omni Geodes can drop below floor 20. An unopened band calls for ordinary elevator progress first. A shared hunt needs a compatible starting floor. A mineral search cannot claim a cavern floor milestone.
+
+The [planner](../Core/MineralOrder.cs) can attach a shard or Omni Geode search to a qualifying Skull Cavern run after arrival in the desert. A confirmed local Omni Geode machine pickup can spare a descent. A final-day lab run reserves the walk back. A second final-day handoff requiring a different return stays separate. A new checkpoint can release a deferred search even before the first drop.
+
 ## Ripe vegetables for 1.2.28
 
 The installed order requires 25 new pickups and 25 donations. Both lines exclude forage and require gold quality. The [field planner](../Core/VegetableOrder.cs) keeps the counters independent and reserves exact matching stacks for the shop. If the collection counter is full but vegetables have been sold, the next verified ripe crop can still be useful. On the final day the pickup window leaves time to reach the shop when a donation remains.

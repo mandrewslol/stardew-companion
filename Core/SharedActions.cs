@@ -122,7 +122,7 @@ internal sealed class SharedActions
         // Don't search for a second stop to cover work that already fits.
         // A new deadline still gets a chance to lead the route.
         foreach (var p in matches)
-            if (lead.Mine != null || p.Mine?.Combat != null || !RoutePlanner.Due(p) || RoutePlanner.Due(lead)) covered.Add(p.Id);
+            if (lead.Mine != null || p.Mine != null || !RoutePlanner.Due(p) || RoutePlanner.Due(lead)) covered.Add(p.Id);
         return companions[lead.Id] = matches.OrderByDescending(RoutePlanner.Due).ToArray();
     }
 
@@ -157,9 +157,10 @@ internal sealed class SharedActions
             yield return "Check the museum collection and your journal after placing it.";
             yield break;
         }
-        if (lead.Mine?.Combat != null || others.Any(p => p.Mine?.Combat != null))
+        if (lead.Mine is { Combat: not null } or { Minerals: not null } ||
+            others.Any(p => p.Mine is { Combat: not null } or { Minerals: not null }))
         {
-            yield return "Work on these together. Encounters vary. Check each journal counter separately.";
+            yield return "Work on these together. Encounters and drops vary. Check each journal counter separately.";
             var advised = new HashSet<string>(StringComparer.Ordinal);
             foreach (var page in others.Prepend(lead))
             {
@@ -234,7 +235,7 @@ internal sealed class SharedActions
         (hold.Visit.LastStop ? page.Trip?.Choice == hold.Visit.Choice :
             hold.HarvestCounter == null ? page.Trip == hold.Visit :
             page.Harvest != null && page.Needs?.FirstOrDefault()?.Id == hold.HarvestCounter) &&
-        (hold.Skipped || !(page.Current > hold.Current) && (!(hold.Visit.LastStop || page.Mine?.Combat != null) || page.Remaining >= hold.Remaining) &&
+        (hold.Skipped || !(page.Current > hold.Current) && (!(hold.Visit.LastStop || page.Mine != null) || page.Remaining >= hold.Remaining) &&
             (page.Needs?.FirstOrDefault()?.Outstanding ?? 0) >= hold.Quantity);
 
     internal void Check(Index visible, GuideProgress progress, HashSet<string> completed)

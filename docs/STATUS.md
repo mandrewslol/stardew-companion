@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.28 (`dist/StardewCompanion-1.2.28-95FD3E14.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `95FD3E1415D4BAFB5E716FADCDA7EB3B205B09E930CCE6616ED41A11E2D51D7A` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.29. Check mine sources and handoffs for Aguar and Qi, then partial collections, missing entrances and script triggers. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.29 (`dist/StardewCompanion-1.2.29-65578650.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `65578650F59760C6C1679399009285B96AEB5DD5BA90807271CDB112E4D5DE31` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.30. Audit the nine partial pickup and donation cases, then missing entrances and script triggers. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.29 • Geodes and shards
+
+The [reader](../Providers/MineralOrder.cs) and [planner](../Core/MineralOrder.cs) separate new pickups, observed inventory and donations for four randomized geode targets and the shard request. Compatible combat, floor and mineral tasks can use one descent. A newly reached elevator checkpoint can restart a deferred search. A last-day lab return gets its own time allowance.
+
+The [release checks](TESTS.md#1229-mineral-searches) passed 15,758 checks, 1,953 portal paths, 287 lifecycle assertions including 22 interruptions, 139 event cases, preference checks, both HUD previews and T16 with zero warnings or errors. The compiled audit reached 350 method bodies or signatures from 222 roots. No game launch, deployment or save access. Drops, travel between regions, modded elevators, live counters and box access need owner tests.
+
+Seven synthetic pairs per profile against v1.2.28 matched task IDs and order. Median final times in ms were 76.173 to 76.652 for the panel, 106.215 to 106.267 for the guide and 118.323 to 118.391 with all categories. These exclude farm loading. Only the two mineral orders changed among 1,116 IDs. All 57 board reviews, 76 target slots, 66 harvest inputs and 817 event examples remain. See [coverage limits](COVERAGE.md#journal-pairings).
 
 ## 1.2.28 • Gold vegetables
 
