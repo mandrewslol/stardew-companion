@@ -116,12 +116,12 @@ internal sealed class Index
         foreach (var page in pages)
         {
             if (page.Subject == Subject.Secrets || page.Hidden && !page.GuideOnly &&
-                page.Subject is Subject.Events or Subject.Fishing && page.Action.Length > 0 &&
+                page.Subject is Subject.Events or Subject.Fishing or Subject.Journal && page.Action.Length > 0 &&
                 (page.History == History.Incomplete || page.Subject == Subject.Events && page.History == History.Unknown))
                 panelSecrets.Add(page);
             if ((!page.Hidden && page.Subject != Subject.Secrets) || reveal && (only == null || only == page.Subject))
             {
-                visibleSpoilers |= page.Subject == Subject.Secrets;
+                visibleSpoilers |= page.Subject == Subject.Secrets || page.Hidden && page.Subject == Subject.Journal;
                 Pages[page.Id] = page;
             }
         }
@@ -204,7 +204,7 @@ internal sealed class Index
         if (!visibleSpoilers && (!secrets || panelSecrets.Count == 0)) return this;
         if (secrets && withSecrets != null) return withSecrets;
         if (!secrets && withoutSecrets != null) return withoutSecrets;
-        var ordinary = Ordered.Where(p => p.Subject != Subject.Secrets);
+        var ordinary = Ordered.Where(p => p.Subject != Subject.Secrets && !(p.Hidden && p.Subject == Subject.Journal));
         var tasks = new Index(secrets ? ordinary.Concat(panelSecrets) : ordinary, true, dayOfMonth: DayOfMonth, here: Here, ordering: this);
         if (secrets) withSecrets = tasks;
         else withoutSecrets = tasks;

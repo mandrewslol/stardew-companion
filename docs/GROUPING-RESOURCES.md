@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Ridge Forest for 1.2.32
+
+The [order reader](../Providers/DaiaOrder.cs) checks the ten live counters against the installed request and team progress. [Pack evidence](../Tests/RidgeForageEvidence.ps1) joins the eligible object names to five ground sources, two dialogue rewards and two possible drops from one monster type. Separate flower locations have different conditions. The host event, completion mail and following journal entry can arrive at different times.
+
+The [walk](../Core/DaiaOrder.cs) takes the nearest observation of each needed type and treats both potential drops as one fight. It compares subsets and visit orders for at most nine stops, preferring more stops and then less estimated time. Allow ten minutes per 40 tiles of straight grid distance, ten per interaction and fifty for a fight. A two-hour visit limit and free backpack spaces bound the plan. These estimates omit terrain, danger and moving targets. A single flower uses the shared pickup planner. The return to the box is a separate decision based on actual stock.
+
 ## Mine drops for 1.2.31
 
 The [spawn checks](../Tests/HuntEvidence.ps1) and [drop rows](../Tests/CollectionEvidence.ps1) support two searches. Skeletons can drop bone fragments. Grubs and flies can drop bug meat. Use the ordinary elevator at 70 or 75 for skeletons and 15, 20 or 25 for the insect search. Before the band opens, advance the next five floors. Skip preparation on a final day that still requires donation. Show a shared fight and item search with separate counts.

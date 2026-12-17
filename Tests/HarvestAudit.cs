@@ -129,7 +129,8 @@ internal static partial class JournalRouteAudit
                 var flower = Fresh(Flower.Item, 25);
                 var terms = lines.Skip(1).Select(l => new Requirement(l.Item, "Donation", 1, 0, 0, "")).Prepend(flower);
                 Visit(page with { Needs = terms.ToArray(), Current = 0, Target = 10 }, flower, Flower);
-                return "PartialForageDonate";
+                DaiaChecks.Audit();
+                return "FixtureForest";
             }
             if (page.Id is "order:Pam.1" or "order:Gunther.1" or "order:Robin.1" or "order:Willy.1" or "order:Susan.1")
             {

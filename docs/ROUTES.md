@@ -21,6 +21,8 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 ## What to do together
 
+**Forest visits in Ridgeside Village.** With Quests and Secrets enabled, one story order can combine nearby pickups, conversations and a fight. Check the expanded steps for tile coordinates. A search can yield more than one useful item. The checklist waits for the actual pickup or donation to change the counts. Make space before going out, bring a weapon and use the guide for weather and time hints when nothing is visible.
+
 **Hunt for materials.** With no finished output handy, a trip to the Mines can help Gunther or Willy. Bring a weapon and a pickaxe. Look for skeletons on floors 71–79 or grubs and cave flies on 16–29. Check the backpack before heading back. A kill can count even when the item doesn't drop.
 
 **Ridgeside shrine.** With Secrets enabled, the host can see where to find each missing offering and which tool to bring. Two searches use a rod in the village. The packing list combines ready offerings into one clockwise trip. Check the shrine guide for the remaining locations, including items already collected this season.

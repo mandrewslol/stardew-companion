@@ -768,6 +768,17 @@ internal sealed partial class Scanner
         }
         if (done) text += "Completed. Check your journal for rewards.\n";
         string taskId = "order:" + key + "." + order.generationSeed.Value;
+        if (!board && !done && !failed && key == DaiaOrder.Key && !p.team.completedSpecialOrders.Contains(key))
+        {
+            var record = new Page(taskId, Subject.Journal, Clean(title ?? "Village request"), "Check the active order in your journal.",
+                State.Check, History.Incomplete, Pack: "RSV", Source: "RSV", Hidden: true, GuideOnly: true, Catalogue: true);
+            journalOrders[key] = taskId;
+            int position = Pages.Count;
+            Pages.Add(record);
+            if (prefs.SecretsEnabled && !changed && !timed)
+                Try("forest order", () => Pages[position] = ReadDaia(record, order, data));
+            return;
+        }
         if (!board && !done && !failed && CollectionOrder.Find(key) is { } collection &&
             !p.team.completedSpecialOrders.Contains(key))
         {

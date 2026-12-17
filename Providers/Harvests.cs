@@ -43,6 +43,9 @@ internal sealed partial class Scanner
                 !order.participants.ContainsKey(p.UniqueMultiplayerID)) continue;
             if (order.questKey.Value == KartOrder.Key) placedKarts ??= new();
             if (order.questKey.Value == FreshOrder.Key) watchCooking = true;
+            if (order.questKey.Value == DaiaOrder.Key && prefs.SecretsEnabled)
+                foreach (var line in DaiaOrder.Lines)
+                    if (line.How is DaiaOrder.Method.Flower or DaiaOrder.Method.Ground) Watch(line.Item);
             // A player may have finished gathering and then shipped, used or
             // lost the stock. Continue observing replacements until donation.
             if (CollectionOrder.Find(order.questKey.Value) is { } job && order.objectives.Count == 2 &&

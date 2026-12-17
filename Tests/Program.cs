@@ -181,6 +181,7 @@ VegetableChecks.Run(Check);
 MineralChecks.Run(Check);
 CollectionChecks.Run(Check);
 MineDropChecks.Run(Check);
+DaiaChecks.Run(Check);
 PotWalkChecks.Run(Check);
 PotOrderChecks.Run(Check);
 MachineChecks.Run(Check);

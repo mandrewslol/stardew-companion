@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.32 use an active Ridgeside forest order. Toggle Secrets separately from the guide, then try a pickup, a conversation and a moving monster. Check a mixed load, approaching the house near closing and partially donating. Confirm that stored flowers never count as new progress. Recheck after receiving the follow-up.
+
 For 1.2.31 check Willy and Gunther without ready machine outputs. Compare a matching slay request and a floor goal at the same elevator. Confirm the drop and kill counts change independently. Try the final day with a late appointment and compare the box closing time. Repeat with a ready pickup.
 
 For 1.2.30 check a full stack before acceptance, an early donation, a missing replacement and a pickup on the final day. Check a shared egg pickup, the trash dumpster, the beach during the Night Market, both of Pam's houses and Susan's chest. Compare the counters with the real journal after Automate or another player takes an item.
@@ -171,6 +173,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.32 Forest order
+
+Compare seven paired rounds against v1.2.31. Only Daia changes from `PartialForageDonate` to `FixtureForest`. Phase fingerprint `F448AED5490443728668B3D512E98CF1410AD2D3DCB99ADFFD0A9E163CD08CCB`. Report SHA-256 `7B29039600B10B48C4AD8379EF63F04A5112842861C51FBD1135AAB04FA2470A`.
+
+The [forest cases](../Tests/DaiaChecks.cs) check all 512 donation masks, 26 flower counts, gear and time limits, shared drops, the approach, secret filtering and 180 comparisons against exhaustive permutations. [Local source checks](../Tests/RidgeForageEvidence.ps1) verify spawns, item identities, dialogue and schedules. [Door checks](../Tests/RidgeErrandEvidence.ps1) verify warps, the box and a walk from the entrance. [Metadata checks](../Tests/ShrineEvidence.ps1) verify host and follow-up references.
 
 ## 1.2.31 Mine drops
 

@@ -80,6 +80,18 @@ function Assert-RidgeWalks([string]$root) {
         foreach ($warp in $change['AddWarps']) { [void]$warps.Add("$($change['Target']) $warp") }
     }
     $maps = Join-Path $root 'Assets/Maps'
+    [xml]$ridge = [IO.File]::ReadAllText((Join-Path $maps 'OutdoorMaps/Custom_Ridgeside_Ridge.tmx'))
+    $door = $ridge.SelectNodes('/map/objectgroup[@name="Buildings"]/object[@x="1424" and @y="304"]/properties/property[@name="Action"]')
+    Assert-Story ($door.Count -eq 1 -and $door[0].value -ceq 'LockedDoorWarp 8 12 Custom_Ridgeside_RSVNinjaHouse 800 2000' -and
+        $warps.Contains('Maps/Custom_Ridgeside_RSVNinjaHouse 8 14 Custom_Ridgeside_Ridge 89 20') -and
+        $warps.Contains('Maps/Custom_Ridgeside_Ridge 32 -1 Custom_Ridgeside_RidgeForest 80 143') -and
+        $warps.Contains('Maps/Custom_Ridgeside_RidgeForest 80 146 Custom_Ridgeside_Ridge 32 1')) 'forest and house entrances and exits'
+    $file = Join-Path $maps 'IndoorMaps/Custom_Ridgeside_RSVNinjaHouse.tmx'
+    [xml]$house = [IO.File]::ReadAllText($file)
+    $box = $house.SelectNodes('/map/objectgroup[@name="Buildings"]/object[@x="208" and @y="64"]/properties/property[@name="Action"]')
+    $path = Measure-RidgeWalk $file 17 14 8 12
+    Assert-Story ($box.Count -eq 1 -and $box[0].value -ceq 'DropBox RSVNinja' -and
+        ($path[5*17+13] -or $path[4*17+12] -or $path[3*17+13])) 'forest order box and walk'
     Assert-LolaMaps $maps $warps $baseObjects $cm
     Assert-LabMaps $maps $warps
     Assert-Story ($warps.Contains("Maps/Custom_Ridgeside_Ridge -1 22 Custom_Ridgeside_RidgeFalls 78 33") -and

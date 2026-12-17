@@ -1,4 +1,4 @@
-# Coverage of 1.2.31
+# Coverage of 1.2.32
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -35,7 +35,7 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
 | 130 quests | 54 destination or story examples and 73 action examples | 3 inactive |
-| 83 orders | 78 counter examples and 1 partial pickup case | 4 inactive |
+| 83 orders | 79 counter examples | 4 inactive |
 | Posting for those same 83 orders | 57 board reviews | 22 script starts and 4 inactive |
 
 All 127 quest and 79 order definitions classified as active have a paired example for at least one phase. Many exercise a shared action type. They cannot establish that every quest, phase, unlock or schedule works in a running save. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
@@ -68,7 +68,9 @@ The [hunt checks](../Tests/HuntChecks.cs) pair ten accepted monster quests and t
 
 The [machine checks](../Tests/MachineChecks.cs) and [installed definitions](../Tests/MachineEvidence.ps1) cover eight machine types. Robin’s resource order and Marlon’s accepted festival request have examples for both possible targets each.
 
-The [collection tests](../Tests/CollectionChecks.cs) follow Evelyn, Gus, Linus, Pam, Gunther, Robin, Willy and Susan from observed pickups to donations. They cover all counter pairs with varying stock, including donation first and replacing lost supplies. [Installed data checks](../Tests/CollectionEvidence.ps1) verify terms, doors and box tiles. A pickup example can depend on a finished machine or pot. Alternative gathering methods can still be advice only. Daia's separate flower and relic requirements remain partial. Live transitions, substitutions and obstructions need owner testing.
+The [collection tests](../Tests/CollectionChecks.cs) follow Evelyn, Gus, Linus, Pam, Gunther, Robin, Willy and Susan from observed pickups to donations. They cover all counter pairs with varying stock, including donation first and replacing lost supplies. [Installed data checks](../Tests/CollectionEvidence.ps1) verify terms, doors and box tiles. A pickup example can depend on a finished machine or pot. Alternative gathering methods can still be advice only. Live transitions, substitutions and obstructions need owner testing.
+
+The [forest order tests](../Tests/DaiaChecks.cs) check the fresh flower count, nine independent donation lines, 512 donation combinations and a route comparison across 180 invented layouts. The suggested stops require a current observation or verified stock. Live weather, dialogue selection, monster identity after patches, item awards and the actual donation menu need owner tests. Secrets must be enabled on the task panel.
 
 The [mine drop cases](../Tests/MineDropChecks.cs) add ordinary mine searches for Gunther and Willy. These are two additional ways to advance existing orders. Counts of distinct orders stay the same. Monsters, drops, ladders, the number of descents and the actual travel time remain uncertain.
 
