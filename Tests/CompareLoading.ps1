@@ -3,7 +3,7 @@
 # Optionally supply the two local story-ids.tsv files produced by Build.ps1.
 # From v1.2.7, also check order-choices.tsv. From v1.2.8, check harvest-evidence.tsv.
 param([ValidateRange(1,31)][int]$Rounds = 9,
-    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9')][string]$Baseline = 'v1.2.9',
+    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10')][string]$Baseline = 'v1.2.10',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -17,10 +17,12 @@ $journalHashes = @{
     'v1.2.7' = 'CEFB26C9283AD2B27D8B51B6DC2AF7C54F1B8A81A0163D39A357CC0BB3C5DD56'
     'v1.2.8' = 'F8089F5226E05D30AA8804A45AD8811EB6B1365E70DE47B8FF188295428D5FE7'
     'v1.2.9' = '5ADBB6BC1B63E8482F3231D582F88AE417F12C135061FBA7F880344582A0A9D8'
+    'v1.2.10' = 'D951988FF1ADDDEAEFC87ABB9DF0AC380BDC42B932DA4546CBBA64C281A042AC'
 }
 $reportHashes = @{
     'v1.2.8' = '4D9B3B4E008AB7154D271B27CB02F1335CB2675A28F28C66288781D3709312AF'
     'v1.2.9' = 'F465D0506E576D08A81C1FE193603BBA6857231E08DF468C71AAF3FCD7490A9F'
+    'v1.2.10' = '62799B7242F26190F5DA1A5FC3078EAF2582BF335AB1439ACD0D1F6AA6553F69'
 }
 if ($PriorJournal -and !$journalHashes.ContainsKey($Baseline)) {
     throw "No journal phase fingerprint for $Baseline. Omit both journal paths for this baseline."
@@ -126,6 +128,19 @@ function Compare-JournalReports($Before, $After) {
             $changes++
             # The release audit pins the final result. The comparison can also
             # run against an identical report or an intermediate candidate.
+            if ($Baseline -eq 'v1.2.10') {
+                if ($from -ceq 'PartialDonate') {
+                    if ($key -ceq 'Order/RSV.UntimedSpecialOrder.DaiaQuest' -and $to -ceq 'PartialForageDonate') { continue }
+                    if ($key -cin 'Order/Pam','Order/Robin','Order/Gunther','Order/Susan','Order/Willy' -and
+                        $to -ceq 'PartialMachineDonate') { continue }
+                }
+                if ($key -ceq 'Order/RSV.UntimedSpecialOrder.HauntedGH' -and $from -ceq 'PartialHarvest' -and
+                    $to -ceq 'FixtureSources') { continue }
+                if ($key -cin 'Order/Robin2','Order/DesertFestivalMarlon3' -and
+                    $from -ceq 'OpenCollection' -and $to -ceq 'RandomMachine') { continue }
+                $lost.Add($change)
+                continue
+            }
             if ($Baseline -eq 'v1.2.9') {
                 if ($from -ceq 'OpenCollection' -and $to -ceq 'FixturePot' -and
                     $key -cin 'Order/RSV.SpecialOrder.CleanUp','Order/RSV.SpecialOrder.CrabPot') { continue }
@@ -168,7 +183,7 @@ function Compare-JournalReports($Before, $After) {
     foreach ($key in $After.Keys) {
         if (!$Before.ContainsKey($key)) {
             Write-Output "$key added $($After[$key][10]) posting $($After[$key][12])"
-            if ($Baseline -eq 'v1.2.9') { $lost.Add("$key unexpected addition") }
+            if ($release -ge [version]'1.2.9') { $lost.Add("$key unexpected addition") }
         }
     }
     Write-Output "Synthetic report comparison across $($Before.Count) previous IDs. $changes changed phases or postings."
@@ -195,6 +210,7 @@ $expectedCommit = switch ($Baseline) {
     'v1.2.7' { '7d19bde74b5ec09a9a3d7d512847d0f74793148e' }
     'v1.2.8' { '61c46ed8a33a408efd68bd08c3fad9f7375e5db7' }
     'v1.2.9' { '26156f0830095ae5c8727506e04793b90880578b' }
+    'v1.2.10' { '0c3c57bd60f51b2d789fa8ff6e41aae64af6cc31' }
 }
 $commit = git -C $root rev-parse "$Baseline^{commit}"
 if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baseline' }

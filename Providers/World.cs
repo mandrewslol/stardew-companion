@@ -24,6 +24,7 @@ internal sealed partial class Scanner
     private readonly Dictionary<string, string> npcMaps = new();
     // Preserve the previous FirstOrDefault semantics for duplicate map names.
     private readonly Dictionary<string, GameLocation> firstLocation = new(StringComparer.Ordinal);
+    private HashSet<string>? duplicateLocations;
     private readonly Dictionary<string, int> readyOutputs = new();
     private int? DistanceTo(string name, string map)
     {
@@ -170,7 +171,8 @@ internal sealed partial class Scanner
     private void ReadLocation(GameLocation l)
     {
         string loc = l.Name, label = Place(loc);
-        if (!string.IsNullOrEmpty(loc)) firstLocation.TryAdd(loc, l);
+        if (!string.IsNullOrEmpty(loc) && !firstLocation.TryAdd(loc, l) && watchHarvests)
+            (duplicateLocations ??= new(StringComparer.Ordinal)).Add(loc);
         // Read the existing bin for this farmer once. Its items can still be
         // withdrawn today and cannot be packed for another errand.
         if (loc == "Farm" && l is Farm farm && ReferenceEquals(firstLocation[loc], l))

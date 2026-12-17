@@ -27,7 +27,7 @@ Launch through SMAPI and load your farm. Companion waits for Stardew to draw the
 
 **Work on several goals at once.** A stop marked **2 goals** might cover a fish you need for a request and your first catch for the collection. Open it to see both goals. The checklist updates each one separately.
 
-**Find a fresh pickup.** If an accepted quest needs a new harvest, Routes can point to a ripe crop, a finished copper bar or an egg on the coop floor. Open the task for the location and tile. When one pickup could help two requests, you’ll see both at the same stop.
+**Find a fresh pickup.** If an accepted quest needs a new item, Routes can point to a ripe crop, a finished machine or an egg on the coop floor. Open the task for the location and tile. If you need five wood, a wood chipper with five ready can save a walk between several recycling machines. The guide checks your journal again after you collect.
 
 **Check your crab pots.** If a ready pot can help a cleanup or freshwater collection order, Routes shows you where to start. It compares nearby pots on your current map and suggests the next one as you collect.
 

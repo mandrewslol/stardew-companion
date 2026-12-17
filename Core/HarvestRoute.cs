@@ -1,12 +1,13 @@
 namespace StardewCompanion;
 
-internal enum HarvestKind { Grab, Scythe, Ginger, Furnace, Egg, Forage, CrabPot }
+internal enum HarvestKind { Grab, Scythe, Ginger, Furnace, Egg, Forage, CrabPot, Machine }
 
 // One observed source, never an inventory stack. Several counters can
 // benefit from the same pickup. Only the journal can confirm how many did.
 internal sealed record HarvestSpot(string Item, string Map, int X, int Y, HarvestKind Kind,
-    int Category = 0, string Building = "", bool EggTag = false)
+    int Category = 0, string Building = "", bool EggTag = false, string Machine = "", string Parent = "", int Units = 1)
 {
+    internal bool LocalWalk => Kind is HarvestKind.Machine or HarvestKind.CrabPot or HarvestKind.Forage;
     internal bool Matches(Requirement counter)
     {
         if (counter is not { Fresh: true, Quantity: > 0, Quality: 0, Stored: 0, Bag: 0,
@@ -15,6 +16,9 @@ internal sealed record HarvestSpot(string Item, string Map, int X, int Y, Harves
             !Item.StartsWith("(O)", StringComparison.Ordinal) || Item.Length <= 3 || Item[3] == '-' ||
             string.IsNullOrWhiteSpace(Map)) return false;
         if (Map is "Coop" or "Barn" or "Shed" && string.IsNullOrWhiteSpace(Building)) return false;
+        if (Kind == HarvestKind.Machine)
+            return !EggTag && MachinePickup.Matches(this, counter);
+        if (Machine != "" || Parent != "" || Units != 1) return false;
         if (Kind == HarvestKind.CrabPot)
             return Building == "" && !EggTag && PotOrders.Product(Item, Category) == counter.Id;
         if (counter.Id != Item && !(Kind == HarvestKind.Egg &&
@@ -40,6 +44,7 @@ internal sealed record HarvestSpot(string Item, string Map, int X, int Y, Harves
         HarvestKind.Egg => "Pick up the egg from the floor.",
         HarvestKind.Forage => "Pick up the forage here.",
         HarvestKind.CrabPot => "Empty this ready crab pot. Check the next location after the journal updates.",
+        HarvestKind.Machine => $"Take the finished output (×{Units}) from the {MachinePickup.Label(Machine)}.",
         _ => "Pick the ripe crop."
     };
 }
@@ -58,7 +63,7 @@ internal static class HarvestRoute
 
     internal static bool Conflict(Page a, Page b) =>
         a.Harvest is { } x && b.Harvest is { } y && x.Map == y.Map &&
-        (x.Building != y.Building || x.Kind == HarvestKind.CrabPot && y.Kind == HarvestKind.CrabPot &&
+        (x.Building != y.Building || x.LocalWalk && y.LocalWalk &&
             x.X == y.X && x.Y == y.Y);
 
     internal static bool Furnace(string? id, bool ready, int minutes) =>
@@ -69,6 +74,16 @@ internal static class HarvestRoute
         !string.IsNullOrWhiteSpace(expected) && Rules.ObjectId(actual) == item && Rules.ObjectId(expected) == item;
 
     internal static bool Interior(string map) => map is "Greenhouse" or "Coop" or "Barn" or "Shed" or "FarmCave";
+
+    // Only the journal reader can isolate a future box warning. If the
+    // warning changes, preserve the original check instead of bypassing it.
+    internal static Page? PickupPage(Page page, string laterBox)
+    {
+        if (laterBox == "") return page.Active ? page : null;
+        if (page.State != State.Check || page.Uncertain != laterBox || page.Locked != "" ||
+            page.Needs == null || !page.Needs.Any(n => n.Fresh) || !page.Needs.Any(n => !n.Fresh)) return null;
+        return page with { Uncertain = "", State = State.Today };
+    }
 
     private static bool Eligible(Page page) => page.Subject == Subject.Journal &&
         (page.Id.StartsWith("quest:", StringComparison.Ordinal) || page.Id.StartsWith("order:", StringComparison.Ordinal)) &&
@@ -81,7 +96,14 @@ internal static class HarvestRoute
         page.Harvest is { } spot && Eligible(page) && page.Needs is { Length: 1 } needs &&
         page.Trip is { Cost: 0 } trip && page.Place == spot.Map && trip.Map == spot.Map &&
         trip.Minutes == spot.Minutes && trip.Choice == spot.Choice && spot.Matches(needs[0]) &&
-        (spot.Kind != HarvestKind.CrabPot || PotOrders.ForOrder(page, needs[0]));
+        ValidCounter(page, spot, needs[0]);
+
+    private static bool ValidCounter(Page page, HarvestSpot spot, Requirement need) => spot.Kind switch
+    {
+        HarvestKind.CrabPot => PotOrders.ForOrder(page, need),
+        HarvestKind.Machine => MachinePickup.ForOrder(page, need),
+        _ => true
+    };
 
     internal static Page? Choose(Page page, IReadOnlyList<Requirement> counters, IEnumerable<HarvestSpot> spots,
         TravelState state, bool scythe, bool hoe, Func<Trip, Trip?> permit)
@@ -95,7 +117,7 @@ internal static class HarvestRoute
         {
             if (spot.Kind == HarvestKind.Scythe && !scythe || spot.Kind == HarvestKind.Ginger && !hoe) continue;
             var need = counters.FirstOrDefault(n => spot.Matches(n) && page.Needs!.Contains(n));
-            if (need == null || spot.Kind == HarvestKind.CrabPot && !PotOrders.ForOrder(page, need)) continue;
+            if (need == null || !ValidCounter(page, spot, need)) continue;
             var hint = new Trip(spot.Map, Minutes: spot.Minutes, Choice: spot.Choice,
                 Note: "Leave room in your backpack. Check the journal after pickup.");
             var trip = permit(hint);

@@ -68,19 +68,72 @@ internal static partial class JournalRouteAudit
             const string berry = "(O)417";
             if (!targets.TryGetValue((page.Id, berry), out var sources) || lines.Length != 3 ||
                 lines.Any(l => l.Kind != "Collect" || l.Form != "Exact" || l.Count <= 0) ||
-                lines.Count(l => l.Count == sources[0].Count) != 1)
+                sources[0].Count != 10 || !lines.Select(l => l.Count).SequenceEqual(new[] { 25, 10, 5 }))
                 throw new InvalidDataException(page.Id + " greenhouse collection shape");
-            // Only this ingredient has an evidenced crop. The other two stay
-            // outstanding with distinct placeholders and no invented sources.
-            var needs = lines.Select(l => Fresh(l.Count == sources[0].Count ? berry : l.Item, l.Count)).ToArray();
-            Collect(page with { Needs = needs, Current = 0, Target = lines.Length }, needs.Single(n => n.Id == berry));
-            return "PartialHarvest";
+            var needs = new[] { Fresh(MachinePickup.Flower, 25), Fresh(berry, 10), Fresh("(O)64", 5) };
+            var job = page with { Needs = needs, Current = 0, Target = lines.Length };
+            Visit(job, needs[0], Flower);
+            Collect(job, needs[1]);
+            Visit(job, needs[2], Machine("(BC)21", "(O)64", -2));
+            return "FixtureSources";
+        }
+
+        private static readonly HarvestSpot Flower =
+            new(MachinePickup.Flower, "Custom_Ridgeside_RidgeForest", 10, 11, HarvestKind.Forage, -80);
+
+        private static HarvestSpot Machine(string machine, string id, int category, int units = 1, string parent = "") =>
+            new(id, "Farm", 5, 7, HarvestKind.Machine, category, Machine: machine, Parent: parent, Units: units);
+
+        internal static void CollectionOnly(Page page, Requirement need)
+        {
+            var spot = (page.Id, need.Id, need.Quantity) switch
+            {
+                ("order:Robin2.1", "(O)388", 1000) => Machine("(BC)211", need.Id, -16, 6),
+                ("order:Robin2.1", "(O)390", 1000) => Machine("(BC)20", need.Id, -16, 2),
+                ("order:DesertFestivalMarlon3.1", "(O)386", 15) => Machine("(BC)160", need.Id, -15, 4),
+                ("order:DesertFestivalMarlon3.1", "(O)749", 12) or
+                ("order:RSV.SpecialOrder.AguarGeodes.1", "(O)749", 30) => Machine("(BC)127", need.Id, 0),
+                _ => throw new InvalidDataException(page.Id + " unexpected machine target")
+            };
+            if (page.Id == "order:DesertFestivalMarlon3.1") page = page with { Days = 0 };
+            Visit(page, need, spot);
+            if (need.Id == "(O)388") Visit(page, need, Machine("(BC)20", need.Id, -16));
         }
 
         private static Requirement Fresh(string id, int count) => new(id, "Sample", count, 0, 0, "", Fresh: true);
 
         internal string Donation(Page page, Line[] lines, string handoff)
         {
+            if (page.Id == "order:RSV.UntimedSpecialOrder.DaiaQuest.1")
+            {
+                if (handoff != "PartialDonate" || lines.Length != 10 || lines[0] is not { Kind: "Collect", Count: 25 } ||
+                    lines.Skip(1).Any(l => l is not { Kind: "Donate", Count: 1 }))
+                    throw new InvalidDataException(page.Id + " forage collection shape");
+                var flower = Fresh(Flower.Item, 25);
+                var terms = lines.Skip(1).Select(l => new Requirement(l.Item, "Donation", 1, 0, 0, "")).Prepend(flower);
+                Visit(page with { Needs = terms.ToArray(), Current = 0, Target = 10 }, flower, Flower);
+                return "PartialForageDonate";
+            }
+            if (page.Id is "order:Pam.1" or "order:Gunther.1" or "order:Robin.1" or "order:Willy.1" or "order:Susan.1")
+            {
+                var (counter, spot) = page.Id switch
+                {
+                    "order:Pam.1" => (MachinePickup.Request("Pam", "juice_item, preserve_sheet_index_192", 12, 0)!,
+                        Machine("(BC)12", "(O)350", -26, parent: "192")),
+                    "order:Gunther.1" => (MachinePickup.Request("Gunther", "bone_item", 100, 0)!,
+                        Machine("(BC)265", "(O)881", -15)),
+                    "order:Robin.1" => (Fresh("(O)709", 80), Machine("(BC)265", "(O)709", -16)),
+                    "order:Willy.1" => (Fresh("(O)684", 100), Machine("(BC)265", "(O)684", -28)),
+                    _ => (Fresh("(O)369", 50), Machine("(BC)90", "(O)369", -19))
+                };
+                if (handoff != "PartialDonate" || lines.Length != 2 || lines[0].Kind != "Collect" ||
+                    lines[1].Kind != "Donate" || lines.Any(l => l.Count != counter.Quantity))
+                    throw new InvalidDataException(page.Id + " machine collection shape");
+                var id = MachinePickup.Watch(counter.Id) == null ? counter.Id : "(Donation)1";
+                var box = new Requirement(id, "Donation", counter.Quantity, 0, 0, "");
+                Visit(page with { Needs = [counter, box], Current = 0, Target = 2 }, counter, spot);
+                return "PartialMachineDonate";
+            }
             if (page.Id is not ("order:Gus.1" or "order:Evelyn.1")) return handoff;
             bool eggs = page.Id == "order:Gus.1";
             var matches = targets.Keys.Where(k => k.Page == page.Id).ToArray();

@@ -40,10 +40,9 @@ internal static partial class RoutePlanner
         if (other.Mine != null && current.Path.Order.Any(p => MineRun.Covers(other, p))) return true;
         if (Due(other) || Advances(other) && !current.Path.Order.Any(Advances)) return true;
         if (!Advances(other)) return false;
-        // A second kind of ready catch can join the current shoreline
-        // visit instead of sending the player back after leaving.
-        if (other.Harvest is { Kind: HarvestKind.CrabPot } pot && current.Path.Order.Length < 5 &&
-            current.Path.Order.Any(p => p.Harvest?.Kind == HarvestKind.CrabPot && p.Place == pot.Map &&
+        // Add a newly observed pickup while still visiting this map.
+        if (other.Harvest is { LocalWalk: true } spot && current.Path.Order.Length < 5 &&
+            current.Path.Order.Any(p => p.Harvest?.LocalWalk == true && p.Place == spot.Map &&
                 p.Trip!.Choice != trip.Choice && !HarvestRoute.Conflict(other, p))) return true;
         if (current.Path.Order[^1].Trip!.LastStop && !trip.LastStop) return true;
         int travel = Approach(state, current.Path.Order[^1].Trip!.Map, other);

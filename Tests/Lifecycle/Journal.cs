@@ -44,8 +44,14 @@ namespace StardewValley.Quests
 
 namespace StardewValley.SpecialOrders
 {
+    internal sealed class Choices<T> : Dictionary<string, T>
+    {
+        public Dictionary<string, T> Pairs => this;
+    }
     internal sealed class SpecialOrder
     {
+        public Choices<string> preSelectedItems = new();
+        public Choices<int> selectedRandomElements = new();
         public Field<string> questKey = new("order");
         public Field<string> specialRule = new(""), orderType = new("Qi");
         public Dictionary<long, bool> participants = new();

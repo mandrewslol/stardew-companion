@@ -62,7 +62,7 @@ internal sealed class Session : IDisposable
     private bool WaitingForStorage => storageQueued && !storageRetry;
     public bool RouteOutdated => (outdated && !earlyRows) || invalidated || dirty || modeChanged ||
         WaitingForStorage && (Board.CurrentPrep != null || Board.CurrentTrip is { } trip &&
-            (trip.Path.Pickups.Length != 0 || Array.Exists(trip.Path.Order, p => p.CartFor.Length > 0)));
+            (trip.Path.Pickups.Length != 0 || Array.Exists(trip.Path.Order, p => p.CartFor.Length > 0 || p.Harvest != null)));
     public string Notice => readOnly ? "Preferences in memory only" : full && !indexed ? "Reading the full guide..." : Partial ? "Partial coverage" :
         pages.Length == 0 ? "Reading your farm..." : job.Running ? "Refreshing..." : "";
     public TaskBoard Board { get; }
@@ -264,6 +264,16 @@ internal sealed class Session : IDisposable
             stamp.Add(order.specialRule.Value);
             stamp.Add(order.orderType.Value);
             stamp.Add(order.participants.ContainsKey(player.UniqueMultiplayerID));
+            foreach (var choice in order.selectedRandomElements.Pairs)
+            {
+                stamp.Add(choice.Key);
+                stamp.Add(choice.Value);
+            }
+            foreach (var item in order.preSelectedItems.Pairs)
+            {
+                stamp.Add(item.Key);
+                stamp.Add(item.Value);
+            }
             foreach (var step in order.objectives)
             {
                 if (step == null) continue;

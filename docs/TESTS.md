@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.11 check ready machine products during an accepted order. Compare a single large stack with several smaller ones, the wrong juice flavor, a machine still processing, inventory collected earlier, a full backpack and an output transferred by Automate. Confirm that only the journal advances the count. Check a shared flower pickup if both Ridgeside orders are active. Verify that an inaccessible later drop box never becomes a donation stop and that ordinary map pickups disappear during a replacement festival.
+
 For 1.2.10 compare ready freshwater catches, ocean catches and trash against the accepted order. Check a full backpack, multiple ready traps, previously collected inventory, a pot emptied by a helper, the same request after a pickup, and a later donation. Check shared directions only if both cleanup requests are actually active. Compare the suggested tile with the shoreline and note any obstruction.
 
 For 1.2.9 compare the same eligible cavern goals from the valley, the desert and the entrance with a carried pickaxe. Check the warning on a restricted run, early and late arrivals, and an order with a previous best. Compare Secrets off and on, skip the group, and verify that the next day can restore it. Check the dangerous Mines elevator after a reset and after a teammate reaches a checkpoint. Confirm that a festival visit does not imply a permanent unlock. Test with and without any cavern elevator mod when practical.
@@ -129,6 +131,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.11 finished machines
+
+Run `pwsh -NoProfile -File Build.ps1 -Package` and both HUD previews. Compare with `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.10 -Rounds 7 -PriorJournal <prior> -CurrentJournal <current>`. Expect nine order phase changes, no lost or added IDs and unchanged postings. The journal phase fingerprint is `9AAD23718E00D2C2948F695CC3F1F73D8AB35697436CEB3184F1C1627075BB8B`. The full local report SHA-256 is `0A46F954F745CB0B58DE587E0148C644A7BBD068E730C089AEB67DBC65E63C01`.
+
+The [machine evidence](../Tests/MachineEvidence.ps1) checks loaded definitions, selected assembly references and input recipes. The [Ridgeside check](../Tests/RidgeForageEvidence.ps1) checks two orders and the optional forage pack. The [walk comparison](../Tests/PotWalkChecks.cs) enumerates 124 stack cases in three input orders in addition to the 1,150 pot cases. [Machine tests](../Tests/MachineChecks.cs) cover independent order counters, stale evidence, invalid output, future boxes, substituted maps, hidden tasks and a changed tile without journal progress. [Session checks](../Tests/Lifecycle/Program.cs) use an invented machine and interrupted order updates. T17 remains the live check.
 
 ## 1.2.10 ready pots
 

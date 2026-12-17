@@ -24,6 +24,8 @@ function New-StringSet {
 . "$PSScriptRoot\HarvestEvidence.ps1"
 . "$PSScriptRoot\MineEvidence.ps1"
 . "$PSScriptRoot\PotEvidence.ps1"
+. "$PSScriptRoot\RidgeForageEvidence.ps1"
+. "$PSScriptRoot\MachineEvidence.ps1"
 # Preserve exact case and leading zeros. Patches can reuse an ID across
 # multiple maps or replace a base row, so collect their evidence together.
 $records = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -202,6 +204,7 @@ foreach ($pair in $cm.Load[System.Collections.Generic.Dictionary[string,StardewV
 }
 $game = [Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $GamePath 'Stardew Valley.dll'))
 try {
+    Assert-MachineMethods $game
     foreach ($kind in 'Shirt','Pants') {
         $definition = $game.MainModule.GetType("StardewValley.ItemTypeDefinitions.$($kind)DataDefinition")
         $descriptor = $definition.Methods | Where-Object Name -eq 'get_StandardDescriptor'
@@ -278,7 +281,11 @@ foreach ($pack in $roots.Keys) {
                     }
                     '^data/specialorders$' {
                         if (!$orders.ContainsKey($id)) { $orders[$id] = @{Pack=$pack} }
-                        if ($pack -ceq 'RSV') { Assert-RidgePotOrder $id $row.Value }
+                        if ($pack -ceq 'RSV') {
+                            Assert-RidgePotOrder $id $row.Value
+                            Assert-RidgeForageOrder $id $row.Value
+                        }
+                        if ($pack -ceq 'SVE' -and $id -ceq 'Susan') { Assert-SusanMachineOrder $row.Value }
                         $orders[$id].Type = [string]$row.Value['OrderType']
                         $orders[$id].Tags = [string]$row.Value['RequiredTags']
                         Add-OrderEvidence $pack $id $orders[$id].Type $orders[$id].Tags $row.Value['Objectives'] $row.Value['RandomizedElements'] $conditional
@@ -295,6 +302,8 @@ foreach ($pack in $roots.Keys) {
 }
 $baseFish = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Fish')
 Assert-PotEvidence $baseOrders $baseObjects $baseFish ($known.ContainsKey('RSV'))
+Assert-RidgeForageEvidence $known['RSV'] $baseObjects
+Assert-MachineEvidence $cm $baseOrders $baseObjects ($known.ContainsKey('SVE'))
 # Compare both directions against the compiled index. Its map and prior
 # scene are one known example, never a claim that a door is open today.
 $eventIndex = $dll.GetType('StardewCompanion.StorySources').GetField('Events', [Reflection.BindingFlags]'Static,NonPublic').GetValue($null)
@@ -614,7 +623,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq 'D951988FF1ADDDEAEFC87ABB9DF0AC380BDC42B932DA4546CBBA64C281A042AC') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq '9AAD23718E00D2C2948F695CC3F1F73D8AB35697436CEB3184F1C1627075BB8B') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

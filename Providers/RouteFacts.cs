@@ -57,7 +57,8 @@ internal sealed partial class Scanner
         bool festival = JournalFestival;
         bool earlyShop = Has("willyHours");
         bool wednesday = day % 7 != 3 || Utility.HasAnyPlayerSeenEvent("191393");
-        var (nightMarket, desertFestival) = casts.Count != 0 || potMaterials.Count != 0 ? Replacements() : default;
+        var (nightMarket, desertFestival) = casts.Count != 0 || potMaterials.Count != 0 || observations.Count != 0
+            ? Replacements() : default;
         var host = Game1.MasterPlayer;
         bool HasAccess(string map, string id, bool visited) => map switch
         {
@@ -90,7 +91,7 @@ internal sealed partial class Scanner
             bool harvestInterior = HarvestRoute.Interior(hint.Map) && hint.Choice.StartsWith("harvest:", StringComparison.Ordinal);
             if (here != hint.Map && !firstLocation.ContainsKey(hint.Map) && !harvestInterior) return null;
             // The two passive festivals substitute their own maps. Keep the
-            // observed market visits, but never infer a normal fishing spot.
+            // observed market visits, but exclude pickups on the replaced map.
             if (RouteFacts.FishingSubstituted(hint, potMaterials.ContainsKey(id), nightMarket, desertFestival)) return null;
             bool atMap = here == hint.Map;
             bool visited = JournalVisited(hint.Map);

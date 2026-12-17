@@ -21,9 +21,13 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 ## What to do together
 
+**Finished machines.** Open a stop to see the machine, tile, output size and how much you still need. For example, Routes can find potato juice in a keg or quality fertilizer in a bone mill. A machine still working or a product that can change on pickup stays out. Leave space in your backpack. If the drop box still needs checking, you can collect a confirmed item first and check the journal before donating.
+
+**Choosing a pickup.** For a single collection target on your current map, the guide compares walks among up to seven nearby matching machines, ready pots or forage spots. It counts horizontal and vertical tiles and allows ten extra tiles of effort for each additional pickup. It also checks whether a more distant stack can cover the whole remaining amount in one stop. The panel shows the first step and recalculates after progress. Obstacles, automation and other players can change the best choice.
+
 **Crab pots.** A ready pot can help Linus’s trash collection, Ridgeside’s cleanup or its freshwater pot order. Open the stop to see the map, tile and remaining count. When two visible goals point to the same pickup they share one stop. A donation stays separate until the journal records enough fresh pickups and you have the items for the box.
 
-On your current map the guide compares up to seven nearby matching pots. It estimates walking distance in horizontal and vertical tiles and shows the first stop. It checks again as the journal updates. Shorelines and obstacles can make the actual walk longer. If automation empties a pot before you arrive, wait for the next scan. The guide makes no prediction about tomorrow’s catch.
+If automation empties a pot before you arrive, wait for the next scan. The guide makes no prediction about tomorrow’s catch.
 
 **Mine trips.** Bring a pickaxe. While in the desert region, open a cavern stop to see the goals in floor order. Each keeps its own counter. If an active order changes the rules for the team, check the warning before you enter. A festival can temporarily open the door without unlocking it permanently. Hidden goals stay out of the plan.
 

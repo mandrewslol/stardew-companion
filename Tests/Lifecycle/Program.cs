@@ -364,6 +364,8 @@ foreach (var change in new Action<Farmer>[] {
     f => f.specialOrders[0].objectives[0] = new StardewValley.SpecialOrders.Objectives.ReachMineFloorObjective { skullCave = new(true) },
     f => f.specialOrders[0].specialRule.Value = "SC_NO_FOOD",
     f => f.specialOrders[0].orderType.Value = "Town",
+    f => f.specialOrders[0].preSelectedItems["Resource"] = "390",
+    f => f.specialOrders[0].selectedRandomElements["Treasure"] = 1,
     f => f.specialOrders[0].participants.Add(f.UniqueMultiplayerID, true),
     f => f.deepestMineLevel++,
     f => f.hasSkullKey = true,
@@ -433,6 +435,23 @@ foreach (var change in new Action<Farmer>[] {
     Check(usable && session.Board.Rows.Single().Id == "test" && Scanner.Releases is >= 2 and <= 5 &&
         store.Writes == 0, "between scans chest traffic cannot hide a walk-in visit or waste an update per change");
 }
+#if STARTUP
+{
+    var store = Reset();
+    store.Value = new() { Walkthrough = true };
+    Scanner.Machine = true;
+    using var session = new Session(store, new());
+    for (uint tick = 1; tick <= 12; tick++) session.Tick(tick);
+    Check(session.RouteReady && session.Board.CurrentTrip?.Ids.Contains("order:Robin2.1") == true,
+        "a finished machine can join the active walk");
+    Scanner.Machine = false;
+    session.StorageChanged();
+    Check(session.RouteOutdated && !session.RouteReady, "automated storage can remove a machine pickup");
+    for (uint tick = 13; tick <= 100; tick++) session.Tick(tick);
+    Check(session.RouteReady && session.Board.Rows.Single().Id == "test" && store.Writes == 0,
+        "the refreshed walk drops an emptied machine without changing preferences");
+}
+#endif
 {
     var store = Reset();
     store.Value = new() { Walkthrough = true };
@@ -640,7 +659,7 @@ namespace StardewCompanion
             Preferences prefs, bool full, CartStock cart, StoryCache storyCache) { this.full = full; }
         public static int? Wallet(Farmer player) { Probe?.Invoke(); return Funds; }
         public static int Funds;
-        public static bool Fault, SkipOptional, Omit, Early, Pickup;
+        public static bool Fault, SkipOptional, Omit, Early, Pickup, Machine;
         public static Action? AfterEarly;
         public static int Reads, Releases;
         public static Action? First, Finish, Probe, Release;
@@ -649,7 +668,7 @@ namespace StardewCompanion
             Reads = Releases = 0;
             First = Finish = Probe = Release = null;
             Funds = 100;
-            Fault = SkipOptional = Omit = Early = Pickup = StalePickup = false;
+            Fault = SkipOptional = Omit = Early = Pickup = StalePickup = Machine = false;
             AfterEarly = null;
         }
         public List<Page> Pages { get; } = new();
@@ -674,6 +693,16 @@ namespace StardewCompanion
                 Reads++;
                 if (!Omit) Pages.Add(new("test", Subject.Journal, "Test", "Test", State.Now, History.Incomplete,
                     Action: "Visit", Trip: new("Farm")));
+#if STARTUP
+                if (Machine)
+                {
+                    var spot = new HarvestSpot("(O)388", "Farm", 1, 2, HarvestKind.Machine, -16, Machine: "(BC)211");
+                    var need = new Requirement(spot.Item, "Wood", 10, 0, 0, "", Fresh: true);
+                    Pages.Add(new Page("order:Robin2.1", Subject.Journal, "Wood", "", State.Today, History.Incomplete,
+                        Action: "Collect", Current: 0, Target: 1, Needs: [need], Place: "Farm",
+                        Trip: new("Farm", Minutes: spot.Minutes, Choice: spot.Choice, Note: "Collect")) { Harvest = spot });
+                }
+#endif
                 if (Pickup) Pages.Add(new("pickup", Subject.Journal, "Pickup", "Pickup", State.Check, History.Incomplete,
                     Action: "Deliver", Days: 0, Needs: new[] { new Requirement("(O)24", "Parsnip", 1, 0, 1, "Box") },
                     Trip: new("Town")));

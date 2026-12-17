@@ -1,4 +1,4 @@
-# Coverage of 1.2.10
+# Coverage of 1.2.11
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -35,18 +35,20 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
 | 130 quests | 43 destination or story examples and 60 action examples | 16 unresolved, 8 manual and 3 inactive |
-| 83 orders | 53 counter examples, 4 partial pickup cases and 11 later handoffs with earlier requirements assumed complete | 11 unresolved and 4 inactive |
+| 83 orders | 56 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 9 unresolved and 4 inactive |
 | Posting for those same 83 orders | 54 board reviews | 22 script starts, 3 unresolved festival postings and 4 inactive |
 
-The 16 open quests include ten combat counters, four destinations and two story steps. The 11 open orders include three collection cases, three combat objectives, two destinations and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+The 16 open quests include ten combat counters, four destinations and two story steps. The nine open orders include one scripted collection, three combat objectives, two destinations and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+
+The [machine checks](../Tests/MachineChecks.cs) and [installed definitions](../Tests/MachineEvidence.ps1) cover eight machine types. Robin’s resource order and Marlon’s accepted festival request have examples for both possible targets each. Pam, Gunther, Robin, Willy and Susan have separate collection and donation examples. The nine partial cases include these five, Daia, Linus, Evelyn and Gus. They still need live evidence of the transition between phases.
 
 The [pot examples](../Tests/PotOrderChecks.cs) pair each of five ordinary trash items with two different orders, and each of three freshwater catches with one order. The two Ridgeside collection orders now have a pickup example. Linus has a collection example and an independent donation example. He remains partial because a complete live sequence has not been verified. The tests do not assume the orders roll together or that every source of trash is a pot.
 
 The [mine checks](../Tests/MineRunChecks.cs) cover two accepted journal quests and four accepted orders. A pairing proves that the planner can place another errand before the attempt. Separate cases check simultaneous floor goals under compatible rules. The tests supply invented progress, travel and equipment. They do not establish that a particular combination will be offered in play. The festival order still lacks a posting example.
 
-The [harvest audit](../Tests/HarvestAudit.cs) checks 42 target combinations across three quests and five orders. Locations, ripe tiles and equipment are invented. The three partial cases include two orders with separate collection and handoff examples and one Ridgeside order with one of three ingredients covered. The guide can suggest a tagged egg for collection, but only ordinary chicken eggs enter its donation budget. Auto-Grabber contents, inventory and queued shipments cannot establish a fresh pickup.
+The [harvest audit](../Tests/HarvestAudit.cs) keeps 42 earlier target combinations across three quests and five orders. It now pairs each of the three Ridgeside greenhouse targets separately. The [forage evidence](../Tests/RidgeForageEvidence.ps1) checks the flower definition and available spawn lists. Locations, products, ripe tiles and equipment in route tests are invented. The guide can suggest a tagged egg for collection, but only ordinary chicken eggs enter its donation budget. Auto-Grabber contents, inventory and queued shipments cannot establish a fresh pickup.
 
-The [selection audit](../Tests/RandomAudit.cs) exercises 45 base and 31 Ridgeside target slots. Repeated seasonal choices count separately. Of nine orders, two fishing requests, one catch followed by donation, two harvests followed by shipment and one personal handoff have paired examples for every selection. One donation has only its later handoff paired. Two collection-only requests still lack a verified group. A paired attempt does not promise success or a particular spawn. The [test notes](TESTS.md#128-fresh-pickups) describe the inputs.
+The [selection audit](../Tests/RandomAudit.cs) exercises 45 base and 31 Ridgeside target slots. Repeated seasonal choices count separately. Eight of nine randomized orders have paired examples for each target and phase. Aguar’s geode order has four handoff examples and only one pickup example, an Omni Geode. Its classification still credits only the handoff. A paired attempt does not promise success or a particular spawn. The [test notes](TESTS.md#1211-finished-machines) describe the new inputs.
 
 Compared with 1.2.5 the audit gained eleven examples for color and clothing donations and four handoffs after collection. The new examples use the installed base definitions to find matching item types. Quantities, grades, preserve parents, locations and completed counters are synthetic. The [rule list](../Core/DonationRules.cs) intentionally covers a subset of accepted items. For example, the guide uses bone fragments for a bone donation and avoids suggesting museum artifacts. Color examples use plain objects from selected categories. Colored preserves, unfamiliar combinations and unsupported item types stay out of these suggestions.
 

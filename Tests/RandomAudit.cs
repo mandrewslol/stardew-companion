@@ -103,13 +103,14 @@ internal static partial class JournalRouteAudit
             if (lines[^1].Kind == "Fish") return caught ? "RandomFish" : "OpenVariable";
             if (lines[^1].Kind == "Collect")
             {
-                // Possession cannot satisfy a fresh counter. No travel rule exists yet.
+                // Possession cannot satisfy a fresh counter.
                 var manual = new TaskBoard(new Preferences());
                 manual.Sync(new Index([page], false));
                 if (manual.Upcoming.Single().Id != page.Id ||
                     RouteFacts.Candidate(page with { Trip = new("Farm"), Needs = [fresh with { Bag = choice.Count }] }))
                     throw new InvalidOperationException(page.Id + " collection credited from old stock");
-                return "OpenCollection";
+                HarvestAudit.CollectionOnly(page, fresh);
+                return "RandomMachine";
             }
             bool ship = lines[^1].Kind == "Ship";
             bool deliver = lines[^1].Kind == "Deliver";
@@ -126,6 +127,8 @@ internal static partial class JournalRouteAudit
                 : OrderVisits.Choose(job, [stop], snapshot, permit);
             var ready = page with { Current = lines.Length - 1, Needs = [need] };
             var pending = page with { Needs = [fresh, need] };
+            if (page.Id == "order:RSV.SpecialOrder.AguarGeodes.1" && fresh.Id == "(O)749")
+                HarvestAudit.CollectionOnly(pending, fresh);
             if (lines.Length > 1 && (Route(pending, state, PermitVisit) != null ||
                     Orders.CollectFirst(pending).Needs?.Single() != fresh) ||
                 Route(ready, state with { Items = new() }, PermitVisit) != null || Route(ready, state, _ => null) != null ||

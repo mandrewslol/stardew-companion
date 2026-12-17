@@ -2,18 +2,26 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Continuous route optimization authorized**. Continue [P34](PLAN.md#p34--continuous-route-optimization) across significant patch releases until every task is accounted for in an optimized group. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
+| Mode | **Planning only**. The owner cleared the continuous goal and requested a stop after 1.2.11. No further release or implementation is authorized. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.10 (`dist/StardewCompanion-1.2.10-7E3D9AE3.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `7E3D9AE32E8D67909BD09076AE41C4B67AA47480D26FAC644B55837E69D08EB3` |
-| Next action | P34 continues with 1.2.11. Investigate the three open collection orders, Ridgeside Mountain Mistbloom sources and earlier unpaired collection phases. Check exact ready machine products and scripted counters independently. Compare against the [1.2.10 journal report](TESTS.md#1210-ready-pots). Keep combat, the other unresolved phases, 42 event entrances, trigger variants and non-story tasks in scope. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.11 (`dist/StardewCompanion-1.2.11-297E9956.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `297E9956B86DF66BF1BDCD2C8EFD1C947809EBD861B6962D01D962F8B63B6BE8` |
+| Next action | Stop. Unresolved [P34](PLAN.md#p34--continuous-route-optimization) cases include one scripted Ridgeside collection, combat counters, 42 event entrances, trigger variants and non-story tasks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
 
+## 1.2.11 • Finished machines and shared forage
+
+[PickupWalk](../Core/PickupWalk.cs) weighs stack sizes and estimated walking distance. The [reader](../Providers/Harvests.cs) rechecks actual products, flavors and access. A confirmed pickup can precede an unconfirmed drop box. An observed flower can help two Ridgeside orders. Journal and storage changes invalidate stale instructions. A selected machine can still change between scans.
+
+The [release checks](TESTS.md#1211-finished-machines) passed 5,328 offline checks, 261 lifecycle assertions with 22 interrupted scans, 83 event eligibility cases, all three expansion inputs, compiled read and preference guards, both HUD previews and T16 packaging. Preliminary and release ID reports matched byte for byte. No game launch, farm save directory access or deployment. One mod-folder search returned map names from generated FTM metadata. Nothing there was modified or copied. Real machine collection, terrain, automation and multiplayer credit remain unverified.
+
+The [audit](COVERAGE.md#journal-pairings) changed nine order phases across 1,116 IDs, with paired examples for 103 of 130 quests and 70 of 83 orders. Nine orders have partial pickup examples and five are classified by the later handoff. Seven comparison pairs per profile against v1.2.10 retained all three task lists, 806 paired event examples, 42 harvest inputs, 76 target slots and all postings. Median first guide publication went from 34.7 to 35.3 ms and final publication from 104.9 to 107.1 ms. The eight-stop search used 25,304 bytes in both versions. These synthetic timings exclude the live world scan and farm loading.
+
 ## 1.2.10 • Ready crab pots
 
-[PotOrders](../Core/PotOrders.cs) checks trash and the two required freshwater tags. The [reader](../Providers/Harvests.cs) rechecks the exact trap and product before publishing. [PotWalk](../Core/PotWalk.cs) chooses the first tile on an estimated shortest walk through up to seven nearby matching pots. Routes can add a newly ready catch during the same visit. A shared trash pickup preserves independent journal totals.
+[PotOrders](../Core/PotOrders.cs) checks trash and the two required freshwater tags. The [reader](../Providers/Harvests.cs) rechecks the exact trap and product before publishing. The [walk search](../Core/PickupWalk.cs) chooses the first tile on an estimated shortest walk through up to seven nearby matching pots. Routes can add a newly ready catch during the same visit. A shared trash pickup preserves independent journal totals.
 
 The verified package passed 5,169 offline checks including 1,150 exhaustive comparisons in both input orders, 254 lifecycle assertions with 22 interruptions, 83 event eligibility cases, compiled safety and preference checks, all three expansion inputs, both HUD previews and T16. Zero compiler warnings or errors. Preliminary and release ID reports matched byte for byte. No game launch, save access or deployment. Live interaction frames, path obstructions, automation, simultaneous order availability and multiplayer credit remain unverified.
 

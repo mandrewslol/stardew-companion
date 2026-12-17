@@ -158,6 +158,7 @@ HarvestChecks.Run(Check);
 MineRunChecks.Run(Check);
 PotWalkChecks.Run(Check);
 PotOrderChecks.Run(Check);
+MachineChecks.Run(Check);
 PoolChecks.Run(Check);
 DonationRuleChecks.Run(Check);
 TravelAccessChecks.Run(Check);

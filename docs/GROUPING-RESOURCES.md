@@ -10,13 +10,19 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Finished output for 1.2.11
+
+The [evidence checks](../Tests/MachineEvidence.ps1) compare order tags, machine definitions, object categories, crafting inputs and selected method references. The observed output matters because the Statue of Endless Fortune can choose other products and a Deconstructor returns an ingredient. The keg check needs the juice tag and potato parent. No projected production counts toward a route.
+
+The [walk search](../Core/PickupWalk.cs) subtracts actual ready stack sizes from the requested amount. The set of already visited tiles determines how much remains, so a shortest continuation can be cached by current tile and remaining set. An extra pickup costs ten tile equivalents, a heuristic. The closest single stack covering the entire need can compete outside the seven nearest tiles. Other combinations outside the shortlist, walls and obstructions remain unmodeled.
+
 ## Ready pots for 1.2.10
 
 The installed 1.6.15 `CrabPot.DayUpdate` sets the ready flag and display index 714. `checkForAction` checks the location, display index and held output before using the inventory path. `Farmer.OnItemReceived` excludes previously held items and calls the team orders’ collection handlers. `CollectObjective._Register` connects the method named `OnItemShipped` to `onItemCollected`. It increments by stack size once a tag set matches. Commas require all conditions, slashes allow alternatives, and the tag matcher trims spaces.
 
 The [installed-data checks](../Tests/PotEvidence.ps1) match both Ridgeside conditions to the underlying trap and object definitions. The freshwater list is 716, 721 and 722. Items 717 and 718 are ocean controls. Both cleanup counters accept trash, and Linus has a separate Railroad donation. The [reader](../Providers/Harvests.cs) only observes the existing output. It cannot predict whether automation or another player will receive it.
 
-[PotWalk](../Core/PotWalk.cs) selects up to seven nearby candidates on the current map. It considers all open walks of the required length within that set by caching the shortest continuation for each tile and set of unused tiles. A single published instruction avoids assuming future pickups. The metric ignores terrain and assumes one potential pickup per pot. It never increments a counter.
+[PickupWalk](../Core/PickupWalk.cs) selects up to seven nearby candidates on the current map. It considers all open walks of the required length within that set by caching the shortest continuation for each tile and set of unused tiles. A single published instruction avoids assuming future pickups. The metric ignores terrain and assumes one potential pickup per pot. It never increments a counter.
 
 ## Mine goals for 1.2.9
 

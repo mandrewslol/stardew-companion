@@ -125,6 +125,8 @@ internal sealed partial class Scanner
         if (objective.currentCount.Value < 0 || objective.maxCount.Value <= objective.currentCount.Value) return null;
         if (objective is CollectObjective { acceptableContextTagSets.Count: 1 } pot && PotOrders.Known(key))
             return PotOrders.Request(key, objective.maxCount.Value, objective.currentCount.Value, pot.acceptableContextTagSets[0]);
+        if (objective is CollectObjective { acceptableContextTagSets.Count: 1 } production && key is "Pam" or "Gunther")
+            return MachinePickup.Request(key, production.acceptableContextTagSets[0], objective.maxCount.Value, objective.currentCount.Value);
         string? tag = OrderTag(objective);
         int remaining = objective.maxCount.Value - objective.currentCount.Value;
         if (objective is FishObjective && tag != null && Orders.HabitatTag(tag))
@@ -266,7 +268,7 @@ internal sealed partial class Scanner
             {
                 bool posted = offerIds.Contains(page.Id);
                 if (!posted && page.Subject == Subject.Journal && harvestTargets.TryGetValue(page.Id, out var targets) &&
-                    HarvestVisit(page, targets) is { } harvest)
+                    HarvestVisit(page, targets.Counters, targets.LaterBox) is { } harvest)
                 {
                     Pages[i] = harvest;
                     continue;

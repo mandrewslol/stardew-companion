@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using StardewValley;
 using StardewValley.GameData.Crops;
+using StardewValley.GameData.Machines;
 using StardewValley.Objects;
 using StardewValley.Quests;
 using StardewValley.SpecialOrders;
@@ -18,10 +19,11 @@ internal sealed partial class Scanner
     // checks, including synchronized choices, decide whether to use them.
     private bool watchHarvests, watchEggs, watchTrash, watchFreshwater;
     private HashSet<string>? watchedItems;
-    private readonly Dictionary<string, IReadOnlyList<Requirement>> harvestTargets = new(StringComparer.Ordinal);
-    private sealed record Observation(GameLocation Location, object Source, bool Pot, CrabPot? Trap = null);
+    private readonly Dictionary<string, (IReadOnlyList<Requirement> Counters, string LaterBox)> harvestTargets = new(StringComparer.Ordinal);
+    private sealed record Observation(GameLocation Location, object Source, bool Pot, SObject? Producer = null);
+    private Dictionary<string, MachineData>? machines;
     private readonly Dictionary<HarvestSpot, Observation> observations = new();
-    private readonly HashSet<(GameLocation Location, string Item, HarvestKind Kind)> harvestAreas = new();
+    private readonly Dictionary<(GameLocation Location, string Item, HarvestKind Kind), HarvestSpot> harvestAreas = new();
     private readonly HashSet<HarvestSpot> chosenSpots = new();
 
     private void WatchHarvests()
@@ -43,6 +45,13 @@ internal sealed partial class Scanner
             {
                 if (objective is not CollectObjective collect || objective.failOnCompletion.Value ||
                     objective.currentCount.Value >= objective.maxCount.Value) continue;
+                if (collect.acceptableContextTagSets.Count == 1 &&
+                    MachinePickup.Counter(order.questKey.Value, collect.acceptableContextTagSets[0],
+                        objective.maxCount.Value) is { } counter)
+                {
+                    Watch(MachinePickup.Watch(counter));
+                    continue;
+                }
                 if (collect.acceptableContextTagSets.Count == 1 &&
                     PotOrders.Tag(order.questKey.Value, objective.maxCount.Value, collect.acceptableContextTagSets[0]) is { } source)
                 {
@@ -81,14 +90,34 @@ internal sealed partial class Scanner
             Remember(location, tile, crop, pot, kind, item);
     }
 
-    private static SObject? Product(SObject obj)
+    private SObject? Product(SObject obj)
     {
         if (!IsPlainObject(obj)) return null;
-        if (obj.bigCraftable.Value)
-            return HarvestRoute.Furnace(ExistingId(obj), obj.readyForHarvest.Value, obj.minutesUntilReady.Value)
-                ? obj.heldObject.Value : null;
-        return obj.isSpawnedObject.Value && obj.canBeGrabbed.Value ? obj : null;
+        if (!obj.bigCraftable.Value) return obj.isSpawnedObject.Value && obj.canBeGrabbed.Value ? obj : null;
+        if (watchedItems == null || !obj.readyForHarvest.Value || obj.minutesUntilReady.Value > 0 ||
+            ExistingId(obj) is not { } machine || obj.heldObject.Value is not { } item ||
+            !IsPlainObject(item) && !(machine == "(BC)12" && IsColoredJuice(item)) ||
+            ExistingId(item) is not { } id || !watchedItems.Contains(id)) return null;
+        if (HarvestRoute.Furnace(machine, obj.readyForHarvest.Value, obj.minutesUntilReady.Value))
+        {
+            if (id != "(O)334") return null;
+        }
+        else if (!MachinePickup.Valid(machine, id, item.Category, JuiceParent(item))) return null;
+
+        // The interaction can roll a different output on pickup. Only trust
+        // machines whose effective rules never do this. Avoid GetMachineData,
+        // which reads the potentially migrating QualifiedItemId getter.
+        machines ??= DataLoader.Machines(Game1.content);
+        if (!machines.TryGetValue(machine, out var data) || data?.OutputRules is not { Count: > 0 } rules) return null;
+        foreach (var rule in rules)
+            if (rule == null || rule.RecalculateOnCollect) return null;
+        return item;
     }
+
+    private static string JuiceParent(SObject output) =>
+        output.preserve.Value == SObject.PreserveType.Juice ? output.preservedParentSheetIndex.Value ?? "" : "";
+
+    private static bool IsColoredJuice(SObject item) => item.GetType() == typeof(ColoredObject);
 
     private void ObservePickup(GameLocation location, Vector2 tile, SObject obj)
     {
@@ -96,18 +125,25 @@ internal sealed partial class Scanner
         {
             if ((watchTrash || watchFreshwater) && PotProduct(trap, location) is { } catchItem &&
                 ExistingId(catchItem) is { } item)
-                Remember(location, tile, catchItem, false, HarvestKind.CrabPot, item, catchItem.Category, trap: trap);
+                Remember(location, tile, catchItem, false, HarvestKind.CrabPot, item, catchItem.Category, producer: trap);
             return;
         }
-        if (Product(obj) is not { } output || !IsPlainObject(output) ||
+        if (Product(obj) is not { } output ||
             output.hasbeenInInventory.Value || output.Stack <= 0 ||
             ExistingId(output) is not { } id || !id.StartsWith("(O)", StringComparison.Ordinal)) return;
         bool egg = location is AnimalHouse && (output.Category == -5 || id == "(O)107" && output.Category == 0);
         if (!(egg && watchEggs) && watchedItems?.Contains(id) != true) return;
-        var kind = obj.bigCraftable.Value ? HarvestKind.Furnace : egg ? HarvestKind.Egg : HarvestKind.Forage;
-        if (kind == HarvestKind.Furnace && id != "(O)334") return;
-        if (Game1.objectData.TryGetValue(id[3..], out var data) && data != null && data.Category == output.Category)
-            Remember(location, tile, output, false, kind, id, data.Category, data.ContextTags?.Contains("egg_item") == true);
+        if (!Game1.objectData.TryGetValue(id[3..], out var data) || data == null || data.Category != output.Category) return;
+        if (obj.bigCraftable.Value)
+        {
+            if (!ReferenceEquals(obj.Location, location) ||
+                id == "(O)350" && data.ContextTags?.Contains("juice_item") != true ||
+                id == "(O)881" && data.ContextTags?.Contains("bone_item") != true) return;
+            var kind = id == "(O)334" ? HarvestKind.Furnace : HarvestKind.Machine;
+            Remember(location, tile, output, false, kind, id, data.Category, producer: obj);
+        }
+        else Remember(location, tile, output, false, egg ? HarvestKind.Egg : HarvestKind.Forage,
+            id, data.Category, data.ContextTags?.Contains("egg_item") == true);
     }
 
     private static bool IsPlainTrap(CrabPot pot) => pot.GetType() == typeof(CrabPot);
@@ -128,14 +164,24 @@ internal sealed partial class Scanner
     }
 
     private void Remember(GameLocation location, Vector2 tile, object source, bool pot, HarvestKind kind,
-        string item, int category = 0, bool egg = false, CrabPot? trap = null)
+        string item, int category = 0, bool egg = false, SObject? producer = null)
     {
-        if (tile.X < 0 || tile.Y < 0 || tile.X != (int)tile.X || tile.Y != (int)tile.Y ||
-            (trap == null || !ReferenceEquals(location, Game1.currentLocation)) && !harvestAreas.Add((location, item, kind))) return;
+        bool localWalk = ReferenceEquals(location, Game1.currentLocation) &&
+            kind is HarvestKind.CrabPot or HarvestKind.Forage or HarvestKind.Machine;
+        if (tile.X < 0 || tile.Y < 0 || tile.X != (int)tile.X || tile.Y != (int)tile.Y) return;
+        var area = (location, item, kind);
+        if (kind == HarvestKind.Machine && source is not SObject { Stack: > 0 and <= 999 }) return;
+        if (!localWalk && harvestAreas.TryGetValue(area, out var previous))
+        {
+            if (kind != HarvestKind.Machine || source is not SObject stack || previous.Units >= stack.Stack) return;
+            observations.Remove(previous);
+        }
         string building = location.ParentBuilding is { } b ?
             $"{BuildingLabel(b.buildingType.Value)} ({b.tileX.Value}, {b.tileY.Value})" : "";
         var spot = new HarvestSpot(item, HarvestRoute.Map(location.Name), (int)tile.X, (int)tile.Y, kind, category, building, egg);
-        observations.TryAdd(spot, new(location, source, pot, trap));
+        if (kind == HarvestKind.Machine && source is SObject output && producer != null)
+            spot = spot with { Machine = ExistingId(producer) ?? "", Parent = JuiceParent(output), Units = output.Stack };
+        if (observations.TryAdd(spot, new(location, source, pot, producer)) && !localWalk) harvestAreas[area] = spot;
     }
 
     private bool HarvestAccess(HarvestSpot spot, Observation observation)
@@ -155,7 +201,7 @@ internal sealed partial class Scanner
                 !farm.buildings.Any(b => ReferenceEquals(b, owner))) return false;
             return spot.Building == $"{BuildingLabel(owner.buildingType.Value)} ({owner.tileX.Value}, {owner.tileY.Value})";
         }
-        if (!ReferenceEquals(first, location) || locations.Any(l => l.Name == spot.Map && !ReferenceEquals(l, location)))
+        if (!ReferenceEquals(first, location) || duplicateLocations?.Contains(spot.Map) == true)
             return false;
         if (here) return true;
         if (spot.Map == "Greenhouse")
@@ -170,7 +216,7 @@ internal sealed partial class Scanner
         if (!observations.TryGetValue(spot, out var observation) || !HarvestAccess(spot, observation)) return false;
         var location = observation.Location;
         var tile = new Vector2(spot.X, spot.Y);
-        if (observation.Trap is { } trap)
+        if (observation.Producer is CrabPot trap)
             return location.objects.TryGetValue(tile, out var placed) && ReferenceEquals(trap, placed) &&
                 PotProduct(trap, location) is { } product && ReferenceEquals(product, observation.Source) &&
                 !stock.Observed(product) && product.Category == spot.Category && ExistingId(product) == spot.Item;
@@ -181,48 +227,59 @@ internal sealed partial class Scanner
                 : location.terrainFeatures.TryGetValue(tile, out var feature) ? feature as HoeDirt : null;
             return soil != null && ReferenceEquals(soil.crop, crop) && Ripe(soil, crop, spot.Item, observation.Pot) == spot.Kind;
         }
-        return location.objects.TryGetValue(tile, out var current) && current != null && Product(current) is { } item &&
+        return location.objects.TryGetValue(tile, out var current) && current != null &&
+            (observation.Producer == null || ReferenceEquals(current, observation.Producer) && ReferenceEquals(current.Location, location)) &&
+            Product(current) is { } item &&
             ReferenceEquals(item, observation.Source) && !stock.Observed(item) && !item.hasbeenInInventory.Value &&
+            (spot.Kind != HarvestKind.Machine || ExistingId(current) == spot.Machine &&
+                JuiceParent(item) == spot.Parent && item.Stack == spot.Units) &&
             item.Stack > 0 && item.Category == spot.Category && ExistingId(item) == spot.Item;
     }
 
     private bool ScytheCarried() => p.Items.OfType<MeleeWeapon>().Any(tool =>
         ExistingId(tool) is { } id && id is "(W)47" or "(W)53" or "(W)66" && stock.Bag(id) > 0);
 
-    private Page? HarvestVisit(Page page, IReadOnlyList<Requirement> counters)
+    private Page? HarvestVisit(Page page, IReadOnlyList<Requirement> counters, string laterBox)
     {
-        if (!page.Active || Partial) return null;
+        if (Partial || HarvestRoute.PickupPage(page, laterBox) is not { } eligible) return null;
         bool potOrder = counters.Count == 1 && PotOrders.Counter(counters[0].Id);
-        if (observations.Count == 0 && !potOrder) return null;
+        bool machineOrder = counters.Count == 1 && MachinePickup.Watch(counters[0].Id) != null;
+        if (observations.Count == 0 && !potOrder && !machineOrder) return null;
         var relevant = observations.Keys.Where(s => counters.Any(s.Matches)).ToArray();
-        if (relevant.Length == 0 && !potOrder) return null;
+        var all = relevant;
+        if (relevant.Length == 0 && !potOrder && !machineOrder) return null;
         string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
-        if (potOrder && relevant.Length > 1)
+        if (relevant.Length > 1 && counters.Count == 1 && relevant.All(s => s.LocalWalk))
         {
             // Read the backing vector only. Character.TilePoint polls network events.
             var pos = p.position.Field.Value / Game1.tileSize;
             if (float.IsFinite(pos.X) && float.IsFinite(pos.Y))
             {
                 var local = relevant.Where(s => s.Map == here && StillPresent(s)).ToArray();
-                if (PotWalk.First(local, (int)pos.X, (int)pos.Y, counters[0].Quantity) is { } first)
+                if (PickupWalk.First(local, (int)pos.X, (int)pos.Y, counters[0].Quantity) is { } first)
                     relevant = new[] { first };
             }
         }
         var access = AccessChecks(here, Carried<Axe>());
         var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess());
-        var choice = HarvestRoute.Choose(page, counters, relevant.Where(StillPresent), state,
+        var choice = HarvestRoute.Choose(eligible, counters, relevant.Where(StillPresent), state,
             ScytheCarried(), Carried<Hoe>(), t => access(t, page.Id));
+        if (choice == null && !ReferenceEquals(all, relevant))
+            choice = HarvestRoute.Choose(eligible, counters, all.Where(s => s.Map != here && StillPresent(s)), state,
+                ScytheCarried(), Carried<Hoe>(), t => access(t, page.Id));
         if (choice?.Harvest is { } spot)
         {
             chosenSpots.Add(spot);
-            return choice;
+            return laterBox == "" ? choice : choice with { Steps = choice.Steps!.Append(laterBox).ToArray() };
         }
+        if (laterBox != "") return page;
         // Don't present a known inaccessible or tool-gated pickup as
         // generic gathering. Preserve other verified stops in mixed orders.
         if (orderVisits.TryGetValue(page.Id, out var parts) &&
             NextOrderVisit(page, parts) is { Trip: not null } other) return other;
         return page with { State = State.Check, GatherToday = null,
             Uncertain = potOrder ? "No matching ready crab pot confirmed. Check the journal for other sources." :
+                machineOrder ? "No qualifying finished output confirmed. Check the order for other sources." :
                 "Check the pickup, carried tools and access before collecting." };
     }
 

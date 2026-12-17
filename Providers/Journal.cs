@@ -436,7 +436,7 @@ internal sealed partial class Scanner
         if (board)
             RouteHint(key, new("Town", Choice: "board:daily", Note: RouteFacts.Board));
         else if (!q.completed.Value && locked == "" && uncertain == "" && q is ItemHarvestQuest &&
-            materials is { Length: 1 }) harvestTargets[key] = materials;
+            materials is { Length: 1 }) harvestTargets[key] = (materials, "");
         else if (!q.completed.Value && locked == "" && uncertain == "" && remaining > 0 && q is SocializeQuest social)
             TrackIntroductions(key, social.whoToGreet);
         else if (!q.completed.Value && locked == "" && uncertain == "" && remaining > 0 &&
@@ -578,6 +578,24 @@ internal sealed partial class Scanner
             // Compare even completed counters. The later handoff can arrive
             // on a different network tick from its collection requirement.
             if (data?.Objectives == null || data.Objectives.Count != order.objectives.Count) return false;
+            if (key is "Pam" or "Gunther")
+            {
+                if (order.objectives.Count != 2 || order.objectives[0] is not CollectObjective { acceptableContextTagSets.Count: 1 } first ||
+                    order.objectives[1] is not DonateObjective { acceptableContextTagSets.Count: 1 } last ||
+                    first.failOnCompletion.Value || last.failOnCompletion.Value ||
+                    MachinePickup.Counter(key, first.acceptableContextTagSets[0], first.maxCount.Value) is not { } expected ||
+                    MachinePickup.Counter(key, last.acceptableContextTagSets[0], last.maxCount.Value) != expected) return false;
+                for (int i = 0; i < 2; i++)
+                {
+                    var part = data.Objectives[i];
+                    if (part?.Type != (i == 0 ? "Collect" : "Donate") || !int.TryParse(part.RequiredCount, out int total) ||
+                        MachinePickup.Counter(key, part.Data?.GetValueOrDefault("AcceptedContextTags"), total) != expected)
+                        return false;
+                }
+            }
+            if (key == "DesertFestivalMarlon3" && !board &&
+                (!DesertFestivalWindow() || type != "DesertFestivalMarlon" || order.objectives.Count != 1 ||
+                    order.objectives[0] is not CollectObjective || !string.IsNullOrEmpty(order.specialRule.Value))) return false;
             if (PotOrders.Known(key))
             {
                 if (order.objectives.Count != (key == "Linus" ? 2 : 1) ||
@@ -645,6 +663,7 @@ internal sealed partial class Scanner
         if (done) text += "Completed. Check your journal for rewards.\n";
         string taskId = "order:" + key + "." + order.generationSeed.Value;
         bool missingRecipient = false, waiting = false;
+        string boxCheck = "";
         bool singleShip = order.objectives.Count(o => o is ShipObjective) == 1;
         Requirement? shipment = null;
         MineRun? descent = null;
@@ -671,7 +690,8 @@ internal sealed partial class Scanner
                 // Value-based shipments count gold, not units of an item.
                 if (objective is not ShipObjective { useShipmentValue.Value: true } && OrderItem(objective, key) is { } need)
                 {
-                    if (!Orders.HabitatTag(need.Id) && need.Id != "egg_item" && !PotOrders.Counter(need.Id))
+                    if (!Orders.HabitatTag(need.Id) && need.Id != "egg_item" && !PotOrders.Counter(need.Id) &&
+                        MachinePickup.Watch(need.Id) == null)
                         links.UnionWith(ItemLinks(need.Id));
                     if (objective is ShipObjective)
                     {
@@ -731,7 +751,7 @@ internal sealed partial class Scanner
                         map = "Trailer_Big";
                     string boxKey = donation.dropBox.Value ?? "";
                     if (!board && !FirstBoxOwner(order, boxKey))
-                        check = "Check which active order is using this drop box first.";
+                        boxCheck = "Check which active order is using this drop box first.";
                     string destination = "Use the order's drop box.";
                     if (map == "Custom_Ridgeside_PikaHouse")
                     {
@@ -743,7 +763,7 @@ internal sealed partial class Scanner
                         routes.Add("Pika's house • 8 am to 8 pm. Two hearts needed outside winter.");
                     }
                     else if (!Familiar(map))
-                        check = "Drop box access unconfirmed.";
+                        boxCheck = "Drop box access unconfirmed.";
                     else
                     {
                         string label = map == "Custom_AuroraVineyard" ? "Aurora Vineyard" : EventPlace(map);
@@ -788,6 +808,9 @@ internal sealed partial class Scanner
             check = "Confirm the final step in your journal.";
         if (missingRecipient && (board || catches.Count == 0 && !handoffs.Any(h => h.Map != "" && h.Until > time)))
             check = "Recipient location or access unconfirmed.";
+        bool laterBoxOnly = !board && boxCheck != "" && check == "" && locked == "" && !uncertain &&
+            collections.Count > 0 && order.objectives.All(o => o is CollectObjective or DonateObjective);
+        if (check == "") check = boxCheck;
         foreach (string route in routes) text += "\n" + route;
         if (needs.Any(n => n.Missing > 0 && n.Id is "(O)Rafseazz.RSVCP_Paradise_Rangpur" or "(O)Rafseazz.RSVCP_Tropi_Ugli_Fruit"))
             text += "\nCheck mature summer fruit trees or other sources. New saplings take longer than this order allows.";
@@ -813,9 +836,10 @@ internal sealed partial class Scanner
         journalOrders[key] = taskId;
         if (descent != null && !prior && !uncertain && check == "" && locked == "")
             mineRuns[taskId] = descent;
-        bool actionable = !board && !done && !failed && !prior && !uncertain && remaining == 0 &&
-            (!timed || days > 0) && check == "" && locked == "";
-        if (actionable && collections.Count > 0) harvestTargets[taskId] = collections;
+        bool live = !board && !done && !failed && !prior && !uncertain && remaining == 0 &&
+            (!timed || days > 0) && locked == "";
+        bool actionable = live && check == "";
+        if (live && (actionable || laterBoxOnly) && collections.Count > 0) harvestTargets[taskId] = (collections, boxCheck);
         if (board && OrderVisits.Board(type) is { } posting) RouteHint(taskId, posting);
         else if (actionable && (shipment != null || handoffs.Count > 0 || catches.Count > 0))
         {

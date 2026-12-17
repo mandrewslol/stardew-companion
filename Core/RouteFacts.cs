@@ -34,7 +34,8 @@ internal static class RouteFacts
 
     internal static bool FishingSubstituted(Trip trip, bool pot, bool nightMarket, bool desertFestival) =>
         FishingSubstituted(trip.Map, nightMarket, desertFestival) &&
-        (pot || trip.Choice.StartsWith("cast:", StringComparison.Ordinal));
+        (pot || trip.Choice.StartsWith("cast:", StringComparison.Ordinal) ||
+            trip.Choice.StartsWith("harvest:", StringComparison.Ordinal));
 
     internal const string Moving = "Last seen here. Check the map before leaving.";
     internal const string Board = "Review only. Acceptance and fulfillment are separate.";
@@ -220,7 +221,7 @@ internal static class RouteFacts
             "SandyHouse" => (900, 2350),
             _ when GroupStops.Island(map) => (600, 2600),
             "Caldera" or "VolcanoDungeon5" or ExpansionSecretRules.Outpost or
-                "Custom_OliviaCellar" or "Custom_ForbiddenMaze" when atMap => (600, 2600),
+                "Custom_OliviaCellar" or "Custom_ForbiddenMaze" or "Custom_Ridgeside_AguarCave" when atMap => (600, 2600),
             _ => Interiors.Hours(map)
         };
     }
