@@ -225,7 +225,10 @@ internal sealed class Session : IDisposable
                 case FishingQuest fish: stamp.Add(fish.numberFished.Value); break;
                 case ResourceCollectionQuest resource: stamp.Add(resource.numberCollected.Value); break;
                 case SlayMonsterQuest slay: stamp.Add(slay.numberKilled.Value); break;
-                case ItemHarvestQuest harvest: stamp.Add(harvest.Number.Value); break;
+                case ItemHarvestQuest harvest:
+                    stamp.Add(harvest.ItemId.Value);
+                    stamp.Add(harvest.Number.Value);
+                    break;
                 case LostItemQuest lost: stamp.Add(lost.itemFound.Value); break;
                 case SocializeQuest social: stamp.Add(social.whoToGreet.Count); break;
                 case ItemDeliveryQuest delivery:
@@ -434,6 +437,11 @@ internal sealed class Session : IDisposable
             Only, dayOfMonth: Game1.dayOfMonth, here: Here);
         yield return 0;
         if (Stale() || revision != visibilityRevision) yield break;
+        if (scanner.HarvestChanged())
+        {
+            dirty = true;
+            yield break;
+        }
         var travel = scanner.Travel(next.Here);
         if (Stale() || revision != visibilityRevision || InputsChanged()) yield break;
         if (Stale() || revision != visibilityRevision) yield break;

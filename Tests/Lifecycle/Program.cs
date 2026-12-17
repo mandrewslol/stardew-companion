@@ -98,6 +98,22 @@ foreach (var change in transitions)
     session.Tick(25);
     Check(session.Closed && !session.Current && store.Writes == 0 && Scanner.Releases == 1, "idempotent teardown");
 }
+#if STARTUP
+{
+    var store = Reset();
+    store.Value = new() { Walkthrough = true };
+    using var session = new Session(store, new());
+    var before = session.Book;
+    Scanner.StalePickup = true;
+    for (uint i = 1; i < 12; i++) session.Tick(i);
+    Check(Scanner.Releases > 0 && ReferenceEquals(before, session.Book) && store.Writes == 0,
+        "a pickup removed between observation and publication rejects the stale scan");
+    Scanner.StalePickup = false;
+    for (uint i = 12; i < 50; i++) session.Tick(i);
+    Check(!ReferenceEquals(before, session.Book) && session.RouteReady && store.Writes == 0,
+        "publication recovers on a fresh observation without writing progress");
+}
+#endif
 {
     var store = Reset();
     using var session = new Session(store, new());
@@ -604,13 +620,15 @@ namespace StardewCompanion
             Reads = Releases = 0;
             First = Finish = Probe = Release = null;
             Funds = 100;
-            Fault = SkipOptional = Omit = Early = Pickup = false;
+            Fault = SkipOptional = Omit = Early = Pickup = StalePickup = false;
             AfterEarly = null;
         }
         public List<Page> Pages { get; } = new();
         public bool FirstPanel { get; set; }
         public IEnumerable<Page> ReadyRows() => Pages;
         public bool Partial => Fault;
+        public bool HarvestChanged() => StalePickup;
+        public static bool StalePickup;
         public bool SkippedRecords => SkipOptional;
         public IEnumerable<int> Run()
         {

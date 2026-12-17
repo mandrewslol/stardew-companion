@@ -21,6 +21,10 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 ## What to do together
 
+**Harvests and pickups.** A quest that asks you to collect something new can point to a ready source. Open the stop for the building, tile and tool. The number still needed is your journal total. One tile may only supply part of it. Leave room in your backpack, collect the item and let the checklist refresh. Old stock can still help with a later donation or shipment.
+
+If two eligible requests point to the same item on the same tile, the stop lists both. They keep separate progress counters. An item can disappear if a machine, another player or a helper gets there first. The next scan looks for another source. Companion skips routine harvesting and animal care.
+
 **Special orders.** You can take a finished part of a larger order along on another trip. The guide looks for complete handoffs at one box or to people in the same area. It checks the remaining time and supplies, then shows the most counters it can fit there. The journal keeps the full list. A new catch or collection counter for the same item needs its own progress before the guide suggests handing it over.
 
 For a delivery to a person, have the whole amount in a single stack. Two stacks of different grades can be enough for a donation box even when neither stack will work for a person. If you can combine smaller stacks, do that yourself and let the checklist refresh.

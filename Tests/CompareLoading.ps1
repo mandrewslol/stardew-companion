@@ -1,8 +1,9 @@
 # Run from a local Git checkout with the selected tag available. Separate builds and fresh
 # processes. The framework and fixture are shared. No game or save is opened.
 # Optionally supply the two local story-ids.tsv files produced by Build.ps1.
+# The v1.2.7 comparison also checks order-choices.tsv beside each report.
 param([ValidateRange(1,31)][int]$Rounds = 9,
-    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6')][string]$Baseline = 'v1.2.6',
+    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7')][string]$Baseline = 'v1.2.7',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -13,6 +14,7 @@ if ($PSBoundParameters.ContainsKey('PriorJournal') -ne $PSBoundParameters.Contai
 $journalHashes = @{
     'v1.2.5' = 'F14A8B729D7006E6ABF0703A93C7C21936FC6BBCB332BE6D17F353C660A50C7D'
     'v1.2.6' = '39C80CD4F1161F0B27FD5D3BCCBDE669A21233C22BA1C84F6AAAFB21DB1A671D'
+    'v1.2.7' = 'CEFB26C9283AD2B27D8B51B6DC2AF7C54F1B8A81A0163D39A357CC0BB3C5DD56'
 }
 if ($PriorJournal -and !$journalHashes.ContainsKey($Baseline)) {
     throw "No journal phase fingerprint for $Baseline. Omit both journal paths for this baseline."
@@ -31,6 +33,18 @@ function Read-JournalReport([string]$Path) {
         $entry = Get-Item -LiteralPath $cursor -Force
         if ($entry.LinkType -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
             throw 'Journal reports cannot use linked files or directories.'
+        }
+    }
+    if ($Baseline -eq 'v1.2.7') {
+        # Identical phase names must not hide a removed item or seasonal choice.
+        $choices = Get-Item -LiteralPath (Join-Path $entry.DirectoryName 'order-choices.tsv') -Force
+        if ($choices -isnot [IO.FileInfo] -or $choices.LinkType -or
+            ($choices.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw 'Expected an ordinary order-choices.tsv beside the journal report.'
+        }
+        $fingerprint = (Get-FileHash -Algorithm SHA256 -LiteralPath $choices.FullName).Hash
+        if ($fingerprint -cne '10CF46A2E4A667A6AC2AADE02482660BAFC9B7484E1850D3A56D8DD08FD14F86') {
+            throw "Review changed order selections in $($choices.FullName)."
         }
     }
     $header = 'Source','Pack','Id','Class','Map','After','Starts','Ends','Next','Flags','ExampleRoute','Shape','BoardRoute' -join [char]9
@@ -88,6 +102,16 @@ function Compare-JournalReports($Before, $After) {
             $changes++
             # Earlier counters can become testable while retaining the same handoff.
             if ($from -cmatch '^Partial(.+)$' -and $to -ceq ('Fixture' + $Matches[1])) { continue }
+            if ($from -ceq 'OpenCollection' -and $to -ceq 'PartialHarvest') {
+                if ($key -cne 'Order/RSV.UntimedSpecialOrder.HauntedGH') { $lost.Add($change) }
+                continue
+            }
+            if ($old[11] -ceq $new[11]) {
+                if ($from -ceq 'RandomPartialShip' -and $key -cin 'Order/Lewis','Order/Caroline' -and
+                    ($to -ceq 'RandomHarvestShip' -or ($key -ceq 'Order/Caroline' -and $to -ceq 'RandomPartialHarvestShip'))) { continue }
+                if ($from -ceq 'PartialDonate' -and $to -ceq 'PartialHarvestDonate' -and
+                    $old[11] -cmatch '^Variant,Collect:[^,]+,Donate:[^,]+$') { continue }
+            }
             if ($from -cmatch '^RandomPartial(.*)$' -and $to -ceq ('Random' + $Matches[1])) { continue }
             if ($from -cin 'Grouped','Linked' -or $from -cmatch '^(Visit|Fixture|Partial|Random)') {
                 $lost.Add($change)
@@ -124,11 +148,13 @@ $expectedCommit = switch ($Baseline) {
     'v1.2.4' { 'e2c083915acd76136df6b52c6601ca5455521b29' }
     'v1.2.5' { '6e55a92989e98a005a3a88e32a3e53cec79391a2' }
     'v1.2.6' { '4fa5af1405f3772e1a533a295d5ab0b44615edf6' }
+    'v1.2.7' { '7d19bde74b5ec09a9a3d7d512847d0f74793148e' }
 }
 $commit = git -C $root rev-parse "$Baseline^{commit}"
 if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baseline' }
 if ($PriorJournal) {
     Compare-JournalReports (Read-JournalReport $PriorJournal) (Read-JournalReport $CurrentJournal)
+    if ($Baseline -eq 'v1.2.7') { Write-Output 'Both reports retain all 76 target slots from v1.2.7.' }
 }
 git -C $root archive --format=zip "--output=$archive" $expectedCommit Core Providers/Session.cs Providers/LiveWorld.cs
 if ($LASTEXITCODE) { throw 'Could not export the baseline' }
@@ -136,7 +162,7 @@ Expand-Archive -LiteralPath $archive -DestinationPath $prior
 & (Join-Path $PSScriptRoot 'FileBuild.ps1')
 $project = Join-Path $PSScriptRoot 'Lifecycle/Lifecycle.csproj'
 $builds = @{}
-$compareScenes = $Baseline -in 'v1.2.3','v1.2.4','v1.2.5','v1.2.6'
+$compareScenes = $Baseline -in 'v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7'
 foreach ($name in 'old','new') {
     $source = if ($name -eq 'old') { $prior } else { $root }
     $symbols = if ($compareScenes) { 'SCENES' }
@@ -233,7 +259,7 @@ if ($compareScenes) {
         if ($item.Result -eq 'EntryOrder' -and $next.Result -eq 'Grouped') { $reordered++ }
         if ($item.Result -in 'NoDoor','LocalOnly','NoWalk' -and $next.Result -in 'Grouped','Linked') { $added++ }
     }
-    if ($Baseline -in 'v1.2.4','v1.2.5','v1.2.6' -and ($previous.Count -ne 896 -or $oldPairs -ne 806 -or $newPairs -lt 806)) {
+    if ($Baseline -in 'v1.2.4','v1.2.5','v1.2.6','v1.2.7' -and ($previous.Count -ne 896 -or $oldPairs -ne 806 -or $newPairs -lt 806)) {
         throw "Review $Baseline coverage. Expected 806 paired out of 896 examples, found $oldPairs out of $($previous.Count), current $newPairs."
     }
     Write-Output "Matched $($previous.Count) earlier IDs. $added new example pairs, $reordered corrected entrance orders, $($current.Count - $previous.Count) new IDs."

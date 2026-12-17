@@ -225,6 +225,13 @@ internal sealed class RouteBudget
                 trip.Choice.Length > 0 && !choices.Add(trip.Choice) || trip.Cost < 0 ||
                 trip.Cost > 0 && (long)cost + trip.Cost > gold.GetValueOrDefault()) return false;
             cost += trip.Cost;
+            if (page.Harvest != null || trip.Choice.StartsWith("harvest:", StringComparison.Ordinal))
+            {
+                if (!HarvestRoute.Attempt(page)) return false;
+                for (int k = 0; k < position; k++)
+                    if (HarvestRoute.SeparateBuildings(page, pages[indices?[k] ?? k])) return false;
+                continue;
+            }
             // Visiting a board is an offer review. Its future order's terms
             // are not supplies for this visit and cannot supply another stop.
             if (trip.Choice.StartsWith("board:", StringComparison.Ordinal)) continue;

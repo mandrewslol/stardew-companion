@@ -23,11 +23,12 @@ internal static partial class RoutePlanner
     // different itinerary. Count such jobs instead of enumerating every
     // permutation of their IDs. Retain the original rows for instructions.
     private readonly record struct Window(string Map, int From, int Until, int Duration, int Cost,
-        string Choice, bool Deadline, bool Step, bool Goal);
+        string Choice, string? Building, bool Deadline, bool Step, bool Goal);
     private static Window VisitWindow(Page p, HashSet<string>? linked)
     {
         var t = p.Trip!;
-        return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice, Due(p), Advances(p), GoalStep(p, linked));
+        return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice, p.Harvest?.Building,
+            Due(p), Advances(p), GoalStep(p, linked));
     }
 
     private static List<Page>[]? BatchVisits(TravelState state, Page[] pages, HashSet<string>? linked)
@@ -37,7 +38,7 @@ internal static partial class RoutePlanner
         foreach (var page in pages)
         {
             var trip = page.Trip!;
-            if (!ReviewOnly(page) && !GroupStops.CatchAttempt(page))
+            if (!ReviewOnly(page) && !GroupStops.FreshAttempt(page))
             {
                 if (page.Options != 0) return null;
                 if (page.Needs is { Length: > 0 } needs)
@@ -138,7 +139,7 @@ internal static partial class RoutePlanner
         {
             Page page = pool[i];
             var trip = page.Trip!;
-            if (batches == null && !ReviewOnly(page) && !GroupStops.CatchAttempt(page))
+            if (batches == null && !ReviewOnly(page) && !GroupStops.FreshAttempt(page))
             {
                 if (page.Options != 0) return null;
                 if (page.Needs is { Length: > 0 } needs)
@@ -162,7 +163,8 @@ internal static partial class RoutePlanner
             for (int j = 0; j < n; j++)
             {
                 distance[j, i] = RouteTravel.Approach(pool[j].Trip!.Map, trip, state.Access);
-                if (trip.Choice.Length > 0 && pool[j].Trip!.Choice == trip.Choice)
+                if (trip.Choice.Length > 0 && pool[j].Trip!.Choice == trip.Choice ||
+                    HarvestRoute.SeparateBuildings(page, pool[j]))
                     incompatible[i] |= 1 << j;
             }
         }

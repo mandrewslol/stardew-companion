@@ -5,11 +5,21 @@
 | Mode | **Continuous route optimization authorized**. Continue [P34](PLAN.md#p34--continuous-route-optimization) across significant patch releases until every task is accounted for in an optimized group. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.7 (`dist/StardewCompanion-1.2.7-D3D95483.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `D3D95483D88B549ED9C96EA5846B782BED718EEC2EDE8F8B06C216135D5A2188` |
-| Next action | P34 continues with 1.2.8. Investigate the three open harvest quests and fresh collection phases, starting with observable ready crops, map access, equipment, counts and simultaneous order needs. Compare each ID with the [1.2.7 journal report](TESTS.md#127-randomized-orders-and-shipments). Keep the six open collection orders, four mine objectives, other unresolved phases, 42 event entrances, trigger variants and non-story tasks in scope. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.8 (`dist/StardewCompanion-1.2.8-E8959732.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `E8959732027AFF950A0E3720A387015986BE2BF48A223065646443E1DB57F176` |
+| Next action | P34 continues with 1.2.9. Check the four mine floor orders and overlapping journal goals against installed counters, restrictions, actual entrances, equipment and temporary festival access. Keep lifetime depth, daily attempts and order progress distinct. Compare each ID with the [1.2.8 journal report](TESTS.md#128-fresh-pickups). Keep the five open collection orders, other unresolved phases, 42 event entrances, trigger variants and non-story tasks in scope. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.8 • Fresh pickups
+
+The [world reader](../Providers/Harvests.cs) observes requested items during the usual scan and rechecks the chosen tile before publishing. The [route selector](../Core/HarvestRoute.cs) checks equipment and compares reachable finish times. [Shared actions](../Core/SharedActions.cs) require the same item, tile and building. A predicted pickup cannot supply another delivery. Dry crops now keep separate watering and harvest times.
+
+The [audit](../Tests/HarvestAudit.cs) exercised 42 target combinations. [Paired examples](COVERAGE.md#journal-pairings) increased from 98 to 101 of 130 quests and from 61 to 62 of 83 orders. Fifteen orders have partial examples or only later handoffs. Two Ridgeside ingredients, live item movement, automation, actual yields, path obstructions and multiplayer credit need further verification.
+
+The file-based release passed 3,646 checks including 144 competing inventory cases, 218 lifecycle assertions with 22 interruptions, 83 event eligibility cases, both HUD previews, the compiled safety and preference guards, three expansion inputs and T16. Zero compiler warnings or errors. The preliminary and release journal reports matched byte for byte. No game launch, save access or deployment.
+
+Seven paired synthetic runs against v1.2.7 preserved task order in all three profiles, timed appointments, all 76 target slots and 806 paired events. Eight phases improved across 1,116 previous IDs. Median first guide publication went from 59.5 to 58.9 ms and final from 157.2 to 157.7 ms. The eight-stop search stayed at 0.111 ms, with allocations rising from 25,224 to 25,296 bytes. These fixtures do not measure the actual world scan or live farm loading.
 
 ## 1.2.7 • Random targets and shared shipments
 

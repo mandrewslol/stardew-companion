@@ -8,7 +8,7 @@ internal static class RouteFacts
     {
         "BeachNightMarket" => "Beach",
         "DesertFestival" => "Desert",
-        _ => map
+        _ => HarvestRoute.Map(map)
     };
 
     internal static bool FestivalDay(bool sameSeason, int day, int start, int end) =>
@@ -54,6 +54,8 @@ internal static class RouteFacts
     {
         if (page.Action.Length == 0 || page.GuideOnly || page.Locked != "" || page.Uncertain != "" ||
             page.PriorCompletion || page.History == History.Complete || page.Days > 0) return false;
+        if (page.Harvest != null || page.Trip?.Choice.StartsWith("harvest:", StringComparison.Ordinal) == true)
+            return HarvestRoute.Attempt(page);
         // Inspecting a live offer doesn't require growing or gathering its eventual delivery.
         if (page.Subject == Subject.Journal && page.Trip?.Choice.StartsWith("board:", StringComparison.Ordinal) == true)
             return page.Active;
@@ -128,7 +130,8 @@ internal static class RouteFacts
             "Sewer" or "AbandonedJojaMart" or "Custom_Ridgeside_PikaHouse" or "Custom_Ridgeside_BlairHouse" or
             "Custom_Ridgeside_EzekielHouse" or "Custom_Ridgeside_LolaShed" or "Custom_Ridgeside_MaddieHouse") return null;
 
-        var (open, close) = Hours(map, expanded, earlyShop, atMap);
+        var (open, close) = HarvestRoute.Interior(map) && trip.Choice.StartsWith("harvest:", StringComparison.Ordinal)
+            && (restrictedAccess || atMap) ? (600, 2600) : Hours(map, expanded, earlyShop, atMap);
         if (open == 0 || open >= trip.Close || trip.Open >= close) return null;
         // The front door closes before the named tick. Only an entry scene
         // can finish inside after closing. A handoff still has to finish by it.

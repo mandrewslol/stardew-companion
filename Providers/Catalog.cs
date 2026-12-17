@@ -490,7 +490,7 @@ internal sealed partial class Scanner
             foreach (var plot in plots)
             {
                 if (plot.Verb == "Harvest") ripe = (int)Math.Min(int.MaxValue, (long)ripe + plot.Count);
-                else if (plot.Days is > 0) { growing = (int)Math.Min(int.MaxValue, (long)growing + plot.Count); duration = Math.Max(duration, plot.Days.Value); }
+                else if (plot.YieldDays is > 0) { growing = (int)Math.Min(int.MaxValue, (long)growing + plot.Count); duration = Math.Max(duration, plot.YieldDays.Value); }
             }
         bool growable = false;
         if (seed != null && Game1.cropData.TryGetValue(seed, out var planting) &&

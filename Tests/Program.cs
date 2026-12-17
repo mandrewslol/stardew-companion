@@ -3,8 +3,8 @@ using Index = StardewCompanion.Index;
 
 if (args is ["--journal-routes", ..])
 {
-    if (args.Length != 4) throw new ArgumentException("Expected journal, item and selection evidence files.");
-    JournalRouteAudit.Run(args[1], args[2], args[3]);
+    if (args.Length != 5) throw new ArgumentException("Expected journal, item, selection and harvest evidence files.");
+    JournalRouteAudit.Run(args[1], args[2], args[3], args[4]);
     return;
 }
 
@@ -154,6 +154,7 @@ IntroductionChecks.Run(Check);
 StackDeliveryChecks.Run(Check);
 OrderVisitChecks.Run(Check);
 PendingChecks.Run(Check);
+HarvestChecks.Run(Check);
 PoolChecks.Run(Check);
 DonationRuleChecks.Run(Check);
 TravelAccessChecks.Run(Check);

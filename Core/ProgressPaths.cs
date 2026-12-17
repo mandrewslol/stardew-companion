@@ -86,7 +86,7 @@ internal static class ProgressPaths
         }
 
         if (goal.Needs is { Length: > 0 } && goal.History != History.Complete &&
-            !(GroupStops.CatchAttempt(goal) && goal.Steps is { Length: > 0 }))
+            !(GroupStops.FreshAttempt(goal) && goal.Steps is { Length: > 0 }))
         {
             var needs = goal.Needs.OrderBy(n => n.Missing > 0).ThenBy(n => n.Collect > 0).ToArray();
             if (goal.Options > 0 && goal.Options < needs.Length)

@@ -2,6 +2,10 @@ namespace StardewCompanion;
 
 internal static class WorldRules
 {
+    // A dry plant needs action today even when its yield is days away.
+    internal static int? YieldDays(bool ripe, State state, int? days) =>
+        ripe ? 0 : state != State.Blocked && days > 0 ? days : null;
+
     // The last phase is a mature sentinel. After the first harvest, Stardew
     // stores a countdown in the field that previously counted days elapsed.
     public static int? GrowingDays(IList<int> phases, int phase, int elapsed, bool regrowing)

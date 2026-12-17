@@ -19,7 +19,11 @@ namespace StardewValley.Quests
     internal sealed class FishingQuest : Quest { public Field<int> numberFished = new(0); }
     internal sealed class ResourceCollectionQuest : Quest { public Field<int> numberCollected = new(0); }
     internal sealed class SlayMonsterQuest : Quest { public Field<int> numberKilled = new(0); }
-    internal sealed class ItemHarvestQuest : Quest { public Field<int> Number = new(1); }
+    internal sealed class ItemHarvestQuest : Quest
+    {
+        public Field<string> ItemId = new("(O)test");
+        public Field<int> Number = new(1);
+    }
     internal sealed class LostItemQuest : Quest { public Field<bool> itemFound = new(false); }
     internal sealed class SocializeQuest : Quest { public List<string> whoToGreet = new(); }
     internal sealed class ItemDeliveryQuest : Quest

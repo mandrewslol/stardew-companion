@@ -1,13 +1,13 @@
 namespace StardewCompanion;
 
-// Only the ID, definition class, pack and unambiguous map come from the inventory.
+// The local inventory supplies the ID, class, pack, map and supported harvest targets.
 // Locations of people, schedules, stock, transport and progress are invented. A
 // Fixture result exercises a class shape, never a claim about a real pairing.
 internal static class QuestRouteAudit
 {
     private static readonly TravelAccess Access = new(CableCar: true, RidgeCarts: true, MineCarts: true);
 
-    internal static string Exercise(string id, string type, string pack, string destination)
+    internal static string Exercise(string id, string type, string pack, string destination, Func<Page, string> harvest)
     {
         var page = new Page("quest:" + id, Subject.Journal, "Request", "", State.Today, History.Incomplete,
             Action: "Check journal", Pack: pack, Catalogue: !StoryRules.DailyQuest(id) && !StoryRules.ChoiceQuest(id));
@@ -135,13 +135,12 @@ internal static class QuestRouteAudit
                 new Trip("ScienceHouse", 900, 1700, 20, "construction", Cost: 100);
             return Visit(page with { Needs = inputs }, hint, stock, type == "Crafting" ? "FixtureCraft" : "FixtureBuild");
         }
-        // No guaranteed travel step for unobserved targets, fresh counters or script-only transitions.
-        if (type is "Monster" or "ItemHarvest")
+        if (type == "ItemHarvest") return harvest(page);
+        // No guaranteed travel step for unobserved targets or script-only transitions.
+        if (type == "Monster")
         {
-            var pending = type == "Monster" ? page with { Remaining = 1 } :
-                page with { Needs = new[] { new Requirement("(O)sample", "Sample", 1, 0, 0, "", Fresh: true) } };
-            Require(page, !RouteFacts.Candidate(pending), "unfinished counter counted as a handoff");
-            return type == "Monster" ? "OpenCombat" : "OpenHarvest";
+            Require(page, !RouteFacts.Candidate(page with { Remaining = 1 }), "unfinished counter counted as a handoff");
+            return "OpenCombat";
         }
         if (type == "Basic" && id == "928000111") return "ManualPuzzle";
         if (type == "Basic" && StoryRules.QuestEnd(id) is { } end)

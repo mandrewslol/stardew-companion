@@ -50,7 +50,7 @@ internal static partial class RoutePlanner
     private static int Approach(TravelState state, string from, Page page)
     {
         int minimum = RouteTravel.Approach(from, page.Trip!, state.Access);
-        if (page.Options != 0 || page.Needs == null || ReviewOnly(page) || GroupStops.CatchAttempt(page))
+        if (page.Options != 0 || page.Needs == null || ReviewOnly(page) || GroupStops.FreshAttempt(page))
             return minimum;
         foreach (var need in page.Needs)
         {
@@ -146,7 +146,7 @@ internal static partial class RoutePlanner
         }
         bool HasSupplies(Page p)
         {
-            if (p.Needs is not { Length: > 0 } needs || ReviewOnly(p) || GroupStops.CatchAttempt(p)) return true;
+            if (p.Needs is not { Length: > 0 } needs || ReviewOnly(p) || GroupStops.FreshAttempt(p)) return true;
             if (p.Options > 0) return needs.Any(Enough);
             if (!needs.All(Enough)) return false;
             // Several individually available ingredients can be aliases of
@@ -222,7 +222,8 @@ internal static partial class RoutePlanner
             bool Compatible(Page p)
             {
                 foreach (var g in group)
-                    if (g.Id == p.Id || g.Trip!.Choice != "" && g.Trip.Choice == p.Trip!.Choice) return false;
+                    if (g.Id == p.Id || g.Trip!.Choice != "" && g.Trip.Choice == p.Trip!.Choice ||
+                        HarvestRoute.SeparateBuildings(g, p)) return false;
                 return true;
             }
             if (pool.Length <= 8)

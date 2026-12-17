@@ -25,8 +25,10 @@ internal static class GroupStops
             Note: $"{start} Aim for floor {next}. Allow extra time for ladders and turn back if needed.");
     }
 
+    internal static bool FreshAttempt(Page page) => CatchAttempt(page) || HarvestRoute.Attempt(page);
+
     internal static bool CatchAttempt(Page page) =>
-        page.Subject == Subject.Journal && page.Active && page.History == History.Incomplete &&
+        page.Harvest == null && page.Subject == Subject.Journal && page.Active && page.History == History.Incomplete &&
         page.Needs is { Length: 1 } needs && needs[0] is { Fresh: true, Quantity: > 0, Quality: 0 } need &&
         need.Id.StartsWith("(O)", StringComparison.Ordinal) && need.Id.Length > 3 &&
         page.Trip?.Choice == "cast:" + need.Id;

@@ -10,6 +10,16 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Fresh pickups for 1.2.8
+
+The installed 1.6.15 `ItemHarvestQuest.OnItemReceived` checks the qualified item or a negative category and uses the received count. `Farmer.OnItemReceived` distinguishes items already in inventory. No probe is needed in play. The [scanner](../Providers/Harvests.cs) observes ready sources and the journal provides the next counter reading. Old stock, a predicted yield and the number of visible tiles cannot establish collection.
+
+The three quest targets are a parsnip, a copper bar and category −5. The egg order uses the separate `egg_item` tag. Eight installed objects match the category and nine match the tag. A dinosaur egg only satisfies the tag. The two counters independently prefer an ordinary tagged chicken egg when travel time ties, so a shared pickup can also provide a later donation option. The donation budget still avoids rare eggs. `FarmAnimal.dayUpdate` calls `Utility.spawnObjectAround`, which sets the spawned and grabbable fields. Machine output requires a finished regular or heavy furnace. Ginger uses the ground forage crop variant 2 and a carried hoe. A mature normal crop needs matching harvest data and a ready soil record. Dry immature crops can need water today without yielding today.
+
+`Building.createIndoors` supplies the building type as the location name. The installed base building definitions and Expanded's building patch include upgraded coops, barns and sheds. Normalize their travel area while keeping the owner and tile coordinates. Two buildings of the same kind cannot share one stop. The guide retains one representative source per location, item and method. It compares finish times across sources and avoids charging for the same pickup twice. It does not model paths around furniture, full backpacks, automation timing or exact yields.
+
+The [local evidence](../Tests/HarvestEvidence.ps1) also checks a Mountain leek source, 21 seasonal and tropical collection targets with later shipments and a Ridgeside sweet gem berry. The other two Ridgeside ingredients, alternate donation sources and changes from other mods still require separate evidence.
+
 ## Random targets and shipments for 1.2.7
 
 Read-only inspection of the installed 1.6.15 method bodies established how to separate the chosen pool from the chosen item. `SpecialOrder.GetSpecialOrder` saves the index in `selectedRandomElements`. For a `PICK_ITEM` pool it resolves names or IDs and saves a qualified ID in `preSelectedItems`. `SpecialOrder.Parse` builds the lowercase item tag using the standard description. These paths can roll a selection or construct objects. The [journal reader](../Providers/Journal.cs) checks the synchronized fields and already expanded tags instead. Seasonal gates describe the original roll, so changing seasons never rerolls it.

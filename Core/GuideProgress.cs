@@ -22,6 +22,7 @@ internal sealed class GuideProgress
             // A new suggested species or smaller feasible shipment alone
             // isn't evidence that the player advanced the same counter.
             if (needs is { Length: 1 } && needs[0].Habitat is { } habitat) phase = "habitat:" + habitat;
+            if (page.Harvest != null && needs is { Length: 1 }) phase = "harvest:" + needs[0].Id;
             if (page.Id == "unlock:mines") phase = page.Action; // named elevator checkpoint
             return new(phase, page.Current, page.Target, page.Remaining, page.Options, missing, pickup,
                 quantity, page.Item);

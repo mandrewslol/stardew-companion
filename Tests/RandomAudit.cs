@@ -10,11 +10,13 @@ internal static partial class JournalRouteAudit
         private sealed record Shape(string Variable, string Kinds, string Form, int[] Sizes, bool Seasonal = false);
         private readonly Dictionary<(string Id, int Variant), List<Choice>> options = new();
         private readonly Dictionary<string, string[]> habitats = new(StringComparer.Ordinal);
+        private readonly HarvestAudit harvest;
         private int exercised;
         private bool village;
 
-        internal RandomAudit(string file, string tags)
+        internal RandomAudit(string file, string tags, HarvestAudit harvest)
         {
+            this.harvest = harvest;
             using var input = File.OpenText(file);
             if (input.ReadLine() != "Id\tVariant\tVariable\tPool\tOption\tGate\tForm\tTarget\tCount")
                 throw new InvalidDataException("Order selection header");
@@ -133,6 +135,9 @@ internal static partial class JournalRouteAudit
                 Pair(visit, state);
             if (ship)
             {
+                // A ready pickup and a later shipment are separate observations.
+                // The collection fixture starts without any of the handoff stock.
+                harvest.Collect(Orders.CollectFirst(pending), fresh);
                 var less = state with { Items = new() };
                 less.Items.Add(new(item, 1, 0, 0, "Sample", "", "Bag", true));
                 var single = Acquisition.FromStock(less.Items, item, "Sample", choice.Count);
@@ -145,7 +150,7 @@ internal static partial class JournalRouteAudit
                     throw new InvalidOperationException(page.Id + " overnight shipment offered twice");
             }
             if (!paired || fish && !caught) return "OpenVariable";
-            return fish ? "RandomFishDonate" : deliver ? "RandomDeliver" : ship ? "RandomPartialShip" : "RandomPartialDonate";
+            return fish ? "RandomFishDonate" : deliver ? "RandomDeliver" : ship ? "RandomHarvestShip" : "RandomPartialDonate";
         }
 
         private bool Cast(Page page, Requirement need, bool habitat)

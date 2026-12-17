@@ -46,6 +46,7 @@ internal sealed class Stock
         counts.Clear();
     }
     public bool Visit(object container) => containers.Add(container);
+    internal bool Observed(object stack) => stacks.ContainsKey(stack);
     // During sustained chest changes only carried supplies can be verified.
     // These lists belong to the scanner. Never edit a game-owned inventory.
     internal void DropStored()

@@ -127,6 +127,8 @@ internal sealed partial class Scanner
         int remaining = objective.maxCount.Value - objective.currentCount.Value;
         if (objective is FishObjective && tag != null && Orders.HabitatTag(tag))
             return new(tag, tag[5..] + " fish", remaining, 0, 0, "", Fresh: true);
+        if (objective is CollectObjective && tag == "egg_item")
+            return new(tag, "eggs", remaining, 0, 0, "", Fresh: true);
         if (OrderId(tag) is not { } id) return null;
         bool fresh = objective is FishObjective or CollectObjective;
         return fresh ? new Requirement(Rules.ObjectId(id), Name(id), remaining, 0, 0, "", Fresh: true)
@@ -163,7 +165,7 @@ internal sealed partial class Scanner
         string raw = id[3..];
         // An existing plant in a greenhouse or on a protected map can supply
         // this crop even when the standard outdoor planting season has ended.
-        if (crops.TryGetValue(raw, out var patches) && patches.Any(x => x.Days.HasValue)) return null;
+        if (crops.TryGetValue(raw, out var patches) && patches.Any(x => x.YieldDays.HasValue)) return null;
         bool forage = forageSeasons.TryGetValue(id, out var forageMask);
         if (!harvests.TryGetValue(id, out var seeds))
             return forage ? SeasonWindow.FromMask(forageMask, seasonNumber, day) : null;
@@ -215,7 +217,10 @@ internal sealed partial class Scanner
             id == "(O)390" && PickaxeObserved) return new();
         if (crops.TryGetValue(id[3..], out var plots))
         {
-            int? harvest = plots.Min(plot => plot.Days);
+            int? harvest = plots.Min(plot => plot.YieldDays);
+            // A live, permitted harvest would already have been selected
+            // above the material resolver. Don't resurrect a rejected one.
+            if (need.Fresh && harvest == 0) return SupplyRoute.Unknown;
             if (harvest != null) return new(Wait: harvest.Value);
         }
         if (forageSeasons.TryGetValue(id, out int mask) && mask != 0)
@@ -258,6 +263,12 @@ internal sealed partial class Scanner
             try
             {
                 bool posted = offerIds.Contains(page.Id);
+                if (!posted && page.Subject == Subject.Journal && harvestTargets.TryGetValue(page.Id, out var targets) &&
+                    HarvestVisit(page, targets) is { } harvest)
+                {
+                    Pages[i] = harvest;
+                    continue;
+                }
                 if (!posted && page.Subject == Subject.Journal && orderVisits.TryGetValue(page.Id, out var parts))
                     page = NextOrderVisit(page, parts);
                 page = Pages[i] = gate.Apply(page, posted, limits.GetValueOrDefault(page.Id), out bool resolved);

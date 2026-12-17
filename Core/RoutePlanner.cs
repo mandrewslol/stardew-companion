@@ -61,6 +61,8 @@ internal static partial class RoutePlanner
         {
             var page = pages[i];
             if (page.Trip is not { } trip || trip.Cost < 0) return null;
+            if ((page.Harvest != null || trip.Choice.StartsWith("harvest:", StringComparison.Ordinal)) &&
+                !HarvestRoute.Attempt(page)) return null;
             cost += trip.Cost;
             materials |= page.Needs is { Length: > 0 } || page.Options != 0;
         }

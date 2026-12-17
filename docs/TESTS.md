@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.8 use a farm with a fresh collection counter. Compare an immature dry crop with a ripe one. Check a scythe crop with and without a carried scythe, ginger with and without a hoe and a copper bar before and after the furnace finishes. Check two coops, upgraded buildings, a floor egg versus an Auto-Grabber and two overlapping egg requests. Confirm the tile directions, separate journal totals and the switch to shipment or donation after collection. Check a helper or another player removing the item and make sure no pickup appears for a completed or hidden task.
+
 For 1.2.7 compare the current randomized order target with the guide. Try a habitat order with two eligible species, then a Ridgeside fish order before and after its catch counter fills. Check a crop order with existing stock, new harvests, a partially filled farm bin, a withdrawal and a fully queued shipment. Verify one combined stop with Shipping enabled, one order alone with Shipping disabled, no repeated purchase for queued units and a waiting manual pin. Check separate and shared wallets independently. Use a disposable test copy for overnight credit.
 
 For 1.2.6 compare a mixed donation in manual mode and Routes. Reserve one of its items for an exact delivery. Check the quantities, grades and pickup order, then move or remove a stack. Verify that another farmer's list cannot reuse the previous mix. Try a clothing handoff, a gold vegetable beside an iridium vegetable, juice made from a different crop, a collection counter still in progress and a late visit to a Ridge Forest box. Verify that incomplete or inaccessible steps stay out of automatic groups.
@@ -123,6 +125,14 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.8 fresh pickups
+
+Run the file-based release checks and both HUD previews. Compare the ignored build reports with `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.7 -Rounds 7 -PriorJournal <prior> -CurrentJournal <current>`. Expect eight changed phases across 1,116 IDs. All 76 randomized target slots and all earlier group and posting examples must survive.
+
+The [source check](../Tests/HarvestEvidence.ps1) reads the installed quest and order targets, egg category and tags, crop definitions and a spring forage source. Inspect `harvest-evidence.tsv` in the local build directory. Each of 42 targets must have a [paired example](../Tests/HarvestAudit.cs) using the appropriate pickup, a negative control and a completion check. No seed match is expected for furnace output, eggs, leeks or ginger. Changed targets and seed methods require review before updating either fingerprint.
+
+The [pickup checks](../Tests/HarvestChecks.cs) include readiness, equipment, access, distinct buildings, sharing, skips, spoiler controls and 144 combinations of old stock and competing claims. [Session tests](../Tests/Lifecycle/Program.cs) reject a stale pickup before publishing and recover on a new scan. They use stand-ins for the scanner. Only T17 exercises actual tile changes and multiplayer synchronization.
 
 ## 1.2.7 randomized orders and shipments
 

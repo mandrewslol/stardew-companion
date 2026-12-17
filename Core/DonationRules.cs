@@ -4,6 +4,8 @@ namespace StardewCompanion;
 // a live item's context tags or infer a match by comparing display names.
 internal sealed record DonationRule(string Kind, string Label, string[] Terms)
 {
+    internal static bool ChickenEgg(string id) => id is "(O)176" or "(O)180" or "(O)174" or "(O)182";
+
     internal static DonationRule? Parse(string? input)
     {
         if (string.IsNullOrWhiteSpace(input) || input.Length > 512) return null;
@@ -47,7 +49,7 @@ internal sealed record DonationRule(string Kind, string Label, string[] Terms)
             "Color" => lot.PlainObject && type == "Basic" &&
                 category is -75 or -79 or -80 or -81 or -15 or -16 or -18 &&
                 tags != null && tags.Any(t => Terms.Contains(t, StringComparer.OrdinalIgnoreCase)),
-            "Egg" => lot.Id is "(O)176" or "(O)180" or "(O)174" or "(O)182" && Tagged("egg_item"),
+            "Egg" => ChickenEgg(lot.Id) && Tagged("egg_item"),
             "Milk" => lot.Id is "(O)184" or "(O)186" or "(O)436" or "(O)438" && Tagged("milk_item"),
             "Trash" => lot.Id is "(O)168" or "(O)169" or "(O)170" or "(O)171" or "(O)172" && Tagged("trash_item"),
             "Bone" => lot.Id == "(O)881" && Tagged("bone_item"),

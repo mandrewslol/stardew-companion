@@ -1,6 +1,6 @@
 namespace StardewCompanion;
 
-// Inputs are the local ID inventory and compact counter shapes only.
+// Inputs are local identifiers, counter shapes, item attributes and harvest methods.
 // A pairing here proves the planner can combine that example with a peer.
 // It cannot prove that a save rolled those terms, tags, spawns or schedules.
 internal static partial class JournalRouteAudit
@@ -8,17 +8,18 @@ internal static partial class JournalRouteAudit
     private static readonly TravelAccess Access = new(CableCar: true, RidgeCarts: true, MineCarts: true);
     private sealed record Line(string Kind, string Form, int Count, string Map, string Item);
 
-    internal static void Run(string file, string tagFile, string choiceFile)
+    internal static void Run(string file, string tagFile, string choiceFile, string harvestFile)
     {
         var evidence = new DonationEvidence(tagFile);
-        var choices = new RandomAudit(choiceFile, tagFile);
+        var harvest = new HarvestAudit(harvestFile);
+        var choices = new RandomAudit(choiceFile, tagFile, harvest);
         foreach (string row in File.ReadLines(file).Skip(1))
         {
             string[] f = row.Split('\t');
             if (f.Length != 13) throw new InvalidDataException("Unexpected local inventory format");
             if (f[0] is not ("Quest" or "Order")) continue;
             string id = f[2], type = f[3], pack = f[1], posting = "", result;
-            if (f[0] == "Quest") result = QuestRouteAudit.Exercise(id, type, pack, f[4]);
+            if (f[0] == "Quest") result = QuestRouteAudit.Exercise(id, type, pack, f[4], harvest.Quest);
             else
             {
                 if (type == "Town") type = "";
@@ -31,11 +32,13 @@ internal static partial class JournalRouteAudit
                     .Select(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Parse).ToArray()).ToArray();
                 if (variants.Length == 0) throw new InvalidDataException(id + " missing variants");
                 result = dormant ? "Inactive" : string.Join(',', variants.Select((v, index) =>
-                    choices.Exercise(id, index, page, v) ?? Fulfill(page, v, evidence)));
+                    choices.Exercise(id, index, page, v) ?? harvest.Collection(page, v) ??
+                    harvest.Donation(page, v, Fulfill(page, v, evidence))));
             }
             Console.WriteLine($"{f[0]}\t{id}\t{result}\t{posting}");
         }
         choices.VerifyInventory();
+        harvest.VerifyInventory();
     }
 
     private static Line Parse(string token)
@@ -68,12 +71,12 @@ internal static partial class JournalRouteAudit
     private static Trip? Permit(Trip trip, TravelState state, string id) =>
         RouteFacts.Access(trip, true, false, true, state.Origin == trip.Map, false, false, 8, true, id);
 
-    internal static bool Pair(Page page, TravelState state)
+    internal static bool Pair(Page page, TravelState state, Page? peer = null)
     {
         if (page.Trip is not { } trip) return false;
         // Align the example's opening with the visit. Otherwise a flexible
         // morning errand may legitimately precede a late-night appointment.
-        var companion = new Page("quest:neighbor", Subject.Journal, "Nearby", "", State.Today,
+        var companion = peer ?? new Page("quest:neighbor", Subject.Journal, "Nearby", "", State.Today,
             History.Incomplete, Action: "Visit", Place: trip.Map,
             Trip: Permit(new(trip.Map, Open: trip.Open), state, "quest:neighbor"));
         if (companion.Trip == null) return false;

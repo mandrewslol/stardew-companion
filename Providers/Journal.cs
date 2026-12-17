@@ -237,9 +237,14 @@ internal sealed partial class Scanner
                 break;
             case ItemHarvestQuest h:
                 remaining = Math.Max(0, h.Number.Value);
-                collect = h.ItemId.Value;
+                collect = h.ItemId.Value ?? "";
+                if (remaining == 0 || string.IsNullOrWhiteSpace(collect))
+                {
+                    uncertain = "Check the current collection counter in your journal.";
+                    break;
+                }
                 detail = $"Collect {(collect.StartsWith('-') ? CategoryName(collect) : Name(collect))} x{h.Number.Value}.";
-                links.AddRange(ItemLinks(h.ItemId.Value));
+                if (!collect.StartsWith('-')) links.AddRange(ItemLinks(collect));
                 break;
             case GoSomewhereQuest travel:
                 place = travel.whereToGo.Value ?? "";
@@ -421,6 +426,8 @@ internal sealed partial class Scanner
         string pack = StoryRules.QuestPack(id);
         if (board)
             RouteHint(key, new("Town", Choice: "board:daily", Note: RouteFacts.Board));
+        else if (!q.completed.Value && locked == "" && uncertain == "" && q is ItemHarvestQuest &&
+            materials is { Length: 1 }) harvestTargets[key] = materials;
         else if (!q.completed.Value && locked == "" && uncertain == "" && remaining > 0 && q is SocializeQuest social)
             TrackIntroductions(key, social.whoToGreet);
         else if (!q.completed.Value && locked == "" && uncertain == "" && remaining > 0 &&
@@ -604,6 +611,7 @@ internal sealed partial class Scanner
         int total = 0, finished = 0;
         var handoffs = new List<OrderHandIn>();
         var catches = new List<Requirement>();
+        var collections = new List<Requirement>();
         if (board) offerIds.Add(taskId);
         long remaining = 0;
         var needs = new List<Requirement>();
@@ -623,7 +631,7 @@ internal sealed partial class Scanner
                 // Value-based shipments count gold, not units of an item.
                 if (objective is not ShipObjective { useShipmentValue.Value: true } && OrderItem(objective) is { } need)
                 {
-                    if (!Orders.HabitatTag(need.Id)) links.UnionWith(ItemLinks(need.Id));
+                    if (!Orders.HabitatTag(need.Id) && need.Id != "egg_item") links.UnionWith(ItemLinks(need.Id));
                     if (objective is ShipObjective)
                     {
                         int queued = Orders.InBin(need, stock, !board, singleShip);
@@ -664,6 +672,7 @@ internal sealed partial class Scanner
                     else check = "The remaining objective has unverified requirements.";
                 }
                 if (objective is FishObjective && needs.Count == begin + 1) catches.Add(needs[begin]);
+                if (objective is CollectObjective && needs.Count == begin + 1) collections.Add(needs[begin]);
                 if (objective is ShipObjective { useShipmentValue.Value: false } && !waiting)
                 {
                     if (!board) place = "Farm";
@@ -758,6 +767,7 @@ internal sealed partial class Scanner
         journalOrders[key] = taskId;
         bool actionable = !board && !done && !failed && !prior && !uncertain && remaining == 0 &&
             (!timed || days > 0) && check == "" && locked == "";
+        if (actionable && collections.Count > 0) harvestTargets[taskId] = collections;
         if (board && OrderVisits.Board(type) is { } posting) RouteHint(taskId, posting);
         else if (actionable && (shipment != null || handoffs.Count > 0 || catches.Count > 0))
         {

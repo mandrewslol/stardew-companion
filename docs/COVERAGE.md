@@ -1,4 +1,4 @@
-# Coverage of 1.2.7
+# Coverage of 1.2.8
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -34,13 +34,15 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
-| 130 quests | 41 destination or story examples and 57 action examples | 19 unresolved, 10 manual and 3 inactive |
-| 83 orders | 45 counter examples and 16 later handoffs with earlier requirements assumed complete | 18 unresolved and 4 inactive |
+| 130 quests | 41 destination or story examples and 60 action examples | 16 unresolved, 10 manual and 3 inactive |
+| 83 orders | 47 counter examples, 3 partial harvest cases and 12 later handoffs with earlier requirements assumed complete | 17 unresolved and 4 inactive |
 | Posting for those same 83 orders | 54 board reviews | 22 script starts, 3 unresolved festival postings and 4 inactive |
 
-The 19 open quests include ten combat counters, four destinations, three harvests and two story steps. The 18 open orders include six collection cases, four mine objectives, three combat objectives, two destinations and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+The 16 open quests include ten combat counters, four destinations and two story steps. The 17 open orders include five collection cases, four mine objectives, three combat objectives, two destinations and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
 
-The [selection audit](../Tests/RandomAudit.cs) exercises 45 base and 31 Ridgeside target slots. Repeated seasonal choices count separately. Of nine orders, two fishing requests, one catch followed by donation and one personal handoff have paired examples for every selection. Two shipping orders and one donation have only their later handoff paired. Two collection-only requests still lack a verified group. A paired fishing attempt does not promise success or a particular spawn. The [test notes](TESTS.md#127-randomized-orders-and-shipments) describe the inputs.
+The [harvest audit](../Tests/HarvestAudit.cs) checks 42 target combinations across three quests and five orders. Locations, ripe tiles and equipment are invented. The three partial cases include two orders with separate collection and handoff examples and one Ridgeside order with one of three ingredients covered. The guide can suggest a tagged egg for collection, but only ordinary chicken eggs enter its donation budget. Auto-Grabber contents, inventory and queued shipments cannot establish a fresh pickup.
+
+The [selection audit](../Tests/RandomAudit.cs) exercises 45 base and 31 Ridgeside target slots. Repeated seasonal choices count separately. Of nine orders, two fishing requests, one catch followed by donation, two harvests followed by shipment and one personal handoff have paired examples for every selection. One donation has only its later handoff paired. Two collection-only requests still lack a verified group. A paired attempt does not promise success or a particular spawn. The [test notes](TESTS.md#128-fresh-pickups) describe the inputs.
 
 Compared with 1.2.5 the audit gained eleven examples for color and clothing donations and four handoffs after collection. The new examples use the installed base definitions to find matching item types. Quantities, grades, preserve parents, locations and completed counters are synthetic. The [rule list](../Core/DonationRules.cs) intentionally covers a subset of accepted items. For example, the guide uses bone fragments for a bone donation and avoids suggesting museum artifacts. Color examples use plain objects from selected categories. Colored preserves, unfamiliar combinations and unsupported item types stay out of these suggestions.
 

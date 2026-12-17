@@ -19,6 +19,7 @@ internal sealed partial class Scanner
     // The normal ItemId getter can migrate a legacy net field. Skip unresolved items instead.
     private static string? ExistingId(Item item) =>
         item.itemId.Value is { Length: > 0 } id ? item.TypeDefinitionId + id : null;
+    private static bool IsPlainObject(Item item) => item.GetType() == typeof(StardewValley.Object);
     private readonly Dictionary<string, NPC> npcs = new();
     private readonly Dictionary<string, string> npcMaps = new();
     // Preserve the previous FirstOrDefault semantics for duplicate map names.
@@ -40,11 +41,13 @@ internal sealed partial class Scanner
     private readonly HashSet<long> animalIds = new();
     private readonly HashSet<string> donated = new();
     private readonly HashSet<string> placedTrades = new();
-    private sealed record CropGroup(string Loc, string Label, string Spot, string Advice, State State, string Verb, int? Days, int Count);
+    private sealed record CropGroup(string Loc, string Label, string Spot, string Advice, State State, string Verb,
+        int? Days, int Count, int? YieldDays);
     private readonly Dictionary<string, List<CropGroup>> crops = new();
     private readonly Dictionary<string, string> cropSeeds = new();
     private IEnumerable<int> World()
     {
+        Try("harvest targets", WatchHarvests);
         Inventory(p.Items, "", "Backpack", true);
         foreach (var l in locations)
         {
@@ -119,7 +122,7 @@ internal sealed partial class Scanner
             }
             stock.Observe(item, new(id, item.Stack, quality, item.Category, Variant(item, id), location, label, bag)
             {
-                PlainObject = item.GetType() == typeof(StardewValley.Object),
+                PlainObject = IsPlainObject(item),
                 JuiceParent = id == "(O)350" && item is StardewValley.Object juice &&
                     juice.preserve.Value == StardewValley.Object.PreserveType.Juice ?
                     juice.preservedParentSheetIndex.Value : null
@@ -173,7 +176,7 @@ internal sealed partial class Scanner
         if (loc == "Farm" && l is Farm farm && ReferenceEquals(firstLocation[loc], l))
             foreach (Item item in farm.getShippingBin(p))
             {
-                if (item != null && item.GetType() == typeof(StardewValley.Object) &&
+                if (item != null && IsPlainObject(item) &&
                     ExistingId(item) is { } id && id.StartsWith("(O)", StringComparison.Ordinal))
                     stock.Shipping(item, id, item.Stack);
             }
@@ -206,9 +209,10 @@ internal sealed partial class Scanner
         // Group like crops before formatting advice on large farms.
         var groups = new Dictionary<(string Id, int? Days, bool Ripe, bool Dry, int Regrow, bool Ends, bool Scythe), (int Count, Vector2 First)>();
         bool protectedArea = !l.IsOutdoors || l.SeedsIgnoreSeasonsHere();
-        void InspectCrop(HoeDirt dirt, Vector2 tile)
+        void InspectCrop(HoeDirt dirt, Vector2 tile, bool pot = false)
         {
             var c = dirt.crop;
+            if (watchHarvests && c != null) ObserveCrop(l, tile, dirt, c, pot);
             if (c == null || c.dead.Value || c.forageCrop.Value || string.IsNullOrEmpty(c.indexOfHarvest.Value)) return;
             var data = c.GetData();
             bool ends = !protectedArea && data?.Seasons != null && data.Seasons.Contains(Game1.season)
@@ -226,7 +230,8 @@ internal sealed partial class Scanner
                 placedTrades.Add("(BC)" + obj.itemId.Value);
             // Object.placementAction converts the carried kit (O)926 to a temporary (BC)278.
             if (obj is Torch && obj.bigCraftable.Value && obj.itemId.Value == "278") placedCookoutKit = true;
-            if (obj is IndoorPot pot && pot.hoeDirt.Value is { } soil) InspectCrop(soil, tile);
+            if (obj is IndoorPot pot && pot.hoeDirt.Value is { } soil) InspectCrop(soil, tile, true);
+            if (watchHarvests && (obj.isSpawnedObject.Value || obj.readyForHarvest.Value)) ObservePickup(l, tile, obj);
             if (obj is Chest chest && chest.playerChest.Value)
                 Container(chest, loc, $"{label} [{tile.X}, {tile.Y}] " + (chest.fridge.Value ? "mini-fridge" : "chest"));
             else if (obj.heldObject.Value is Chest bin && ExistingId(obj) == "(BC)165")
@@ -293,7 +298,9 @@ internal sealed partial class Scanner
             var advice = WorldRules.CropAdvice(day, key.Days, key.Ripe, key.Dry, key.Regrow, key.Ends, key.Scythe);
             if (!crops.TryGetValue(key.Id, out var entries)) crops[key.Id] = entries = new();
             string at = $"{label} x{group.Count} • {(group.Count > 1 ? "first at " : "")}[{group.First.X}, {group.First.Y}]";
-            entries.Add(new(loc, label, at, advice.Text, advice.State, advice.Verb, advice.Days, group.Count));
+            // A dry plant needs attention today, but may be days from yielding.
+            int? yieldDays = WorldRules.YieldDays(key.Ripe, advice.State, key.Days);
+            entries.Add(new(loc, label, at, advice.Text, advice.State, advice.Verb, advice.Days, group.Count, yieldDays));
         }
     }
 

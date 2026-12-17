@@ -87,14 +87,17 @@ internal sealed partial class Scanner
         }
         Trip? AccessibleTrip(Trip hint, string id)
         {
-            if (here != hint.Map && !firstLocation.ContainsKey(hint.Map)) return null;
+            bool harvestInterior = HarvestRoute.Interior(hint.Map) && hint.Choice.StartsWith("harvest:", StringComparison.Ordinal);
+            if (here != hint.Map && !firstLocation.ContainsKey(hint.Map) && !harvestInterior) return null;
             // The two passive festivals substitute their own maps. Keep the
             // observed market visits, but never infer a normal fishing spot.
             if (RouteFacts.FishingSubstituted(hint, potMaterials.ContainsKey(id), nightMarket, desertFestival)) return null;
             bool atMap = here == hint.Map;
             bool visited = JournalVisited(hint.Map);
             if (hint.Map == "FarmHouse" && p.homeLocation.Value != "FarmHouse" && !atMap) return null;
-            bool restricted = hint.Map == "Custom_Ridgeside_RSVGreenhouse2"
+            bool restricted = harvestInterior
+                ? observations.Keys.Any(s => s.Map == hint.Map && s.Choice == hint.Choice && HarvestAccess(s, observations[s]))
+                : hint.Map == "Custom_Ridgeside_RSVGreenhouse2"
                 ? (visited || JournalVisited("Custom_Ridgeside_RSVTheHike")) &&
                     RouteFacts.GreenhouseEntrance(id, hint, host.mailReceived.Contains("RSV.HauntedGHFix"),
                         host.eventsSeen.Contains("75160266"))
@@ -145,6 +148,16 @@ internal sealed partial class Scanner
             // Prebuilt cart visits need the same checks as every other stop.
             var hint = page.Trip;
             if (hint != null) page = Pages[i] = page with { Trip = null };
+            if (page.Harvest is { } spot)
+            {
+                if (hint != null && StillPresent(spot) && AccessibleTrip(hint, page.Id) is { } permitted &&
+                    HarvestRoute.Attempt(page with { Trip = permitted }))
+                    Pages[i] = page with { Trip = permitted };
+                else
+                    Pages[i] = page with { Harvest = null, State = State.Check, GatherToday = null, Steps = null,
+                        Action = page.Title, Uncertain = "Check whether the pickup is still available." };
+                continue;
+            }
             if (hint?.Choice.StartsWith("cast:", StringComparison.Ordinal) == true && page.Subject == Subject.Journal)
             {
                 Pages[i] = GroupStops.CastPage(page, AccessibleTrip(hint, page.Id));

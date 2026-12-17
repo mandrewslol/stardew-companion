@@ -1,4 +1,4 @@
-# Save safety and mod compatibility for 1.2.7
+# Save safety and mod compatibility for 1.2.8
 
 **Scope** — Windows, Stardew Valley 1.6.15 and SMAPI 4.5.2. See the [current candidate and hash](STATUS.md) for the latest verified build. The review uses compiled code, installed assembly metadata and isolated tests. Live behavior still needs checking in the owner's game.
 
@@ -22,6 +22,12 @@ SMAPI distinguishes JSON files relative to a mod from data attached to a save. C
 5. [PreferenceSafety.ps1](../Tests/PreferenceSafety.ps1) uses the installed SMAPI data helper and serializer in a disposable workspace fixture. It checks 70 numeric paths, 17 serialized fields, missing and damaged inputs, repeated writes, legacy JSON, session-only secrets, schema changes and three rejected path escapes. The tests compare hashes and modification times for two mock saves, a mock config, another farmer's preferences and a second farm's preferences. A malformed input must remain unchanged after a failed read.
 6. [Session lifecycle fixtures](../Tests/Lifecycle/Program.cs) exercise the actual session, live guard and scheduler with stand-ins for the game, providers and SMAPI. They interrupt reads and publication in eleven ways, check that routes require a new scan after suspension, and cover nested preference callbacks and failed reads and writes. The fixtures never open a real save.
 7. The optional replay opens a main save read-only with external XML resolution disabled. A separate earlier before-and-after comparison matched every file inspected in the live Saves directory. This checks the offline audit itself. Only the [owner test](TESTS.md#owner-testing) can evaluate the running game with the deployed mods.
+
+## 1.2.8 harvest checks
+
+The [pickup reader](../Providers/Harvests.cs) observes existing crops, pots, furnace output and spawned items during the ordinary world scan. It reads the current journal counters, tool IDs and existing building references. It checks the tile again before publication. It never performs a harvest, tests a tool on a tile, collects an item, constructs a building interior or updates a quest. Unsupported item subclasses are excluded before reading virtual identifiers or stack sizes in this path.
+
+The live references belong to one scanner. Published task data records only the item, source kind, coordinates, category, tag match and location labels. [Scheduling](../Core/HarvestRoute.cs) reserves time for a pickup without adding predicted stock or marking progress. The [session test](../Tests/Lifecycle/Program.cs) simulates a removed pickup and a clean retry. A change after publication can still leave directions stale until another observation.
 
 ## 1.2.7 order and shipping checks
 
