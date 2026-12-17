@@ -24,6 +24,7 @@ function New-StringSet {
 . "$PSScriptRoot\HarvestEvidence.ps1"
 . "$PSScriptRoot\MineEvidence.ps1"
 . "$PSScriptRoot\MineralEvidence.ps1"
+. "$PSScriptRoot\CollectionEvidence.ps1"
 . "$PSScriptRoot\PotEvidence.ps1"
 . "$PSScriptRoot\RidgeForageEvidence.ps1"
 . "$PSScriptRoot\RidgeErrandEvidence.ps1"
@@ -218,6 +219,10 @@ try {
     Assert-WineMethod $game
     Assert-LolaMethods $game
     Assert-MineralMethods $game
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.SpecialOrders.Objectives.DonateObjective')) 'GetDropboxLocationName' @(
+        'ldstr Trailer','ldstr pamHouseUpgrade','callvirt StardewValley.Farmer::hasOrWillReceiveMail','ldstr Trailer_Big')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Game1')) 'warpFarmer' @(
+        'ldstr Trailer','ldstr pamHouseUpgrade','ldfld StardewValley.Farmer::mailReceived','ldstr Trailer_Big')
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Crop')) 'harvest' @(
         'callvirt StardewValley.TerrainFeatures.HoeDirt::GetFertilizerQualityBoostLevel',
         'callvirt StardewValley.Farmer::get_FarmingLevel','callvirt System.Random::NextDouble',
@@ -578,6 +583,7 @@ if ($known['SVE']) {
 if ($known['SVE']) { Assert-SwampMaps $known['SVE'] $cm }
 Assert-HuntInventory $known
 Assert-MachineEvidence $cm $baseOrders $baseObjects ($known.ContainsKey('SVE'))
+Assert-CollectionEvidence $cm $baseOrders $known['SVE']
 # Compare both directions against the compiled index. Its map and prior
 # scene are one known example, never a claim that a door is open today.
 $eventIndex = $dll.GetType('StardewCompanion.StorySources').GetField('Events', [Reflection.BindingFlags]'Static,NonPublic').GetValue($null)
@@ -898,7 +904,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq '8C3A6D150C30119E8468393FECD509736C375DCED2D02364C9323BB0C6E29A69') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq '8F2385CA5E005A9F49B4E94017E2E617E04B3ABB69EE668DC1D39FBEF09D5A4E') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

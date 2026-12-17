@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Collection and delivery for 1.2.30
+
+For eight matching collection and donation lines, the extra pickups needed are the larger of the unfinished collection count and the shortfall at the box. The [planner](../Core/CollectionOrder.cs) treats the two counts independently. A matching item can advance both after collection and delivery. An item already in storage can only fill a donation. The guide checks for observed replacements after the first counter fills.
+
+The [installed checks](../Tests/CollectionEvidence.ps1) compare both town maps, both of Pam's interiors and the other drop sites. For Gus the random element changes the greeting. For Pam the marker sees pending mail while the warp checks received mail. A final-day pickup leaves a direct walk and twenty minutes before closing. This limits the pickup window, without promising enough drops or reserving an unobserved delivery.
+
 ## Mineral searches for 1.2.29
 
 The [installed evidence](../Tests/MineralEvidence.ps1) checks the mine area thresholds, stone drops, chest candidates and two boxes. A regular geode search uses floors 1–39, frozen 41–79 and magma 81–119. Omni Geodes can drop below floor 20. An unopened band calls for ordinary elevator progress first. A shared hunt needs a compatible starting floor. A mineral search cannot claim a cavern floor milestone.

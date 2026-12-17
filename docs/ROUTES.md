@@ -51,6 +51,8 @@ If automation empties a pot before you arrive, wait for the next scan. The guide
 
 **Desert Festival.** When Marlon has two eligible offers, Upcoming shows both and Routes gives you one stop to compare them. Choose one in the game. If he introduces himself, speak to him again. From the valley, the bus ride ends the current group. The checklist updates when you arrive. If you skip a posting and later take the job, the accepted work can still appear.
 
+**Collect and donate.** When an order asks you to gather items and put them in a box, check both counters. Older supplies can help with the donation. You still need the new pickups. The guide can point to a ready pickup, look for replacements if you spent the supplies, then direct you to the box. It picks chicken eggs for Gus and bone fragments for Gunther so you can keep rare finds. Leave time to deliver on the last day.
+
 **Geodes and shards.** Aguar can request four kinds of geode. Follow the elevator directions to the right part of the Mines. The guide can combine breaking rocks, hunting and reaching the next checkpoint. If you're already in the desert, an Omni Geode or Prismatic Shard search can share a Skull Cavern run. Drops are random. Keep the requested items and check collection and donation separately. For a handoff on Ginger Island, bring the items to the island before expecting a local route.
 
 **Pierre's vegetables.** Harvest gold-star vegetables after accepting the order and keep 25 for the shop box. You can mix crops. An iridium star won't count. The guide looks for a ripe crop you can reach, checks whether another objective needs it too and estimates the chance of a gold star from your base Farming skill and fertilizer. Check both counters after pickup and donation.

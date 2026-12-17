@@ -768,6 +768,21 @@ internal sealed partial class Scanner
         }
         if (done) text += "Completed. Check your journal for rewards.\n";
         string taskId = "order:" + key + "." + order.generationSeed.Value;
+        if (!board && !done && !failed && CollectionOrder.Find(key) is { } collection &&
+            !p.team.completedSpecialOrders.Contains(key))
+        {
+            string source = StoryRules.OrderPack(key, type);
+            var record = new Page(taskId, Subject.Journal, Clean(title ?? "Collection order"), Clean(text) + "\n",
+                State.Check, History.Incomplete, Pack: source, Source: source, GuideOnly: true, Locked: locked,
+                Catalogue: !StoryRules.OptionalOrder(key, type, data?.RequiredTags, data?.Repeatable == true),
+                Days: days == 1 ? 0 : null);
+            journalOrders[key] = taskId;
+            int position = Pages.Count;
+            Pages.Add(record);
+            if (!changed && locked == "") Try("collection order",
+                () => Pages[position] = ReadCollection(record, collection, order, data, days));
+            return;
+        }
         if (!board && !done && !failed && key is MineralOrder.Aguar or MineralOrder.Qi &&
             !p.team.completedSpecialOrders.Contains(key))
         {

@@ -1,4 +1,4 @@
-# Coverage of 1.2.29
+# Coverage of 1.2.30
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -35,7 +35,7 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
 | 130 quests | 54 destination or story examples and 73 action examples | 3 inactive |
-| 83 orders | 70 counter examples and 9 partial pickup cases | 4 inactive |
+| 83 orders | 78 counter examples and 1 partial pickup case | 4 inactive |
 | Posting for those same 83 orders | 57 board reviews | 22 script starts and 4 inactive |
 
 All 127 quest and 79 order definitions classified as active have a paired example for at least one phase. Many exercise a shared action type. They cannot establish that every quest, phase, unlock or schedule works in a running save. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
@@ -66,9 +66,11 @@ The [Ridgeside checks](../Tests/RidgeErrandChecks.cs) pair three forest visits a
 
 The [hunt checks](../Tests/HuntChecks.cs) pair ten accepted monster quests and three slay orders. They exercise four town targets, three festival targets and one Ridgeside target separately from the 76 item and fishing slots. Five Ridgeside quests also have a later report example with an invented NPC location. An accepted assignment does not prove the corresponding posting, spawn or live handoff. Automatic hunts assume normal difficulty, known access and carried gear. Custom weapons, extra ways to finish mummies, alternate monster habitats and modded elevators remain outside these examples.
 
-The [machine checks](../Tests/MachineChecks.cs) and [installed definitions](../Tests/MachineEvidence.ps1) cover eight machine types. Robin’s resource order and Marlon’s accepted festival request have examples for both possible targets each. Pam, Gunther, Robin, Willy and Susan have separate collection and donation examples. The nine partial cases include these five, Daia, Linus, Evelyn and Gus. They still need live evidence of the transition between phases.
+The [machine checks](../Tests/MachineChecks.cs) and [installed definitions](../Tests/MachineEvidence.ps1) cover eight machine types. Robin’s resource order and Marlon’s accepted festival request have examples for both possible targets each.
 
-The [pot examples](../Tests/PotOrderChecks.cs) pair each of five ordinary trash items with two different orders, and each of three freshwater catches with one order. The two Ridgeside collection orders now have a pickup example. Linus has a collection example and an independent donation example. He remains partial because a complete live sequence has not been verified. The tests do not assume the orders roll together or that every source of trash is a pot.
+The [collection tests](../Tests/CollectionChecks.cs) follow Evelyn, Gus, Linus, Pam, Gunther, Robin, Willy and Susan from observed pickups to donations. They cover all counter pairs with varying stock, including donation first and replacing lost supplies. [Installed data checks](../Tests/CollectionEvidence.ps1) verify terms, doors and box tiles. A pickup example can depend on a finished machine or pot. Alternative gathering methods can still be advice only. Daia's separate flower and relic requirements remain partial. Live transitions, substitutions and obstructions need owner testing.
+
+The [pot examples](../Tests/PotOrderChecks.cs) pair each of five ordinary trash items with two different orders, and each of three freshwater catches with one order. The tests do not assume the orders roll together or that every source of trash is a pot.
 
 The [mine checks](../Tests/MineRunChecks.cs) cover two accepted journal quests and four accepted orders. A pairing proves that the planner can place another errand before the attempt. Separate cases check simultaneous floor goals under compatible rules. The tests supply invented progress, travel and equipment. They do not establish that a particular combination will be offered in play.
 

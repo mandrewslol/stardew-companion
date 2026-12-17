@@ -149,7 +149,7 @@ internal static partial class JournalRouteAudit
                 var id = MachinePickup.Watch(counter.Id) == null ? counter.Id : "(Donation)1";
                 var box = new Requirement(id, "Donation", counter.Quantity, 0, 0, "");
                 Visit(page with { Needs = [counter, box], Current = 0, Target = 2 }, counter, spot);
-                return "PartialMachineDonate";
+                return CollectionChecks.Audit(page.Id[6..^2], counter.Quantity, lines[1].Map);
             }
             if (page.Id is not ("order:Gus.1" or "order:Evelyn.1")) return handoff;
             bool eggs = page.Id == "order:Gus.1";
@@ -162,9 +162,8 @@ internal static partial class JournalRouteAudit
             var later = new Requirement(eggs ? "(Donation)1" : need.Id, "Donation", need.Quantity, 0, 0, "");
             foreach (var match in matches)
                 Collect(page with { Needs = [need, later], Current = 0, Target = 2 }, need, match.Item);
-            // A handoff example isn't proof that every collected variant is
-            // available to the narrower donation matcher.
-            return "PartialHarvestDonate";
+            // The donation example deliberately uses ordinary chicken eggs.
+            return CollectionChecks.Audit(eggs ? "Gus" : "Evelyn", lines[0].Count, lines[1].Map);
         }
 
         internal void Collect(Page page, Requirement need, string? target = null)

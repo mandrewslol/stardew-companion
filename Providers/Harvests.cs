@@ -43,6 +43,16 @@ internal sealed partial class Scanner
                 !order.participants.ContainsKey(p.UniqueMultiplayerID)) continue;
             if (order.questKey.Value == KartOrder.Key) placedKarts ??= new();
             if (order.questKey.Value == FreshOrder.Key) watchCooking = true;
+            // A player may have finished gathering and then shipped, used or
+            // lost the stock. Continue observing replacements until donation.
+            if (CollectionOrder.Find(order.questKey.Value) is { } job && order.objectives.Count == 2 &&
+                order.objectives[1] is DonateObjective { acceptableContextTagSets.Count: 1 } box &&
+                !box.failOnCompletion.Value && box.currentCount.Value < job.Count &&
+                job.Matches(box.acceptableContextTagSets[0], box.maxCount.Value))
+            {
+                if (job.Counter == PotOrders.Trash) watchTrash = true;
+                else Watch(MachinePickup.Watch(job.Counter) ?? job.Counter);
+            }
             if (order.questKey.Value == VegetableOrder.Key && !p.team.completedSpecialOrders.Contains(VegetableOrder.Key) &&
                 VegetableLines(order, out int collected, out int donated) && (collected < 25 || donated < 25))
                 watchVegetables = true;
@@ -251,7 +261,8 @@ internal sealed partial class Scanner
     private bool ScytheCarried() => p.Items.OfType<MeleeWeapon>().Any(tool =>
         ExistingId(tool) is { } id && id is "(W)47" or "(W)53" or "(W)66" && stock.Bag(id) > 0);
 
-    private Page? HarvestVisit(Page page, IReadOnlyList<Requirement> counters, string laterBox)
+    private Page? HarvestVisit(Page page, IReadOnlyList<Requirement> counters, string laterBox,
+        Func<Trip, Trip?>? limit = null)
     {
         if (Partial || HarvestRoute.PickupPage(page, laterBox) is not { } eligible) return null;
         bool potOrder = counters.Count == 1 && PotOrders.Counter(counters[0].Id);
@@ -273,12 +284,17 @@ internal sealed partial class Scanner
             }
         }
         var access = AccessChecks(here, Carried<Axe>());
+        Trip? Permit(Trip t)
+        {
+            var allowed = access(t, page.Id);
+            return limit == null || allowed == null ? allowed : limit(allowed);
+        }
         var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess());
         var choice = HarvestRoute.Choose(eligible, counters, relevant.Where(StillPresent), state,
-            ScytheCarried(), Carried<Hoe>(), t => access(t, page.Id));
+            ScytheCarried(), Carried<Hoe>(), Permit);
         if (choice == null && !ReferenceEquals(all, relevant))
             choice = HarvestRoute.Choose(eligible, counters, all.Where(s => s.Map != here && StillPresent(s)), state,
-                ScytheCarried(), Carried<Hoe>(), t => access(t, page.Id));
+                ScytheCarried(), Carried<Hoe>(), Permit);
         if (choice?.Harvest is { } spot)
         {
             chosenSpots.Add(spot);

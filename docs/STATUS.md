@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.29 (`dist/StardewCompanion-1.2.29-65578650.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `65578650F59760C6C1679399009285B96AEB5DD5BA90807271CDB112E4D5DE31` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.30. Audit the nine partial pickup and donation cases, then missing entrances and script triggers. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.30 (`dist/StardewCompanion-1.2.30-32FC9BB0.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `32FC9BB0B1EB24D59DD36A04669BF1D4BFBDC16A55B5E33077B7389FE32D6586` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.31. Add compatible mine hunts for bone fragments and bug meat when there is no finished machine output, then Daia's relics, missing entrances and script triggers. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.30 • Collection orders
+
+The [reader](../Providers/CollectionOrder.cs) and [planner](../Core/CollectionOrder.cs) track fresh pickups, physical stock and the remaining donation for eight orders. They check the box action, return exits and final-day timing. Pam's door can lag the marker. Gus's random greeting leaves the counter unchanged. Rarer egg types and artifacts stay off the automatic packing list.
+
+The [release checks](TESTS.md#1230-collection-orders) passed 46,770 checks, 1,953 portal paths, 287 lifecycle assertions including 22 interruptions, 139 event cases, preference checks, both HUD previews and T16 with zero warnings or errors. The compiled audit reached 350 method bodies or signatures from 222 roots. No game launch, deployment or save access. Real travel, obstruction, collection credit and automated pickups need owner tests.
+
+Seven paired synthetic rounds against v1.2.29 matched IDs and order. Median final times in ms were 76.211 to 76.089 for the panel, 105.897 to 105.029 for the guide and 118.873 to 118.590 with all categories. These exclude farm loading. Eight order phases changed across 1,116 rows. All 57 board reviews, 76 target slots, 66 harvest inputs and 817 event examples remain. [Coverage](COVERAGE.md#journal-pairings) still separates live checks and missing sources.
 
 ## 1.2.29 • Geodes and shards
 

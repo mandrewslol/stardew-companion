@@ -25,7 +25,8 @@ internal sealed record HarvestSpot(string Item, string Map, int X, int Y, Harves
         if (Kind == HarvestKind.CrabPot)
             return Building == "" && !EggTag && PotOrders.Product(Item, Category) == counter.Id;
         if (counter.Id != Item && !(Kind == HarvestKind.Egg &&
-            (counter.Id == "-5" && Category == -5 || counter.Id == "egg_item" && EggTag))) return false;
+            (counter.Id == "-5" && Category == -5 || counter.Id == "egg_item" && EggTag ||
+             counter.Id == CollectionOrder.Chicken && EggTag && DonationRule.ChickenEgg(Item)))) return false;
         return Kind switch
         {
             HarvestKind.Ginger => Item == "(O)829" && GroupStops.Island(Map),

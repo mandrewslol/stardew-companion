@@ -4,7 +4,7 @@
 # From v1.2.7, also check order-choices.tsv. From v1.2.8, check harvest-evidence.tsv.
 param([ValidateRange(1,31)][int]$Rounds = 9,
     [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11','v1.2.12','v1.2.13','v1.2.14','v1.2.15','v1.2.16','v1.2.17','v1.2.18','v1.2.19','v1.2.20','v1.2.21','v1.2.22','v1.2.23','v1.2.24',
-        'v1.2.25','v1.2.26','v1.2.27','v1.2.28')][string]$Baseline = 'v1.2.28',
+        'v1.2.25','v1.2.26','v1.2.27','v1.2.28','v1.2.29')][string]$Baseline = 'v1.2.29',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -13,6 +13,7 @@ if ($PSBoundParameters.ContainsKey('PriorJournal') -ne $PSBoundParameters.Contai
     throw 'Supply both -PriorJournal and -CurrentJournal or omit both.'
 }
 $journalHashes = @{
+    'v1.2.29' = '8C3A6D150C30119E8468393FECD509736C375DCED2D02364C9323BB0C6E29A69'
     'v1.2.28' = 'EE5B78FE9277D582AF435CA3A742FDB0529C4D67C7254B8C69B0765A98571B18'
     'v1.2.27' = '2C86D776C1E71D658AFC697C12DADA2452D9133E8842D85D0ECDCF1346B07D51'
     'v1.2.26' = '050A9DC06A2A9E1008FF047D7000F096F5CA04F244831BEC7AF165C87AC4D823'
@@ -39,6 +40,7 @@ $journalHashes = @{
     'v1.2.25' = '49B3F814E94CDD0F9105836D424C06271E9FEA9C5399969E26A0AB76F755423C'
 }
 $reportHashes = @{
+    'v1.2.29' = '36DD710C866883869066E0BD1C8B014140D2494CC8CE99AFBC2E55D67E7FEAEC'
     'v1.2.28' = '45DA4B21BFDE38D36AE4C6BCB15D0C52DE7963D428466EAB7F11A58B3179A384'
     'v1.2.27' = 'CD9FC750A027330498603966329A529AD9FA3947673AD8109E67DC47D368AA4E'
     'v1.2.26' = 'CBC201798731B103ED10CE3501DF08916911EBEAC1BE8CCAE3F3A1F96A2DF573'
@@ -171,6 +173,14 @@ function Compare-JournalReports($Before, $After) {
             $changes++
             # The release audit pins the final result. The comparison can also
             # run against an identical report or an intermediate candidate.
+            if ($to -ceq 'FixtureCollectionBox' -and (
+                ($key -cin 'Order/Gus','Order/Evelyn' -and $from -ceq 'PartialHarvestDonate') -or
+                ($key -cin 'Order/Pam','Order/Gunther','Order/Robin','Order/Willy','Order/Susan' -and $from -ceq 'PartialMachineDonate') -or
+                ($key -ceq 'Order/Linus' -and $from -ceq 'PartialPot'))) { continue }
+            if ($Baseline -eq 'v1.2.29') {
+                $lost.Add($change)
+                continue
+            }
             if ($key -ceq 'Order/QiChallenge4' -and $from -ceq 'PartialDonate' -and $to -ceq 'FixtureShards') { continue }
             if ($key -ceq 'Order/RSV.SpecialOrder.AguarGeodes' -and $from -ceq 'RandomPartialDonate' -and $to -ceq 'RandomGeodes') { continue }
             if ($Baseline -eq 'v1.2.28') {
@@ -343,6 +353,7 @@ $work = Join-Path $root "obj/load-$([guid]::NewGuid().ToString('N'))"
 $prior = Join-Path $work 'baseline'
 $archive = Join-Path $work 'source.zip'
 $expectedCommit = switch ($Baseline) {
+    'v1.2.29' { '93f06a3733504daff39ab677dc92f9f6ecaee9f3' }
     'v1.2.28' { '26e371c3ec1b90d816accd0eb18842d5785ecb1d' }
     'v1.2.27' { 'faedbf4fadede27c18254a574d4b1a846b997002' }
     'v1.2.26' { '5ab337b0621dc55b7d5c41128d661be33cd8a122' }

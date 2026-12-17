@@ -236,6 +236,6 @@ internal static partial class JournalRouteAudit
             WizardChecks.Audit(jelly);
             return "FixtureDrop";
         }
-        return page.Id == "order:Linus.1" ? "PartialPot" : prefix + parts[0].Kind;
+        return page.Id == "order:Linus.1" ? CollectionChecks.Audit("Linus", lines[0].Count, lines[1].Map) : prefix + parts[0].Kind;
     }
 }

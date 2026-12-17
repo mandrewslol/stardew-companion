@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.30 check a full stack before acceptance, an early donation, a missing replacement and a pickup on the final day. Check a shared egg pickup, the trash dumpster, the beach during the Night Market, both of Pam's houses and Susan's chest. Compare the counters with the real journal after Automate or another player takes an item.
+
 For 1.2.29 compare the accepted geode type and recommended mine band. Check an overlapping hunt, a regular floor checkpoint, missing gear, the alternate elevator and the final lab visit. For the shard request compare a desert run with an island handoff. Verify each pickup and donation counter independently of the other goals.
 
 For 1.2.28 try Pierre's order with gold vegetables in storage, ripe crops of different types, a scythe crop with and without the tool, and a greenhouse. Check collection and box credit separately. On the last day compare a closed shop and a feasible walk back before closing. Check that an earlier iridium harvest never counts as gold.
@@ -167,6 +169,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.30 Collection orders
+
+Compare seven paired rounds against v1.2.29. Only Evelyn, Gus, Gunther, Pam, Robin, Linus, Susan and Willy change to `FixtureCollectionBox`. Phase fingerprint `8F2385CA5E005A9F49B4E94017E2E617E04B3ABB69EE668DC1D39FBEF09D5A4E`. Report SHA-256 `9274AD8CFE6EECBA89DF35F2E9A3B22BB7C1A2A9273E30C5D96334314D94C9DE`.
+
+The [collection checks](../Tests/CollectionChecks.cs) test 30,968 pickup and donation counter pairs with variable stock. They exercise an egg shared with a quest, two pickups in the same coop and a handoff after the quest finishes. Require an observed source, matching backpack or storage items, a current box, usable time and a valid return. Compare the two greeting branches for Gus, both houses for Pam and the base and expanded [installed map evidence](../Tests/CollectionEvidence.ps1).
 
 ## 1.2.29 Mineral searches
 

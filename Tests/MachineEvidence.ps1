@@ -44,6 +44,10 @@ function Assert-MachineMethods($game) {
 function Assert-SusanMachineOrder($order) {
     $lines = $order['Objectives']
     Assert-Story ($machineOrders.Add('Susan') -and $lines.Count -eq 2 -and
+        [string]$order['Requester'] -ceq 'Susan' -and [string]$order['Duration'] -ceq 'TwoWeeks' -and
+        [string]$order['RequiredTags'] -ceq '!season_winter, !event_5407917' -and [string]$order['Repeatable'] -eq 'false' -and
+        ![string]$order['OrderType'] -and ![string]$order['Condition'] -and
+        ![string]$order['SpecialRule'] -and ![string]$order['RandomizedElements'] -and
         [string]$lines[0]['Type'] -ceq 'Collect' -and [string]$lines[1]['Type'] -ceq 'Donate') 'Susan machine order phases'
     foreach ($line in $lines) {
         Assert-Story ([string]$line['RequiredCount'] -ceq '50' -and [string]$line['FailOnCompletion'] -in '','false' -and
