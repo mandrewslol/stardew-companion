@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Reef visits for 1.2.48
+
+[Installed reef checks](../Tests/ReefEvidence.ps1) compare the actual keys, placements and exits against [the route](../Core/Reef.cs). The basement rune requires 65360192. The tunnel north of the island farm requires 65360194. Both land on the same reef. Allow 40 minutes from the tower or 50 from the island farm and another 50 to reach the guest room. These are travel estimates. A schedule warp targets a different guest room tile and cannot serve as a player entrance.
+
+The 65360196 evening scene requires 65360195 to remain unseen. The reverse condition is absent. The dialogue fork in 65360195 is part of that scene. The optional farm reminder 65360135 similarly requires 65360191 to remain unseen.
+
 ## Theater visit for 1.2.47
 
 [Cinema evidence](../Tests/CinemaEvidence.ps1) checks SVE's three definitions of event 015305930, the Town entrances, exits, installed offer and game instructions for entry. Construction and theater site use host mail. The movie week belongs to the player and the current screening lock belongs to the team. Reserve one ticket or the full ordinary price. Keep the lobby last to avoid promising any stops during a movie. A missing or customized offer still permits an existing ticket.

@@ -65,6 +65,7 @@ internal sealed partial class Scanner
         bool HasAccess(string map, string id, bool visited) => map switch
         {
             Cinema.Map => id==Cinema.Id && admission?.Stop!=null && !TheaterChanged(),
+            Reef.Map or Reef.Room => Reef.Task(id) && ReefAccess(map),
             "JojaMart" when id=="event:"+Townhouse.Start => TownhouseStore(),
             Townhouse.Map => Utility.hasFinishedJojaRoute() && InteriorAccess(map),
             SpiritRoute.Map => id == SpiritRoute.Guide && here == SpiritRoute.Map || SpiritEntrance(),

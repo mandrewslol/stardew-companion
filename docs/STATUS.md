@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.47 (`dist/StardewCompanion-1.2.47-31ACB32B.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `31ACB32BE849513E2263E2BB6C65D7EF127F5AC2DE07D9F871DE9637431AA20B` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.48. Check the three guest room and reef entrances, then the summit, scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.48 (`dist/StardewCompanion-1.2.48-41DC0656.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `41DC0656AAB591FA6C36D2B9EE5D7F96A19C805BCDB8C8ECA051BB7B710F706B` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.49. Check the summit, scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.48 • Fable Reef
+
+[Reef](../Core/Reef.cs), [scanner](../Providers/Reef.cs), events and planner connect the island and tower approaches, keep the optional evening scene available and end a trip after arrival. The guest room waits for a clear approach. The two arrivals join errands along the way. The deeper guest room is a separate stop.
+
+[Checks](TESTS.md#1248-reef) passed 88,706 assertions, 287 lifecycle checks including 22 interruptions, 259 event cases, 1,953 portal paths, seven new map distances and both previews. Release had zero warnings and errors. Safety reviewed 231 roots, 358 bodies or signatures and 50 review points. Three rows changed among 1,116. The audit has 844 of 845 paired entrance examples, 51 scripts or repeats and seven unmatched hooks.
+
+Seven synthetic pairs against v1.2.47 matched IDs and order. Median final ms were 77.780 to 77.398 for the panel, 110.016 to 110.232 for the guide and 123.146 to 124.185 for all. No live load times, game, deployment or save access. Map update timing, travel times, weather and scene results still need the owner test.
 
 ## 1.2.47 • Theater admission
 

@@ -55,6 +55,7 @@ internal static class RouteFacts
     {
         if (page.Action.Length == 0 || page.GuideOnly || page.Locked != "" || page.Uncertain != "" ||
             page.PriorCompletion || page.History == History.Complete || page.Days > 0) return false;
+        if (Reef.Task(page.Id) || page.Trip?.Map is Reef.Map or Reef.Room) return Reef.Valid(page);
         if (page.Id==Cinema.Id || page.Trip?.Map==Cinema.Map) return Cinema.Valid(page);
         if (MineRun.IsRun(page)) return MineRun.Verified(page);
         if (page.Hunt!=null || page.Trip?.Choice==FieldHunt.Choice) return FieldHunt.Valid(page);
@@ -113,6 +114,8 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
+        if (Reef.Task(id) || Reef.Entry(map))
+            return expanded && restrictedAccess && !festival && Reef.Visit(id)==trip ? trip : null;
         if (map==Cinema.Map || id==Cinema.Id)
             return id==Cinema.Id && expanded && restrictedAccess && !festival && !atMap &&
                 (trip==Cinema.Admit || trip==Cinema.Buy) ? trip : null;
@@ -279,6 +282,8 @@ internal static class RouteFacts
             "WizardHouse" => (600, 2300),
             "JojaMart" => (expanded ? 1000 : 900, expanded ? 2200 : 2300),
             Cinema.Map => (900,2110),
+            Reef.Map => (600,2230),
+            Reef.Room => (600,2150),
             "LeahHouse" or "ElliottHouse" => (1000, 1800),
             "Custom_SusanHouse" => (700, 2100),
             "Custom_AndyHouse" or "Custom_JojaEmporium" => (800, 2200),

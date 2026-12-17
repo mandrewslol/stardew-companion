@@ -73,6 +73,8 @@ internal static partial class RoutePlanner
         {
             var page = pages[i];
             if (page.Trip is not { } trip || trip.Cost < 0) return null;
+            if ((Reef.Entry(trip.Map) || Reef.Task(page.Id)) &&
+                (state.Partial || !Reef.Valid(page) || !Reef.From(state.Origin,state.Access.ReefEntrance))) return null;
             if ((page.Id==Cinema.Id || trip.Map==Cinema.Map) &&
                 (state.Partial || !state.Items.Complete || !Cinema.Valid(page))) return null;
             if (MineRun.IsRun(page) && !MineRun.Verified(page)) return null;

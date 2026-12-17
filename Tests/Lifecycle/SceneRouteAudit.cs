@@ -34,7 +34,7 @@ internal static class SceneRouteAudit
             output.Add(string.Join('\t', source.Pack, "event:" + id, source.Map, origin, result));
         }
 #if STARTUP
-        if (results.Count(r => r.Result is "Grouped" or "Linked") != 841)
+        if (results.Count(r => r.Result is "Grouped" or "Linked") != 844)
             throw new InvalidOperationException("Reconcile changed example doors and co-visits before release. " +
                 string.Join(", ", results.Where(r => r.Result is not ("Grouped" or "Linked" or "Script" or "NoDoor" or "LocalOnly"))));
         if (results.Count != 896 || results.Count(r => r.Result == "Script") != 51)
@@ -62,12 +62,22 @@ internal static class SceneRouteAudit
         Trip? Permit(Trip hint) =>
             RouteFacts.Access(hint, true, false, true, false, false, true, 1, true, "event:" + id);
         bool movie=id=="015305930";
+        bool reef=id is "65360193" or "65360195" or "65360196";
+        var access=Access;
+#if STARTUP || REEF
+        if (reef)
+        {
+            access=access with { ReefEntrance=ReefWay.Tower };
+            sceneHint=Reef.Visit("event:"+id)!;
+        }
+#endif
         var scene = Permit(movie ? sceneHint with { Open=900,Close=2120 } : sceneHint);
         if (scene == null) return RouteFacts.Hours(map, true, false, true).Open != 0 ? "LocalOnly" : "NoDoor";
-        if (RouteTravel.TravelMinutes(origin, map, Access) >= RouteTravel.Unreachable) return "NoWalk";
-        var state = new TravelState(origin, 600, 1, new(), 0, Summit: true, Access: Access);
+        if (RouteTravel.TravelMinutes(origin, map, access) >= RouteTravel.Unreachable) return "NoWalk";
+        var state = new TravelState(origin, id=="65360196"?1600:600, 1, new(), 0, Summit: true, Access: access);
         var entry = new Page("event:" + id, Subject.Events, "Visit", "", State.Today, History.Incomplete,
             Place: map, Action: "Enter", Trip: scene, Pack: source.Pack);
+        if (reef) entry=entry with { Hidden=true };
         if (movie)
         {
             state.Items.Add(new("(O)809",1,0,0,"Movie Ticket","Farm","Bag",true));
@@ -77,7 +87,7 @@ internal static class SceneRouteAudit
         // Place the synthetic handoff downstairs and require separate visits.
         string delivery = map switch
         {
-            "Custom_WizardBasement" => "WizardHouse",
+            "Custom_WizardBasement" or "Custom_FableReef" or "Custom_FirstSlashGuestRoom" => "WizardHouse",
             "Custom_MorrisProperty" or "MovieTheater" => "Town",
             "Custom_DesertRailway" => "Custom_CastleVillageOutpost",
             "Custom_TreasureCave" => "Custom_DesertRailway",
@@ -93,12 +103,12 @@ internal static class SceneRouteAudit
             "Custom_Ridgeside_PurpleMansion2ndFloor" => "Custom_Ridgeside_PurpleMansion",
             _ => map
         };
-        bool approach = movie || id is "75160247" or "75160385" or "75160442" or "908079" or "6663409" ||
+        bool approach = movie || id is "65360195" or "65360196" or "75160247" or "75160385" or "75160442" or "908079" or "6663409" ||
             map is "Custom_JunimoWoods" or "Custom_SpriteSpring2" or "Custom_Highlands" or
                 "Custom_GrampletonSuburbsTrainStation" or "Custom_GrampletonSuburbs" or "Custom_ScarlettHouse";
         var partner = new Page("quest:partner", Subject.Journal, "A delivery", "", State.Today,
-            History.Incomplete, Place: delivery, Action: "Deliver", Trip: movie ?
-                RouteFacts.Access(new(delivery,Open:900),true,false,true,false,false,true,1,true,"quest:partner") :
+            History.Incomplete, Place: delivery, Action: "Deliver", Trip: movie || reef ?
+                RouteFacts.Access(new(delivery,Open:id=="65360196"?1720:900),true,false,true,false,false,true,1,true,"quest:partner") :
                 Permit(new(delivery, Open: approach ? scene.Open : 600)));
         // Keep the comparison harness compilable against pre-portal tags.
         if (id == "908079")
@@ -125,7 +135,7 @@ internal static class SceneRouteAudit
         }
         if (RoutePlanner.Search(state, new[] { entry }) == null) return "NoSolo";
         if (partner.Trip == null) return "NoPartner";
-        var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true, SecretsEnabled = partner.Hidden || movie });
+        var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true, SecretsEnabled = partner.Hidden || movie || reef });
         board.Publish(new Index(new[] { partner, entry }, false, dayOfMonth: 1, here: origin), state);
         if (board.CurrentTrip is not { Ids.Length: 2 } trip || board.Rows.Length != 2 ||
             !trip.Ids.Contains(entry.Id) || !trip.Ids.Contains(partner.Id)) return "NoPair";
@@ -135,7 +145,7 @@ internal static class SceneRouteAudit
         if (!board.Rows.All(row => row.Together == (grouped ? 1 : 0))) return "NoBracket";
         if (RoutePlanner.Plan(state, new[] { entry, entry with { Id = "event:other" } }) != null)
             throw new InvalidOperationException("Cannot assume two scenes on one entry. " + id);
-        if (partner.Hidden || movie) board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
+        if (partner.Hidden || movie || reef) board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
         board.Publish(new Index(new[] { partner, entry with { Hidden = true } }, false), state);
         if (board.Rows.Any(row => row.Id == entry.Id || row.Together != 0))
             throw new InvalidOperationException("A concealed visit remained in the group. " + id);

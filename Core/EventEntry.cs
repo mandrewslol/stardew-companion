@@ -140,6 +140,35 @@ internal static class EventEntry
             return f.Mail("hasPickedUpMagicInk") ? r with { Safe = false, HasProgressGate = true }
                 : Wait(r with { Safe = false }, "Collect the ink first.");
         if (!sve) return r;
+        if (id is Reef.Intro or Reef.Reminder or Reef.Invite)
+        {
+            var visit=Focus("Lance") with { HasProgressGate=true };
+            if (id==Reef.Invite)
+            {
+                if (!f.Seen(Reef.Intro)) return Wait(visit,"Visit Lance on the island farm first.");
+                return f.IslandSun switch
+                {
+                    true=>visit,
+                    false=>Wait(visit,"Return when Ginger Island is sunny."),
+                    _=>Check(visit,"Check the weather on Ginger Island.")
+                };
+            }
+            if (id==Reef.Reminder && f.Seen(Reef.Intro)) return Wait(visit,"The island visit has already happened.");
+            return f.Mail("lanceMonsterCrops") && f.Mail("Island_UpgradeHouse") ? visit :
+                Wait(visit,"Complete Monster Crops and restore the island farmhouse.");
+        }
+        if (Reef.Place(id) is { } reef)
+        {
+            var visit=(id==Reef.Guest ? r : Focus("Lance")) with { Safe=false,HasProgressGate=true };
+            if (r.Map!=reef) return Check(visit,"Confirm the story location.");
+            if (id!=Reef.Guest && !f.Seen(Reef.Invite)) return Wait(visit,"Meet Lance on the farm first.");
+            if (id==Reef.Late && f.Seen(Reef.Day)) return Wait(visit,"The daytime visit closes this scene.");
+            if (id==Reef.Guest && !f.AtReef && !f.Seen(Reef.Rune) && !f.Seen(Reef.Invite))
+                return Wait(visit,"Unlock the basement rune or the north path on the island farm.");
+            int end=id==Reef.Guest ? 2140 : id==Reef.Day ? 1800 : 2220;
+            if (f.Time>end) return Wait(visit,"Allow enough time for entry and the return home.");
+            return visit with { Closes=Math.Min(visit.Closes,end) };
+        }
         if (id==Cinema.Scene)
         {
             var visit=r with { Safe=false,HasProgressGate=true };

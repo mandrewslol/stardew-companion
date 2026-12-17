@@ -45,6 +45,7 @@ internal sealed partial class Scanner
             AnyMail = id => Game1.getAllFarmers().Any(f => f.mailReceived.Contains(id)),
             AnySeen = id => Utility.HasAnyPlayerSeenEvent(id),
             AtPondwood = Pondwood.Local(Game1.currentLocation?.Name ?? ""),
+            AtReef = Reef.Local(Game1.currentLocation?.Name ?? ""),
             WednesdayShopping = Utility.HasAnyPlayerSeenEvent("191393"),
             Present = (map, who) => firstLocation.TryGetValue(map, out var location)
                 ? location.characters.Any(npc => npc?.Name == who && !npc.IsInvisible) : null,
@@ -117,7 +118,24 @@ internal sealed partial class Scanner
                             ? TheaterVisit() : new Cinema(null,null,"Confirm the changed theater scene.",true);
                         route=EventEntry.Apply(facts with { Admission=admission },id,route,green,true,rsv,age);
                     }
+                    else if (sve && id==Reef.Invite)
+                    {
+                        string? weather=LocalWeather("IslandWest").Name;
+                        route=EventEntry.Apply(facts with { IslandSun=weather==null ? null : weather=="Sun" },
+                            id,route,green,true,rsv,age);
+                    }
                     else route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
+                    if (sve && (Reef.Place(id)!=null || Reef.Entry(map)))
+                    {
+                        if (!ExpandedRoutesInstalled() || !Reef.Matches(map,id,key))
+                            route=EventEntry.Check(route with { Safe=false },"Confirm this reef event and its entrance.");
+                        else if (route.State is State.Now or State.Today)
+                        {
+                            if (!ReefAccess(map))
+                                route=EventEntry.Check(route,"Check the rune and doors. Resolve any pending reef visit first.");
+                            else route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
+                        }
+                    }
                     if (sve && (Townhouse.Place(id)!=null || map==Townhouse.Map))
                     {
                         if (!ExpandedRoutesInstalled() || !Townhouse.Matches(map,key) ||
@@ -186,6 +204,7 @@ internal sealed partial class Scanner
             StorySources.Events.TryGetValue(id, out var scene);
             Func<string, bool> access = id == "0" ? map => map == TownVisit.Museum && MuseumEntrance() :
                 sve && id==Cinema.Scene ? map=>map==Cinema.Map && (seen || admission?.Stop!=null) :
+                sve && Reef.Place(id)!=null ? map=>map==Reef.Place(id) && (seen || ReefAccess(map)) :
                 sve && id==Townhouse.Start ? map=>map=="JojaMart" && TownhouseStore() :
                 scene is { Script: false } && Interiors.Known(scene.Map) ? FirstVisit(scene.Map) : visited;
             var best = EventRules.Best(variants, access, (int)Game1.season);
@@ -257,6 +276,24 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (sve && (Reef.Place(id)==best.Map || id is Reef.Reminder or Reef.Rune or Reef.Intro or Reef.Invite) && ExpandedRoutesInstalled())
+            {
+                string originMap=Game1.currentLocation?.Name ?? "";
+                foreach (string line in Reef.Directions(id,originMap,ReadTravelAccess().ReefEntrance,facts.Seen))
+                {
+                    steps.Add(line);
+                    body.Append("\n\n").Append(line);
+                }
+                string? prev=id switch
+                {
+                    Reef.Guest => facts.Seen(Reef.Rune) ? Reef.Rune : Reef.Invite,
+                    Reef.Intro or Reef.Reminder => Highlands.Reward,
+                    Reef.Rune or Reef.Invite => Reef.Intro,
+                    Reef.Day or Reef.Late => Reef.Invite,
+                    _=>null
+                };
+                if (prev!=null) links=links.Append("event:"+prev).Distinct().ToArray();
+            }
             if (sve && id==Cinema.Scene && admission is { } movie)
             {
                 foreach (string line in movie.Directions(FinishedTheater(Townhouse.Theater),facts.Seen("191393"),p.spouse=="Claire"))
@@ -466,6 +503,8 @@ internal sealed partial class Scanner
         Highlands.Prison => "Highlands Prison",
         Townhouse.Map => "Morris's property",
         Cinema.Map => "Movie Theater",
+        Reef.Map => "Fable Reef",
+        Reef.Room => "First Slash guest room",
         SpiritRoute.Map => "Spirit Realm",
         "Custom_AdventurerSummit" => "Adventurer Summit",
         "Custom_GrandpasShedRuins" => "Grandpa's Shed ruins",
@@ -534,6 +573,13 @@ internal sealed partial class Scanner
             Townhouse.Start => "Start Morris's Iron Bar order",
             Townhouse.Visit => "Visit the finished townhouse",
             Cinema.Scene => "First theater visit",
+            Reef.Intro => "Lance's island visit",
+            Reef.Reminder => "Lance's optional reminder",
+            Reef.Rune => "The Wizard's rune",
+            Reef.Guest => "Meet Jolyne",
+            Reef.Invite => "Lance's invitation",
+            Reef.Day => "Lance's daytime visit",
+            Reef.Late => "Lance's optional evening visit",
             "908070" => "Enchanted Grove introduction",
             "908071" => "Grove visit with the Wizard",
             "908072" => "Grove entrance",

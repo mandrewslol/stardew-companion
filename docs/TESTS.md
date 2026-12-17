@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.48 check both reef approaches after their respective unlocks. With the story filters enabled and Lance selected, compare rain, a dry day, the 6 pm boundary and a pending arrival scene. Try the optional evening visit first and check the daytime opportunity on another day. Verify the guest room and compare the checklist with Secrets off.
+
 For 1.2.47 compare both theater sites if available. Try an existing ticket, an empty bag with enough money, a full bag and a prior screening this week. Check the last possible entry, a busy theater, a Town errand before entry and the checklist after leaving. Keep the scene hidden unless Events and Secrets are enabled.
 
 For 1.2.46 check the host's invitation on the Joja route, the store visit, the delivery and the first entry after the construction update. Compare a farmhand before and after the host sees the update. Check a Town errand with Events and Secrets on and off.
@@ -203,6 +205,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.48 Reef
+
+[ReefChecks](../Tests/ReefChecks.cs) covers 4,096 portal cases, 144 guest room combinations, 720 weather and clock cases and 240 departure checks. [ExpansionEvents](../Tests/ExpansionEvents.ps1) covers 18 new eligibility transitions using installed keys. [ReefEvidence](../Tests/ReefEvidence.ps1) checks the two patches, weather context, doors and seven floor distances of 12, 30, 5, 10, 14, 27 and 14 tiles. The example comparisons change only 65360193, 65360195 and 65360196.
 
 ## 1.2.47 Theater
 

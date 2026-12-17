@@ -23,6 +23,7 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
         map is Townhouse.Map or Cinema.Map ? "Town" :
         RidgeVisits.Parent(map) ?? ForestVisits.Parent(map);
     internal static bool Approaches(string from,string map) => ApproachMap(map)==from ||
+        map==Reef.Map && from is InkTrail.Tower or InkTrail.Basement or "IslandWest" ||
         from=="JojaMart" && map==Townhouse.Map;
 
     // Only a verified side trip may extend a visit to its approach map.
@@ -33,6 +34,17 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
             gap is >= 0 and <= 10;
         if (first.Map == Highlands.Field && second.Map == Highlands.Post && !second.Entry && gap is >=20 and <=30) return true;
         if (Pondwood.Together(first,second,gap)) return true;
+        if (second.Map==Reef.Map && second.Entry)
+        {
+            int minutes=first.Map switch
+            {
+                InkTrail.Tower=>Reef.TowerMinutes+10,
+                InkTrail.Basement=>Reef.TowerMinutes,
+                "IslandWest"=>Reef.IslandMinutes,
+                _=>-100
+            };
+            return gap>=minutes && gap<=minutes+10;
+        }
         if (Badlands.Together(first,second,gap)) return true;
         if (Approaches(first.Map,second.Map) && second.Entry ||
             Approaches(second.Map,first.Map) && first.Entry && !second.Entry)

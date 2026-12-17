@@ -37,6 +37,7 @@ internal static partial class RoutePlanner
     internal static bool Reconsider(TravelState state, RoutePlan current, Page other)
     {
         if (other.Trip is not { } trip || Earliest(state, other) == int.MaxValue) return false;
+        if (other.Id==Reef.LateId && Reef.Valid(other) && current.Ids.Contains(Reef.DayId)) return true;
         if (MineRun.CanShare(other) && current.Path.Order.Any(p => MineRun.Covers(other, p) || MineRun.Covers(p, other))) return true;
         if (Due(other) || Advances(other) && !current.Path.Order.Any(Advances)) return true;
         if (!Advances(other)) return false;
@@ -216,6 +217,11 @@ internal static partial class RoutePlanner
             .ThenByDescending(x => GoalStep(x.Page, linked))
             .ThenBy(x => x.Earliest).ThenBy(x => x.Page.Trip!.Close).ToArray();
         if (ready.Length == 0) return null;
+        // An early visit closes the optional late scene. The reverse
+        // isn't true. Preserve both while the evening trip is feasible.
+        if (state.Access.ReefEntrance!=ReefWay.None &&
+            ready.Any(x=>x.Page.Id==Reef.LateId && Reef.Valid(x.Page) && Plan(state,new[]{x.Page})!=null))
+            ready=ready.Where(x=>x.Page.Id!=Reef.DayId).ToArray();
         var all = ready.Select(x => x.Page).ToArray();
         if (DayPlan(state, all, linked) is { } full)
             return full;

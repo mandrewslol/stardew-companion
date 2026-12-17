@@ -109,6 +109,11 @@ internal static class RouteTravel
         Door("Forest", "LeahHouse", "Leah's cottage");
         Door("Forest", "WizardHouse", "Wizard's Tower", 20);
         Door(InkTrail.Tower, InkTrail.Basement, "Wizard's basement");
+        Area(Reef.Map,"Fable Reef");
+        Area(Reef.Path,"Island rune");
+        Door(Reef.Map,Reef.Guild,"First Slash guild");
+        Door(Reef.Guild,Reef.Hall,"Guest hallway",20);
+        Door(Reef.Hall,Reef.Room,"Guest room",20);
         Door("Forest", "Woods", "Secret Woods", 30);
         Door("Forest", "MasteryCave", "Mastery Cave", 20);
         Door("Forest", "Custom_AndyHouse", "Andy's house", 20);
@@ -287,6 +292,15 @@ internal static class RouteTravel
         }
 
         Both(access.OriginalMine ? "Mountain" : Summit, "Mine", 10, "");
+        // Model the approach only. The reef exit always leads to the
+        // basement, even for arrivals from the island. Replan after entry.
+        if (access.ReefEntrance==ReefWay.Tower)
+            Connect(Stops[InkTrail.Basement].Index,Stops[Reef.Map].Index,Reef.TowerMinutes,"rune at [14,18]");
+        if (access.ReefEntrance==ReefWay.Island)
+        {
+            Connect(Stops["IslandWest"].Index,Stops[Reef.Path].Index,Reef.IslandMinutes-10,"north path at [75,2]");
+            Connect(Stops[Reef.Path].Index,Stops[Reef.Map].Index,10,"rune at [20,12]");
+        }
         if (access.PondwoodTrain) Both("Railroad", Pondwood.Station, Pondwood.Ride,
             "buy one Pondwood ticket at [38,40] for 1,000g", "free train at [35,14]");
         if (access.DirectSwamp) Both(SwampRoute.Cave, SwampRoute.Swamp, 10, "step on the portal");
@@ -393,6 +407,11 @@ internal static class RouteTravel
                 pond |= 1 << i;
                 if (trip.Entry && trip.Map == Pondwood.Station) station |= 1 << i;
                 if (trip.Entry && trip.Map == Pondwood.Village) village |= 1 << i;
+            }
+            if (Reef.Entry(trip.Map) || Reef.Task(pages[i].Id))
+            {
+                if (last!=0 || !Reef.Valid(pages[i]) || !Reef.From(origin,access.ReefEntrance)) return null;
+                last=1<<i;
             }
             if (trip.Map==Cinema.Map || pages[i].Id==Cinema.Id)
             {

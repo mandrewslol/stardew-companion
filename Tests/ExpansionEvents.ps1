@@ -418,6 +418,41 @@ if ($installed.SVE) {
     Confirm-Event 55134263 $false Now
 
     Reset-EventFixture
+    $points.Lance=2500
+    Confirm-Event 65360191 $false Blocked 'lanceMonsterCrops'
+    $null=$flags.Add('lanceMonsterCrops')
+    Confirm-Event 65360135 $false Blocked 'Island_UpgradeHouse'
+    $null=$flags.Add('Island_UpgradeHouse')
+    Confirm-Event 65360135 $true Now
+    Confirm-Event 65360191 $true Now
+    Confirm-Event 65360192 $false Blocked '65360191'
+    Confirm-Event 65360193 $false Blocked
+    $null=$seen.Add('65360191')
+    Confirm-Event 65360135 $false Blocked
+    Confirm-Event 65360192 $true Now
+    $null=$seen.Add('65360192')
+    Confirm-Event 65360193 $true Now
+    $facts.Time=1000
+    $sun=$factType.GetProperty('IslandSun',[Reflection.BindingFlags]'NonPublic,Instance')
+    $sun.SetValue($facts,$false)
+    Confirm-Event 65360194 $false Blocked 'Weather:Island'
+    $sun.SetValue($facts,$true)
+    Confirm-Event 65360194 $true Now
+    Confirm-Event 65360195 $false Blocked
+    $null=$seen.Add('65360194')
+    $facts.Time=1800
+    Confirm-Event 65360195 $true Now
+    Confirm-Event 65360196 $true Today
+    $facts.Time=1810
+    Confirm-Event 65360195 $false Blocked
+    Confirm-Event 65360196 $true Now
+    $null=$seen.Add('65360195')
+    Confirm-Event 65360196 $false Blocked
+    $null=$seen.Remove('65360195')
+    $null=$seen.Add('65360196')
+    $facts.Time=900
+    Confirm-Event 65360195 $true Now
+    Reset-EventFixture
     $match = $dll.GetType('StardewCompanion.Highlands').GetMethod('Matches',[Reflection.BindingFlags]'NonPublic,Static')
     $highlands = @($rows | Where-Object { $_.Pack -eq 'SVE' -and $_.Id -in '65360185','65360186','65360187','65360190','55134259','55134260','55134263' })
     if ($highlands.Count -ne 11) { throw "Recheck Highlands alternatives $($highlands.Count)." }

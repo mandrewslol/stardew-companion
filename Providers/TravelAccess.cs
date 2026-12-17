@@ -40,7 +40,7 @@ internal sealed partial class Scanner
             bool direct = !Mod("FlashShifter.StardewValleyExpandedCP") && JournalVisited("Railroad") &&
                 InteriorAccess(SwampRoute.Swamp);
             var access = new TravelAccess(CableCar: cable, SummitShortcut: ladder, OriginalMine: original,
-                DirectSwamp: direct, HutExit: HutExit());
+                DirectSwamp: direct, HutExit: HutExit(), ReefEntrance: ReefEntrance());
 
             bool valley = HostMail("ccBoilerRoom");
             bool ridge = station && HostMail("RSV.FixedMinecart");

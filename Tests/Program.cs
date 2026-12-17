@@ -169,6 +169,7 @@ SeedChecks.Run(Check);
 CavernChecks.Run(Check);
 TownhouseChecks.Run(Check);
 CinemaChecks.Run(Check);
+ReefChecks.Run(Check);
 RidgeErrandChecks.Run(Check);
 CellarChecks.Run(Check);
 SwampChecks.Run(Check);
