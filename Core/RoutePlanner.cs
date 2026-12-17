@@ -3,7 +3,7 @@ namespace StardewCompanion;
 internal sealed record TravelState(string Origin, int Time, int Day, Stock Items, int? Gold, bool Summit = false,
     bool Partial = false, TravelAccess Access = default, string Season = "", int Year = 1);
 internal sealed record RoutePlan(Journey Path, string[] Packing, bool Existing, string Origin, bool Summit,
-    TravelAccess Access = default, bool Mixed = false)
+    TravelAccess Access = default, bool Mixed = false, bool DayOrder = false)
 {
     public string[] Ids => Path.Order.Select(p => p.Id).ToArray();
     public string Title
@@ -47,15 +47,16 @@ internal static partial class RoutePlanner
     public static bool Candidate(Page page, bool secrets) =>
         page.Trip != null && RouteFacts.Candidate(page) &&
         ((!page.Hidden && page.Subject != Subject.Secrets) || secrets) && page.Trip.Map.Length > 0;
-    public static RoutePlan? Plan(TravelState state, IReadOnlyList<Page> pages, bool existing)
+    public static RoutePlan? Plan(TravelState state, IReadOnlyList<Page> pages, bool existing, bool preserveOrder = false)
     {
         if (pages.Count is < 1 or > 5 || state.Origin == "" || pages.Any(p => p.Trip == null)) return null;
         string[] packing = Array.Empty<string>(), pickups = Array.Empty<string>();
         if (pages.Any(p => p.Needs is { Length: > 0 } || p.Trip!.Cost != 0 || p.Options != 0) &&
             !RouteBudget.TryPlan(pages.OrderBy(p => p.Id, StringComparer.Ordinal).ToArray(),
                 state.Items, state.Gold, out packing, out pickups, state.Origin)) return null;
-        var journey = RouteTravel.Plan(state.Origin, state.Time, pages, pickups, state.Access);
+        var journey = RouteTravel.Plan(state.Origin, state.Time, pages, pickups, state.Access, preserveOrder);
         if (journey != null && pickups.Contains(state.Origin) && journey.Pickups[0] != state.Origin) return null;
-        return journey == null ? null : new(journey, packing, existing, state.Origin, state.Summit, state.Access);
+        return journey == null ? null : new(journey, packing, existing, state.Origin, state.Summit, state.Access,
+            DayOrder: preserveOrder);
     }
 }

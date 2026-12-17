@@ -26,6 +26,7 @@ internal sealed partial class Scanner
             "Farm" or "Town" => true,
             "AdventureGuild" => Has("guildMember"),
             "Custom_GE_MonsterResearchWing" => p.eventsSeen.Contains("9280002") && Has("guildMember"),
+            "Custom_GE_FlowerParadise" or "Custom_GE_MonsterHouse" => GuildEntrance(map),
             "Sewer" => p.hasRustyKey,
             "Custom_Ridgeside_RSVGreenhouse2" => JournalVisited("Custom_Ridgeside_RSVTheHike"),
             _ => false

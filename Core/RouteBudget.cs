@@ -18,6 +18,12 @@ internal sealed class RouteBudget
     private int work = 200_000;
     private int cost;
 
+    internal static bool Usable(Lot lot, string? origin, string label) =>
+        (label.Length == 0 || label == lot.Label) && lot.Quality is 0 or 1 or 2 or 4 &&
+        !string.IsNullOrWhiteSpace(lot.Label) && (lot.Carried ||
+            !string.IsNullOrWhiteSpace(lot.Location) && !string.IsNullOrWhiteSpace(lot.Container) &&
+            (origin == null || lot.Location == origin || lot.Location is "Farm" or "FarmHouse" or "FarmCave"));
+
     public static bool TryPlan(IReadOnlyList<Page> pages, Stock stock, int? gold,
         out string[] packing, out string[] pickupMaps, string? origin = null)
     {
@@ -61,13 +67,9 @@ internal sealed class RouteBudget
                 foreach (var lot in stock.Get(need.Id, need.Quality))
                 {
                     if (--work < 0) return false;
-                    if (need.LotLabel.Length > 0 && need.LotLabel != lot.Label) continue;
                     // A large stack behind a closed door must not displace
                     // an accessible one in the packing list.
-                    if (origin != null && !lot.Carried && lot.Location != origin &&
-                        lot.Location is not ("Farm" or "FarmHouse" or "FarmCave")) continue;
-                    if (lot.Quality is not (0 or 1 or 2 or 4) || string.IsNullOrWhiteSpace(lot.Label) ||
-                        !lot.Carried && (string.IsNullOrWhiteSpace(lot.Location) || string.IsNullOrWhiteSpace(lot.Container))) continue;
+                    if (!Usable(lot, origin, need.LotLabel)) continue;
                     if (!slots.TryGetValue(lot, out int slot))
                     {
                         if (lots.Count >= 2048) return false;

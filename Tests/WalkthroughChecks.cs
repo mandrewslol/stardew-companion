@@ -209,6 +209,27 @@ internal static class WalkthroughChecks
                 Click("Stop guide");
                 check(!session.Board.Walkthrough && !session.Board.HasTrip && session.Writes == 2,
                     "auto stops from menu");
+                session.Board.SetWalkthrough(true);
+                session.Board.Publish(session.Book, new("Town", 1000, 2, new(), 50));
+                check(session.Board.CanRetry && session.Board.Active.Length == 1, "one timed out, other stop retained");
+                menu = new CompanionConfig(session, SButton.F8, routes: true);
+                Game1.activeClickableMenu = menu;
+                Click("Back");
+                Click("Retry");
+                check(!session.Board.CanRetry && session.Board.Active.Length == 2 && session.Writes == 3,
+                    "retry restores guidance without changing preferences");
+                session.Board.Publish(session.Book, new("Town", 1100, 2, new(), 50));
+                session.Board.Publish(session.Book, new("Town", 1200, 2, new(), 50));
+                Game1.activeClickableMenu = null;
+                var overlay = session.Overlay;
+                frame = new();
+                overlay.Draw(frame, new Settings(), default);
+                check(frame.Shows("Review steps") && !session.Board.HasTrip,
+                    "panel points back to Routes when every step is deferred");
+                session.Board.Publish(session.Book, new("Town", 1210, 2, new(), 50, Partial: true));
+                frame = new();
+                overlay.Draw(frame, new Settings(), default);
+                check(frame.Shows("Guide paused") && !frame.Shows("Review steps"), "a partial scan supersedes the retry hint");
             }
         }
         finally { Game1.uiViewport = original; Game1.activeClickableMenu = null; }

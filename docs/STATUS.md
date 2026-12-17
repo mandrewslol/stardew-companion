@@ -2,13 +2,25 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Planning only**. P27 completed for 1.1.0. Keep the ZIPs local. The next live test is T17 and belongs to the owner. |
+| Mode | **Planning only**. P28 implementation and offline checks are complete. The file-based execution rule in [AGENTS.md](../AGENTS.md) applies to every agent and subagent. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.1.0 (`dist/StardewCompanion-1.1.0-3EB5D904.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `3EB5D904341A2AC237E13C2D69AB2A5BA54ABEF018489B46DA5B0A1D4F9CEC08` |
+| Release | Stardew Companion 1.1.1 (`dist/StardewCompanion-1.1.1-D4A7592B.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `D4A7592B5A232683753448E6CE7756375D81A9ED09AC1ED0F10A332C557FD887` |
 | Next action | See the [owner tests](TESTS.md#owner-testing) and [coverage](COMPLETION.md). Keep installation and game testing owner-controlled. |
 
-**Test 1.1.0 only** with a disposable copy and independent backup. Earlier candidates are historical. The owner reported slower loading in an older version. Capture a comparable live timing before attributing a change to these optimizations. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+**Test 1.1.1 only** with a disposable copy and independent backup. Earlier candidates are historical. The owner reported slower loading in an older version. Capture a comparable live timing before attributing a change to these optimizations. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.1.1 • Walkthrough verification
+
+P28 adds [step timeouts](../Core/GuideProgress.cs), [Retry](../UI/RoutePanel.cs) and [planning beyond the first group](../Core/DayPlan.cs). [Search](../Core/RouteSearch.cs) checks reachable stacks, time windows, deadlines and links to enabled goals. [Session](../Providers/Session.cs) drops stale scan results and retries critical failures. Missing optional rows can leave the guide running with partial coverage. The [pack checks](../Tests/PackRouteChecks.cs) cover two AGE entrances, the RSV greenhouse and SVE Blacksmith hours. See [Routes](ROUTES.md) and [Coverage](COVERAGE.md).
+
+The owner authorized resuming P28 with file-based compilation and testing only. [Build.ps1](../Build.ps1) runs a [preflight](../Tests/FileBuild.ps1), builds on disk and runs the compiled test assemblies by path. The optional save replay now loads its harness by file path and was not run. No game launch, save access for replay, installation or deployment was performed in this verification run.
+
+On Windows, `pwsh -NoProfile -File Build.ps1 -Package` passed 1,928 checks, 131 lifecycle assertions, all three pack inputs, 64 event transitions and T16. Release builds reported zero warnings and errors. The reader audit reached 321 game method bodies or signatures, the independent guard checked 298 game signatures, and SMAPI preference checks covered 70 paths and 17 fields. Both on-disk renders matched the reference PNGs using `Tests/Preview.ps1 -Verify` and `-Verify -Routes`. Static checks indexed 130 quests and 83 orders. Seven standalone code hooks lacked definitions.
+
+The [new comparisons](TESTS.md#111-walkthrough-checks) matched independent schedules in 73 small cases and minimum travel on 113 synthetic dates spanning 452 visits. The 72 earlier trip comparisons also passed. With 901 synthetic candidates, first publication took 2.91 ms and 20 more took 30.42 ms total in the packaging run. This measures a prepared index in a test host. Busy days use a bounded search. Scripts, actual schedules and multi-season decisions preclude a guarantee of the fastest possible 100% route. T17 remains with the owner for live inputs, timings, expansion access, stalled steps and cross-mod behavior. No further implementation is authorized.
+
+[Source tag v1.1.1](https://github.com/mandrewslol/stardew-companion/tree/v1.1.1) · Local `StardewCompanion-1.1.1-D4A7592B.zip` · SHA-256 `D4A7592B5A232683753448E6CE7756375D81A9ED09AC1ED0F10A332C557FD887`
 
 ## 1.1.0 • Walkthrough and task groups
 

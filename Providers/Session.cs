@@ -17,7 +17,7 @@ internal sealed class Session : IDisposable
     private readonly ScanWork job = new();
     private readonly CartStock cart = new();
     private readonly StoryCache storyCache = new();
-    private bool dirty = true, baseline = true;
+    private bool dirty = true, baseline = true, retryRouting;
     private bool full, indexed;
     private bool modeChanged;
     private int checkedRevision = -1;
@@ -157,6 +157,20 @@ internal sealed class Session : IDisposable
         if (warnings.Add(section))
             log.Log($"Some {section} records could not be read ({ex.GetType().Name}).", LogLevel.Warn);
     }
+    // Another screen can accept a competing order or change the wallet.
+    // Check both at tick start and at publication after the last provider
+    // callback. A whole scan can finish inside a single tick.
+    private bool InputsChanged()
+    {
+        var boards = (player.acceptedDailyQuest.Value, player.team.acceptedSpecialOrderTypes.Count,
+            player.team.availableSpecialOrders.Count, player.questLog.Count);
+        var progress = (Game1.year, Game1.currentSeason, Game1.dayOfMonth, Game1.timeOfDay, Here, player.eventsSeen.Count,
+            player.mailReceived.Count, player.team.specialOrders.Count, Scanner.Wallet(player));
+        if (lastBoards == boards && lastProgress == progress) return false;
+        lastBoards = boards;
+        lastProgress = progress;
+        return true;
+    }
     public void Tick(uint tick)
     {
         if (ticking) return;
@@ -206,16 +220,8 @@ internal sealed class Session : IDisposable
             }
         }
         catch (Exception ex) { cart.Clear(); Warn("cart window", ex); }
-        // An order can be accepted on another screen. Discard the in-flight
-        // scan when the board changes so it won't republish competing offers.
-        var boards = (player.acceptedDailyQuest.Value, player.team.acceptedSpecialOrderTypes.Count,
-            player.team.availableSpecialOrders.Count, player.questLog.Count);
-        var progress = (Game1.year, Game1.currentSeason, Game1.dayOfMonth, Game1.timeOfDay, Here, player.eventsSeen.Count,
-            player.mailReceived.Count, player.team.specialOrders.Count, Scanner.Wallet(player));
-        if (lastBoards != boards || lastProgress != progress)
+        if (InputsChanged())
         {
-            lastBoards = boards;
-            lastProgress = progress;
             StopScan();
             lastScan = 0;
             dirty = true;
@@ -232,7 +238,10 @@ internal sealed class Session : IDisposable
         {
             // A paused single-player menu with a published snapshot can wait for
             // a real change. Multiplayer may still be advancing on another screen.
-            if (!ScanScope.Due(tick, lastScan, dirty, guide && !Context.IsMultiplayer, indexed)) return;
+            // A routing failure needs another observation even in a paused
+            // menu. Use the ordinary periodic interval, never a retry per frame.
+            bool paused = guide && !Context.IsMultiplayer && !(retryRouting && Board.Walkthrough);
+            if (!ScanScope.Due(tick, lastScan, dirty, paused, indexed)) return;
             dirty = false;
             published = false;
             job.Begin(Scan());
@@ -253,33 +262,35 @@ internal sealed class Session : IDisposable
     }
     private IEnumerable<int> Scan()
     {
-        if (!Current || invalidated) yield break;
+        // An inventory or settings change can invalidate quantities from
+        // earlier slices. Stop at the next yield instead of finishing doomed work.
+        bool Stale() => !Current || invalidated || modeChanged || dirty && Board.Walkthrough;
+        if (Stale()) yield break;
         var scanner = new Scanner(helper, player, eventCache, Warn, Prefs, full, cart, storyCache);
         using (var steps = scanner.Run().GetEnumerator())
         {
-            while (Current && !invalidated && steps.MoveNext())
+            while (!Stale() && steps.MoveNext())
             {
-                if (!Current || invalidated) yield break;
+                if (Stale()) yield break;
                 yield return steps.Current;
             }
         }
-        if (!Current || invalidated) yield break;
+        if (Stale()) yield break;
         var snapshot = scanner.Pages.ToArray();
         yield return 0;
-        if (!Current || invalidated) yield break;
+        if (Stale()) yield break;
         int revision = visibilityRevision;
-        var next = new Index(snapshot, Revealed, baseline || scanner.Partial ? null : Book, Only, dayOfMonth: Game1.dayOfMonth, here: Here);
+        var next = new Index(snapshot, Revealed, baseline || scanner.Partial || scanner.SkippedRecords ? null : Book,
+            Only, dayOfMonth: Game1.dayOfMonth, here: Here);
         yield return 0;
-        if (revision != visibilityRevision) { dirty = true; yield break; }
-        // An inventory event or settings change during a sliced scan can
-        // invalidate quantities the scanner already read. Discard that pass.
-        if (dirty && Board.Walkthrough) yield break;
-        if (!Current || invalidated) yield break;
+        if (Stale() || revision != visibilityRevision) yield break;
         var travel = scanner.Travel(next.Here);
-        if (!Current || invalidated) yield break;
+        if (Stale() || revision != visibilityRevision || InputsChanged()) yield break;
+        if (Stale() || revision != visibilityRevision) yield break;
         pages = snapshot;
         indexed = full;
-        Partial = scanner.Partial;
+        retryRouting = travel.Partial;
+        Partial = scanner.Partial || scanner.SkippedRecords;
         Book = next;
         baseline = Partial;
         Board.Publish(next, travel);

@@ -1,10 +1,12 @@
-# Coverage of 1.1.0
+# Coverage of 1.1.1
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
 Read the [Completion and Traveling Cart notes](COMPLETION.md) for the quest, order, recipe and secret inventories. Read [Routes](ROUTES.md) for grouping requirements. The installed definition audit has 130 quest IDs and 83 order IDs. Seven more scripted hooks had no matching definition. A found definition is not proof of a reachable or completed path. Exclusive choices, dynamic patches and private quest data limit any claim of complete coverage.
 
 The optional [walkthrough](ROUTES.md) uses currently enabled actions. It can group an accepted order, a nearby donation or a time-sensitive visit together. It uses these same checks for expansion content. A completion record, never-seen event or map name alone cannot establish a visit. Some rewards have no reliable completion signal. See [the research](GROUPING-RESOURCES.md) for supported examples and limits.
+
+The guide can now set aside a stalled step and resume after new evidence or **F8 → Routes → Retry**. It checks selected first-visit scenes in Adventurer’s Guild Expanded, the host’s greenhouse access in Ridgeside Village and the expanded Blacksmith door hours. Each visit still needs its own prerequisites and enabled categories. Planning looks ahead up to eight stops under [these conditions](ROUTES.md#implementation-and-verification). It cannot guarantee the fastest run across future days or all possible story branches.
 
 ## How to read a page
 

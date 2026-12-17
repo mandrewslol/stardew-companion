@@ -25,6 +25,8 @@ Launch through SMAPI and load your farm. Give the checklist a moment to appear o
 
 **Follow a walkthrough.** Press **F8** and choose **Routes → Start guide**. Open the first numbered task in **Active** for directions and a packing list. When the group is finished, Companion fills in the next steps automatically. It checks the time, season, nearby opportunities, gold and supplies as you play. **Skip** sets a stop aside until tomorrow or your next reload. **Stop guide** keeps the tasks you picked yourself.
 
+**If a step stalls**, the guide moves on without marking it complete. Choose **F8 → Routes → Retry** to bring back steps the guide set aside. Your own skips still apply. The guide also checks again when it sees progress or a new day starts.
+
 **Make your own list.** Click the empty dot beside an **Upcoming** task to move it to **Active**. Click its title to see the steps or the filled dot to remove it. Choose **Routes → By task** to look for errands that fit a particular goal, or **Preview** to review a suggested trip. [More about routes](docs/ROUTES.md)
 
 **Choose what you want to see.** The gear filters both tabs. Quests, Community and Unlocks are on to start. Enable other categories as you need them. For friendship goals, choose villagers under **F8 → Choose people**. Secrets stay hidden until you explicitly reveal them each session.

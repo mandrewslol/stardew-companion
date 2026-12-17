@@ -20,6 +20,10 @@ internal sealed partial class Scanner
     private readonly int time = Game1.timeOfDay, day = Game1.dayOfMonth;
     private readonly string season = Game1.currentSeason;
     public readonly List<Page> Pages = new();
+    // Only fully omitted optional rows or explicit Check rows use this flag.
+    // They affect coverage, but cannot provide positive evidence for a route.
+    // Provider faults and incomplete routing inputs still set Partial.
+    public bool SkippedRecords { get; private set; }
     public bool Partial { get; private set; }
 
     public Scanner(IModHelper helper, Farmer p, Dictionary<string, string[]> eventCache, Action<string, Exception> warn,

@@ -18,7 +18,7 @@ try {
     if (!$main) { throw 'No main save.' }
 
     $phase = 'loading the test harness (build Tests/Checks.csproj in Release first)'
-    $checks = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($ChecksPath))
+    $checks = [Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $ChecksPath).Path)
     $run = $checks.GetType('StardewCompanion.SaveReplay', $true).GetMethod('Run')
     if (!$run) { throw 'Missing replay method.' }
     $phase = 'reading local game definitions'

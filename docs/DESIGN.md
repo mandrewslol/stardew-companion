@@ -108,6 +108,8 @@ Use [Completion](COMPLETION.md) to keep known history separate from goals requir
 
 [Routes](ROUTES.md) use detached stock and published facts. Compute manual groups on demand. In walkthrough mode, recheck the trip after each publication and start the next available group when needed. Keep automatic IDs, skips and observed completions in memory. Never infer completion from a disappearance. Store the Walkthrough preference per farmer. Validate a preview against the same board revision before accepting its member IDs in one preference update. Route order and estimates stay in memory. Drop stale previews and suspend or adjust an active plan when prerequisites change. Keep the default panel scan small after closing F8 unless walkthrough mode or additional categories need the full index.
 
+The first instruction has a game-time allowance for travel, access and work. When it expires, return the task to its normal list and offer Retry. Keep this separate from explicit skips and completion evidence. Timers are scoped to one board and day. Partial observations that affect route safety must suspend the clock. [Progress checks](../Tests/GuideProgressChecks.cs) describe the transitions.
+
 ## Conversational assistance
 
 Start with local search and linked explanations. Queries such as “where are my beets” or “what can I do here today” can eventually map to inventory, location and time filters. A model is unnecessary for counting or verifying eligibility. If the owner revisits an online assistant, first discuss which data may leave the computer, secrets, cost, key storage and offline fallback. No network code or placeholder key is needed for this plan.

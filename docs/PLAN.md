@@ -129,3 +129,7 @@ The owner authorized 1.0.5 after the maintenance series. Keep the panel visible 
 Include an optional continuous walkthrough. Advance from observed changes, re-evaluate remaining visits and date boundaries, and retain player-owned tasks. Keep the README focused on setup and play.
 
 For 1.1.0 review [grouping research](GROUPING-RESOURCES.md), the P20 constraints and [current routes](ROUTES.md). Investigate practical ways to group more eligible objectives across the base game and expansions. Compare suggestions against independent small examples and check incompatible tasks, travel, stock and spoilers. Update the player descriptions on GitHub and in the mod. Repeat the safety audits and T16. Leave T17 to the owner.
+
+### P28 • Walkthrough verification and routing fixes
+
+Use the [P27 behavior](ROUTES.md) and [walkthrough checks](TESTS.md#110-walkthrough-checks) as the baseline. Exercise stalled, repeating, expired and changed steps over time, compare paths against independent calculations, and audit expansion availability. Correct issues in 1.1.1 without changing player preferences, spoiler consent or the [read-only boundary](EVIDENCE.md#read-only-hazards). Repeat T16 and leave T17 to the owner.

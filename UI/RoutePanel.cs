@@ -92,6 +92,14 @@ internal sealed partial class CompanionConfig
                 if (board.SkipStop(p.Id)) { first = 0; Resize(); }
             }));
         }
+        if (preview == null && prep == null && !browsing && board.CanRetry)
+            routeRows.Add(new("Steps set aside", "No progress detected. Retry these steps today.", "Retry", () =>
+            {
+                board.RetryGuide();
+                first = 0;
+                routeNotice = "Checking these steps again.";
+                Resize();
+            }));
         if (prep != null)
         {
             routeRows.Add(new("Gather supplies", prep.Reason));
@@ -114,7 +122,8 @@ internal sealed partial class CompanionConfig
                 return;
             }
             if (board.Walkthrough && !board.HasTrip)
-                routeRows.Add(new("Walkthrough on", session.Partial ? "Scan incomplete. Check the SMAPI warnings." :
+                routeRows.Add(new("Walkthrough on", board.GuidePaused ? "Scan incomplete. Waiting for the next check." :
+                    session.Partial ? "Some records are missing. Waiting for a verified step." :
                     "Waiting for a reachable stop or supplies to gather."));
             if (board.HasTrip)
                 routeRows.Add(new("Current route", board.CurrentTrip?.Estimate ?? board.CurrentPrep?.Reason ?? "Paused. Review the remaining stops.",
@@ -264,6 +273,7 @@ internal sealed partial class CompanionConfig
     private string RouteStatus()
     {
         if (routeNotice != "") return routeNotice;
+        if (following && session.Board.CanRetry) return "Steps set aside. Go back to Routes to retry.";
         if (following && session.Board.TripMessage != "") return session.Board.TripMessage;
         if (following && session.Board.Walkthrough) return "Skip for today. Stop guide keeps manual tasks.";
         if (following) return "Skip and End route keep your tasks in Active.";

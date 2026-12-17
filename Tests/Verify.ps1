@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $manifest = Get-Content -Raw -LiteralPath (Join-Path $Output 'manifest.json') | ConvertFrom-Json
 $binary = Join-Path $Output $manifest.EntryDll
 if ($manifest.UniqueID -ne 'Local.StardewCompanion' -or $manifest.EntryDll -ne 'StardewCompanion.dll') { throw 'Unexpected identity' }
-Add-Type -Path (Join-Path $GamePath 'smapi-internal\Mono.Cecil.dll')
+[void][Reflection.Assembly]::LoadFrom((Join-Path $GamePath 'smapi-internal\Mono.Cecil.dll'))
 $mod = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($binary)
 try {
     if ($mod.Name.Version.ToString(3) -ne $manifest.Version) { throw 'Manifest and assembly version mismatch' }

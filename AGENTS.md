@@ -2,6 +2,15 @@
 
 Start each session here. Read [the current handoff](docs/STATUS.md) next. The latest user instruction governs the scope.
 
+## Mandatory execution rule for every agent and subagent
+
+The owner prohibits in-memory compilation and execution of code. This applies to the primary agent, every subagent at every depth, and all helpers, tests, probes and build scripts. It remains in force across sessions.
+
+- Write source and scripts to ordinary files in the workspace before running them. Compile using a conventional file-based build that emits artifacts to disk. Run tests from those on-disk files. Use direct file operations and ordinary command invocations for inspection and editing.
+- Never compile or run source supplied as a command string, a here-string, an encoded command, standard input or a dynamically constructed script block. Never use inline script interpreters, PowerShell `Add-Type` compilation, `Invoke-Expression`, in-memory Roslyn compilation or assembly loading from bytes or streams. Review existing tools and scripts for these behaviors before using them.
+- Include this rule explicitly in every delegation. Require each subagent to read this file before working and pass the rule along to any further subagent. The delegating agent is responsible for compliance.
+- If a method would violate this rule, use a file-based alternative. If Defender blocks an operation, stop it and report the block. Never retry the blocked method, disable protection, add exclusions or attempt to bypass Defender.
+
 ## Before acting
 
 1. Check the mode in the handoff. **Planning only** means Markdown edits and read-only review. No source, project, config, dependency, build, packaging, installation, or game changes. A request to continue planning stays in this mode.

@@ -53,9 +53,9 @@ internal sealed partial class Scanner
                 if (++indexed % 40 == 0) yield return 0;
                 bool known = learned.ContainsKey(key);
                 if (!full && !known) continue;
-                if (string.IsNullOrWhiteSpace(value)) { Partial = true; continue; }
+                if (string.IsNullOrWhiteSpace(value)) { SkippedRecords = true; continue; }
                 var fields = value.Split('/');
-                if (Output(fields, cooking) is not { } result) { Partial = true; continue; }
+                if (Output(fields, cooking) is not { } result) { SkippedRecords = true; continue; }
                 recipeRows.Add((key, cooking, result, fields));
                 if (!products.TryGetValue(result, out var ids)) products[result] = ids = new();
                 ids.Add((cooking ? "cook:" : "craft:") + key);
@@ -81,14 +81,14 @@ internal sealed partial class Scanner
         if (!full && requiredItems.Count == 0) yield break;
         foreach (var (key, shop) in DataLoader.Shops(Game1.content).ToArray())
         {
-            if (shop == null) { Partial = true; continue; }
+            if (shop == null) { SkippedRecords = true; continue; }
             bool familiar = FamiliarShop(key);
             if (shop.Items == null || !full && (!familiar || shop.Currency != 0)) continue;
             int rows = 0;
             foreach (var sale in shop.Items)
             {
                 if (++rows % 60 == 0) yield return 0;
-                if (sale == null) { Partial = true; continue; }
+                if (sale == null) { SkippedRecords = true; continue; }
                 if (!full && !RequiredInPanel(sale.ItemId)) continue;
                 if (full)
                 {
@@ -174,7 +174,7 @@ internal sealed partial class Scanner
             if (obj.GeodeDrops == null || !(key is "275" or "535" or "536" or "537" or "749" || stock.Count(key) > 0)) continue;
             foreach (var drop in obj.GeodeDrops)
             {
-                if (drop == null) { Partial = true; continue; }
+                if (drop == null) { SkippedRecords = true; continue; }
                 if (!string.IsNullOrEmpty(drop.Condition) || !string.IsNullOrEmpty(drop.PerItemCondition)) continue;
                 Record(geodes, drop.ItemId, key);
                 if (drop.RandomItemId != null)
@@ -477,7 +477,7 @@ internal sealed partial class Scanner
     {
         if (CatalogInput.IncompleteTrap(f))
         {
-            Partial = true;
+            SkippedRecords = true;
             const string check = "Crab pot habitat missing from the loaded fish data.";
             fishGates[id] = ("", check);
             return (State.Check, "\n" + check, "", null);

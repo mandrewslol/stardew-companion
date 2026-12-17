@@ -17,6 +17,7 @@ IModHelper Reset()
     Game1.gameMode = Game1.playingGameMode;
     Game1.activeClickableMenu = null;
     Game1.uniqueIDForThisGame = 123;
+    Game1.currentSeason = "spring";
     Game1.showingEndOfNightStuff = false;
     Context.IsWorldReady = true;
     Context.CanPlayerMove = Game1.displayHUD = true;
@@ -211,6 +212,69 @@ foreach (bool duringSetup in new[] { false, true })
     session.Tick(38);
     Check(!session.RouteReady && store.Writes == 0, "automatic guide keeps the saving boundary");
 }
+{
+    var store = Reset();
+    store.Value = new() { Walkthrough = true };
+    using var session = new Session(store, new());
+    var before = session.Book;
+    Scanner.First = session.Refresh;
+    for (uint i = 1; i <= 20; i++) session.Tick(i);
+    Check(Scanner.Reads > 0 && Scanner.Reads == Scanner.Releases && ReferenceEquals(before, session.Book),
+        "inventory churn stops stale work at the first yield without publishing or leaking iterators");
+    Scanner.Reset();
+    for (uint i = 21; i <= 40; i++) session.Tick(i);
+    Check(session.Board.CurrentTrip != null && store.Writes == 0, "guide resumes after inventory settles");
+}
+foreach (Action<Session> change in new Action<Session>[] {
+    session => Scanner.Probe = session.Refresh,
+    session => Scanner.Probe = () => session.Invalidate(false),
+    session => session.Refresh(),
+    session => session.Invalidate(false),
+    _ => Game1.player.questLog.Add(1),
+    _ => Game1.player.acceptedSpecialOrderTypes.Add(1),
+    _ => Game1.player.eventsSeen.Add(1),
+    _ => Game1.currentSeason = Game1.currentSeason == "spring" ? "summer" : "spring",
+    _ => Scanner.Funds++
+})
+{
+    var store = Reset();
+    store.Value = new() { Walkthrough = true };
+    using var session = new Session(store, new());
+    var before = session.Book;
+    Scanner.Finish = () => change(session);
+    for (uint i = 1; i <= 12; i++) session.Tick(i);
+    Check(ReferenceEquals(before, session.Book) && !session.RouteReady && !session.Board.HasTrip,
+        "supplies or route conditions changed in final callback");
+    Scanner.Reset();
+    for (uint i = 13; i <= 35; i++) session.Tick(i);
+    Check(session.RouteReady && session.Board.CurrentTrip != null && store.Writes == 0,
+        "automatic route recovers from final callback");
+}
+{
+    var store = Reset();
+    store.Value = new() { Walkthrough = true };
+    using var session = new Session(store, new());
+    Game1.activeClickableMenu = new CompanionConfig();
+    Scanner.SkipOptional = Scanner.Fault = true;
+    for (uint i = 1; i <= 20; i++) session.Tick(i);
+    Check(session.Partial && !session.Board.HasTrip && Scanner.Releases == 1,
+        "skipping an optional record never downgrades a structural failure");
+    Scanner.Fault = false;
+    for (uint i = 21; i <= 650; i++) session.Tick(i);
+    Check(session.Partial && session.Board.CurrentTrip?.Ids.Single() == "test" && Scanner.Releases == 2,
+        "paused menu retries a failed route and resumes verified steps despite an unrelated gap");
+    for (uint i = 651; i <= 1300; i++) session.Tick(i);
+    Check(Scanner.Releases == 2 && store.Writes == 0, "no repeated refresh of usable paused data");
+    Scanner.Omit = true;
+    session.Refresh();
+    for (uint i = 1301; i <= 1320; i++) session.Tick(i);
+    Check(!session.Board.HasTrip && !session.Board.Contains("test"), "unavailable optional step leaves route");
+    Scanner.Omit = Scanner.SkipOptional = false;
+    session.Refresh();
+    for (uint i = 1321; i <= 1360; i++) session.Tick(i);
+    Check(!session.Partial && session.Board.CurrentTrip?.Ids.Single() == "test" && store.Writes == 0,
+        "missing step was never counted complete and returns once observed");
+}
 Console.WriteLine($"Session lifecycle passed {assertions} assertions including {transitions.Length * 2} interrupted scans.");
 
 namespace StardewModdingAPI
@@ -308,12 +372,21 @@ namespace StardewCompanion
     {
         public Scanner(IModHelper helper, Farmer player, Dictionary<string, string[]> cache, Action<string, Exception> warn,
             Preferences prefs, bool full, CartStock cart, StoryCache storyCache) { }
-        public static int? Wallet(Farmer player) { Probe?.Invoke(); return 100; }
+        public static int? Wallet(Farmer player) { Probe?.Invoke(); return Funds; }
+        public static int Funds;
+        public static bool Fault, SkipOptional, Omit;
         public static int Reads, Releases;
         public static Action? First, Finish, Probe, Release;
-        public static void Reset() { Reads = Releases = 0; First = Finish = Probe = Release = null; }
+        public static void Reset()
+        {
+            Reads = Releases = 0;
+            First = Finish = Probe = Release = null;
+            Funds = 100;
+            Fault = SkipOptional = Omit = false;
+        }
         public List<Page> Pages { get; } = new();
-        public bool Partial => false;
+        public bool Partial => Fault;
+        public bool SkippedRecords => SkipOptional;
         public IEnumerable<int> Run()
         {
             try
@@ -322,7 +395,7 @@ namespace StardewCompanion
                 First?.Invoke();
                 yield return 0;
                 Reads++;
-                Pages.Add(new("test", Subject.Journal, "Test", "Test", State.Now, History.Incomplete,
+                if (!Omit) Pages.Add(new("test", Subject.Journal, "Test", "Test", State.Now, History.Incomplete,
                     Action: "Visit", Trip: new("Farm")));
                 yield return 1;
             }
@@ -331,7 +404,7 @@ namespace StardewCompanion
         public TravelState Travel(string map)
         {
             Finish?.Invoke();
-            return new(map, 700, 2, new(), 100, Season: Game1.currentSeason, Year: Game1.year);
+            return new(map, 700, 2, new(), Funds, Partial: Partial, Season: Game1.currentSeason, Year: Game1.year);
         }
     }
 }

@@ -11,7 +11,13 @@ Open **F8 → Routes** or click the route button at the bottom of the task panel
 
 The guide uses your enabled categories. Turning on the guide leaves the gear, relationship choices and spoiler settings alone. Each morning it starts again with the new date and season. It also checks changes to your location, inventory, money, postings, weather and time as the day progresses. Updates follow game events and periodic scans, so a change can take a moment to appear.
 
-A task disappearing could mean it expired or someone else took it. Companion only reports completion when it has evidence. Some stops, such as reading a board, trying a fishing spot or waiting for overnight credit, can stay on the list. Use **Skip** when you’re ready to move on. A partial scan pauses automatic planning. Check the SMAPI warnings if this persists.
+A task disappearing could mean it expired or someone else took it. Companion only reports completion when it has evidence. A scan missing a critical input pauses the guide until it can try again. A missing optional record can show **Partial coverage** while verified steps continue.
+
+### When a step stalls
+
+The guide allows time for pickups, travel, opening hours and the task itself. It then allows another 50 game minutes, or 20 for reading a posting. A gathering step gets two game hours. Only the first instruction uses its allowance. Pausing the game clock costs nothing. Moving closer can extend the allowance, and observable progress such as collecting more ingredients renews it.
+
+If nothing changes, the guide sets the step aside and looks for another. A task you selected yourself stays in Active. Other eligible tasks return to Upcoming. A new quest stage, a smaller shortage or a new day can bring a task back automatically. To try again sooner, choose **F8 → Routes → Retry**. If you opened the current trip, choose **Back** first. Your explicit skips still apply. Retry also respects the gear and spoiler settings.
 
 ## Pick a trip yourself
 
@@ -28,7 +34,7 @@ When several goals need the same missing ingredient, **By task** can offer a gat
 
 ## What the estimates mean
 
-Companion looks for tasks due today, then tries to fit more compatible stops into one trip. Between otherwise equal trips it favors an earlier finish, then less travel. The walkthrough looks first at opportunities within the next two game hours so a late opening doesn’t tie up your morning. It keeps a useful trip together while you work on it. An urgent new task, a missed window or a long wait can change the plan.
+The walkthrough favors deadlines today, then actions that advance tasks, including steps linked to enabled completion goals. A request to read a posting carries less weight than a delivery. The guide tries to fit more compatible stops and breaks ties by earlier finish and shorter travel. It usually starts with stops you can leave for within two game hours. It also checks whether that trip would make you miss a later appointment. A new deadline, a missed window or a long wait can change the plan.
 
 Times are estimates between areas. Waiting for a door and time at each stop count toward the finish. The savings compare travel against doing the same errands separately, returning to your starting point between stops. Both estimates collect the supplies once and end at the final stop.
 
@@ -39,6 +45,8 @@ Times are estimates between areas. Waiting for a door and time at each stop coun
 
 ## Implementation and verification
 
-[Visit checks](../Providers/RouteFacts.cs) use [observed travel access](../Providers/TravelAccess.cs). [Packing](../Core/RouteBudget.cs) assigns observed stacks to requirements. [Travel](../Core/RouteTravel.cs) compares pickup and visit orders. [Search](../Core/RouteSearch.cs) compares every subset up to five for pools of eight or fewer eligible stops. Larger pools use several starting points and a limited number of additions. The menu offers up to eight disjoint suggestions. [Walkthrough](../Core/Walkthrough.cs) keeps temporary selections separate from manual choices.
+[Visit checks](../Providers/RouteFacts.cs) use [observed travel access](../Providers/TravelAccess.cs). [Packing](../Core/RouteBudget.cs) assigns observed stacks to requirements. [Travel](../Core/RouteTravel.cs) compares pickup and visit orders. For up to eight near-term visits with simple carried supplies, the [day planner](../Core/DayPlan.cs) considers the whole sequence and shows the first five stops. This can save a short appointment that would otherwise fall behind five nearby errands.
+
+For pickups, flexible donations and manual groups, [search](../Core/RouteSearch.cs) compares subsets of up to five from pools of eight or fewer. Larger pools use several starting points and a limited number of additions. These shorter searches give extra priority to actions with at most an hour to spare in the walkthrough. The menu offers up to eight disjoint suggestions. [Walkthrough](../Core/Walkthrough.cs) keeps temporary selections separate from manual choices. [Progress checks](../Core/GuideProgress.cs) expire at the day boundary or reload.
 
 [Research notes](GROUPING-RESOURCES.md) explain the assumptions. [Walkthrough tests](../Tests/WalkthroughChecks.cs) compare small trips with an independent calculation. No search covers every combination on a busy day or proves the fastest path to Perfection across seasons. Actual timings and interactions with other mods need [in-game verification](TESTS.md#owner-testing).

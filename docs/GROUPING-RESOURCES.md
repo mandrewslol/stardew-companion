@@ -33,6 +33,14 @@ For the effective data, [Content Patcher map edits](https://github.com/Pathoschi
 | Does today's calendar change access? | [Festival data](https://stardewvalleywiki.com/Modding:Festival_data) separates dates from per-festival map and entrance times. The [festival queries](https://stardewvalleywiki.com/Modding:Game_state_queries) distinguish a passive festival happening today from being open now. |
 | Is transit worth the detour? | [Minecart data](https://stardewvalleywiki.com/Modding:Minecarts) separates the network unlock, destination condition, landing tile and fare. The [bus](https://stardewvalleywiki.com/Bus_Stop) illustrates a repair gate, a normal 10 am to 5 pm ticket window, a 500g fare and driver exceptions. A fare draws from the same wallet as purchases. |
 
+## Evidence added for 1.1.1
+
+The local map and event files below inform the [entrance rules](../Core/RouteFacts.cs) and [regression fixtures](../Tests/PackRouteChecks.cs). Line numbers refer to the inspected pack versions. Recheck them if content changes.
+
+- AGE 2.3.2 uses the Mine entrance and Bus Stop trapdoor for two first visits. See `Data/maps.json` lines 182 and 383, `content.json` lines 136–153 and `Data/Events/events.json` lines 571, 766 and 790. Require the active journal scene and evidence for its entrance.
+- RSV 2.5.17 uses the Hike map and the host's greenhouse state. See `Data/DynamicChanges/MapChanges.json` lines 338–381 and `Assets/Maps/EventMaps/UnlockGH2.tmx` line 43. The pre-repair scene requires the midnight window.
+- SVE 1.15.11 sets the Blacksmith entrance to 09:00–18:00 in `assets/Maps/Locations/Town.tmx` line 4903 and `Town_Joja.tmx` line 5206. A shorter task window still wins. Door hours alone do not confirm counter service.
+
 ## Evidence added for 1.1.0
 
 - [Righini and Salani](https://air.unimi.it/retrieve/dfa8b98e-5106-748b-e053-3a05fe0a3a96/optw.pdf) model the choice of visits with time windows. [Vansteenwegen and colleagues](https://www.sciencedirect.com/science/article/pii/S030505480900080X) explore improving an existing selection. The implementation uses its own small set enumeration and limited insertion search. The [comparison](../Tests/WalkthroughChecks.cs) independently enumerates every feasible sequence up to five stops on 72 generated days with seven choices. It checks deadlines, visit count, finish, travel and savings on a four-location graph. More complex inventory allocation and large candidate sets require separate tests.

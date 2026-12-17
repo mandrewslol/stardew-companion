@@ -11,6 +11,16 @@ internal sealed partial class Scanner
     private readonly Dictionary<string, Trip> routeHints = new(StringComparer.Ordinal);
     private void RouteHint(string id, Trip trip) => routeHints[id] = trip;
 
+    // AGE patches the Mine entrance after the introduction and the Bus Stop
+    // trapdoor when the room quest starts. A first visit can be its objective.
+    private bool GuildEntrance(string map) => map switch
+    {
+        "Custom_GE_FlowerParadise" => JournalVisited("Mine") && Utility.HasAnyPlayerSeenEvent("8280004"),
+        "Custom_GE_MonsterHouse" => Utility.HasAnyPlayerSeenEvent("8280021") || Utility.HasAnyPlayerSeenEvent("8280022") ||
+            p.questLog.Any(q => q != null && !q.destroy.Value && !q.completed.Value && q.id.Value == "8280021"),
+        _ => false
+    };
+
     private void BuilderTrip(string id, string map, int price)
     {
         if (map == "WizardHouse")
@@ -59,9 +69,7 @@ internal sealed partial class Scanner
             "AdventureGuild" => Has("guildMember") || id == "quest:16" && Has("guildQuest"),
             "Custom_GE_MonsterResearchWing" or "Custom_GE_ZinniaRoom" =>
                 Has("guildMember") && p.eventsSeen.Contains("9280002"),
-            "Custom_GE_FlowerParadise" => JournalVisited("Mine") && Utility.HasAnyPlayerSeenEvent("8280004"),
-            "Custom_GE_MonsterHouse" => Utility.HasAnyPlayerSeenEvent("8280021") || Utility.HasAnyPlayerSeenEvent("8280022") ||
-                p.questLog.Any(q => q != null && !q.destroy.Value && !q.completed.Value && q.id.Value == "8280021"),
+            "Custom_GE_FlowerParadise" or "Custom_GE_MonsterHouse" => GuildEntrance(map),
             _ => false
         };
         bool FriendshipAccess(string map, bool visited)
@@ -82,8 +90,12 @@ internal sealed partial class Scanner
             bool atMap = here == hint.Map;
             bool visited = JournalVisited(hint.Map);
             if (hint.Map == "FarmHouse" && p.homeLocation.Value != "FarmHouse" && !atMap) return null;
-            bool restricted = HasAccess(hint.Map, id) || FriendshipAccess(hint.Map, visited);
-            var trip = RouteFacts.Access(hint, expanded, earlyShop, visited, atMap, festival, wednesday, day, restricted);
+            bool restricted = hint.Map == "Custom_Ridgeside_RSVGreenhouse2"
+                ? (visited || JournalVisited("Custom_Ridgeside_RSVTheHike")) &&
+                    RouteFacts.GreenhouseEntrance(id, hint, host.mailReceived.Contains("RSV.HauntedGHFix"),
+                        host.eventsSeen.Contains("75160266"))
+                : HasAccess(hint.Map, id) || FriendshipAccess(hint.Map, visited);
+            var trip = RouteFacts.Access(hint, expanded, earlyShop, visited, atMap, festival, wednesday, day, restricted, id);
             return trip != null && RouteFacts.Fits(trip, time, funds) ? trip : null;
         }
         Trip? SecretStop(Page page)

@@ -59,7 +59,7 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 - [Lifecycle](../Tests/Lifecycle/Program.cs) covers damaged IDs, duplicate selections, nested ticks, setup and iterator failures, log deduplication, unsigned tick rollover and successful resumption.
 - [Large inputs](../Tests/StabilityChecks.cs), [catalogue](../Tests/CatalogStability.cs) and [story](../Tests/StoryStabilityChecks.cs) cover extreme dates, storage, carts, recipe expansion, truncated data, event syntax and bounded retention. Oversized event keys or quest rows can be skipped. The [syntax cache](../Core/StoryCache.cs) states the limits. A full cache still allows valid uncached records to be evaluated.
-- [Journal](../Tests/JournalInteractionChecks.cs), [settings](../Tests/ConfigInteractionChecks.cs) and [panel](../Tests/PanelInteractionChecks.cs) cover stale input, minimized windows, focus and resizing. Compare both test-font renders with the reference PNGs using the output stream option on [Preview.ps1](../Tests/Preview.ps1).
+- [Journal](../Tests/JournalInteractionChecks.cs), [settings](../Tests/ConfigInteractionChecks.cs) and [panel](../Tests/PanelInteractionChecks.cs) cover stale input, minimized windows, focus and resizing. Run [Preview.ps1](../Tests/Preview.ps1) with `-Verify`, then with `-Verify -Routes`, to compare new PNGs on disk with the two reference images.
 
 ## T16
 
@@ -74,6 +74,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 ### T17
 
 Use only the latest candidate on a disposable copy with an independent backup. Start with **F8 → Routes → Start guide**. Retain one manually tracked task. Finish a group, skip a stop, let a shop close, move a needed stack, switch maps, cross a season and reload. Confirm the next group refreshes automatically. Check that a missing posting receives no completion credit, manual choices survive Stop guide and secrets stay hidden on reload. Try **By task** with an individual goal and a Perfection checklist. Compare a reachable minecart, a locked one and the Ridgeside cable car. Record observed pickup and finish times and any visible pauses.
+
+Leave an unaccepted posting first in Active long enough to see the guide move on. Check that pausing the clock holds the step. Try **F8 → Routes → Retry**, then **Skip**. Check that the skip survives another Retry, that accepting the posting normally gives the right next step and that a stalled step never gets completion credit. Try a long trip before a shop closes and check the time remaining after pickups. Where the storyline allows, compare first visits in both quest expansions and the Blacksmith’s hours in SVE.
 
 Also check the existing features.
 
@@ -109,6 +111,15 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.1.1 walkthrough checks
+
+Use the [file-based build](../Build.ps1). The [preflight](../Tests/FileBuild.ps1) searches project source and helpers for common prohibited execution patterns. Review commands and scripts independently before use, including delegated work.
+
+- [Progress checks](../Tests/GuideProgressChecks.cs) cover paused clocks, approach, waiting, partial data, stage changes, repeated postings, twelve ignored visits, supplies, completed tasks, retry, explicit skips, filters and day changes. [Menu checks](../Tests/WalkthroughChecks.cs) exercise Retry and the panel at two viewport sizes.
+- [Schedule checks](../Tests/DayPlanChecks.cs) compare the ordered first five stops and arrival times against independently enumerated schedules on 73 examples with six to eight potential visits. Include shared money, conflicting choices, opening and closing times and four transit configurations.
+- [Expansion simulations](../Tests/ExpansionWalkthroughChecks.cs) follow the guide over 113 dates. Compare travel with the minimum for a four-branch map and check mixed transitions, conflicts on physical stacks, inaccessible storage, urgent appointments and a repeated 901-task publication. [Pack checks](../Tests/PackRouteChecks.cs) exercise entrance conditions separately. The simulations use invented tasks and do not play through any expansion.
+- [Lifecycle fixtures](../Tests/Lifecycle/Program.cs) change scan inputs before publication, interrupt and retry scans while menus are paused and distinguish missing optional records from unsafe route inputs.
 
 ## 1.1.0 walkthrough checks
 

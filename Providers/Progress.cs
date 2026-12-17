@@ -65,7 +65,7 @@ internal sealed partial class Scanner
         yield return 0;
         foreach (var (n, record) in Game1.achievements.ToArray())
         {
-            if (string.IsNullOrEmpty(record)) { Partial = true; continue; }
+            if (string.IsNullOrEmpty(record)) { SkippedRecords = true; continue; }
             string[] f = record.Split('^');
             if (f.Length < 2) continue;
             bool done = p.achievements.Contains(n);
@@ -74,7 +74,7 @@ internal sealed partial class Scanner
         }
         foreach (var (key, goal) in DataLoader.MonsterSlayerQuests(Game1.content))
         {
-            if (goal?.Targets == null || goal.Targets.Any(string.IsNullOrWhiteSpace)) { Partial = true; continue; }
+            if (goal?.Targets == null || goal.Targets.Any(string.IsNullOrWhiteSpace)) { SkippedRecords = true; continue; }
             int count = Stock.Cap(goal.Targets.Sum(x => (long)p.stats.getMonstersKilled(x)));
             bool complete = count >= goal.Count;
             Track("Monster goals", complete);

@@ -2,10 +2,11 @@
 param(
     [string]$Assembly = (Join-Path $PSScriptRoot 'bin/Release/net10.0/Checks.dll'),
     [System.IO.Stream]$OutputStream,
-    [switch]$Routes
+    [switch]$Routes,
+    [switch]$Verify
 )
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Drawing
+[void][Reflection.Assembly]::LoadFrom((Join-Path $PSHOME 'System.Drawing.Common.dll'))
 $dll = [Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $Assembly).Path)
 $capture = if ($Routes) { 'CaptureRoutes' } else { 'Capture' }
 $frames = $dll.GetType('StardewCompanion.PanelPreview', $true).GetMethod($capture).Invoke($null, @())
@@ -40,6 +41,24 @@ function Show-PreviewFrame($Frame, [int]$X, [int]$Y) {
     }
 }
 
+function Save-Preview([string]$Name) {
+    $reference = Join-Path $PSScriptRoot "../docs/$Name"
+    if ($Verify) {
+        $test = Join-Path $PSScriptRoot "../obj/preview-$([guid]::NewGuid().ToString('N'))"
+        [void][IO.Directory]::CreateDirectory($test)
+        $candidate = Join-Path $test $Name
+        $image.Save($candidate, [Drawing.Imaging.ImageFormat]::Png)
+        if ((Get-FileHash -LiteralPath $candidate).Hash -ne (Get-FileHash -LiteralPath $reference).Hash) {
+            throw "Preview differs from $reference. Review $candidate."
+        }
+        Write-Output "Verified $Name against the on-disk rendering."
+    } elseif ($OutputStream) {
+        $image.Save($OutputStream, [Drawing.Imaging.ImageFormat]::Png)
+    } else {
+        $image.Save($reference, [Drawing.Imaging.ImageFormat]::Png)
+    }
+}
+
 try {
     $g.Clear([Drawing.Color]::FromArgb(237,235,220))
     $pine = [Drawing.Color]::FromArgb(42,71,55)
@@ -48,8 +67,7 @@ try {
         Write-PreviewLabel 'STARDEW COMPANION     /     F8     /     ROUTES' 28 24 15 $pine
         Write-PreviewLabel 'Sample tasks, substitute font and menu background' 558 25 14 $olive 'Segoe UI'
         Show-PreviewFrame $frames[0] 28 65
-        if ($OutputStream) { $image.Save($OutputStream, [Drawing.Imaging.ImageFormat]::Png) }
-        else { $image.Save((Join-Path $PSScriptRoot '../docs/Route-preview.png'), [Drawing.Imaging.ImageFormat]::Png) }
+        Save-Preview 'Route-preview.png'
         return
     }
     Write-PreviewLabel 'STARDEW COMPANION' 48 23 14 $olive
@@ -66,8 +84,7 @@ try {
     Show-PreviewFrame $frames[3] 436 503
     Show-PreviewFrame $frames[4] 824 130
     Write-PreviewLabel 'UI preview with sample tasks and a test font.' 824 813 14 $olive 'Segoe UI'
-    if ($OutputStream) { $image.Save($OutputStream, [Drawing.Imaging.ImageFormat]::Png) }
-    else { $image.Save((Join-Path $PSScriptRoot '../docs/Panel-preview.png'), [Drawing.Imaging.ImageFormat]::Png) }
+    Save-Preview 'Panel-preview.png'
 } finally {
     $format.Dispose()
     $g.Dispose()

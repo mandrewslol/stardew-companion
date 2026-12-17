@@ -302,7 +302,8 @@ internal static class RouteTravel
         ? clock / 100 * 60 + clock % 100 : -1;
     private static int Clock(int minutes) => minutes / 60 * 100 + minutes % 60;
 
-    public static Journey? Plan(string origin, int time, IReadOnlyList<Page> pages, string[] pickupMaps, TravelAccess access = default)
+    public static Journey? Plan(string origin, int time, IReadOnlyList<Page> pages, string[] pickupMaps,
+        TravelAccess access = default, bool preserveOrder = false)
     {
         int now = Minutes(time);
         if (pages.Count is < 1 or > 5 || now < 0 || string.IsNullOrWhiteSpace(origin) || origin.Contains('|')) return null;
@@ -371,7 +372,7 @@ internal static class RouteTravel
             }
             for (int i = 0; i < n; i++)
             {
-                if ((used & (1 << i)) != 0) continue;
+                if ((used & (1 << i)) != 0 || preserveOrder && i != depth) continue;
                 int leg = Walk(from, maps[i]);
                 int arrival = Math.Max(clock + leg, opens[i]);
                 int finish = arrival + durations[i];

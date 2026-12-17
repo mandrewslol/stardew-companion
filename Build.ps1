@@ -13,13 +13,22 @@ $GamePath=(Resolve-Path -LiteralPath $GamePath).Path
 $run=[guid]::NewGuid().ToString('N')
 $work=Join-Path $PSScriptRoot "obj\verify-$run"
 $output=Join-Path $work 'build'
-dotnet run --project (Join-Path $PSScriptRoot 'Tests\Checks.csproj') -c Release -p:UseSharedCompilation=false
+& (Join-Path $PSScriptRoot 'Tests\FileBuild.ps1')
+function Build-TestProgram([string]$Project) {
+    $path = Join-Path $PSScriptRoot $Project
+    dotnet build $path -c Release --nologo "-p:GamePath=$GamePath" -p:UseSharedCompilation=false
+    if ($LASTEXITCODE) { throw "Failed to compile $Project" }
+}
+Build-TestProgram 'Tests\Checks.csproj'
+dotnet (Join-Path $PSScriptRoot 'Tests\bin\Release\net10.0\Checks.dll')
 if ($LASTEXITCODE) { throw 'Offline checks failed' }
-dotnet run --project (Join-Path $PSScriptRoot 'Tests\Lifecycle\Lifecycle.csproj') -c Release -p:UseSharedCompilation=false
+Build-TestProgram 'Tests\Lifecycle\Lifecycle.csproj'
+dotnet (Join-Path $PSScriptRoot 'Tests\Lifecycle\bin\Release\net10.0\Lifecycle.dll')
 if ($LASTEXITCODE) { throw 'Session lifecycle checks failed' }
 dotnet build (Join-Path $PSScriptRoot 'StardewCompanion.csproj') -c Release -t:Rebuild --nologo "-p:GamePath=$GamePath" -p:UseSharedCompilation=false -o $output
 if ($LASTEXITCODE) { throw 'Mod build failed' }
-dotnet run --project (Join-Path $PSScriptRoot 'Tests\Safety\Safety.csproj') -c Release -p:UseSharedCompilation=false "-p:GamePath=$GamePath" -- $GamePath (Join-Path $output 'StardewCompanion.dll')
+Build-TestProgram 'Tests\Safety\Safety.csproj'
+dotnet (Join-Path $PSScriptRoot 'Tests\Safety\bin\Release\net10.0\Safety.dll') $GamePath (Join-Path $output 'StardewCompanion.dll')
 if ($LASTEXITCODE) { throw 'Deep read or write boundary checks failed' }
 pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Tests\PreferenceSafety.ps1') -GamePath $GamePath -Output $output
 if ($LASTEXITCODE) { throw 'Preference isolation checks failed' }

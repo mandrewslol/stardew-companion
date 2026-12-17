@@ -41,13 +41,19 @@ internal static class RouteFacts
     }
 
     internal static Trip? Access(Trip trip, bool expanded, bool earlyShop, bool visited, bool atMap,
-        bool festival, bool shoppingWednesday, int day, bool restrictedAccess)
+        bool festival, bool shoppingWednesday, int day, bool restrictedAccess, string id = "")
     {
         string map = trip.Map;
         if (festival && map is not ("Farm" or "FarmHouse")) return null;
         if (map == "SeedShop" && day % 7 == 3 && !shoppingWednesday) return null;
-        if (!atMap && (GroupStops.Island(map) || GroupStops.Desert(map) || map is "Woods" or
-            "Custom_GE_FlowerParadise" or "Custom_GE_MonsterHouse" or "Custom_GE_ZinniaRoom" or
+        // These quests can ask for the very first visit. Only the exact journal
+        // scene, with a confirmed entrance, can replace prior visit evidence.
+        if (!atMap && map is "Custom_GE_FlowerParadise" or "Custom_GE_MonsterHouse" or "Custom_Ridgeside_RSVGreenhouse2")
+        {
+            if (!restrictedAccess) return null;
+            if (!visited && (trip.Choice != "event:" + map || !FirstVisit(id, map))) return null;
+        }
+        if (!atMap && (GroupStops.Island(map) || GroupStops.Desert(map) || map is "Woods" or "Custom_GE_ZinniaRoom" or
             "Custom_Ridgeside_SummitFarm") && (!visited || !restrictedAccess)) return null;
         if (map is "Railroad" or "Mine" or "SkullCave" or "MasteryCave" or "QiNutRoom" or "Desert" ||
             map.StartsWith("Custom_", StringComparison.Ordinal))
@@ -63,6 +69,20 @@ internal static class RouteFacts
         if (open == 0 || open >= trip.Close || trip.Open >= close) return null;
         return trip with { Open = Math.Max(open, trip.Open), Close = Math.Min(close, trip.Close) };
     }
+
+    private static bool FirstVisit(string id, string map) => map switch
+    {
+        "Custom_GE_FlowerParadise" => id == "quest:8280007",
+        "Custom_GE_MonsterHouse" => id == "quest:8280021",
+        "Custom_Ridgeside_RSVGreenhouse2" => id is "quest:72860001" or "quest:72860004",
+        _ => false
+    };
+
+    // Before repair, the Hike entrance exists only for the host's midnight
+    // quest window. A remembered visit cannot open it earlier in the day.
+    internal static bool GreenhouseEntrance(string id, Trip trip, bool repaired, bool hostOpened) =>
+        trip.Map == "Custom_Ridgeside_RSVGreenhouse2" &&
+        (repaired || hostOpened && trip.Open >= 2400 && trip.Choice == "event:" + trip.Map && FirstVisit(id, trip.Map));
 
     // GameLocation.lockedDoorWarp checks friendship separately from the
     // Town Key and skips that check in winter. Use the main front entrance.
@@ -90,7 +110,7 @@ internal static class RouteFacts
             "Town" or "Farm" or "FarmHouse" or "Mountain" or "Backwoods" or "Forest" or "Beach" or "BusStop" or
                 "Tunnel" or "Woods" or "Custom_GE_FlowerParadise" or "Custom_GE_MonsterHouse" or
                 "Custom_ShearwaterBridge" or "Custom_Ridgeside_RSVCliff" or "Custom_Ridgeside_RSVCableCar" or
-                "Custom_Ridgeside_SummitFarm" or
+                "Custom_Ridgeside_SummitFarm" or "Custom_Ridgeside_RSVGreenhouse2" or
                 "CommunityCenter" or "AbandonedJojaMart" or "Sewer" or "Railroad" or "Mine" or "MasteryCave" or
                 "Custom_Ridgeside_RidgesideVillage" or "Custom_Ridgeside_Ridge" or "Custom_Ridgeside_RidgeForest" or
                 "Custom_Ridgeside_RidgeFalls" or "Custom_Ridgeside_RSVTheHike" or "Custom_GrandpasShedRuins" or
@@ -101,7 +121,7 @@ internal static class RouteFacts
             "Hospital" => (900, 1500),
             "Saloon" => (1200, 2400),
             "AnimalShop" => (900, 1800),
-            "Blacksmith" => (900, 1600),
+            "Blacksmith" => (900, expanded ? 1800 : 1600),
             "ScienceHouse" or "SamHouse" or "HaleyHouse" or "Trailer" or "Trailer_Big" => (900, 2000),
             "JoshHouse" => (800, 2000),
             "FishShop" or "BoatTunnel" => (earlyShop ? 800 : 900, 1700),

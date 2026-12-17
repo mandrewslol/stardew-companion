@@ -268,7 +268,8 @@ internal sealed class TaskOverlay
 
         string caption = Board.Expanded != null ? "Remove task" :
             Board.CurrentPrep != null ? "Gather supplies" :
-            Board.CurrentTrip != null ? routeLabel : Board.Walkthrough ? "Guide on" :
+            Board.CurrentTrip != null ? routeLabel : Board.GuidePaused ? "Guide paused" :
+            Board.CanRetry ? "Review steps" : Board.Walkthrough ? "Guide on" :
             Board.HasTrip ? "Route paused" : "Routes";
         Key(b, layout.Caption, caption, Board.Expanded == null && Board.HasTrip, Hot(layout.Caption));
         PageKey(b, layout.Previous, true, Hot(layout.Previous), Page == 0);

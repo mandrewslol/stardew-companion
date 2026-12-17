@@ -118,7 +118,7 @@ internal sealed partial class Scanner
         // BundleData initializes empty game state. Only inspect an existing net dictionary.
         var existing = helper.Reflection.GetField<StardewValley.Network.NetStringDictionary<string, Netcode.NetString>>(
             world, "netBundleData").GetValue();
-        if (existing == null || existing.Length == 0) { Partial = true; yield break; }
+        if (existing == null || existing.Length == 0) { SkippedRecords = true; yield break; }
         // Match the community center's room check separately from the donation slot count.
         int finished = world.Bundles.Pairs.Count(pair => pair.Value.Length > 0 && pair.Value.All(v => v));
         foreach (var (key, value) in existing.Pairs.ToArray())
