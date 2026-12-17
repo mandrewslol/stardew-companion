@@ -241,6 +241,12 @@ internal static partial class RoutePlanner
                 var trip = pool[i].Trip!;
                 if (taken[i] == capacity[i] || (incompatible[i] & mask) != 0 || trip.Cost > funds) continue;
                 int leg = distance[from, i];
+                if (trip.FarmApproach)
+                {
+                    string previous = from == n ? state.Origin : pool[from].Trip!.Map;
+                    if (previous != "Farm" && Triggers("Farm",
+                        clock + RouteTravel.TravelMinutes(previous, "Farm", state.Access), mask)) continue;
+                }
                 if (entries != 0 && leg > 0 && !trip.Entry && Triggers(trip.Map, clock + leg, mask)) continue;
                 if (entries != 0 && leg > 0 && trip.Map == SwampRoute.Clearing &&
                     Triggers(SwampRoute.Maze, SwampRoute.Crossing(from == n ? state.Origin : pool[from].Trip!.Map,

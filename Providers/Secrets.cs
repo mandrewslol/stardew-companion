@@ -11,6 +11,10 @@ internal sealed partial class Scanner
         yield return 0;
         Try("passage trail", ReadInkTrail);
         yield return 0;
+        if (p.eventsSeen.Contains(TownVisit.Winter) && !Has("HasMagnifyingGlass") &&
+            !p.questLog.Any(q => q != null && q.id.Value == "31" && !q.destroy.Value))
+            Try("winter clue", () => ReadWinterMystery("Winter mystery", "Find the shadowy figure.",
+                "The encounter is recorded. You can still check the hiding place.", recovery: true));
         Try("secret notes", NoteRewards);
         yield return 0;
         Try("note collections", NoteCollections);

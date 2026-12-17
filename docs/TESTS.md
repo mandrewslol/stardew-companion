@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.18 check Archaeology with one new artifact and its collection entry. Turn Museum off during the shared trip and confirm the journal visit remains. Try an already donated object, a stored object and a busy museum in co-op. Compare approaching the winter scene from town and from the farm, then verify the hidden follow-up before and after the pickup.
+
 For 1.2.17 compare the search before entering the lair with an actual chest after entry. Check the next directions after claiming it, using the barrier, speaking to the guard and completing the handoff. Test the return from the hut on base and Expanded layouts. Verify that the year-one scene disappears after the return visit. Keep Secrets off for one run and confirm no hidden steps or grouping hints appear. A second farmer may have different personal progress.
 
 For 1.2.16 check the first sewer conversation, the stationary swamp guard, and a forest delivery with Secrets off and on. For the Guild Expanded puzzle leave one ingredient in a reachable chest, then move it out of reach. Check the packing list and a second sewer errand. Confirm only the quest's own encounter retires the corresponding handoff. For the town cake delivery check relationship focus, a rainy day and an expired entry window.
@@ -143,6 +145,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.18 town visits
+
+Run `pwsh -NoProfile -File Build.ps1 -Package` and both HUD previews. Compare with `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.17 -Rounds 7 -PriorJournal <prior> -CurrentJournal <current>`. Only quests 24 and 31 change. The phase fingerprint is `1A5192A7B5891D88C2C9FD0A6DD5FFFD3DE6C5D5D5047D1B4C241F7C60405051`. The report SHA-256 is `DA505B914274A056D8030841E0790D1AB9C6FE97B71B7F887CFC1A0EC668D87A`.
+
+The [town checks](../Tests/TownVisitChecks.cs) cover donation exclusions, spare copies, storage, closing time, physical reservations, category changes and the winter trip through the farm. [Map checks](../Tests/MapDoors.ps1) verify eight farm layouts, the museum doors, both counters and the display area. The [story audit](../Tests/StoryAudit.ps1) verifies the methods that advance the journal without running them.
 
 ## 1.2.17 passage follow-ups
 

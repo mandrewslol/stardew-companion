@@ -52,6 +52,8 @@ $rows = foreach ($pack in $roots.Keys) {
             if ($map -eq 'Saloon') { $map = 'Saloon' }
             if ($map -eq 'Caldera') { $map = 'Caldera' }
             if ($map -eq 'WizardHouse') { $map = 'WizardHouse' }
+            if ($map -eq 'BusStop') { $map = 'BusStop' }
+            if ($map -eq 'ArchaeologyHouse') { $map = 'ArchaeologyHouse' }
             if ($map -eq 'JojaMart') { $map = 'JojaMart' }
             if ($map -eq 'SeedShop') { $map = 'SeedShop' }
             if ($map -eq 'Hospital') { $map = 'Hospital' }
@@ -269,6 +271,25 @@ if ($installed.SVE) {
 
     Reset-EventFixture
     $basement = @($rows | Where-Object Id -eq '1000035')
+    $starts = @($rows | Where-Object Key -CEQ '520702/t 600 1600/z spring/z fall/z summer')
+    if ($starts.Count -ne 1) { throw 'Review the Expanded winter encounter' }
+    Confirm-EventRow $starts[0] $false Blocked
+    $facts.Season = 'winter'
+    Confirm-EventRow $starts[0] $true Now
+    $facts.Time = 1610
+    Confirm-EventRow $starts[0] $false Blocked
+    $facts.Time = 1600
+    Confirm-EventRow $starts[0] $true Now
+    [void]$flags.Add('HasMagnifyingGlass')
+    Confirm-EventRow $starts[0] $false Blocked
+    Reset-EventFixture
+    $first = @($rows | Where-Object Key -CEQ '0/n somethingToDonate/l somethingWasDonated')
+    if ($first.Count -ne 1) { throw 'Review the Expanded museum encounter' }
+    Confirm-EventRow $first[0] $false Blocked
+    [void]$flags.Add('somethingToDonate')
+    Confirm-EventRow $first[0] $true Now
+    [void]$flags.Add('somethingWasDonated')
+    Confirm-EventRow $first[0] $false Blocked
     $handoff = @($rows | Where-Object Id -eq '418172')
     if ($basement.Count -ne 2 -or $handoff.Count -ne 2) { throw 'Review Wizard visit variants.' }
     foreach ($visit in $basement) {

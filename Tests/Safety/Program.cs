@@ -174,9 +174,12 @@ foreach (var (caller, instruction) in ops)
         string? key = instruction.Previous?.Previous?.Operand as string;
         string? target = (call as GenericInstanceMethod)?.GenericArguments.SingleOrDefault()?.FullName;
         var reader = caller.DeclaringType.DeclaringType?.Name;
+        if (caller.DeclaringType.FullName == "StardewCompanion.Scanner" && caller.Name == "MuseumCounter")
+            reader = "MuseumCounter";
         if (name != "GetField" || instruction.Next?.Operand is not MethodReference { Name: "GetValue" } ||
             (reader, key, target) is not
                 (("Scanner", "netBundleData", "StardewValley.Network.NetStringDictionary`2<System.String,Netcode.NetString>") or
+                 ("MuseumCounter", "mutex", "StardewValley.Network.NetMutex") or
                  ("CartStock", "stockDictionary", "StardewValley.Network.NetStringDictionary`2<System.Int32,Netcode.NetInt>")) ||
             !privateReads.Add(key!)) violations.Add("Unreviewed private field lookup at " + owner);
     }
@@ -193,7 +196,7 @@ foreach (var (caller, instruction) in ops)
             violations.Add("Unreviewed menu replacement in " + owner);
     }
 }
-if (jsonWrites != 1 || pathWrites != 1 || prefReads != 1 || configReads != 1 || privateReads.Count != 2 ||
+if (jsonWrites != 1 || pathWrites != 1 || prefReads != 1 || configReads != 1 || privateReads.Count != 3 ||
     menuWrites != 3 || !subscriptions.SetEquals(events) || types.SelectMany(t => t.Methods).Any(m => m.IsPInvokeImpl))
     violations.Add("Unexpected read, write, reflection, menu or native API surface");
 foreach (string violation in violations) Console.WriteLine("Unexpected boundary: " + violation);

@@ -65,6 +65,23 @@ internal static class QuestRouteAudit
             Require(page, hint?.Map == step.Place, "secret stage destination");
             return Visit(clue, hint!, stock, "VisitSecret");
         }
+        if (type == "Basic" && id == "24")
+        {
+            var stock = new Stock();
+            const string item = "(O)80";
+            stock.Add(new(item, 1, 0, -2, "Sample", "", "Bag", true) { PlainObject = true });
+            Require(page, TownVisit.Choose(stock, "Farm", Access, v => v == item) == item &&
+                TownVisit.Choose(stock, "Farm", Access, _ => false) == null, "new display item only");
+            return Visit(page with { Item = item, Needs = new[] { Acquisition.FromStock(stock, item, "Sample", 1) } },
+                TownVisit.Donate(item), stock, "VisitMuseum");
+        }
+        if (type == "Basic" && id == "31")
+        {
+            Require(page, TownVisit.Bush(true, false, true) && !TownVisit.Bush(true, true, true) &&
+                !TownVisit.Bush(false, false, true), "winter clue eligibility");
+            return Visit(page with { Subject = Subject.Secrets, Hidden = true },
+                new Trip("Town", Minutes: 20, Note: TownVisit.Mystery), new(), "VisitSearch");
+        }
         if (type == "Basic" && id is "27" or "28")
         {
             bool guard = id == "27";

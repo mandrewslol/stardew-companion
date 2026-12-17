@@ -42,6 +42,7 @@ internal sealed class SharedActions
             p.Trip is not { Cost: 0 } trip || string.IsNullOrWhiteSpace(trip.Note)) return false;
         if (MineRun.IsRun(p)) return MineRun.CanShare(p) && MineRun.Verified(p);
         if (p.Harvest != null) return HarvestRoute.Attempt(p);
+        if (trip.Choice.StartsWith("museum:", StringComparison.Ordinal)) return TownVisit.SharedDisplay(p);
         if (trip.Choice.StartsWith("ship:(O)", StringComparison.Ordinal))
         {
             if (p.Needs is not { Length: 1 } loads || loads[0] is not { Fresh: false, Quantity: > 0,
@@ -88,6 +89,8 @@ internal sealed class SharedActions
             if (p.Mine == null && t.Choice == "mine:descent" && p.Current.HasValue && lead.Current.HasValue && p.Current != lead.Current)
                 continue;
             if (p.Harvest != lead.Harvest) continue;
+            if (t.Choice.StartsWith("museum:", StringComparison.Ordinal) &&
+                (lead.Subject == p.Subject || matches != null)) continue;
             // Only the collection and one order can share a physical load.
             // If the planner reserved one item, never direct a larger shipment.
             if (t.Choice.StartsWith("ship:", StringComparison.Ordinal) &&
@@ -106,6 +109,12 @@ internal sealed class SharedActions
 
     internal static IEnumerable<string> Directions(Page lead, Page[] others)
     {
+        if (TownVisit.SharedDisplay(lead))
+        {
+            yield return $"Donate one {lead.Needs![0].Label}. Placing it on display can also advance {others.Single().Title}.";
+            yield return "Check the museum collection and your journal after placing it.";
+            yield break;
+        }
         if (lead.Mine?.Combat != null || others.Any(p => p.Mine?.Combat != null))
         {
             yield return "Work on these together. Encounters vary. Check each journal counter separately.";

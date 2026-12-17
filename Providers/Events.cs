@@ -90,8 +90,15 @@ internal sealed partial class Scanner
                 var entry = storyCache.Scene(key, split);
                 string id = entry.Id;
                 if (string.IsNullOrEmpty(id) || sve && entry.Placeholder || rsv && entry.Script) return;
-                var route = EventRules.ReadParsed(facts, map, entry.Conditions, rain);
+                // The base scene checks the exact landing coordinates. Only
+                // replace that clause when the live farm warp reaches them.
+                bool winter = id == TownVisit.Winter && map == "BusStop";
+                bool viaFarm = winter && key == TownVisit.WinterKey && WinterLanding();
+                var route = EventRules.ReadParsed(facts, map, viaFarm ? entry.Conditions[1..] : entry.Conditions, rain);
                 if (route == null) return;
+                if (viaFarm) route = route with { Description = TownVisit.Approach + "\n" + route.Description };
+                if (winter && !viaFarm && (!sve || key != TownVisit.WinterExpanded))
+                    route = EventEntry.Check(route, "Confirm the winter entrance on this map.");
                 if (!facts.Seen(id))
                 {
                     route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
@@ -99,7 +106,7 @@ internal sealed partial class Scanner
                         route = EventEntry.Check(route, "Leave the area before checking this scene again.");
                     else route = queue.Consider(id, route, time);
                     if (route.State is State.Now or State.Today)
-                        triggers[route] = entry.HasRouteGate || route.RequiresPresence
+                        triggers[route] = viaFarm || entry.HasRouteGate || route.RequiresPresence
                             ? entry.Conditions : Array.Empty<StoryCache.Clause>();
                 }
                 if (!routes.TryGetValue(id, out var variants)) routes[id] = variants = new(1);
@@ -121,7 +128,8 @@ internal sealed partial class Scanner
             foreach (var route in variants)
                 if (!route.Safe || !Visited(route.Map)) { safe = false; break; }
             StorySources.Events.TryGetValue(id, out var scene);
-            var access = scene is { Script: false } && Interiors.Known(scene.Map) ? FirstVisit(scene.Map) : visited;
+            Func<string, bool> access = id == "0" ? map => map == TownVisit.Museum && MuseumEntrance() :
+                scene is { Script: false } && Interiors.Known(scene.Map) ? FirstVisit(scene.Map) : visited;
             var best = EventRules.Best(variants, access, (int)Game1.season);
             if (!seen && best.Uncertain == "" && best.Locked == "" && best.HasProgressGate &&
                 best.State is State.Check or State.Now or State.Today)
@@ -206,6 +214,10 @@ internal sealed partial class Scanner
             }
             if (sve && SwampRoute.Region(best.Map))
                 steps.AddRange(SwampRoute.Directions(Game1.currentLocation?.Name, best.Map));
+            if (id == TownVisit.Winter && best.Map == "BusStop" && triggers.TryGetValue(best, out var winterKey) &&
+                winterKey.FirstOrDefault().Command == "a") steps.Add(TownVisit.Approach);
+            if (id == "0" && best.Map == TownVisit.Museum)
+                steps.Add("Go to the museum south of the blacksmith. Take a new artifact or mineral for your first donation.");
             if (id == "1000035" && best.Map == InkTrail.Basement && access(best.Map))
                 steps.Add("Use the stairs in the southwest corner of the Wizard's Tower.");
             if (id == InkTrail.Return && best.Map == InkTrail.Tower && Has("hasPickedUpMagicInk"))
@@ -221,6 +233,8 @@ internal sealed partial class Scanner
                 GroupHints.Scene(best, conditions, SceneWindow, facts.Carried, out var bring) is { } trip)
             {
                 if (bring.Length > 0) supplies = bring.Select(item => ForTask(item, 1)).ToArray();
+                if (id == TownVisit.Winter && best.Map == "BusStop" && conditions.FirstOrDefault().Command == "a")
+                    trip = trip with { Note = TownVisit.Approach };
                 RouteHint("event:" + id, trip);
             }
             Add("event:" + id, Subject.Events, title, body.ToString(), state, history,

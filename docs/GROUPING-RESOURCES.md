@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Museum and winter routes for 1.2.18
+
+The museum accepts an object with an artifact, mineral or donation tag unless excluded or already on display. The installed counter is at (3, 9) on the original map and (5, 9) on Expanded. The front door, return warp, ordinary hours, player lock and a free display matter. The placement handler consumes one item and completes quest 24. [Shared actions](../Core/SharedActions.cs) match that exact item to its collection row.
+
+The base winter scene checks landing coordinates (11, 23) or (11, 24). The [planner](../Core/RouteTravel.cs) routes through the farm even from the bus stop. The Expanded replacement drops that check. The later bush interaction tests the town, location, prior event and wallet status. A canceled quest can still have an actionable hidden clue.
+
 ## Passage follow-ups for 1.2.17
 
 The [trail rules](../Core/InkTrail.cs) separate personal journal state from shared passage clearance. The [reader](../Providers/InkTrail.cs) distinguishes a clear search area from a confirmed reward. Krobus removes quest 28 before the chest appears. The guard can still accept the item after the first request leaves the journal. The sewer and swamp allow brief errands en route. The hut exit is directional and uses different basement doors on the two layouts.

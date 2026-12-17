@@ -442,9 +442,7 @@ internal sealed partial class Scanner
         // Preserve tracked rows for reconciliation without rendering every
         // shipping and museum entry in a bundle's ingredient list.
         bool shipping = shippable && (full || Tracked("ship:" + key));
-        bool donation = (full || Tracked("museum:" + key)) &&
-            (obj.Type is "Arch" or "Minerals" || obj.ContextTags?.Contains("museum_donatable") == true)
-            && obj.ContextTags?.Contains("not_museum_donatable") != true;
+        bool donation = (full || Tracked("museum:" + key)) && TownVisit.Donatable(obj.Type, obj.ContextTags);
         string how = !full && !shipping && !donation ? "" :
             acquisition.Count > 0 ? "\n\nHow to get it\n" + string.Join("\n", acquisition.Distinct()) :
             "\n\nNo acquisition route confirmed in the available data.";

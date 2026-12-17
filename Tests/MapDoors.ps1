@@ -30,6 +30,47 @@ $content = [Microsoft.Xna.Framework.Content.ContentManager]::new(
     [Microsoft.Xna.Framework.GameServiceContainer]::new(), (Join-Path $GamePath 'Content'))
 try {
     Assert-TileAction Town 43 56 'LockedDoorWarp 6 29 SeedShop 900 2100'
+    Assert-TileAction Town 101 89 'LockedDoorWarp 3 14 ArchaeologyHouse 800 1800'
+    Assert-TileAction ArchaeologyHouse 3 9 Gunther
+    Assert-PlayerWarps ArchaeologyHouse '3 15 Town 101 90'
+    $maps = Join-Path $GamePath 'Mods/Stardew Valley Expanded/[CP] Stardew Valley Expanded/Assets/Maps/Locations'
+    $museums = @($content.Load[xTile.Map]('Maps/ArchaeologyHouse'))
+    if (Test-Path -LiteralPath $maps -PathType Container) {
+        $expanded = [xTile.Format.FormatManager]::Instance.LoadMap((Join-Path $maps 'ArchaeologyHouse.tbin'))
+        if ([string]$expanded.Properties['Warp'] -cnotmatch '\b3 15 Town 101 90\b' -or
+            [string]$expanded.GetLayer('Buildings').Tiles[5,9].Properties['Action'] -cne 'Gunther') {
+            throw 'Review the Expanded museum exit and desk.'
+        }
+        foreach ($file in 'Town.tmx','Town_Joja.tmx') {
+            [xml]$town = [IO.File]::ReadAllText((Join-Path $maps $file))
+            $path = '//object[@x="1616" and @y="1424"]/properties/property[@name="Action"]'
+            if ($town.SelectSingleNode($path).value -cne 'LockedDoorWarp 3 14 ArchaeologyHouse 800 1800') {
+                throw "Review museum entrance in $file"
+            }
+        }
+        $museums += $expanded
+    }
+    foreach ($museum in $museums) {
+        $walls = $museum.GetLayer('Buildings')
+        $spots = 0
+        for ($x = 0; $x -lt $walls.LayerWidth; $x++) {
+            for ($y = 0; $y -lt $walls.LayerHeight; $y++) {
+                $tile = $walls.Tiles[$x,$y]
+                if ($null -eq $tile -or $tile.TileSheet.Id -cne 'untitled tile sheet' -or
+                    $tile.TileIndex -notin 1072,1073,1074,1237,1238) { continue }
+                if ($x -lt 26 -or $x -ge 50 -or $y -ge 20 -or $tile.GetType() -ne [xTile.Tiles.StaticTile]) {
+                    throw 'Recheck display search bounds.'
+                }
+                $spots++
+            }
+        }
+        if ($spots -notin 102,104) { throw 'Review the museum displays.' }
+    }
+    foreach ($layout in 'Farm','Farm_Combat','Farm_Fishing','Farm_Foraging','Farm_Mining','Farm_FourCorners','Farm_Island','Farm_Ranching') {
+        if ([string]$content.Load[xTile.Map]("Maps/$layout").Properties['Warp'] -cnotmatch '\bBusStop 11 2[34]\b') {
+            throw "Review winter arrival on $layout"
+        }
+    }
     Assert-TileAction SeedShop 32 3 'Warp_Sunroom_Door'
     Assert-PlayerWarps SeedShop '6 30 Town 43 57'
     Assert-PlayerWarps Sunroom '5 14 SeedShop 32 4'

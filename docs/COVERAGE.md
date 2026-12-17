@@ -1,4 +1,4 @@
-# Coverage of 1.2.17
+# Coverage of 1.2.18
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -34,11 +34,13 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
-| 130 quests | 52 destination or story examples and 70 action examples | 5 manual and 3 inactive |
+| 130 quests | 54 destination or story examples and 70 action examples | 3 manual and 3 inactive |
 | 83 orders | 61 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 4 unresolved and 4 inactive |
 | Posting for those same 83 orders | 54 board reviews | 22 script starts, 3 unresolved festival postings and 4 inactive |
 
-The five manual examples are the museum introduction, first gift, winter mystery, island trading sequence and a Ridgeside shrine puzzle. The four open orders include one scripted collection and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+The three manual examples are the first gift, island trading sequence and a Ridgeside shrine puzzle. The four open orders include one scripted collection and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+
+The [town tests](../Tests/TownVisitChecks.cs) check that one object can advance the archaeology quest and its collection entry. Each record retires independently. The winter visit tests distinguish the original farm approach from the Expanded scene. A later search needs the actual bush, the earlier encounter and no reward on record.
 
 The [passage checks](../Tests/PassageChecks.cs) exercise two NPC interactions, the forest and town deliveries, and a four-item Guild Expanded encounter. Two accepted quests can share the sewer when the visit triggers the scene and the other character is present. Different versions of the swamp use separate paths. The quest comparison counts the interaction that removes the quest. [Follow-up checks](../Tests/InkTrailChecks.cs) cover a chest search, the barrier, first contact, recovery after a dropped request and ink collection. These five stages add no extra quest IDs.
 

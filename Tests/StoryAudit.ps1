@@ -213,6 +213,21 @@ try {
     Assert-MachineMethods $game
     Assert-HuntMethods $game
     Assert-WineMethod $game
+    $museum = $game.MainModule.GetType('StardewValley.Locations.LibraryMuseum')
+    Assert-MethodEvidence $museum 'IsItemSuitableForDonation' @('ldstr museum_donatable','ldstr not_museum_donatable',
+        'ldstr item_type_arch','ldstr item_type_minerals','call StardewValley.Locations.LibraryMuseum::HasDonatedArtifact')
+    Assert-MethodEvidence $museum 'OpenGuntherDialogueMenu' @('ldfld StardewValley.Locations.LibraryMuseum::mutex',
+        'callvirt StardewValley.Network.NetMutex::IsLocked')
+    Assert-MethodEvidence $museum 'isTileSuitableForMuseumPiece' @('ldstr Buildings','ldstr untitled tile sheet',
+        'call StardewValley.Locations.LibraryMuseum::HasDonatedArtifactAt')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Menus.MuseumMenu')) 'receiveLeftClick' @(
+        'ldstr 24','callvirt StardewValley.Farmer::completeQuest','callvirt StardewValley.Item::ConsumeStack')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.TerrainFeatures.Bush')) 'shake' @(
+        'ldstr 520702','callvirt StardewValley.Farmer::get_hasMagnifyingGlass','callvirt StardewValley.Locations.Town::initiateMagnifyingGlassGet')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Locations.Town')) 'mgThief_afterSpeech' @(
+        'ldstr 31','callvirt StardewValley.Farmer::set_hasMagnifyingGlass','callvirt StardewValley.Farmer::removeQuest')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Preconditions')) 'Tile' @(
+        'ldsfld StardewValley.Game1::xLocationAfterWarp','ldsfld StardewValley.Game1::yLocationAfterWarp')
     $person = $game.MainModule.GetType('StardewValley.NPC')
     Assert-MethodEvidence $person 'checkAction' @('ldstr Krobus','ldstr 28','ldstr krobusUnseal',
         'callvirt StardewValley.Farmer::hasQuest','callvirt StardewValley.Farmer::removeQuest',
@@ -242,10 +257,14 @@ try {
     }
 } finally { $game.Dispose() }
 $baseQuests = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Quests')
-foreach ($id in '27','28','29','127') {
+foreach ($id in '24','27','28','29','31','127') {
     Assert-Story ($baseQuests[$id].StartsWith('Basic/')) "passage or story quest class $id"
 }
 $townScenes = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Events/Town')
+$winterStart = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Events/BusStop')
+$museumStart = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Events/ArchaeologyHouse')
+Assert-Story ($winterStart['520702/a 11 23 11 24/t 600 1600/z spring/z fall/z summer'].Split('/') -ccontains 'addQuest 31' -and
+    $museumStart['0/n somethingToDonate/l somethingWasDonated'].Split('/') -ccontains 'addQuest 24') 'town quest starts'
 $woodsScenes = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Events/Woods')
 $cake = $townScenes['6184644/e 8675611/O Haley/A haleyCakewalk2/t 600 1500/w sunny/i 220'].Split('/')
 $syrup = $woodsScenes['2120303/S 23/i 724/t 600 1900'].Split('/')
@@ -307,6 +326,12 @@ foreach ($pack in $roots.Keys) {
             if ($patch['Entries'] -isnot [Newtonsoft.Json.Linq.JObject]) { continue }
             foreach ($row in $patch['Entries'].Properties()) {
                 $id = $row.Name
+                if ($pack -ceq 'SVE' -and $name -eq 'Data/Events/BusStop' -and $id -ceq '520702/t 600 1600/z spring/z fall/z summer') {
+                    Assert-Story ($row.Value.ToString().Split('/') -ccontains 'addQuest 31') 'Expanded bus stop request'
+                }
+                if ($pack -ceq 'SVE' -and $name -eq 'Data/Events/ArchaeologyHouse' -and $id -ceq '0/n somethingToDonate/l somethingWasDonated') {
+                    Assert-Story ($row.Value.ToString().Split('/') -ccontains 'addQuest 24') 'Expanded archaeology request'
+                }
                 if ($pack -ceq 'SVE' -and $name -match '^data/events/' -and $id -match '^(6184644|2120303)/') {
                     $eventsForMap = if ($name -eq 'Data/Events/Town') { $townScenes } else { $woodsScenes }
                     $expandedActions = $row.Value.ToString().Split('/')
@@ -693,7 +718,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq 'A23B215D43D246BD396C93C4097695C8749A459937492DC83B5F3773CBF17685') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq '1A5192A7B5891D88C2C9FD0A6DD5FFFD3DE6C5D5D5047D1B4C241F7C60405051') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

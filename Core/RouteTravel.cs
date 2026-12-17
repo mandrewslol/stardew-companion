@@ -23,6 +23,7 @@ internal static class RouteTravel
     // and back. Allow one tick per crossing, even on a local visit.
     private const int ReentryMinutes = 20;
     internal static int Approach(string from, Trip trip, TravelAccess access) =>
+        trip.FarmApproach ? TravelMinutes(from, "Farm", access) + TravelMinutes("Farm", "BusStop", access) :
         from == trip.Map && trip.Entry ? ReentryMinutes : TravelMinutes(from, trip.Map, access);
 
     static RouteTravel()
@@ -327,7 +328,7 @@ internal static class RouteTravel
     private static int Minutes(int clock) => RouteFacts.ValidClock(clock) ? RouteFacts.Minutes(clock) : -1;
     private static int Clock(int minutes) => minutes / 60 * 100 + minutes % 60;
 
-    private readonly record struct VisitInfo(int Map, int Open, int Close, int Duration, bool Entry);
+    private readonly record struct VisitInfo(int Map, int Open, int Close, int Duration, bool Entry, bool FarmApproach);
 
     // Dependency masks use input task indices. Without reservation evidence
     // both masks default to all tasks, so all pickups must precede the visits.
@@ -351,6 +352,7 @@ internal static class RouteTravel
         }
         int Walk(int a, int b) => a == b ? 0 : costs[a][b];
         int ApproachStop(int from, VisitInfo stop) =>
+            stop.FarmApproach ? Walk(from, Stops["Farm"].Index) + Walk(Stops["Farm"].Index, stop.Map) :
             from == stop.Map && stop.Entry ? ReentryMinutes : Walk(from, stop.Map);
 
         int n = pages.Count;
@@ -368,7 +370,7 @@ internal static class RouteTravel
             int open = Minutes(trip.Open), close = Minutes(trip.Close);
             int earliest = Math.Max(now + Walk(home, map), open) + trip.Minutes;
             if (open < 0 || earliest > close || earliest >= 26 * 60) return null;
-            visits[i] = new(map, open, close, trip.Minutes, trip.Entry);
+            visits[i] = new(map, open, close, trip.Minutes, trip.Entry, trip.FarmApproach);
             if (visits[i].Entry) entries |= 1 << i;
             service += trip.Minutes;
             for (int j = 0; j < i; j++)
@@ -467,6 +469,8 @@ internal static class RouteTravel
                 var stop = visits[i];
                 if (stay && (stop.Map != home || stop.Entry)) continue;
                 int leg = ApproachStop(from, stop);
+                if (stop.FarmApproach && from != Stops["Farm"].Index &&
+                    Triggers(Stops["Farm"].Index, clock + Walk(from, Stops["Farm"].Index), used)) continue;
                 if (entries != 0 && !stop.Entry && leg > 0 && Triggers(stop.Map, clock + leg, used)) continue;
                 if (entries != 0 && leg > 0 && pages[i].Trip!.Map == SwampRoute.Clearing &&
                     Triggers(Stops[SwampRoute.Maze].Index, SwampRoute.Crossing(Maps[from], clock, clock + leg), used)) continue;

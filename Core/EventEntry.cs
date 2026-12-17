@@ -56,6 +56,12 @@ internal static class EventEntry
             Relationships = (r.Relationships ?? Array.Empty<string>()).Concat(names).Distinct().ToArray(),
             Safe = false
         };
+        if (id == TownVisit.Winter && r.Map == "BusStop")
+        {
+            r = r with { Safe = false, HasProgressGate = true };
+            return f.Mail("HasMagnifyingGlass") || f.ActiveQuest?.Invoke("31") == true
+                ? Wait(r, "The winter encounter has already advanced.") : r;
+        }
         // The friendship check is on the sunroom action, outside the event key.
         if (id == "719926" && r.Map == "Sunroom")
         {

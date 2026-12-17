@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.17 (`dist/StardewCompanion-1.2.17-DE4908E6.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `DE4908E626D9CA86F3CBDAD96E6828DF4DFDE02DFECCD3CBFE4C796F5A36D659` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.18. Check manual journal steps starting with archaeology, the winter mystery and gifts. Continue remaining orders, postings and event variants. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.18 (`dist/StardewCompanion-1.2.18-220A4853.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `220A485318D51136E87FC033826E804E24F366F4D30C8B20DBD5A7894C6D7B23` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.19. Check the first gift and the loved-gift order against each player's opt-ins, inventory, availability and gift limits. Continue the island and Ridgeside quests, remaining orders, postings and event variants. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.18 • Museum and winter visits
+
+The [town reader](../Providers/TownVisits.cs) checks the actual counter, free displays, inventory, winter encounter and bush. A donation can advance two checklist rows with one item. The [route planner](../Core/RouteTravel.cs) budgets a trip through the farm for the original winter trigger. Removing a category that led a shared visit can now refill an empty walkthrough immediately.
+
+The [release checks](TESTS.md#1218-town-visits) passed 6,610 checks, 287 lifecycle assertions including 22 interruptions, 132 event cases, preference and compiled safety checks, both HUD previews and T16 with zero warnings or errors. No game launch, deployment or save access. The museum lock during co-op, changed maps, entry precedence and pickup in another season need owner tests.
+
+Seven synthetic pairs per profile against v1.2.17 matched task IDs and order. Median final times in ms were 76.400 to 76.165 for the panel, 105.012 to 105.710 for the guide and 118.076 to 117.479 with all categories. These exclude farm loading. Only quests 24 and 31 changed among 1,116 IDs. There are now paired examples for 124 of 130 quests, 75 of 83 orders and 815 of 896 events. Postings, 76 target slots and 42 harvest inputs were retained. See [coverage limits](COVERAGE.md#journal-pairings).
 
 ## 1.2.17 • Between journal entries
 

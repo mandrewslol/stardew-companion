@@ -3,7 +3,7 @@
 # Optionally supply the two local story-ids.tsv files produced by Build.ps1.
 # From v1.2.7, also check order-choices.tsv. From v1.2.8, check harvest-evidence.tsv.
 param([ValidateRange(1,31)][int]$Rounds = 9,
-    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11','v1.2.12','v1.2.13','v1.2.14','v1.2.15','v1.2.16')][string]$Baseline = 'v1.2.16',
+    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11','v1.2.12','v1.2.13','v1.2.14','v1.2.15','v1.2.16','v1.2.17')][string]$Baseline = 'v1.2.17',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -24,6 +24,7 @@ $journalHashes = @{
     'v1.2.14' = '6CB7FB85888B24E2A317ABEAE9F5C4F05FE85AC6DC2E4A0B43A88C0B2838AEA8'
     'v1.2.15' = '78F1BF2279C89282BC3643DA066BAFC55B6D36883A20834AB1996090236AFCA3'
     'v1.2.16' = 'A23B215D43D246BD396C93C4097695C8749A459937492DC83B5F3773CBF17685'
+    'v1.2.17' = 'A23B215D43D246BD396C93C4097695C8749A459937492DC83B5F3773CBF17685'
 }
 $reportHashes = @{
     'v1.2.8' = '4D9B3B4E008AB7154D271B27CB02F1335CB2675A28F28C66288781D3709312AF'
@@ -35,13 +36,14 @@ $reportHashes = @{
     'v1.2.14' = '63B9A2F3E0D15B502A664948F073D0A6079C49991882AF801EC56279D6162CE3'
     'v1.2.15' = 'D99FC8A18998B27DA95C88884F2911E1467465F89191AF25244659E53FD2DBD0'
     'v1.2.16' = '0E521034A27D3E180B600AA357F5D0F9BC534328B54AA49118E6716BA478B903'
+    'v1.2.17' = 'C955CE74618E0F66D34B6BC115AB9091FE841CAF9141BBC7D6CDBC2640767E32'
 }
 if ($PriorJournal -and !$journalHashes.ContainsKey($Baseline)) {
     throw "No journal phase fingerprint for $Baseline. Omit both journal paths for this baseline."
 }
 
 $release = [version]($Baseline.Substring(1))
-$expectedPairs = if ($release -ge [version]'1.2.15') { 814 } else { 806 }
+$expectedPairs = if ($release -ge [version]'1.2.17') { 815 } elseif ($release -ge [version]'1.2.15') { 814 } else { 806 }
 $compareChoices = $release -ge [version]'1.2.7'
 $compareHarvest = $release -ge [version]'1.2.8'
 
@@ -143,6 +145,12 @@ function Compare-JournalReports($Before, $After) {
             $changes++
             # The release audit pins the final result. The comparison can also
             # run against an identical report or an intermediate candidate.
+            if ($from -ceq 'Manual' -and (($key -ceq 'Quest/24' -and $to -ceq 'VisitMuseum') -or
+                ($key -ceq 'Quest/31' -and $to -ceq 'VisitSearch'))) { continue }
+            if ($Baseline -eq 'v1.2.17') {
+                $lost.Add($change)
+                continue
+            }
             if ($from -ceq 'NoDoor' -and $to -ceq 'Grouped' -and $key -ceq 'Event/1000035') { continue }
             if ($Baseline -eq 'v1.2.16') {
                 $lost.Add($change)
@@ -272,6 +280,7 @@ $expectedCommit = switch ($Baseline) {
     'v1.2.14' { '199e56878ba9b7d7739de2a24c507a8781099530' }
     'v1.2.15' { '52a37261ed863d0b4f4937798bb14f367bf483b4' }
     'v1.2.16' { '6dab4dce2b0a06708558760f346d45b9e3995d97' }
+    'v1.2.17' { 'e4513a23db679d10053619545372ab067e4c6621' }
 }
 $commit = git -C $root rev-parse "$Baseline^{commit}"
 if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baseline' }

@@ -185,6 +185,13 @@ internal sealed partial class Scanner
         string title = F(1, q._questTitle), detail = F(3, q._currentObjective);
         string desc = F(2, q._questDescription);
         if (!board && !q.completed.Value && !q.dailyQuest.Value && q.GetType() == typeof(Quest) &&
+            fields.FirstOrDefault() == "Basic" && id is "24" or "31")
+        {
+            if (id == "24") ReadArchaeology(title, detail, desc);
+            else ReadWinterMystery(title, detail, desc);
+            return;
+        }
+        if (!board && !q.completed.Value && !q.dailyQuest.Value && q.GetType() == typeof(Quest) &&
             fields.FirstOrDefault() == "Basic" && id is "27" or "28")
         {
             ReadPassage(id, title, detail, desc);

@@ -21,6 +21,8 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 ## What to do together
 
+**Museum donations.** A single donation can complete Archaeology and fill a collection slot. When both are enabled, the walkthrough asks you to pack just one copy. Among items you can bring on the same trip, it prefers one you have extras of. The guide checks the available displays and the counter on the loaded museum map.
+
 With **Secrets** enabled, the guide can follow a story through gaps between journal entries. A search step may share an outing with a nearby delivery. Once you arrive, the guide checks for the actual reward. Enable **Events** as well to see related entrance scenes. A shortcut out of an area does not establish a way back in.
 
 **Combat and mining.** A hunt can join a mine milestone if the next five floors offer the requested monster. Two hunts can share an unlocked elevator stop even if they would normally start on different floors. A compatible Skull Cavern hunt can join a deeper run. The guide reserves time for the attempt and lists each counter separately. Encounters vary. Check your journal after a fight and report to the requester only when the counter is ready.

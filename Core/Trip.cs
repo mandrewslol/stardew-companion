@@ -6,6 +6,7 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
 {
     internal bool Entry => Choice.StartsWith("event:", StringComparison.Ordinal) && Choice.AsSpan(6).SequenceEqual(Map) ||
         Choice.StartsWith("errand:", StringComparison.Ordinal) && RidgeErrand.At(Map) is { Search: false } trail && trail.Choice == Choice;
+    internal bool FarmApproach => Map == "BusStop" && Choice == "event:BusStop" && Note == TownVisit.Approach;
     internal bool LastStop => Choice is MineRun.Cavern or MineRun.Mountain;
     internal bool ValidDuration => Choice == MineRun.Cavern
         ? Map == "SkullCave" && Minutes is 240 or 600

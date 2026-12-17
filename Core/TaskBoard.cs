@@ -120,7 +120,7 @@ internal sealed partial class TaskBoard
             prefs.FocusedPeople.Add(key);
             prefs.HiddenSubjects.Remove(nameof(Subject.People));
         }
-        if (book != null) Sync(book);
+        RefreshFilters();
     }
 
     public void SetAllPeople(bool enabled)
@@ -131,7 +131,16 @@ internal sealed partial class TaskBoard
             prefs.HiddenSubjects.Remove(nameof(Subject.People));
         }
         else if (!enabled) prefs.FocusedPeople.Clear();
-        if (book != null) Sync(book);
+        RefreshFilters();
+    }
+
+    // Removing the lead of a shared action can leave its other objective
+    // eligible. Refill an empty walkthrough from the same complete scan.
+    private void RefreshFilters()
+    {
+        if (book == null) return;
+        Sync(book);
+        if (!firstView && CurrentTrip == null && CurrentPrep == null) AdvanceGuide();
     }
 
     private bool Allowed(Page page)
@@ -337,7 +346,7 @@ internal sealed partial class TaskBoard
     {
         if (subject == Subject.Secrets) prefs.SecretsEnabled = !prefs.SecretsEnabled;
         else if (!prefs.HiddenSubjects.Remove(subject.ToString())) prefs.HiddenSubjects.Add(subject.ToString());
-        if (book != null) Sync(book);
+        RefreshFilters();
     }
     public void SetAll(bool enabled)
     {
@@ -347,7 +356,7 @@ internal sealed partial class TaskBoard
             if (category == Subject.Secrets) continue;
             else if (enabled) prefs.HiddenSubjects.Remove(category.ToString());
             else prefs.HiddenSubjects.Add(category.ToString());
-        if (book != null) Sync(book);
+        RefreshFilters();
     }
     public void Switch(bool active)
     {

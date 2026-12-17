@@ -12,6 +12,11 @@ internal sealed record RoutePlan(Journey Path, string[] Packing, string Origin, 
         int pickup = Array.LastIndexOf(Path.PickupBefore, i);
         string from = pickup < 0 ? From(i) : Path.Pickups[pickup];
         var trip = Path.Order[i].Trip!;
+        if (trip.FarmApproach)
+        {
+            string back = RouteTravel.WalkFrom(from, "Farm", Summit, Access);
+            return back.Length > 0 ? back + " > " + TownVisit.Approach : TownVisit.Approach;
+        }
         if (from == trip.Map && trip.Entry)
             return RidgeErrand.At(from) is { Search: false }
                 ? "Exit south into Ridge Forest and step back through the opening."
