@@ -251,7 +251,15 @@ internal sealed class Session : IDisposable
                     stamp.Add(harvest.ItemId.Value);
                     stamp.Add(harvest.Number.Value);
                     break;
-                case LostItemQuest lost: stamp.Add(lost.itemFound.Value); break;
+                case GoSomewhereQuest travel: stamp.Add(travel.whereToGo.Value); break;
+                case LostItemQuest lost:
+                    stamp.Add(lost.itemFound.Value);
+                    stamp.Add(lost.locationOfItem.Value);
+                    stamp.Add(lost.tileX.Value);
+                    stamp.Add(lost.tileY.Value);
+                    stamp.Add(lost.ItemId.Value);
+                    stamp.Add(lost.npcName.Value);
+                    break;
                 case SocializeQuest social: stamp.Add(social.whoToGreet.Count); break;
                 case ItemDeliveryQuest delivery:
                     stamp.Add(delivery.target.Value);

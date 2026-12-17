@@ -108,7 +108,13 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
-        if (!scene && Interiors.LobbyFor(map) != null) return null;
+        var side = RidgeErrand.At(map);
+        if (side is { Search: false } || trip.Choice.StartsWith("errand:", StringComparison.Ordinal))
+        {
+            if (side == null || side.Choice != trip.Choice || !restrictedAccess ||
+                id != "quest:" + side.Id && !id.StartsWith("board:", StringComparison.Ordinal)) return null;
+        }
+        else if (!scene && Interiors.LobbyFor(map) != null) return null;
         if (scene) atMap = false;
         if (festival && map is not ("Farm" or "FarmHouse")) return null;
         if (map is "SeedShop" or "Sunroom" && day % 7 == 3 && !shoppingWednesday) return null;
@@ -218,6 +224,7 @@ internal static class RouteFacts
             // Travel in a remote region also requires the separate access
             // check above. None of these hours include a boat or bus.
             "Desert" or "SkullCave" => (600, 2600),
+            _ when RidgeErrand.At(map) is { Search: false } => (600, 2600),
             "SandyHouse" => (900, 2350),
             _ when GroupStops.Island(map) => (600, 2600),
             "Caldera" or "VolcanoDungeon5" or ExpansionSecretRules.Outpost or

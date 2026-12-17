@@ -37,7 +37,13 @@ namespace StardewValley.Quests
         public Field<string> ItemId = new("(O)test");
         public Field<int> Number = new(1);
     }
-    internal sealed class LostItemQuest : Quest { public Field<bool> itemFound = new(false); }
+    internal sealed class GoSomewhereQuest : Quest { public Field<string> whereToGo = new("Somewhere"); }
+    internal sealed class LostItemQuest : Quest
+    {
+        public Field<bool> itemFound = new(false);
+        public Field<string> locationOfItem = new("Room"), ItemId = new("lost"), npcName = new("Someone");
+        public Field<int> tileX = new(1), tileY = new(2);
+    }
     internal sealed class SocializeQuest : Quest { public List<string> whoToGreet = new(); }
     internal sealed class ItemDeliveryQuest : Quest
     {

@@ -27,6 +27,8 @@ Launch through SMAPI and load your farm. Companion waits for Stardew to draw the
 
 **Work on several goals at once.** A stop marked **2 goals** might combine a hunt with a trip to the next mine elevator. If you're already heading to the frozen floors, the guide can remind you to look for Dust Sprites and bats on the same descent. Open the stop to see what each request still needs. The checklist updates each counter separately.
 
+**Make a stop along the way.** In Ridgeside Village, a delivery in the hotel lobby can fit on the way to an upstairs search. For some forest quests, the guide gives directions from the trail entrance and shows where to turn.
+
 **Find a fresh pickup.** If an accepted quest needs a new item, Routes can point to a ripe crop, a finished machine or an egg on the coop floor. Open the task for the location and tile. If you need five wood, a wood chipper with five ready can save a walk between several recycling machines. The guide checks your journal again after you collect.
 
 **Check your crab pots.** If a ready pot can help a cleanup or freshwater collection order, Routes shows you where to start. It compares nearby pots on your current map and suggests the next one as you collect.

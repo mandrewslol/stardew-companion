@@ -1,0 +1,85 @@
+# Local map evidence for accepted journal objectives. No maps are exported.
+$ridgeErrands = New-StringSet
+function Assert-RidgeErrand([string]$id, [string]$kind, [string]$goal) {
+    $expected = switch -CaseSensitive ($id) {
+        '72860500' { 'Location Custom_Ridgeside_MysticFalls1' }
+        '72860501' { 'Location Custom_Ridgeside_MysticFalls2' }
+        '72860502' { 'Location Custom_Ridgeside_MysticFalls3' }
+        '72861023' { 'LostItem Richard Rafseazz.RSVCP_Richard_s_Glasses Custom_Ridgeside_LogCabinHotel2ndFloor 1 22' }
+    }
+    if ($expected) {
+        Assert-Story ($ridgeErrands.Add($id) -and "$kind $goal" -ceq $expected) "Ridgeside destination $id"
+    }
+}
+
+# Lower bound on steps over static floor tiles. Restrict the search to
+# unoccupied Buildings tiles and one plain, unowned hotel room door.
+# Game-time collisions, monsters and overrides are outside this test.
+function Measure-RidgeWalk([string]$file, [int]$width, [int]$height, [int]$x, [int]$y, [switch]$Hotel) {
+    [xml]$source = [IO.File]::ReadAllText($file)
+    Assert-Story ([int]$source.map.width -eq $width -and [int]$source.map.height -eq $height) 'Ridgeside map bounds'
+    $layers = @{}
+    foreach ($layer in $source.map.layer) {
+        if ($layer.name -cnotin 'Back','Buildings') { continue }
+        Assert-Story ($layer.data.encoding -ceq 'csv') 'Ridgeside layer encoding'
+        $layers[$layer.name] = [long[]]($layer.data.'#text'.Trim() -split ',')
+        Assert-Story ($layers[$layer.name].Length -eq $width*$height) 'Ridgeside layer dimensions'
+    }
+    Assert-Story ($layers.Count -eq 2) 'Ridgeside collision layers'
+    $door = -1
+    if ($Hotel) {
+        $action = $source.SelectNodes('/map/objectgroup[@name="Buildings"]/object[@x="112" and @y="304"]/properties/property[@name="Action"]')
+        Assert-Story ($action.Count -eq 1 -and $action[0].value -ceq 'Door') 'unowned door at 7,19'
+        $door = 19*$width + 7
+    }
+    $queue = [Collections.Generic.Queue[int]]::new()
+    $seen = [int[]]::new($width*$height)
+    $start = $width*$y + $x
+    Assert-Story ($layers.Back[$start] -and !$layers.Buildings[$start]) 'Ridgeside entry floor'
+    $queue.Enqueue($start)
+    $seen[$start] = 1
+    $directions = 1,-1,$width,(-$width)
+    while ($queue.Count) {
+        $index = $queue.Dequeue()
+        foreach ($diff in $directions) {
+            $n = $index + $diff
+            if ($n -lt 0 -or $n -ge $seen.Length -or $seen[$n] -or
+                [Math]::Abs($index%$width - $n%$width) -gt 1 -or !$layers.Back[$n] -or
+                ($layers.Buildings[$n] -and $n -ne $door)) { continue }
+            $seen[$n] = 1 + $seen[$index]
+            $queue.Enqueue($n)
+        }
+    }
+    return ,$seen
+}
+
+function Assert-RidgeWalks([string]$root) {
+    Assert-Story ($ridgeErrands.Count -eq 4) 'Ridgeside search and location definitions'
+    $edits = Get-Content -LiteralPath (Join-Path $root 'Data/MapData/MapWarps.json') -Raw | ConvertFrom-Json -AsHashtable
+    $warps = New-StringSet
+    foreach ($change in $edits['Changes']) {
+        if ($change['When'] -or [string]$change['Action'] -cne 'EditMap') { continue }
+        foreach ($warp in $change['AddWarps']) { [void]$warps.Add("$($change['Target']) $warp") }
+    }
+    $maps = Join-Path $root 'Assets/Maps'
+    $forest = 'Custom_Ridgeside_RidgeForest'
+    $floor = 'Custom_Ridgeside_LogCabinHotel2ndFloor'
+    $lobby = 'Custom_Ridgeside_LogCabinHotelLobby'
+    Assert-Story ($warps.Contains("Maps/$lobby 20 0 $floor 21 27") -and
+        $warps.Contains("Maps/$floor 21 28 $lobby 20 1")) 'hotel stair pair'
+    $room = Measure-RidgeWalk (Join-Path $maps "IndoorMaps/$floor.tmx") 75 28 21 27 -Hotel
+    Assert-Story ($room[22*75+1] -eq 38) '37 steps from stairs to search spot'
+    Assert-Story ($warps.Contains("Maps/Custom_Ridgeside_Ridge 32 -1 $forest 80 143") -and
+        $warps.Contains("Maps/$forest 80 146 Custom_Ridgeside_Ridge 32 1")) 'forest south gate'
+    $dist = Measure-RidgeWalk (Join-Path $maps "OutdoorMaps/$forest.tmx") 170 150 80 143
+    foreach ($target in @(@(1,41,83,199),@(2,136,54,175),@(3,38,26,277))) {
+        $n,$x,$y,$steps = $target
+        $falls = "Custom_Ridgeside_MysticFalls$n"
+        Assert-Story ($warps.Contains("Maps/$forest $x $y $falls 15 19") -and
+            $warps.Contains("Maps/$falls 15 20 $forest $x $($y+1)")) "forest opening and return $n"
+        Assert-Story ($dist[170*$y+$x] -eq $steps+1 -and $dist[170*($y+1)+$x] -eq $steps) "forest walk $n"
+        $inside = Measure-RidgeWalk (Join-Path $maps "QuestMaps/$falls.tmx") 29 20 15 19
+        Assert-Story ($inside[19*29+15] -eq 1) "return point $n"
+    }
+    Write-Output 'Ridgeside verified 4 journal destinations, approaches, return warps and static search paths.'
+}

@@ -25,6 +25,7 @@ function New-StringSet {
 . "$PSScriptRoot\MineEvidence.ps1"
 . "$PSScriptRoot\PotEvidence.ps1"
 . "$PSScriptRoot\RidgeForageEvidence.ps1"
+. "$PSScriptRoot\RidgeErrandEvidence.ps1"
 . "$PSScriptRoot\MachineEvidence.ps1"
 . "$PSScriptRoot\HuntEvidence.ps1"
 # Preserve exact case and leading zeros. Patches can reuse an ID across
@@ -53,6 +54,7 @@ function Add-StoryDefinition([string]$source, [string]$pack, [string]$id, [bool]
 function Add-QuestEvidence([string]$pack, [string]$id, [string]$body, [bool]$conditional = $false) {
     $record = Add-StoryDefinition Quest $pack $id $conditional
     $parts = $body.Split('/')
+    if ($pack -ceq 'RSV') { Assert-RidgeErrand $id $parts[0] $parts[4] }
     if ($parts[0] -ceq 'Monster') { Assert-HuntQuest $pack $id $parts[4] }
     if ($pack -ceq 'Base' -and $parts[0] -ceq 'ItemHarvest') {
         Add-HarvestQuest $id $parts[4]
@@ -308,6 +310,7 @@ foreach ($pack in $roots.Keys) {
 $baseFish = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Fish')
 Assert-PotEvidence $baseOrders $baseObjects $baseFish ($known.ContainsKey('RSV'))
 Assert-RidgeForageEvidence $known['RSV'] $baseObjects
+if ($known['RSV']) { Assert-RidgeWalks $known['RSV'] }
 Assert-HuntInventory $known
 Assert-MachineEvidence $cm $baseOrders $baseObjects ($known.ContainsKey('SVE'))
 # Compare both directions against the compiled index. Its map and prior
@@ -629,7 +632,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq 'F5D4789C080B9DEEE508DC2613DA9BD2C9773A641470B2B85EF5ACF85E257EEE') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq 'B6398D9123051BD60FA3AB2F9FF0DD9E73A89FB568FDE623032F31127D47A393') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

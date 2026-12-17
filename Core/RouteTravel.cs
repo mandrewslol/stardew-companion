@@ -135,6 +135,8 @@ internal static class RouteTravel
         Door(village, r + "Ridge", "The Ridge", 40);
         Door(r + "Ridge", r + "RidgeFalls", "Ridge Falls", 30);
         Door(r + "Ridge", r + "RidgeForest", "Ridge Forest", 40);
+        foreach (var trail in RidgeErrand.Trails)
+            Door(trail.Via, trail.Map, trail.Label, trail.Walk);
         Door(r + "Ridge", r + "RSVNinjaHouse", "Ninja House", 20);
         Door(r + "RSVCliff", r + "KennethHouse", "Kenneth's house");
         Door(village, r + "3Bros", "Three Brothers", 20);

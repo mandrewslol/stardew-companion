@@ -96,7 +96,9 @@ internal sealed partial class Scanner
             bool atMap = here == hint.Map;
             bool visited = JournalVisited(hint.Map);
             if (hint.Map == "FarmHouse" && p.homeLocation.Value != "FarmHouse" && !atMap) return null;
-            bool restricted = harvestInterior
+            bool restricted = hint.Choice.StartsWith("errand:", StringComparison.Ordinal)
+                ? RidgeErrand.At(hint.Map) is { } path && ErrandAccess(path)
+                : harvestInterior
                 ? observations.Keys.Any(s => s.Map == hint.Map && s.Choice == hint.Choice && HarvestAccess(s, observations[s]))
                 : hint.Map == "Custom_Ridgeside_RSVGreenhouse2"
                 ? (visited || JournalVisited("Custom_Ridgeside_RSVTheHike")) &&

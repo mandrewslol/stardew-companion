@@ -199,6 +199,7 @@ internal sealed partial class Scanner
         string uncertain = "", locked = "";
         string? collect = null;
         MineRun? descent = null;
+        RidgeErrand? errand = null;
         var links = new List<string>();
         var state = State.Today;
         switch (q)
@@ -249,7 +250,12 @@ internal sealed partial class Scanner
                 break;
             case GoSomewhereQuest travel:
                 place = travel.whereToGo.Value ?? "";
-                if (!Familiar(place) && !(place == "AdventureGuild" && Has("guildQuest")) &&
+                if (!board && RidgeErrand.For(id) is { } trail)
+                {
+                    if (trail.Matches(place) && ErrandAccess(trail)) errand = trail;
+                    else uncertain = "Check the Ridge Forest trail and return path.";
+                }
+                else if (!Familiar(place) && !(place == "AdventureGuild" && Has("guildQuest")) &&
                     !(place == "WizardHouse" && Has("wizardJunimoNote")))
                     uncertain = "Destination access unconfirmed.";
                 break;
@@ -264,7 +270,13 @@ internal sealed partial class Scanner
                 else
                 {
                     place = lost.locationOfItem.Value ?? "";
-                    if (!Familiar(place)) uncertain = "Search area access unconfirmed.";
+                    if (!board && RidgeErrand.For(id) is { } room)
+                    {
+                        if (room.Matches(place, lost.npcName.Value, lost.ItemId.Value, lost.tileX.Value, lost.tileY.Value) &&
+                            ErrandAccess(room)) errand = room;
+                        else uncertain = "Check the hotel's stairs and the search room.";
+                    }
+                    else if (!Familiar(place)) uncertain = "Search area access unconfirmed.";
                     else if (id == "102" && (!p.friendshipData.TryGetValue("Marnie", out var marnie) || marnie.Points < 500))
                         uncertain = "Check bedroom access before searching.";
                 }
@@ -418,7 +430,8 @@ internal sealed partial class Scanner
         if (q.completed.Value) steps.Add("Open your quest journal and check the completed entry.");
         else
         {
-            if (place != "" && !board) steps.Add("Go to " + EventPlace(place) + ".");
+            if (errand != null) steps.AddRange(errand.Directions());
+            else if (place != "" && !board) steps.Add("Go to " + EventPlace(place) + ".");
             if (target != "" && !board && Mod("Bouhm.NPCMapLocations"))
                 steps.Add("Check the map for their marker in NPC Map Locations.");
             if (id == "21") steps.Add("Enter Marnie's shop with the Cave Carrot between 9 am and 5 pm.");
@@ -472,6 +485,7 @@ internal sealed partial class Scanner
                 RouteHint(key, new(place, Note: "Use the Skull Key on the locked door."));
             else if (q is GoSomewhereQuest && id == "1" && place == "WizardHouse")
                 RouteHint(key, new(place, Minutes: 20, Choice: "event:WizardHouse", Note: RouteFacts.Scene));
+            else if (errand != null) RouteHint(key, errand.Visit());
             else if (q is GoSomewhereQuest && place != "")
                 RouteHint(key, new(place, Minutes: 10, Note: "Check the journal on arrival."));
             else if (q is LostItemQuest lost && !lost.itemFound.Value && place != "")

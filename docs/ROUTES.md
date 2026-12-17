@@ -59,6 +59,8 @@ For widely separated donation boxes in Ridge Forest the guide adds 40 game minut
 
 Green brackets connect consecutive tasks in the same area. Look for **Together** under each title. Open any of those tasks to see which numbered stops go together. A pickup in between, or a return later in the day, can split a visit. If a short errand becomes possible while waiting for a door, the guide can fit it in while keeping the original appointments on time.
 
+**Ridgeside side trips.** After you accept a forest visit or hotel search, open the stop for directions. An errand along the approach can share its bracket even when you cross into another map. The route counts the walk between stops. Complete the upstairs search first, then check for a separate return trip when the recipient is available. The guide waits for access to the lobby or forest and checks the path in both directions.
+
 If one fishing stop or mine descent helps several goals, the row shows a **goal count**. Open it for the individual counters. A fishing request and a first catch can share a half hour at the same spot when both windows fit. Check how many fish you still need before heading back. Mine objectives can share a descent from the same checkpoint. Each objective needs its own evidence of progress. Skipping the shared attempt sets the other labels for that attempt aside too. A later handoff can still appear.
 
 An event can start as you enter a building. When possible the guide puts that scene first, then the handoff inside. If you are already inside, look for the instruction to leave and enter again. The guide allows twenty game minutes to cross out and back. Upstairs scenes and errands in the lobby get separate stops.

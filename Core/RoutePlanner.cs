@@ -13,7 +13,9 @@ internal sealed record RoutePlan(Journey Path, string[] Packing, string Origin, 
         string from = pickup < 0 ? From(i) : Path.Pickups[pickup];
         var trip = Path.Order[i].Trip!;
         if (from == trip.Map && trip.Entry)
-            return $"Leave {RouteTravel.Label(from)} and enter again in the scene window.";
+            return RidgeErrand.At(from) is { Search: false }
+                ? "Exit south into Ridge Forest and step back through the opening."
+                : $"Leave {RouteTravel.Label(from)} and enter again in the scene window.";
         return RouteTravel.WalkFrom(from, trip.Map, Summit, Access);
     }
     public IEnumerable<string> PackingFor(int i)

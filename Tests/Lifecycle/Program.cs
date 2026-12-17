@@ -358,6 +358,13 @@ foreach (var change in new Action<Farmer>[] {
     f => ((SlayMonsterQuest)f.questLog[3]).numberToKill.Value++,
     f => ((SlayMonsterQuest)f.questLog[3]).monsterName.Value = "Grub",
     f => ((SlayMonsterQuest)f.questLog[3]).target.Value = "Changed",
+    f => ((GoSomewhereQuest)f.questLog[4]).whereToGo.Value = "Elsewhere",
+    f => ((LostItemQuest)f.questLog[5]).locationOfItem.Value = "Hall",
+    f => ((LostItemQuest)f.questLog[5]).tileX.Value++,
+    f => ((LostItemQuest)f.questLog[5]).tileY.Value++,
+    f => ((LostItemQuest)f.questLog[5]).npcName.Value = "Another",
+    f => ((LostItemQuest)f.questLog[5]).ItemId.Value = "replaced",
+    f => ((LostItemQuest)f.questLog[5]).itemFound.Value = true,
     f => ((StardewValley.SpecialOrders.Objectives.SlayObjective)f.specialOrders[0].objectives[3]).targetNames[0] = "Grub",
     f => ((StardewValley.SpecialOrders.Objectives.SlayObjective)f.specialOrders[0].objectives[3]).ignoreFarmMonsters.Value = false,
     f => f.questLog[0] = new Quest { id = new("replacement") },
@@ -392,6 +399,8 @@ foreach (var change in new Action<Farmer>[] {
     Game1.player.questLog.Add(new Quest { id = new("20") });
     Game1.player.questLog.Add(new Quest { id = new("30") });
     Game1.player.questLog.Add(new SlayMonsterQuest());
+    Game1.player.questLog.Add(new GoSomewhereQuest());
+    Game1.player.questLog.Add(new LostItemQuest());
     Game1.player.mailReceived.Add("other");
     Game1.player.specialOrders.Add(new());
     Game1.player.specialOrders[0].objectives.Add(new StardewValley.SpecialOrders.Objectives.CollectObjective());

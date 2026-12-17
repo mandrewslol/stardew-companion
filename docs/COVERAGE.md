@@ -1,4 +1,4 @@
-# Coverage of 1.2.12
+# Coverage of 1.2.13
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -30,15 +30,17 @@ This tests scheduling for 806 of 848 possible entry examples. Actual trigger var
 
 ### Journal pairings
 
-The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a second errand on the same map with a matching opening. The planner must display both in a group and remove the first after completion. The [quest cases](../Tests/QuestRouteAudit.cs) use the recorded map or rule where available. Other cases use a synthetic example of that type of action. No test here supplies real player progress.
+The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a second errand at the same stop or along its approach. The planner must display both in a group and remove the completed task. The [quest cases](../Tests/QuestRouteAudit.cs) use the recorded map or rule where available. Other cases use a synthetic example of that type of action. No test here supplies real player progress.
 
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
-| 130 quests | 43 destination or story examples and 70 action examples | 6 unresolved, 8 manual and 3 inactive |
+| 130 quests | 47 destination or story examples and 70 action examples | 2 unresolved, 8 manual and 3 inactive |
 | 83 orders | 59 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 6 unresolved and 4 inactive |
 | Posting for those same 83 orders | 54 board reviews | 22 script starts, 3 unresolved festival postings and 4 inactive |
 
-The six open quests include four destinations and two story steps. The six open orders include one scripted collection, two destinations and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+The two unresolved quest examples are story steps. The six open orders include one scripted collection, two destinations and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+
+The [Ridgeside checks](../Tests/RidgeErrandChecks.cs) pair three forest visits and one hotel search with an errand on the approach map. The [installed map checks](../Tests/RidgeErrandEvidence.ps1) verify the quest targets, return paths and static walks. Daily selection, NPC movement, obstacles, item placement and credit still need live checks. Those four examples apply to accepted jobs only.
 
 The [hunt checks](../Tests/HuntChecks.cs) pair ten accepted monster quests and three slay orders. They exercise four town targets, three festival targets and one Ridgeside target separately from the 76 item and fishing slots. Five Ridgeside quests also have a later report example with an invented NPC location. An accepted assignment does not prove the corresponding posting, spawn or live handoff. Automatic hunts assume normal difficulty, known access and carried gear. Custom weapons, extra ways to finish mummies, alternate monster habitats and modded elevators remain outside these examples.
 

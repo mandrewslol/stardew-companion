@@ -87,6 +87,12 @@ internal static class QuestRouteAudit
             // The map is the search phase only. A found item is a separate handoff.
             if (type == "LostItem") Delivery(page);
             if (destination.Length == 0) return "OpenDestination";
+            if (RidgeErrand.For(id) is { } side)
+            {
+                Require(page, pack == "RSV" && side.Map == destination && (type == "LostItem") == side.Search,
+                    "Ridgeside destination or quest type changed");
+                return Visit(page, side.Visit(), new(), side.Search ? "VisitSearch" : "VisitLocation");
+            }
             return Visit(page, new(destination, Minutes: type == "LostItem" ? 20 : 10), new(),
                 type == "LostItem" ? "VisitSearch" : "VisitLocation");
         }
@@ -276,7 +282,16 @@ internal static class QuestRouteAudit
             "eligible step missing");
         Publish(job with { History = History.Complete });
         Require(job, board.Rows.Length == 0 && board.CurrentTrip == null, "completed step loops");
-        if (!JournalRouteAudit.Pair(job, state)) return "OpenPair";
+        Page? peer = null;
+        if (RidgeErrand.At(hint.Map) is { } side && side.Choice == hint.Choice)
+        {
+            // Use an errand along the approach, never a made-up second
+            // reason to enter the same search room or hidden trail.
+            var onWay = RouteFacts.Access(new(side.Via), true, false, true, false, false, false, 8, false);
+            peer = new("quest:neighbor", Subject.Journal, "Near the entrance", "", State.Today,
+                History.Incomplete, Action: "Visit", Place: side.Via, Trip: onWay);
+        }
+        if (!JournalRouteAudit.Pair(job, state, peer)) return "OpenPair";
         return result;
     }
 

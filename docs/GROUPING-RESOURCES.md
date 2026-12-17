@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Ridgeside paths for 1.2.13
+
+The installed quest definitions and MapWarps entries give three different exits from the same forest. A four-direction search on the static floor and collision layers found walks of 199, 175 and 277 tiles from the south gate. The [route estimates](../Core/RidgeErrand.cs) allow 70, 60 and 100 game minutes for those approaches. An errand at the forest entrance can join a visit while the route still charges travel to the destination. A different arrival point, movement speed or obstruction can change the time.
+
+The hotel objective sits 37 steps from the stairs through an unowned room door. The game's lost item handler places a temporary object on entry. Opening a door removes its Buildings tile. Use the live journal values and local synchronized open state, and leave both actions to the game. The player may reach the lobby before a return visit becomes possible.
+
 ## Hunting and mining for 1.2.12
 
 The 1.6.15 quest reader replaces underscores in monster names. Both slay handlers inspect the monster name, with a separate slime exception for quest 15. The guide uses the exact requested target. The town and festival orders resolve a saved choice. The Ridgeside slay order names Pepper Rex directly. The [evidence check](../Tests/HuntEvidence.ps1) verifies the raw counters and selected method references. No floor is generated.

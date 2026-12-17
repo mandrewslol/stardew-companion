@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.12 (`dist/StardewCompanion-1.2.12-6313BDC7.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `6313BDC7B8C92F5F81E88BBE57B129760C18591E50358AB2318630906216610D` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.13. Check the four unresolved Ridgeside quest destinations, the SVE order entrances and related event entrances. Keep the remaining story steps, event variants and earlier special order phases open. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.13 (`dist/StardewCompanion-1.2.13-B7A6246D.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `B7A6246D8A678354A94255AA30BCC7B7CCDB4111431BDF47FF2A702A4FF6C94C` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.14. Check the two SVE order entrances and related event entrances. Keep the remaining story steps, event variants and earlier special order phases open. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.13 • Ridgeside quest entrances
+
+The [quest routes](../Core/RidgeErrand.cs) group an accepted forest visit or hotel search with an errand on its approach, charge the walk and keep the return separate. The [reader](../Providers/Interiors.cs) checks current doors and warps. The [journal](../Providers/Journal.cs) uses the exact target and search location. The [session](../Providers/Session.cs) detects changed destinations or missing item details during a scan.
+
+The [release checks](TESTS.md#1213-ridgeside-entrances) passed 6,331 checks, 287 lifecycle assertions including 22 interrupted scans, 83 event eligibility cases, the compiled safety and preference guards, all three expansion inputs, both HUD previews and T16. Zero build errors or warnings. Identical journal reports before and during packaging. No game launch, save access or deployment. Live posting rolls, collision changes, actual item placement and timing still need owner testing.
+
+Seven synthetic pairs per profile against v1.2.12 preserved the task IDs and order. Median final times in ms were 76.079 to 76.513 for the panel, 104.579 to 104.315 for the guide and 117.409 to 117.215 with all categories. These timings exclude farm loading. Of 1,116 IDs, only the four expected quest phases changed. Examples now cover 117 of 130 quests, 73 of 83 orders and 806 of 896 events. All posting results, 76 item and fishing targets and 42 harvest inputs were retained. [Coverage limits](COVERAGE.md#journal-pairings) still apply.
 
 ## 1.2.12 • Combat and mining
 

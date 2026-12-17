@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.13 take a Ridgeside forest visit or hotel search if offered. Try a nearby errand on the way in, a late departure, an already open hotel door and an inventory change after the pickup. Check that the route uses the correct entrance, retires only the completed step and shows the return separately. Record whether the actual walking time fits the allowance. Check after a warp, a day change and a reload.
+
 For 1.2.12 try an accepted hunt and an active mine milestone on overlapping floors. Check the directions and separate counters, then try a different floor range, a newly available checkpoint and a missing weapon. Verify a report after the last kill, a late cavern departure and a monster order that changes targets. Test party credit and altered enemy spawns separately.
 
 For 1.2.11 check ready machine products during an accepted order. Compare a single large stack with several smaller ones, the wrong juice flavor, a machine still processing, inventory collected earlier, a full backpack and an output transferred by Automate. Confirm that only the journal advances the count. Check a shared flower pickup if both Ridgeside orders are active. Verify that an inaccessible later drop box never becomes a donation stop and that ordinary map pickups disappear during a replacement festival.
@@ -133,6 +135,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.13 Ridgeside entrances
+
+Run `pwsh -NoProfile -File Build.ps1 -Package` and both HUD previews. Compare with `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.12 -Rounds 7 -PriorJournal <prior> -CurrentJournal <current>`. The only changes should be three forest visits and one hotel search. The journal phase fingerprint is `B6398D9123051BD60FA3AB2F9FF0DD9E73A89FB568FDE623032F31127D47A393`. The local report SHA-256 is `32CF17AD7AD6B3EA7506EBC7289BA20C9533E018B0889FA5FC10321045F353D4`.
+
+The [entrance cases](../Tests/RidgeErrandChecks.cs) check changed targets, missing warps, first visits, private doors, a locally open door, festival restrictions and approach order. The [installed data tests](../Tests/RidgeErrandEvidence.ps1) walk static floor tiles from each approach. Lifecycle cases change seven quest fields individually during a scan. Player movement, spawned items and dynamic collisions remain live checks.
 
 ## 1.2.12 combat and mining
 
