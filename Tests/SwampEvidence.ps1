@@ -17,8 +17,8 @@ function Assert-SwampOrder($order) {
 
 # The two Tiled layers contain compressed grids of 32-bit tile IDs. Count
 # static steps with solid buildings and water excluded. Do not model enemies.
-function Read-MazeFloor([xml]$source, [int]$size) {
-    Assert-Story ($source.map.width -eq $size -and $source.map.height -eq $size) "maze size $size"
+function Read-MazeFloor([xml]$source, [int]$size, [int]$height=$size) {
+    Assert-Story ($source.map.width -eq $size -and $source.map.height -eq $height) "map size $size by $height"
     $tiles = @{}
     $water = [Collections.Generic.HashSet[uint32]]::new()
     foreach ($set in $source.map.tileset) {
@@ -35,12 +35,12 @@ function Read-MazeFloor([xml]$source, [int]$size) {
         $z = [IO.Compression.ZLibStream]::new($packed,[IO.Compression.CompressionMode]::Decompress)
         $numbers = [IO.BinaryReader]::new($z)
         try {
-            $values = [uint32[]]::new($size*$size)
+            $values = [uint32[]]::new($size*$height)
             for ($i=0; $i -lt $values.Length; $i++) { $values[$i] = $numbers.ReadUInt32() -band 268435455 }
             $tiles[$layer.name] = $values
         } finally { $numbers.Dispose(); $z.Dispose(); $packed.Dispose() }
     }
-    $walk = [bool[]]::new($size*$size)
+    $walk = [bool[]]::new($size*$height)
     for ($i=0; $i -lt $walk.Length; $i++) {
         $walk[$i] = $tiles.Back[$i] -and !$tiles.Buildings[$i] -and !$water.Contains($tiles.Back[$i])
     }

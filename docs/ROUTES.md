@@ -17,6 +17,8 @@ The Legendary Trio meeting checks your invitation and the time needed to enter t
 
 If a trophy is missing, a sighting can put a hunt at the end of a route. Bring a melee weapon, leave a backpack slot free and carry healing food. Follow the landmarks toward the last sighting and check again as you approach. Monsters can move. The finish time includes an estimated fight and retreat. Head home early if conditions change. The guide checks the journal again after you collect the item.
 
+The townhouse story on the Joja path links the farm invitation, JojaMart visit, Iron Bar order and construction update. When the property opens, the checklist can include a stop there during a Town or JojaMart trip. Turn on Events and Secrets to see the story visits. Friendship scenes also use your selected people.
+
 When Monster Crops is active, the guide checks each crop separately. If Lance is nearby, it packs as many deliveries as you can make before he moves. Otherwise it looks for a ripe crop you still need. The guide lists planting dates at base speed. The optional seed sources page appears under Secrets.
 
 If you have seeds and no ready handoff or harvest, check the route for planting coordinates. You can plant several kinds in one greenhouse visit. Companion looks for watered, empty soil, skips crops you already have or are growing, and checks the outdoor harvest deadline. It also checks island soil when you are on the island farm. Keep watering and give the harvested crops to Lance for credit.

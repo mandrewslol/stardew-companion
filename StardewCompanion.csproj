@@ -4,7 +4,7 @@
     <LangVersion>10</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>1.2.45</Version>
+    <Version>1.2.46</Version>
     <GamePath Condition="'$(GamePath)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Stardew Valley</GamePath>
     <!-- Use the exact self-contained framework shipped with this game. No NuGet or global SDK changes. -->
     <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>

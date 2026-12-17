@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.45 (`dist/StardewCompanion-1.2.45-51CE20F4.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `51CE20F41AC2DA67CCE773FA3B8721C835AF0320046269CCE87DECAEB11A2A8E` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.46. Verify the six remaining entrances beginning with Morris's property, then the scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.46 (`dist/StardewCompanion-1.2.46-A8D1E272.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `A8D1E272BA9BD0B164AD5D8CD8249F0D738F251D6D7684201353AD2ED37627BB` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.47. Verify the five remaining entrances beginning with the movie theater, then the scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.46 • Townhouse visits
+
+[Townhouse](../Core/Townhouse.cs) links the Joja theater project, host invitation, store visit, delivery and construction update to the first entry. The visit can join a Town or JojaMart stop. Both installed Town layouts support the same approach. The actual patch timing, journal transitions and co-op visibility need owner testing.
+
+The [checks](TESTS.md#1246-townhouse) passed 81,998 assertions, 287 lifecycle checks including 22 interruptions, 241 event cases, 1,953 portal paths, installed map comparisons, preference checks, both previews and T16 with 225 roots and 352 bodies or signatures. No warnings or errors. No deployment, game launch or save access.
+
+Seven synthetic pairs against v1.2.45 matched task IDs and order. Median final times in ms were 76.861 to 76.517 for the panel, 108.192 to 108.478 for the guide and 121.721 to 121.408 overall. These exclude live farm loading. Only 6663409 changed among 1,116 report rows. It brings the grouped or linked event examples to 840.
 
 ## 1.2.45 • Cavern pickups
 

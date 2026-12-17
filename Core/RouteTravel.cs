@@ -86,6 +86,8 @@ internal static class RouteTravel
         // These adjacent entrances avoid a detour back through the square.
         Link("Blacksmith", "ArchaeologyHouse", 10);
         Door("Town", "JojaMart", "JojaMart", 20);
+        Door("Town", Townhouse.Map, "Morris's property", 20);
+        Link("JojaMart",Townhouse.Map,20);
         Door("Town", "AbandonedJojaMart", "Abandoned JojaMart", 20);
         Door("Town", "MovieTheater", "Movie theater", 20);
         Door("Town", "CommunityCenter", "Community Center", 20);

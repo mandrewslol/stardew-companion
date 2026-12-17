@@ -152,6 +152,7 @@ internal static class StoryRules
 
     public static string? StartHint(string id) => id switch
     {
+        Townhouse.Offer or Townhouse.Start or Townhouse.Update or Townhouse.Visit => Townhouse.Advice(id),
         "75160256" => "Match the offerings on every pedestal at Ridge Falls. The host triggers the shrine scene when all match.",
         "75160263" => "Cleanse five corrupted flames in the Spirit Realm. The expansion starts this scene directly.",
         "75160189" => "Meet Yuuma and see the village scene first. This route depends on time since Ridgeside was installed.",

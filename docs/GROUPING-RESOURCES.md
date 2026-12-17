@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Townhouse visits for 1.2.46
+
+Expanded's Morris patches and the order hook connect events 6663406–6663409 through MorrisTod2. The host needs the Joja theater flag and five hearts for the morning visit. Check the JojaMart scene after the invitation. The active order requests 60 Iron Bars for Morris. Its reward flag enables the farm update. Any farmer's update opens the path, and the final event also requires Joja completion.
+
+[Townhouse](../Core/Townhouse.cs) checks the path from the JojaMart exit to the property and the return to Town. Both the townhouse patch and the later Joja layout support the same 22-step approach. The route uses a 20-minute estimate from Town or JojaMart. A longer gap separates the checklist stops. A repeated warp record is accepted only if its destination agrees with the others.
+
 ## Cavern pickups and shadow hunts for 1.2.45
 
 [CavernCrop](../Providers/CavernCrop.cs) checks the loaded cave after a visit. Expanded 1.15.11 checks every farmer for event 1090508 and tests the world ID SVE_BetrayalShrineActivated. Its monster pack uses separate spawn conditions. The recommendations require compatible status plus actual monster type, name, health and damage. A truce also suspends mine advice for Freddie's hunt. A hostile brute on a seed walk can count toward that request. Only journal evidence advances either counter.

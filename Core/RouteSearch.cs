@@ -50,8 +50,8 @@ internal static partial class RoutePlanner
         // during a visit already in progress. Keep unrelated outings stable.
         if (current.Path.Order.Length < 5 && current.Path.Order[^1].Trip is { } last &&
             (Pondwood.Local(trip.Map) || trip.Map is Badlands.Post or Badlands.Rail ||
-                trip.Entry && Trip.ApproachMap(trip.Map) == last.Map ||
-                last.Entry && !trip.Entry && Trip.ApproachMap(last.Map) == trip.Map))
+                trip.Entry && Trip.Approaches(last.Map,trip.Map) ||
+                last.Entry && !trip.Entry && Trip.Approaches(trip.Map,last.Map)))
         {
             int walk = RouteTravel.Approach(last.Map, trip, state.Access);
             int gap = StartMinute(trip, current.Path.Finish, walk) - Minutes(current.Path.Finish);

@@ -26,7 +26,7 @@ internal static class EventEntry
         ["65360184"] = new("Marlon's boat follow-up", "marlonsBoat", true),
         ["65360188"] = new("Lance's farm visit", "65360187", Person: "Lance"),
         ["65360192"] = new("Lance story follow-up", "65360191", Person: "Lance"),
-        ["6663408"] = new("Morris's townhouse update", "morrisTownhouse", true),
+        [Townhouse.Update] = new("Morris's townhouse update", Townhouse.Built, true),
         ["6665293"] = new("Morris's town meeting", "6665292"),
         ["6665294"] = new("Morris's farm visit", "6665293"),
         ["7776002"] = new("Apples follow-up", "7776001", Person: "Apples"),
@@ -140,6 +140,23 @@ internal static class EventEntry
             return f.Mail("hasPickedUpMagicInk") ? r with { Safe = false, HasProgressGate = true }
                 : Wait(r with { Safe = false }, "Collect the ink first.");
         if (!sve) return r;
+        if (id!=Townhouse.Update && Townhouse.Place(id) is { } location)
+        {
+            var visit=r with { Safe=false, HasProgressGate=true };
+            if (r.Map!=location) return Check(visit,"Confirm this townhouse visit.");
+            if (id==Townhouse.Offer && !f.Mail(Townhouse.Theater))
+                return Wait(visit,"Wait for the Joja theater project to finish.");
+            if (id==Townhouse.Start && !f.Seen(Townhouse.Offer))
+                return Wait(visit,"Meet Morris on the farm first.");
+            if (id==Townhouse.Visit)
+            {
+                if (f.Joja!=true) return f.Joja==false ? Wait(visit,"Finish the Joja projects.") :
+                    Check(visit,"Confirm the Joja route.");
+                if (!(f.AnySeen ?? f.Seen)(Townhouse.Update))
+                    return Wait(visit,"A farmer must see the construction update before the path opens.");
+            }
+            return visit;
+        }
         if (id is LegendaryTrio.Invite or LegendaryTrio.Meeting or LegendaryTrio.Return)
         {
             var visit=r with { Safe=false,HasProgressGate=true };

@@ -10,7 +10,9 @@ internal sealed partial class Scanner
     private string? InteriorTile(string name, int x, int y, bool touch)
     {
         if (!firstLocation.TryGetValue(name, out var location)) return null;
-        var tile = location.map?.GetLayer(touch ? "Back" : "Buildings")?.Tiles[x, y];
+        var layer = location.map?.GetLayer(touch ? "Back" : "Buildings");
+        if (layer==null || x<0 || y<0 || x>=layer.LayerWidth || y>=layer.LayerHeight) return null;
+        var tile = layer.Tiles[x,y];
         return tile?.Properties.TryGetValue(touch ? "TouchAction" : "Action", out var action) == true
             ? action?.ToString() : null;
     }
@@ -23,6 +25,23 @@ internal sealed partial class Scanner
                 exit.TargetName == to && exit.TargetX == tx && exit.TargetY == ty) return true;
         return false;
     }
+
+    private bool MatchingWarp(string from,int x,int y,string to,int tx,int ty)
+    {
+        if (!firstLocation.TryGetValue(from,out var location)) return false;
+        bool found=false;
+        foreach (var exit in location.warps)
+        {
+            if (exit==null || exit.npcOnly.Value || exit.X!=x || exit.Y!=y) continue;
+            if (exit.TargetName!=to || exit.TargetX!=tx || exit.TargetY!=ty) return false;
+            found=true;
+        }
+        return found;
+    }
+
+    private bool TownhouseStore() => ExpandedRoutesInstalled() && UniqueLocation("Town") &&
+        UniqueLocation("JojaMart") && JournalVisited("Town") &&
+        Townhouse.Store((x,y)=>InteriorTile("Town",x,y,false),MatchingWarp);
 
     private bool ErrandAccess(RidgeErrand path)
     {
@@ -65,6 +84,22 @@ internal sealed partial class Scanner
         try
         {
             if (map == Highlands.Post) return entrances[map] = InteriorAccess(Highlands.Field);
+            if (map==Townhouse.Map)
+            {
+                if (!ExpandedRoutesInstalled() || !UniqueLocation(map) || !UniqueLocation("Town"))
+                    return entrances[map]=false;
+                bool Open(string area,int x,int y)
+                {
+                    var location=firstLocation[area];
+                    var cell=new Microsoft.Xna.Framework.Vector2(x,y);
+                    return location.map?.GetLayer("Back")?.Tiles[x,y] is { } tile &&
+                        !tile.Properties.ContainsKey("TouchAction") && location.map.GetLayer("Buildings") is { } walls &&
+                        walls.Tiles[x,y]==null && !(location.waterTiles?[x,y] ?? false) &&
+                        !location.objects.ContainsKey(cell) && !location.terrainFeatures.ContainsKey(cell);
+                }
+                return entrances[map]=Townhouse.Entrance(Utility.HasAnyPlayerSeenEvent(Townhouse.Update),
+                    JournalVisited("Town"),MatchingWarp,Open);
+            }
             if (map is Highlands.Field or Highlands.Cave or Highlands.Prison)
             {
                 if (!ExpandedRoutesInstalled() || !UniqueLocation(Highlands.Summit) || !UniqueLocation(Highlands.Field) ||

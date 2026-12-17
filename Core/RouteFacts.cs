@@ -112,6 +112,10 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
+        if (map==Townhouse.Map && (!expanded || festival || !restrictedAccess || !scene || trip.Cost!=0 ||
+            trip.Minutes!=SceneMinutes || id!="event:"+Townhouse.Visit)) return null;
+        if (id=="event:"+Townhouse.Start && scene && (map!="JojaMart" || !expanded || !restrictedAccess || festival))
+            return null;
         if (trip.Choice==MonsterPlanting.Choice && (!expanded || !restrictedAccess ||
             !MonsterPlanting.Visit(trip,id) || map=="IslandWest" && !atMap || map=="Greenhouse" && !visited)) return null;
         if (trip.Choice==SeedRun.Choice || id is SeedRun.Id or CavernCrop.Id)

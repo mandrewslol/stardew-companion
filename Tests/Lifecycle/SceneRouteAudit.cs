@@ -34,7 +34,7 @@ internal static class SceneRouteAudit
             output.Add(string.Join('\t', source.Pack, "event:" + id, source.Map, origin, result));
         }
 #if STARTUP
-        if (results.Count(r => r.Result is "Grouped" or "Linked") != 839)
+        if (results.Count(r => r.Result is "Grouped" or "Linked") != 840)
             throw new InvalidOperationException("Reconcile changed example doors and co-visits before release. " +
                 string.Join(", ", results.Where(r => r.Result is not ("Grouped" or "Linked" or "Script" or "NoDoor" or "LocalOnly"))));
         if (results.Count != 896 || results.Count(r => r.Result == "Script") != 51)
@@ -72,6 +72,7 @@ internal static class SceneRouteAudit
         string delivery = map switch
         {
             "Custom_WizardBasement" => "WizardHouse",
+            "Custom_MorrisProperty" => "Town",
             "Custom_DesertRailway" => "Custom_CastleVillageOutpost",
             "Custom_TreasureCave" => "Custom_DesertRailway",
             "Custom_Highlands" or "Custom_HighlandsCavernPrison" => "Custom_AdventurerSummit",
@@ -86,7 +87,7 @@ internal static class SceneRouteAudit
             "Custom_Ridgeside_PurpleMansion2ndFloor" => "Custom_Ridgeside_PurpleMansion",
             _ => map
         };
-        bool approach = id is "75160247" or "75160385" or "75160442" or "908079" ||
+        bool approach = id is "75160247" or "75160385" or "75160442" or "908079" or "6663409" ||
             map is "Custom_JunimoWoods" or "Custom_SpriteSpring2" or "Custom_Highlands" or
                 "Custom_GrampletonSuburbsTrainStation" or "Custom_GrampletonSuburbs" or "Custom_ScarlettHouse";
         var partner = new Page("quest:partner", Subject.Journal, "A delivery", "", State.Today,

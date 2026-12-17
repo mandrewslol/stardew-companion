@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.46 check the host's invitation on the Joja route, the store visit, the delivery and the first entry after the construction update. Compare a farmhand before and after the host sees the update. Check a Town errand with Events and Secrets on and off.
+
 For 1.2.45 compare a cavern visit with a pickup against a visit with hostile shadows. Check a farmhand's hunt when another farmer has reached peace. Check that Secrets hides the pickup and fight directions, that the route changes when the target disappears and that a kill only advances the displayed count after the game records it.
 
 For 1.2.44 check Monster Crops with Secrets off and on. Compare several missing seeds with one and three free slots. Try the route after planting a seed, collecting a crop and handing one over. Check for extra fights on a Legendary Trio walk and confirm they disappear when Secrets is disabled.
@@ -199,6 +201,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.46 Townhouse
+
+[TownhouseChecks](../Tests/TownhouseChecks.cs) covers 128 combinations of farm and personal conditions, 360 approach and reentry clocks, every remaining bar amount with sufficient and insufficient stock, all 26 checked tiles, five player warps, both neighboring stops and the spoiler toggle. [TownhouseEvidence](../Tests/TownhouseEvidence.ps1) checks the installed order, four event keys, map patch, two layouts and both return paths. The release assembly also runs the new before and after event cases. A live layout or event queue can differ.
 
 ## 1.2.45 Cavern pickups
 

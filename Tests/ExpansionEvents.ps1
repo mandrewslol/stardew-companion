@@ -55,6 +55,7 @@ $rows = foreach ($pack in $roots.Keys) {
             if ($map -eq 'BusStop') { $map = 'BusStop' }
             if ($map -eq 'ArchaeologyHouse') { $map = 'ArchaeologyHouse' }
             if ($map -eq 'JojaMart') { $map = 'JojaMart' }
+            if ($map -eq 'Custom_MorrisProperty') { $map = 'Custom_MorrisProperty' }
             if ($map -eq 'SeedShop') { $map = 'SeedShop' }
             if ($map -eq 'Hospital') { $map = 'Hospital' }
             if ($map -eq 'Blacksmith') { $map = 'Blacksmith' }
@@ -536,6 +537,25 @@ if ($installed.SVE) {
         }
         Confirm-Event $id $true Now
     }
+
+    Reset-EventFixture
+    $facts.Time = 800
+    $points['MorrisTod'] = 1250
+    Confirm-Event '6663406' $false Blocked 'HasFlag.*ccMovieTheaterJoja'
+    $null = $flags.Add('ccMovieTheaterJoja')
+    Confirm-Event '6663406' $true Now
+    $facts.Host = $false
+    Confirm-Event '6663406' $false Blocked
+    $facts.Host = $true
+    $facts.Time = 1200
+    Confirm-Event '6663407' $false Blocked
+    $null = $seen.Add('6663406')
+    Confirm-Event '6663407' $true Now
+    Confirm-Event '6663409' $false Blocked
+    $facts.Joja = $true
+    Confirm-Event '6663409' $false Blocked
+    $null = $seen.Add('6663408')
+    Confirm-Event '6663409' $true Now
 
     # Compare the shipped gate table against the external patch itself and
     # prove both sides. The synthetic clock is inside each listed scene.

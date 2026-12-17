@@ -112,6 +112,15 @@ internal sealed partial class Scanner
                 if (!facts.Seen(id))
                 {
                     route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
+                    if (sve && (Townhouse.Place(id)!=null || map==Townhouse.Map))
+                    {
+                        if (!ExpandedRoutesInstalled() || !Townhouse.Matches(map,key) ||
+                            id==Townhouse.Start && (!TownhouseStore() ||
+                                helper.ModRegistry.Get("FlashShifter.SVECode")?.Manifest.Version.ToString()!="1.15.11"))
+                            route=EventEntry.Check(route with { Safe=false },"Confirm the townhouse story and its entrance.");
+                        else if (route.State is State.Now or State.Today)
+                            route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
+                    }
                     if (sve && id is LegendaryTrio.Invite or LegendaryTrio.Meeting or LegendaryTrio.Return)
                     {
                         if (!ExpandedRoutesInstalled() || !LegendaryTrio.Matches(map,key) ||
@@ -170,6 +179,7 @@ internal sealed partial class Scanner
                 if (!route.Safe || !Visited(route.Map)) { safe = false; break; }
             StorySources.Events.TryGetValue(id, out var scene);
             Func<string, bool> access = id == "0" ? map => map == TownVisit.Museum && MuseumEntrance() :
+                sve && id==Townhouse.Start ? map=>map=="JojaMart" && TownhouseStore() :
                 scene is { Script: false } && Interiors.Known(scene.Map) ? FirstVisit(scene.Map) : visited;
             var best = EventRules.Best(variants, access, (int)Game1.season);
             if (!seen && best.Uncertain == "" && best.Locked == "" && best.HasProgressGate &&
@@ -240,6 +250,21 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (sve && Townhouse.Place(id)==best.Map && ExpandedRoutesInstalled())
+            {
+                string direction=Townhouse.Advice(id);
+                if (id==Townhouse.Visit && Game1.currentLocation?.Name==Townhouse.Map)
+                    direction="Return to Town at [13,28]. Walk east into the property again at [113,50].";
+                steps.Add(direction);
+                body.Append("\n\n").Append(direction);
+                string link=id switch
+                {
+                    Townhouse.Offer => "project:theater",
+                    Townhouse.Visit => "event:"+Townhouse.Update,
+                    _ => journalOrders.GetValueOrDefault(Townhouse.Order,"order-guide:"+Townhouse.Order)
+                };
+                links=links.Append(link).Distinct().ToArray();
+            }
             if (sve && id is LegendaryTrio.Invite or LegendaryTrio.Meeting or LegendaryTrio.Return && ExpandedRoutesInstalled())
             {
                 string step=id switch
@@ -417,6 +442,7 @@ internal sealed partial class Scanner
         Highlands.Cave => "Highlands Cavern",
         Highlands.Post => "Highlands Outpost",
         Highlands.Prison => "Highlands Prison",
+        Townhouse.Map => "Morris's property",
         SpiritRoute.Map => "Spirit Realm",
         "Custom_AdventurerSummit" => "Adventurer Summit",
         "Custom_GrandpasShedRuins" => "Grandpa's Shed ruins",
@@ -481,6 +507,9 @@ internal sealed partial class Scanner
             "8050108" => "Discuss the boulder with Clint",
             "8050109" => "Railroad repair follow-up at home",
             "6951319" => "Meet Lance at the volcano summit",
+            Townhouse.Offer => "Morris's plans",
+            Townhouse.Start => "Start Morris's Iron Bar order",
+            Townhouse.Visit => "Visit the finished townhouse",
             "908070" => "Enchanted Grove introduction",
             "908071" => "Grove visit with the Wizard",
             "908072" => "Grove entrance",
