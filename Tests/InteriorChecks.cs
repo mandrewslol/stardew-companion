@@ -18,6 +18,7 @@ internal static class InteriorChecks
         var tiles = new Dictionary<(string, int, int, bool), string>
         {
             [("SeedShop", 32, 3, false)] = "Warp_Sunroom_Door",
+            [("Town", 59, 51, false)] = "LockedDoorWarp 20 41 Custom_JenkinsHouse 900 2200",
             [("SebastianRoom", 1, 3, false)] = "Door Sebastian",
             [("Hospital", 9, 5, false)] = "Door Harvey",
             [("Railroad", 10, 56, false)] = "Warp 5 9 BathHouse_Entry",
@@ -46,7 +47,7 @@ internal static class InteriorChecks
                 true, false, true, atMap, false, false, day, confirmed);
         foreach (string map in new[] { "Sunroom", "HarveyRoom", "SebastianRoom", "BathHouse_Pool",
             r + "AlissaShed", second, third, r + "AguarBasement", r + "3Bros2ndFloor", r + "PurpleMansion2ndFloor",
-            ruined, fixedShed, original, restored })
+            ruined, fixedShed, original, restored, CellarOrder.Map })
         {
             repaired = map == fixedShed;
             tiles[(clearing, 22, 16, false)] = "Warp 15 16 " + (repaired ? fixedShed : ruined);
@@ -78,6 +79,11 @@ internal static class InteriorChecks
         check(!Enter(third, missingExit: second + "/" + lobby) && !Enter(third, missingExit: third + "/" + second) &&
             Visit(third, true) is { Open: 720, Close: 2410 } && Visit(third, true, entry: false) == null &&
             Visit(lobby, true, entry: false) != null, "a hotel scene requires both flights and does not prove a bedroom handoff");
+        check(!Enter(CellarOrder.Map, missingExit: CellarOrder.House + "/Town") &&
+            !Enter(CellarOrder.Map, missingExit: CellarOrder.House + "/" + CellarOrder.Map) &&
+            !Enter(CellarOrder.Map, missingExit: CellarOrder.Map + "/" + CellarOrder.House) &&
+            Visit(CellarOrder.Map, true, entry: false) is { Open: 910, Close: 2200 },
+            "cellar requires the town exit and both directions on the stairs");
         check(!Enter("Example_Unknown") && !Interiors.Known("Example_Unknown") &&
             RouteTravel.TravelMinutes("BusStop", ruined, default) == 30, "no fallback for unknown doors or farm shortcuts");
 

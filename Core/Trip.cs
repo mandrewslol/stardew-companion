@@ -10,6 +10,19 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
     internal bool ValidDuration => Choice == MineRun.Cavern
         ? Map == "SkullCave" && Minutes is 240 or 600
         : Minutes is > 0 and <= 120;
+
+    // Only a verified side trip may extend a visit to its approach map.
+    // An entry scene on the return journey is a separate appointment.
+    internal static bool SameOuting(Trip first, Trip second, int gap)
+    {
+        if (first.Map == second.Map) return !second.Entry && gap is >= 0 and <= 10;
+        if ((first.Map, second.Map) is (CellarOrder.House, CellarOrder.Map) or (CellarOrder.Map, CellarOrder.House))
+            return !second.Entry && gap is >= 10 and <= 20;
+        static bool Linked(Trip side, Trip parent, int gap) =>
+            RidgeErrand.At(side.Map) is { } path && side.Choice == path.Choice && path.Via == parent.Map &&
+            gap >= path.Walk && gap <= path.Walk + 10;
+        return Linked(second, first, gap) || !second.Entry && Linked(first, second, gap);
+    }
 }
 
 // PickupBefore[k] is the first stop after visiting Pickups[k]. All indices

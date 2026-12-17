@@ -599,6 +599,22 @@ internal sealed partial class Scanner
             // Compare even completed counters. The later handoff can arrive
             // on a different network tick from its collection requirement.
             if (data?.Objectives == null || data.Objectives.Count != order.objectives.Count) return false;
+            if (key == "Olivia")
+            {
+                if (type != "" || !string.IsNullOrEmpty(order.specialRule.Value) || order.objectives.Count != 3)
+                    return false;
+                for (int i = 0; i < 3; i++)
+                {
+                    if (order.objectives[i] is not DonateObjective part || part.failOnCompletion.Value ||
+                        !CellarOrder.Counter(i, OrderTag(part), part.maxCount.Value,
+                            part.dropBoxGameLocation.Value, part.dropBox.Value) ||
+                        data.Objectives[i] is not { Type: "Donate", Data: { } fields } definition ||
+                        !int.TryParse(definition.RequiredCount, out int count) ||
+                        !CellarOrder.Counter(i, fields.GetValueOrDefault("AcceptedContextTags"), count,
+                            fields.GetValueOrDefault("DropBoxGameLocation"), fields.GetValueOrDefault("DropBox")))
+                        return false;
+                }
+            }
             if (key is "Pam" or "Gunther")
             {
                 if (order.objectives.Count != 2 || order.objectives[0] is not CollectObjective { acceptableContextTagSets.Count: 1 } first ||
@@ -772,6 +788,12 @@ internal sealed partial class Scanner
                 }
                 if (objective is DonateObjective donation)
                 {
+                    if (!board && key == "Olivia" && needs.Count == begin + 1 &&
+                        CellarOrder.Supply(OrderTag(donation), needs[begin].Missing) is { } supply)
+                    {
+                        routes.Add(supply);
+                        if (needs[begin].Pool != null) links.UnionWith(ItemLinks("(O)348"));
+                    }
                     string map = donation.dropBoxGameLocation.Value ?? "";
                     if (map == "Trailer" && Game1.MasterPlayer.hasOrWillReceiveMail("pamHouseUpgrade"))
                         map = "Trailer_Big";
@@ -787,6 +809,17 @@ internal sealed partial class Scanner
                         if (reason != "") locked = reason;
                         destination = "Use the drop box in Pika's house.";
                         routes.Add("Pika's house • 8 am to 8 pm. Two hearts needed outside winter.");
+                    }
+                    else if (map == CellarOrder.Map)
+                    {
+                        if (key != "Olivia" || boxKey != CellarOrder.Box || !CellarBox())
+                            boxCheck = "Check the cellar stairs and donation box.";
+                        else
+                        {
+                            destination = CellarOrder.Directions;
+                            routes.Add(destination);
+                            if (!board) place = map;
+                        }
                     }
                     else if (!Familiar(map))
                         boxCheck = "Drop box access unconfirmed.";

@@ -59,10 +59,10 @@ internal static class RidgeErrandChecks
                 RouteTravel.TravelMinutes(path.Map, path.Via, default) == path.Walk &&
                 RouteTravel.TravelMinutes("Farm", path.Map, default) >= RouteTravel.Unreachable,
                 "observed cable required from valley " + key);
-            check(RidgeErrand.SameOuting(parent, visit, path.Walk) && RidgeErrand.SameOuting(visit, parent, path.Walk) &&
-                !RidgeErrand.SameOuting(visit, parent, path.Walk + 20) &&
-                !RidgeErrand.SameOuting(visit, parent with { Choice = "event:" + parent.Map }, path.Walk) &&
-                !RidgeErrand.SameOuting(visit, new("Town"), path.Walk), "approach grouping boundaries " + key);
+            check(Trip.SameOuting(parent, visit, path.Walk) && Trip.SameOuting(visit, parent, path.Walk) &&
+                !Trip.SameOuting(visit, parent, path.Walk + 20) &&
+                !Trip.SameOuting(visit, parent with { Choice = "event:" + parent.Map }, path.Walk) &&
+                !Trip.SameOuting(visit, new("Town"), path.Walk), "approach grouping boundaries " + key);
             var state = new TravelState("Farm", 800, 8, new(), 0, Access: new(CableCar: true));
             var entry = new Page("quest:near", Subject.Journal, "Near the entrance", "", State.Today,
                 History.Incomplete, Action: "Stop", Place: parent.Map, Trip: Access(parent, "quest:near", visited: true));

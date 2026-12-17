@@ -44,6 +44,18 @@ internal sealed partial class Scanner
         catch (Exception ex) { Error("quest entrance", ex); return false; }
     }
 
+    private bool CellarBox()
+    {
+        const string map = CellarOrder.Map;
+        if (!Mod("FlashShifter.StardewValleyExpandedCP") || !firstLocation.ContainsKey(map)) return false;
+        try
+        {
+            return CellarOrder.CanDonate(Game1.currentLocation?.Name == map, InteriorAccess(map),
+                InteriorTile(map, 8, 5, false), InteriorTile(map, 9, 5, false));
+        }
+        catch (Exception ex) { Error("cellar donation", ex); return false; }
+    }
+
     private bool InteriorAccess(string map)
     {
         if (entrances.TryGetValue(map, out bool open)) return open;

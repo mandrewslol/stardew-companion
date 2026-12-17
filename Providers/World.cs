@@ -124,6 +124,9 @@ internal sealed partial class Scanner
             stock.Observe(item, new(id, item.Stack, quality, item.Category, Variant(item, id), location, label, bag)
             {
                 PlainObject = IsPlainObject(item),
+                Wine = id == "(O)348" && item is StardewValley.Object wine &&
+                    (IsPlainObject(wine) || wine.GetType() == typeof(ColoredObject)) &&
+                    wine.preserve.Value == StardewValley.Object.PreserveType.Wine,
                 JuiceParent = id == "(O)350" && item is StardewValley.Object juice &&
                     juice.preserve.Value == StardewValley.Object.PreserveType.Juice ?
                     juice.preservedParentSheetIndex.Value : null

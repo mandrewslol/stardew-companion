@@ -17,6 +17,7 @@ internal static class Interiors
     internal static (int Open, int Close) Hours(string map) => map switch
     {
         "Sunroom" => (910, 2100),
+        CellarOrder.Map => (910, 2200),
         "HarveyRoom" => (910, 1500),
         "SebastianRoom" or R + "3Bros2ndFloor" => (910, 2000),
         R + "PurpleMansion2ndFloor" or R + "AguarBasement" => (810, 2000),
@@ -47,6 +48,9 @@ internal static class Interiors
             visited(parent) && tile(Village, x, y, false) == action && Both(parent, map);
         switch (map)
         {
+            case CellarOrder.Map:
+                return visited("Town") && tile("Town", 59, 51, false) == "LockedDoorWarp 20 41 " + CellarOrder.House + " 900 2200" &&
+                    warp(CellarOrder.House, "Town") && Both(CellarOrder.House, map);
             case "Sunroom":
                 return visited("SeedShop") && points("Caroline") >= 500 &&
                     tile("SeedShop", 32, 3, false) == "Warp_Sunroom_Door" && warp(map, "SeedShop");

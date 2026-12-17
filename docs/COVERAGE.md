@@ -1,4 +1,4 @@
-# Coverage of 1.2.13
+# Coverage of 1.2.14
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -35,10 +35,12 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
 | 130 quests | 47 destination or story examples and 70 action examples | 2 unresolved, 8 manual and 3 inactive |
-| 83 orders | 59 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 6 unresolved and 4 inactive |
+| 83 orders | 60 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 5 unresolved and 4 inactive |
 | Posting for those same 83 orders | 54 board reviews | 22 script starts, 3 unresolved festival postings and 4 inactive |
 
-The two unresolved quest examples are story steps. The six open orders include one scripted collection, two destinations and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+The two unresolved quest examples are story steps. The five open orders include one scripted collection, one destination and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+
+The [cellar checks](../Tests/CellarChecks.cs) combine a house visit with a donation in Stardew Valley Expanded. All three lines can travel together when supplied. Each outstanding line can also go separately. The mix of wine flavors and storage locations is synthetic. A custom replacement product or a map without the verified stairs and box can still require manual checking.
 
 The [Ridgeside checks](../Tests/RidgeErrandChecks.cs) pair three forest visits and one hotel search with an errand on the approach map. The [installed map checks](../Tests/RidgeErrandEvidence.ps1) verify the quest targets, return paths and static walks. Daily selection, NPC movement, obstacles, item placement and credit still need live checks. Those four examples apply to accepted jobs only.
 

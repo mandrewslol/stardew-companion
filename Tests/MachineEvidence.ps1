@@ -118,6 +118,18 @@ function Assert-MachineEvidence($cm, $baseOrders, $baseObjects, [bool]$hasSve) {
     Assert-MachineOutput $machines '(BC)20'  '(O)388'
     Assert-MachineOutput $machines '(BC)211' '(O)388'
     Assert-MachineOutput $machines '(BC)12'  'FLAVORED_ITEM Juice DROP_IN_ID' 'Default_Juice'
+    Assert-MachineOutput $machines '(BC)12'  'FLAVORED_ITEM Wine DROP_IN_ID' 'Default_Wine'
+    $wine = $machines['(BC)12'].OutputRules | Where-Object Id -ceq 'Default_Wine'
+    Assert-Story ($wine.MinutesUntilReady -eq 10000 -and $wine.Triggers[0].RequiredCount -eq 1 -and
+        $wine.Triggers[0].RequiredTags -ccontains 'category_fruits') 'keg duration and fruit input'
+    $press = @{ Default_Milk = 184; Default_LargeMilk = 186; Default_GoatMilk = 436; Default_LargeGoatMilk = 438 }
+    foreach ($ruleId in $press.Keys) {
+        $inputId = '(O)' + $press[$ruleId]
+        $outputId = if ($ruleId.Contains('Goat')) { '(O)426' } else { '(O)424' }
+        Assert-MachineOutput $machines '(BC)16' $outputId $ruleId
+        $rule = $machines['(BC)16'].OutputRules | Where-Object Id -ceq $ruleId
+        Assert-Story ($rule.Triggers[0].RequiredItemId -ceq $inputId -and $rule.Triggers[0].RequiredCount -eq 1) "cheese input $ruleId"
+    }
     Assert-MachineOutput $machines '(BC)21'  'DROP_IN' 'Default'
     Assert-MachineOutput $machines '(BC)90'  '(O)369'
     Assert-MachineOutput $machines '(BC)160' '(O)386'

@@ -381,7 +381,7 @@ internal sealed partial class TaskBoard
                 // day or a long wait at the same door is a separate visit.
                 while (end + 1 < trip.Path.Order.Length &&
                     !trip.Path.PickupBefore.Contains(end + 1) &&
-                    RidgeErrand.SameOuting(trip.Path.Order[end].Trip!, trip.Path.Order[end + 1].Trip!,
+                    Trip.SameOuting(trip.Path.Order[end].Trip!, trip.Path.Order[end + 1].Trip!,
                         RouteFacts.Minutes(trip.Path.Arrival[end + 1]) - RouteFacts.Minutes(trip.Path.Arrival[end]) -
                         trip.Path.Order[end].Trip!.Minutes)) end++;
             }

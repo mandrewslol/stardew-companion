@@ -228,7 +228,7 @@ internal static class RouteFacts
             "SandyHouse" => (900, 2350),
             _ when GroupStops.Island(map) => (600, 2600),
             "Caldera" or "VolcanoDungeon5" or ExpansionSecretRules.Outpost or
-                "Custom_OliviaCellar" or "Custom_ForbiddenMaze" or "Custom_Ridgeside_AguarCave" when atMap => (600, 2600),
+                CellarOrder.Map or "Custom_ForbiddenMaze" or "Custom_Ridgeside_AguarCave" when atMap => (600, 2600),
             _ => Interiors.Hours(map)
         };
     }

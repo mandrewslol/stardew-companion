@@ -33,7 +33,8 @@ internal sealed class DonationEvidence
             ? rule.Clothing(item.Id) : rule.Matches(item, data.Tags, data.Category, data.Type));
         Lot? example = records.Values.Select(data =>
             new Lot(data.Id, quantity, form == "Vegetable" ? 2 : 0, data.Category, "Sample", "", "Bag", true)
-                { PlainObject = data.Type == "Basic", JuiceParent = form == "Juice" ? "192" : null })
+                { PlainObject = data.Type == "Basic", JuiceParent = form == "Juice" ? "192" : null,
+                    Wine = form == "wine_item" && data.Id == "(O)348" })
             .FirstOrDefault(Match);
         if (example == null) return null;
         stock.Add(example);

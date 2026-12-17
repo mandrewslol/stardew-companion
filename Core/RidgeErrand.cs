@@ -51,15 +51,4 @@ internal sealed record RidgeErrand(string Id, string Map, string Via, string Lab
             $"Search the left side of the room at tile ({X}, {Y}). Pick up the glasses before looking for Richard." }
         : new[] { $"From the south entrance of Ridge Forest, follow the {Direction} trails. Watch for monsters.",
             $"Walk north from ({X}, {Y + 1}) through the opening at ({X}, {Y}) to enter the {Label}. Check your journal on arrival." };
-
-    // Only a verified side trip may extend a visit to its approach map.
-    // An entry scene on the return journey is a separate appointment.
-    internal static bool SameOuting(Trip first, Trip second, int gap)
-    {
-        if (first.Map == second.Map) return !second.Entry && gap is >= 0 and <= 10;
-        static bool Linked(Trip side, Trip parent, int gap) =>
-            At(side.Map) is { } path && side.Choice == path.Choice && path.Via == parent.Map &&
-            gap >= path.Walk && gap <= path.Walk + 10;
-        return Linked(second, first, gap) || !second.Entry && Linked(first, second, gap);
-    }
 }

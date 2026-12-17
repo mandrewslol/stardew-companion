@@ -83,7 +83,8 @@ internal static class RouteTravel
         Door("Town", "MovieTheater", "Movie theater", 20);
         Door("Town", "CommunityCenter", "Community Center", 20);
         Door("Town", "Sewer", "Sewers", 20);
-        Door("Town", "Custom_JenkinsHouse", "Jenkins residence", 20);
+        Door("Town", CellarOrder.House, "Jenkins residence", 20);
+        Door(CellarOrder.House, CellarOrder.Map, "Olivia's cellar");
         Door("Town", "Custom_JojaEmporium", "Joja Emporium", 20);
         Door("Town", "Custom_ShearwaterBridge", "Shearwater Bridge", 30);
         Door("Town", "Custom_BlueMoonVineyard", "Blue Moon Vineyard", 40);

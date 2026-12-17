@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.14 try an accepted SVE cellar donation. Split wine between the backpack and a farm chest, mix different flavors and grades, and leave one cheese counter a unit short. Check the packing list, stairs, a visit in the house and the remaining counters after each donation. Try again late, after an inventory transfer and after completion. Verify that the posting alone never sends you to the box.
+
 For 1.2.13 take a Ridgeside forest visit or hotel search if offered. Try a nearby errand on the way in, a late departure, an already open hotel door and an inventory change after the pickup. Check that the route uses the correct entrance, retires only the completed step and shows the return separately. Record whether the actual walking time fits the allowance. Check after a warp, a day change and a reload.
 
 For 1.2.12 try an accepted hunt and an active mine milestone on overlapping floors. Check the directions and separate counters, then try a different floor range, a newly available checkpoint and a missing weapon. Verify a report after the last kill, a late cavern departure and a monster order that changes targets. Test party credit and altered enemy spawns separately.
@@ -135,6 +137,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.14 cellar donations
+
+Run `pwsh -NoProfile -File Build.ps1 -Package` and both HUD previews. Compare with `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.13 -Rounds 7 -PriorJournal <prior> -CurrentJournal <current>`. Only Olivia's accepted order changes. The first counter now uses the wine group. The journal phase fingerprint is `6CB7FB85888B24E2A317ABEAE9F5C4F05FE85AC6DC2E4A0B43A88C0B2838AEA8`. The report SHA-256 is `63B9A2F3E0D15B502A664948F073D0A6079C49991882AF801EC56279D6162CE3`.
+
+The [counter checks](../Tests/CellarChecks.cs) compare 56 combinations of unfinished lines and available supplies. They cover mixed wine, stale stock, time, first visits, an invalid drop box and a separate errand on the way. The [evidence checks](../Tests/CellarEvidence.ps1) cover all three terms, the game tag branch and the installed entrances. The [machine checks](../Tests/MachineEvidence.ps1) verify the keg and four cheese press inputs.
 
 ## 1.2.13 Ridgeside entrances
 

@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.13 (`dist/StardewCompanion-1.2.13-B7A6246D.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `B7A6246D8A678354A94255AA30BCC7B7CCDB4111431BDF47FF2A702A4FF6C94C` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.14. Check the two SVE order entrances and related event entrances. Keep the remaining story steps, event variants and earlier special order phases open. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.14 (`dist/StardewCompanion-1.2.14-7F130DE1.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `7F130DE1380BE6D3DC6851EEF1CC9C3A5D0DF26A87E13981C86C090AC4292CF4` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.15. Check the remaining SVE donation entrance, its actual walk and related events. Keep the remaining story steps, event variants and earlier special order phases open. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.14 • Expanded cellar donations
+
+The [cellar rules](../Core/CellarOrder.cs) and [journal](../Providers/Journal.cs) check all three live counters against the loaded definition. The [inventory reader](../Providers/World.cs) records the wine preserve type. The [planner](../Core/Trip.cs) groups an errand at the house with a cellar visit while preserving the time on the stairs. Changed entrances or an unverified box prevent automatic donations from being suggested.
+
+The [release checks](TESTS.md#1214-cellar-donations) passed 6,400 checks, 287 lifecycle assertions including 22 interrupted scans, 83 event eligibility cases, compiled safety and preference guards, all three expansion inputs, both HUD previews and T16. Zero build warnings or errors. The 56 inventory and counter combinations include different wine flavors and qualities. The packaging and comparison journal reports matched byte for byte. No game launch, save access or deployment. Live movement, item variants, competing box users and credit remain owner checks.
+
+Seven synthetic pairs per profile against v1.2.13 preserved the task IDs and order. Median final times in ms were 76.545 to 76.497 for the panel, 105.010 to 104.692 for the guide and 117.957 to 118.037 with all categories. These timings exclude farm loading. Of 1,116 IDs, only the expected cellar counter and accepted order result changed. Paired examples now cover 117 of 130 quests, 74 of 83 orders and 806 of 896 events. All postings, 76 item and fishing targets and 42 harvest inputs were retained. See the [coverage limits](COVERAGE.md#journal-pairings).
 
 ## 1.2.13 • Ridgeside quest entrances
 

@@ -28,6 +28,7 @@ internal sealed record DonationRule(string Kind, string Label, string[] Terms)
             "milk_item" => new("Milk", "milk", terms),
             "trash_item" => new("Trash", "pieces of trash", terms),
             "bone_item" => new("Bone", "bone fragments", terms),
+            "wine_item" => new("Wine", "bottles of wine", terms),
             "juice_item,preserve_sheet_index_192" => new("Juice", "potato juice", terms),
             "!forage_item,category_vegetable,quality_gold" => new("Vegetable", "gold-quality vegetables", terms),
             _ => null
@@ -53,6 +54,9 @@ internal sealed record DonationRule(string Kind, string Label, string[] Terms)
             "Milk" => lot.Id is "(O)184" or "(O)186" or "(O)436" or "(O)438" && Tagged("milk_item"),
             "Trash" => lot.Id is "(O)168" or "(O)169" or "(O)170" or "(O)171" or "(O)172" && Tagged("trash_item"),
             "Bone" => lot.Id == "(O)881" && Tagged("bone_item"),
+            // Object._PopulateContextTags adds this from the instance's
+            // preserve type. Its ID or color alone cannot prove the tag.
+            "Wine" => lot.Wine && lot.Id == "(O)348" && type == "Basic" && category == -26,
             "Juice" => lot.Id == "(O)350" && lot.JuiceParent == "192" && Tagged("juice_item"),
             "Vegetable" => lot.PlainObject && lot.Quality == 2 && category == -75 && type == "Basic" &&
                 tags != null && !Tagged("forage_item"),
