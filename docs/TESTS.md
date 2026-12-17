@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.3 check a timed visit followed by a pickup, two pickups with an errand in between, an expiring scene, and an appointment with time to spare. Change a chest while a step is expanded, advance a quest without removing it, then reload with another farmer. Verify that stale instructions disappear and the new list reflects the current wallet, supplies and quest state.
+
 Use only the latest candidate on a disposable copy with an independent backup. Start with a manual selection. Click **Routes** at the bottom of the checklist. Confirm the single Active list, green shared visits, directions, temporary minus control and absence of manual tabs. Finish a group, skip a stop, let a shop close, move a needed stack, switch maps, cross a season and reload. Check that a missing posting receives no completion credit, manual choices survive turning Routes off and secrets stay hidden on reload. Compare a reachable minecart, a locked one and the Ridgeside cable car. Record observed pickup and finish times.
 
 Leave an unaccepted posting first in Active long enough to see the guide move on. Check that pausing the clock holds the step. Try **Retry** beside Routes in **F8**, then skip with the minus. Check that the skip survives another Retry, that accepting the posting normally gives the right next step and that a stalled step never gets completion credit. Try a long trip before a shop closes and check the time remaining after pickups. Where the storyline allows, compare first visits in both quest expansions and the Blacksmith’s hours in SVE.
@@ -114,11 +116,18 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.2.3 route and interruption checks
+
+- [Busy days](../Tests/BatchPlanChecks.cs) compare the displayed prefix of 64 invented 12–20 job schedules with an independent calculation of the best continuation. Check a full twelve-visit replay, a hundred requests for one item, mutually exclusive visits, skipped work and fitting new errands into idle time.
+- [Pickup ordering](../Tests/InterleaveChecks.cs) compares 240 independently enumerated schedules, including shared supplies, and checks aliases, donations, indoor access and deadlines. [Visit checks](../Tests/RouteCoverageChecks.cs) cover mine attempts, Field Office access, entry clocks and doors.
+- [Lifecycle](../Tests/Lifecycle/Program.cs) interrupts observations with same-count quest and order changes and shared chest updates. The panel checks exercise pending rows and expanded directions. Test the journal and F8 against a replaced session.
+- Run `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Rounds 7` for paired processes against v1.2.2. The three synthetic loading profiles must match on task IDs and order. Compare the fixed chest and appointment cases, then check the two intentionally improved schedules. This benchmark never opens the game or measures time to a visible farm.
+
 ## 1.2.2 cleanup checks
 
 [Route tests](../Tests/RoutePlannerChecks.cs) exercise the single active itinerary, switching modes, manual pins, stale controls and shared supplies. [Walkthrough tests](../Tests/WalkthroughChecks.cs) include 72 independently enumerated small schedules. [Budget tests](../Tests/RouteBudgetChecks.cs) use the same planner as the panel. Guide link tests use the same neighbor list as F8.
 
-Run `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Rounds 3` to compare with v1.2.1. The previous search signature is confined to the historical test build. Check task IDs and order across the three loading profiles plus the stops and finish times in both route cases.
+Run `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.1 -Rounds 3` to compare with v1.2.1. The previous search signature is confined to the historical test build. Check task IDs and order across the three loading profiles plus the stops and finish times in both route cases.
 
 ## 1.2.1 route, timing and interruption checks
 

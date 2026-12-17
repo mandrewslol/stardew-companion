@@ -8,8 +8,18 @@ internal static class WorldChecks
         var stack = new object();
         var lot = new Lot("(O)284", 6, 2, -75, "Beet", "Farm", "Kitchen", false);
         stock.Observe(stack, lot);
+        check(stock.Count("284") == 6 && stock.Count("-75", 2) == 6, "prime exact and category stock totals");
         stock.Observe(stack, lot with { Container = "Chest" });
-        check(stock.Count("284") == 6 && !stock.Complete, "moving stack counted once, coverage marked partial");
+        stock.Observe(stack, lot);
+        check(stock.Count("284") == 0 && stock.Count("-75", 2) == 0 && !stock.Ids.Any() && !stock.Complete,
+            "moving stack and aliases cannot produce an obsolete pickup, even on a third observation");
+        var packet = new object();
+        var seeds = lot with { Id = "(O)495", Category = -74 };
+        stock.Observe(packet, seeds);
+        stock.Observe(packet, seeds with { Carried = true });
+        check(!stock.Get("-777").Any() && !stock.Get("-74").Any() && stock.SingleStack("495") == null,
+            "a moving wild seed stack is removed from both category indices");
+        stock.Observe(new object(), lot);
         stock.Observe(new object(), lot);
         check(stock.Count("284") == 12, "identical stacks with different identities");
         for (int i = 1; i <= 50; i++)
@@ -21,6 +31,13 @@ internal static class WorldChecks
         check(stock.Count("-777") == 6, "wild seed category registered once");
         stock.Add(lot with { Id = "(BC)284" });
         check(stock.Count("-75") == 62 && stock.Count("(BC)284") == 6, "big craftable excluded from object category");
+        stock.Observe(new object(), lot with { Carried = true, Number = 2, Container = "Bag" });
+        stock.Detach();
+        check(stock.Count("-75") == 64 && stock.Bag("-75") == 2, "detach preserves all observed quantities");
+        stock.DropStored();
+        check(stock.Count("-75") == 2 && stock.Count("284") == 2 && stock.Ids.Single() == "(O)284" &&
+            !stock.Complete && !stock.Get("-777").Any() && stock.Locations("284") == "",
+            "only backpack quantities survive repeated chest changes, including aliases and cached totals");
 
         int[] phases = { 1, 2, 0, 3, 99999 };
         check(WorldRules.GrowingDays(phases, 1, 1, false) == 4, "growth excludes final sentinel");

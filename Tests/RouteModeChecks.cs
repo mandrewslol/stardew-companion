@@ -85,6 +85,13 @@ internal static class RouteModeChecks
         check(!Click(layout.Upcoming).Shows("Upcoming") && board.InActive,
             "the former Upcoming hit area is inert during Routes");
 
+        session.RouteOutdated = true;
+        var pending = Click(layout.Row(slot));
+        check(board.Expanded == null && pending.Shows("Updating route...") &&
+            !pending.Labels.Any(l => l.Text.StartsWith("Together")) && Preserved(),
+            "a wallet or journal change blocks opening an old stop and hides its grouping");
+        session.RouteOutdated = false;
+        Draw();
         var details = Click(layout.Row(slot));
         check(board.Expanded?.Id == delivery.Id && details.Shows("1."), "expand the selected route step");
         var instructions = new List<string>();
@@ -100,9 +107,14 @@ internal static class RouteModeChecks
             text.EndsWith("Ask for a receipt."), "shared instructions and the final line are reachable across detail pages");
         check(Draw(Center(layout.Dot(0))).Shows("Skip for today"), "the expanded dot explains the temporary skip");
         session.RouteOutdated = true;
-        check(Click(layout.Dot(0)).Shows("Updating route...") && board.Expanded?.Id == delivery.Id &&
-            board.Rows.Length == 2 && Preserved(), "pending input changes prevent skipping a stale stop");
+        var refreshing = Click(layout.Dot(0));
+        check(refreshing.Shows("Updating route...") && board.Expanded?.Id == delivery.Id &&
+            !refreshing.Shows("Ask for a receipt.") && !refreshing.Shows("Skip for today") &&
+            board.Rows.Length == 2 && Preserved(), "pending input changes hide directions and prevent skipping a stale stop");
+        overlay.Scroll(1);
         session.RouteOutdated = false;
+        check(Click(layout.Dot(0)).Shows("Ask for a receipt.") && board.Expanded?.Id == delivery.Id &&
+            board.Rows.Length == 2, "only the refreshed frame re-enables input and restores the expanded page");
         var remaining = Click(layout.Dot(0));
         check(board.Expanded == null && board.Rows.Single().Id == errand.Id &&
             !remaining.Labels.Any(l => l.Text.StartsWith("Together")) && Preserved() && session.Writes == 1,

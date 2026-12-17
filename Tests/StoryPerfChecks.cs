@@ -21,7 +21,10 @@ internal static class StoryPerfChecks
         {
             Points = _ => 250, Dating = _ => true, Seen = _ => true, Carried = _ => 1
         }, "Town", entry.Conditions, false)!;
-        check(entry.HasResourceGate && failed.State == State.Blocked && met.State == State.Now &&
+        check(cache.Scene("124/!t 900 1200", key => key.Split('/')).HasRouteGate &&
+            !cache.Scene("125/t 900 1200", key => key.Split('/')).HasRouteGate,
+            "cache keeps excluded clock intervals for route checks");
+        check(entry.HasRouteGate && failed.State == State.Blocked && met.State == State.Now &&
             met.Relationships is { Length: 1 } && met.Links.SequenceEqual(new[]
                 { "person:Test", "event:7", "stock:(O)20", "item:(O)20", "craft:20" }),
             "cached syntax never reuses live conditions and duplicate links retain their order");

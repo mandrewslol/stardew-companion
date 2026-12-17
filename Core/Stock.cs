@@ -6,7 +6,7 @@ internal sealed class Stock
 {
     private readonly Dictionary<string, List<Lot>> lots = new();
     private readonly HashSet<object> containers = new(ReferenceEqualityComparer.Instance);
-    private readonly HashSet<object> stacks = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<object, Lot?> stacks = new(ReferenceEqualityComparer.Instance);
     // A Stock belongs to one Scanner. Keep quality-specific totals and the
     // formatted container list only until the next newly observed stack.
     private sealed class Counts
@@ -31,12 +31,46 @@ internal sealed class Stock
         counts.Clear();
     }
     public bool Visit(object container) => containers.Add(container);
+    // During sustained chest changes only carried supplies can be verified.
+    // These lists belong to the scanner. Never edit a game-owned inventory.
+    internal void DropStored()
+    {
+        Complete = false;
+        counts.Clear();
+        foreach (var (id, rows) in lots)
+        {
+            rows.RemoveAll(row => !row.Carried);
+            if (rows.Count == 0) lots.Remove(id);
+        }
+    }
     public void Observe(object stack, Lot lot)
     {
-        // A stack can move to another container between scan ticks.
-        if (!stacks.Add(stack)) { Complete = false; return; }
+        // If the same physical stack turns up again, neither observation
+        // proves where to pick it up. Withdraw the original and its aliases.
+        if (!stacks.TryAdd(stack, lot))
+        {
+            Complete = false;
+            if (stacks[stack] is { } old)
+            {
+                stacks[stack] = null;
+                counts.Clear();
+                void Withdraw(string key)
+                {
+                    if (!lots.TryGetValue(key, out var rows)) return;
+                    int index = rows.FindIndex(row => ReferenceEquals(row, old));
+                    if (index >= 0) rows.RemoveAt(index);
+                    if (rows.Count == 0) lots.Remove(key);
+                }
+                Withdraw(old.Id);
+                if (old.Category < 0) Withdraw(old.Category.ToString());
+                if (WildSeeds(old)) Withdraw("-777");
+            }
+            return;
+        }
         Add(lot);
     }
+    private static bool WildSeeds(Lot lot) =>
+        lot.Id is "(O)495" or "(O)496" or "(O)497" or "(O)498" && lot.Category != -777;
     public void Add(Lot lot)
     {
         if (lot.Number < 1) return;
@@ -49,7 +83,7 @@ internal sealed class Stock
         }
         Put(lot.Id);
         if (lot.Category < 0 && lot.Id.StartsWith("(O)")) Put(lot.Category.ToString());
-        if (lot.Id is "(O)495" or "(O)496" or "(O)497" or "(O)498" && lot.Category != -777) Put("-777");
+        if (WildSeeds(lot)) Put("-777");
     }
     public IEnumerable<Lot> Get(string id, int quality = 0) => lots.TryGetValue(Rules.ObjectId(id), out var items)
         ? items.Where(x => x.Quality >= quality) : Enumerable.Empty<Lot>();

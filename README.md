@@ -23,7 +23,7 @@ Launch through SMAPI and load your farm. Companion waits for Stardew to draw the
 
 ## First use
 
-**Follow a walkthrough.** Click **Routes** at the bottom of the checklist or check **Routes** in **F8**. The two tabs become one **Active** list. Open the first task for directions and a packing list. Green brackets and **Together** mark errands you can do in one visit. For example, if two requests need different wild plants, the guide can suggest a place to look for both.
+**Follow a walkthrough.** Click **Routes** at the bottom of the checklist or check **Routes** in **F8**. The two tabs become one **Active** list. Open each numbered task for directions and supplies. If a shop is closing soon, the guide can send you there before a later chest pickup. Green brackets and **Together** mark errands you can do in one visit. If two requests need different wild plants, the guide can suggest a place to look for both.
 
 **Keep moving.** Companion checks the time, season, location, gold and supplies as you play. Finish a group to see the next one. Click the minus beside a stop to skip it until tomorrow or your next reload. If a step stalls, Companion can set it aside. **Retry** beside Routes in **F8** brings those steps back and respects your own skips. [How the walkthrough works](docs/ROUTES.md)
 

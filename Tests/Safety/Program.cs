@@ -24,7 +24,7 @@ var events = new HashSet<string>(StringComparer.Ordinal)
     "IGameLoopEvents.add_DayStarted", "IGameLoopEvents.add_TimeChanged", "IGameLoopEvents.add_UpdateTicked",
     "IGameLoopEvents.add_ReturnedToTitle", "IGameLoopEvents.add_SaveLoaded", "IContentEvents.add_AssetsInvalidated",
     "IDisplayEvents.add_Rendered", "IDisplayEvents.add_RenderedHud", "IInputEvents.add_ButtonPressed", "IInputEvents.add_MouseWheelScrolled",
-    "IPlayerEvents.add_InventoryChanged", "IPlayerEvents.add_Warped"
+    "IPlayerEvents.add_InventoryChanged", "IPlayerEvents.add_Warped", "IWorldEvents.add_ChestInventoryChanged"
 };
 static bool Game(TypeReference type) => type.Scope.Name is
     "Stardew Valley" or "Stardew Valley.dll" or "StardewValley.GameData" or "StardewValley.GameData.dll";

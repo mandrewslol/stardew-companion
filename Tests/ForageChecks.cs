@@ -104,6 +104,21 @@ internal static class ForageChecks
             "combined gathering counts shared stock only once");
         Observe(delivery, second with { Options = 1, Subject = Subject.Bundles });
         check(board.CurrentPrep?.Totals == null, "a flexible bundle option is never added as mandatory stock");
+        var appointment = task with { Id = "visit", Action = "Greet", Trip = new("Forest", 1010, 1030),
+            Days = 0, Needs = null };
+        var waiting = new TaskBoard(new Preferences { Walkthrough = true });
+        waiting.Publish(new Index(new[] { appointment, flowers, roots, coast }, false), travel);
+        check(waiting.CurrentTrip?.Ids.Single() == "visit" && waiting.Rows.Single().Directions()
+            .Any(line => line.Contains("While waiting") && line.Contains("Bloom") && line.Contains("Herb") &&
+                !line.Contains("Other option") && line.Contains("10:00 am")),
+            "a last-day window survives a long wait and suggests local forage with a stopping time");
+        waiting.Publish(new Index(new[] { appointment, flowers with { Hidden = true },
+            roots with { Uncertain = "Access" }, coast }, false), travel);
+        check(!waiting.Rows.Single().Directions().Any(line => line.Contains("While waiting")),
+            "remote, hidden and uncertain items never appear alongside a scheduled visit");
+        waiting.Publish(new Index(new[] { appointment, flowers }, false), travel with { Time = 950 });
+        check(!waiting.Rows.Single().Directions().Any(line => line.Contains("While waiting")),
+            "the optional gathering hint disappears before the appointment");
         var deferred = new TaskBoard(new Preferences { Walkthrough = true });
         var early = review with { Trip = null };
         check(deferred.ShowFirst(new[] { early }, 7, "Farm") && deferred.SkipStop(early.Id) && deferred.Rows.Length == 0,

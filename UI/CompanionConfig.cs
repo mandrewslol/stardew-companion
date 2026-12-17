@@ -86,12 +86,18 @@ internal sealed partial class CompanionConfig : IClickableMenu
         track = new(Left + Inner - 22, list.Top + 2, 22, list.Height - 4);
     }
 
-    public override void gameWindowSizeChanged(Rectangle oldBounds, Rectangle newBounds) => Resize();
+    public override void gameWindowSizeChanged(Rectangle oldBounds, Rectangle newBounds)
+    {
+        if (Ready()) Resize();
+    }
     public override void update(GameTime time)
     {
-        if (!CanInteract) { grab = -1; targets.Clear(); return; }
+        if (!Ready())
+        {
+            if (CanInteract) exitThisMenu();
+            return;
+        }
         base.update(time);
-        if (!session.Current) { exitThisMenu(); return; }
         if (Resized) Resize();
         if (!JournalMenu.MenuFits) return;
         RefreshContents();
@@ -109,13 +115,14 @@ internal sealed partial class CompanionConfig : IClickableMenu
 
     private void ScrollTo(int next)
     {
-        if (confirming || !CanInteract || !session.Current) return;
+        if (!Ready() || confirming) return;
         first = Math.Clamp(next, 0, Last);
         targets.Clear();
     }
     public override void receiveScrollWheelAction(int direction) => ScrollTo(first - Math.Sign(direction));
     public override void receiveKeyPress(Keys k)
     {
+        if (!Ready()) return;
         if (k == Keys.Escape || k.ToString() == key.ToString()) { Back(); return; }
         switch (k)
         {
@@ -129,7 +136,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
     }
     private void Back()
     {
-        if (!CanInteract || !session.Current) return;
+        if (!Ready()) return;
         if (confirming) { confirming = false; targets.Clear(); }
         else if (completion != null)
         {
@@ -141,10 +148,17 @@ internal sealed partial class CompanionConfig : IClickableMenu
         else exitThisMenu();
     }
     private bool CanInteract => ModEntry.Live && ReferenceEquals(Game1.activeClickableMenu, this);
+    private bool Ready()
+    {
+        if (CanInteract && session.Current) return true;
+        grab = -1;
+        targets.Clear();
+        return false;
+    }
     public override void receiveRightClick(int x, int y, bool playSound = true) => Back();
     public override void receiveLeftClick(int x, int y, bool playSound = true)
     {
-        if (!CanInteract || !session.Current || Resized || targets.Count == 0 || drawnRevision != session.Board.Revision) return;
+        if (!Ready() || Resized || targets.Count == 0 || drawnRevision != session.Board.Revision) return;
         if (!confirming && Last > 0 && track.Contains(x, y))
         {
             if (thumb.Contains(x, y)) grab = y - thumb.Top;
@@ -163,7 +177,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
     public override void leftClickHeld(int x, int y)
     {
         if (grab < 0) return;
-        if (!CanInteract || !session.Current || Resized) { grab = -1; return; }
+        if (!Ready() || Resized) { grab = -1; return; }
         ScrollTo((int)Math.Round((y - grab - track.Top) * (double)Last / Math.Max(1, track.Height - thumb.Height)));
     }
     public override void releaseLeftClick(int x, int y) => grab = -1;
@@ -227,7 +241,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
         int x = r.Right - span - 6;
         Text(b, new(r.X + 14, r.Y, x - r.X - 18, r.Height), name, Ink);
         int side = Math.Min(40, span / 3);
-        void Adjust(int by) { set(Math.Clamp(value + by, min, max)); session.Save(); }
+        void Adjust(int by) => set(Math.Clamp(value + by, min, max));
         Button(b, new(x, r.Center.Y - 19, side, 38), "-", () => Adjust(-1), enabled: value > min);
         Text(b, new(x + side, r.Y, span - side * 2, r.Height), value.ToString(), Leaf, 1.1f, true);
         Button(b, new(x + span - side, r.Center.Y - 19, side, 38), "+", () => Adjust(1), enabled: value < max);
@@ -301,7 +315,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
                 Check(b, r, "Show the task panel", prefs.PanelVisible, () =>
                 {
                     prefs.PanelVisible = !prefs.PanelVisible;
-                    session.Save();
+                    session.SaveLayout();
                 });
                 break;
             case 2:
@@ -322,10 +336,12 @@ internal sealed partial class CompanionConfig : IClickableMenu
                 break;
             case 3:
                 int maxRows = PanelLayout.MaxRows(Game1.uiViewport.Height);
-                Number(b, r, "Rows per page", Math.Min(prefs.PanelRows, maxRows), PanelLayout.MinRows, maxRows, n => prefs.PanelRows = n);
+                Number(b, r, "Rows per page", Math.Min(prefs.PanelRows, maxRows), PanelLayout.MinRows, maxRows,
+                    n => { prefs.PanelRows = n; session.SaveLayout(); });
                 break;
             case 4:
-                Number(b, r, Compact ? "Days ahead" : "Days to look ahead", prefs.ForecastDays, 1, 7, n => prefs.ForecastDays = n);
+                Number(b, r, Compact ? "Days ahead" : "Days to look ahead", prefs.ForecastDays, 1, 7,
+                    n => { prefs.ForecastDays = n; session.Save(); });
                 break;
             case 5:
                 string status = !session.Revealed ? "Hidden" : session.Only is { } only ? TaskBoard.Label(only) + " only" : "All shown";
@@ -419,6 +435,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
 
     public override void draw(SpriteBatch b)
     {
+        if (!Ready()) return;
         if (Resized) Resize();
         if (!JournalMenu.MenuFits) { JournalMenu.DrawResizeHint(b); return; }
         RefreshContents();

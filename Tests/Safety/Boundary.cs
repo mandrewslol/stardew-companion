@@ -22,7 +22,7 @@ internal static class Boundary
             ("StardewModdingAPI.Mod", ".ctor" or "get_Monitor", 0) or
             ("StardewModdingAPI.Context", "get_CanPlayerMove" or "get_IsMainPlayer" or "get_IsMultiplayer" or "get_IsWorldReady" or "get_ScreenId", 0) or
             ("StardewModdingAPI.IModHelper", "get_Data" or "get_Events" or "get_GameContent" or "get_Input" or "get_ModRegistry" or "get_Reflection", 0) or
-            ("StardewModdingAPI.Events.IModEvents", "get_Content" or "get_Display" or "get_GameLoop" or "get_Input" or "get_Player", 0) or
+            ("StardewModdingAPI.Events.IModEvents", "get_Content" or "get_Display" or "get_GameLoop" or "get_Input" or "get_Player" or "get_World", 0) or
             ("StardewModdingAPI.Events.AssetsInvalidatedEventArgs", "get_NamesWithoutLocale", 0) or
             ("StardewModdingAPI.Events.ButtonPressedEventArgs", "get_Button" or "get_Cursor" or "IsSuppressed", 0) or
             ("StardewModdingAPI.Events.InventoryChangedEventArgs" or "StardewModdingAPI.Events.WarpedEventArgs", "get_IsLocalPlayer", 0) or

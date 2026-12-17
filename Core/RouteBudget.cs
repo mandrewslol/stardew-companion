@@ -4,8 +4,17 @@ namespace StardewCompanion;
 // reservations are temporary. Trying a different group starts from scratch.
 internal sealed class RouteBudget
 {
-    private sealed record Claim(Page Page, Requirement Need, int[] Slots);
+    private sealed record Claim(Page Page, Requirement Need, int[] Slots, int TaskBit);
     private sealed record Bundle(int Limit, Claim[] Ready);
+    // These task masks describe work already finished on arrival at each
+    // chest. The same bounds apply when moving an earlier allocation to
+    // free up a stack for an alias, or adding another bundle donation.
+    private readonly record struct Timing(string? First, int BeforeFirst, string? Second, int BeforeSecond)
+    {
+        internal bool Blocked(Claim claim, Lot lot) => !lot.Carried &&
+            ((claim.TaskBit & BeforeFirst) != 0 && lot.Location == First ||
+             (claim.TaskBit & BeforeSecond) != 0 && lot.Location == Second);
+    }
     private readonly List<Lot> lots = new();
     // Exact IDs, object categories and -777 can all reference the same stack.
     // Two physically separate stacks may also have identical value records.
@@ -19,11 +28,13 @@ internal sealed class RouteBudget
     private int cost;
     private static readonly int[,] None = new int[0, 0];
 
+    internal static bool Returnable(string map) => map is "Farm" or "FarmHouse" or "FarmCave";
+
     internal static bool Usable(Lot lot, string? origin, string label) =>
         (label.Length == 0 || label == lot.Label) && lot.Quality is 0 or 1 or 2 or 4 &&
         !string.IsNullOrWhiteSpace(lot.Label) && (lot.Carried || origin != null &&
             !string.IsNullOrWhiteSpace(lot.Location) && !string.IsNullOrWhiteSpace(lot.Container) &&
-            (lot.Location == origin || lot.Location is "Farm" or "FarmHouse" or "FarmCave"));
+            (lot.Location == origin || Returnable(lot.Location)));
 
     // The day planner needs only feasibility. Don't format a packing list for
     // every subset, or let a carried claim spill into an unplanned chest.
@@ -36,15 +47,14 @@ internal sealed class RouteBudget
     // One allocation can require a long detour while a different set of
     // stacks or bundle donations fits the same trip. There are at most four
     // legal pickup areas (see Usable). Read all claims once, then compare
-    // the backpack alone and the feasible singletons and pairs. A superset
-    // can never improve travel or finish earlier than a feasible subset.
+    // the backpack alone and the feasible singletons and pairs.
     internal static Journey? PlanTrip(TravelState state, IReadOnlyList<Page> pages,
-        bool preserveOrder, out string[] packing)
+        bool preserveOrder, out string[] packing, out int[] pickupLines)
     {
         packing = Array.Empty<string>();
+        pickupLines = Array.Empty<int>();
         var budget = new RouteBudget();
-        var sorted = pages.Count == 1 ? pages : pages.OrderBy(p => p.Id, StringComparer.Ordinal).ToArray();
-        if (!budget.Read(sorted, state.Items, state.Gold, state.Origin)) return null;
+        if (!budget.Read(pages, state.Items, state.Gold, state.Origin)) return null;
         if (budget.lots.TrueForAll(lot => lot.Carried))
         {
             if (!budget.Select(0, out var carried)) return null;
@@ -52,7 +62,7 @@ internal sealed class RouteBudget
             if (direct != null)
             {
                 budget.AddExtras(ref carried);
-                budget.Describe(carried, out packing, out _);
+                budget.Describe(carried, direct.Pickups, out packing, out pickupLines);
             }
             return direct;
         }
@@ -63,25 +73,78 @@ internal sealed class RouteBudget
                 sites.Add(lot.Location);
 
         int mandatory = budget.claims.Count;
+        bool several = budget.bundles.Count > 1 || mandatory > 0 &&
+            (budget.bundles.Count > 0 || budget.claims[0].TaskBit != budget.claims[^1].TaskBit);
         var allowed = new HashSet<string>(StringComparer.Ordinal);
         Journey? best = null;
         int[,] bestUsed = None;
         Claim[]? bestDonations = null;
+        Timing bestTiming = default;
+        int rematches = 16;
+        void ResetClaims()
+        {
+            if (budget.claims.Count > mandatory)
+                budget.claims.RemoveRange(mandatory, budget.claims.Count - mandatory);
+        }
+        Claim[]? Donations() => budget.bundles.Count == 0 ? null : budget.claims.Skip(mandatory).ToArray();
         bool TryAreas(string? first, string? second)
         {
             allowed.Clear();
             if (first != null) allowed.Add(first);
             if (second != null) allowed.Add(second);
-            if (budget.claims.Count > mandatory)
-                budget.claims.RemoveRange(mandatory, budget.claims.Count - mandatory);
+            ResetClaims();
             if (!budget.Select(0, out var allocation, allowed)) return false;
-            var path = RouteTravel.Plan(state.Origin, state.Time, pages, allowed.ToArray(), state.Access, preserveOrder);
+            string[] sitesForTrip = first == null ? Array.Empty<string>() :
+                second == null ? new[] { first } : new[] { first, second };
+            var firstUse = budget.Dependencies(allocation, first, mandatory, allowed);
+            var secondUse = budget.Dependencies(allocation, second, mandatory, allowed);
+            var initial = Donations();
+            var donations = initial;
+            var used = allocation;
+            Timing timing = default;
+            List<(int First, int Second)>? failed = null;
+            // Travel calls this only for a complete schedule that would
+            // improve the winner. Keep the existing reservation whenever
+            // possible and reassign shared stacks only on a real conflict.
+            bool Reserve(int beforeFirst, int beforeSecond)
+            {
+                var bounds = new Timing(first, beforeFirst, second, beforeSecond);
+                if ((firstUse.Used & beforeFirst) == 0 && (secondUse.Used & beforeSecond) == 0)
+                {
+                    used = allocation;
+                    donations = initial;
+                }
+                else if ((beforeFirst & ~timing.BeforeFirst) != 0 || (beforeSecond & ~timing.BeforeSecond) != 0)
+                {
+                    // A winning assignment still works with less restrictive
+                    // timing. A failed one rules out every stricter schedule.
+                    if (rematches <= 0) return false;
+                    if (failed != null)
+                        foreach (var prior in failed)
+                            if ((prior.First & ~beforeFirst) == 0 && (prior.Second & ~beforeSecond) == 0) return false;
+                    rematches--;
+                    ResetClaims();
+                    if (!budget.Select(0, out var replacement, allowed, bounds))
+                    {
+                        (failed ??= new()).Add((beforeFirst, beforeSecond));
+                        return false;
+                    }
+                    used = replacement;
+                    donations = Donations();
+                }
+                timing = bounds;
+                return true;
+            }
+            bool flexible = firstUse.Used != firstUse.Required || secondUse.Used != secondUse.Required;
+            var path = RouteTravel.Plan(state.Origin, state.Time, pages, sitesForTrip, state.Access, preserveOrder,
+                firstUse.Required, secondUse.Required, flexible || initial != null ? Reserve : null);
             if (path != null && (best == null || path.Finish < best.Finish ||
                 path.Finish == best.Finish && path.TravelMinutes < best.TravelMinutes))
             {
                 best = path;
-                bestUsed = allocation;
-                if (budget.bundles.Count > 0) bestDonations = budget.claims.Skip(mandatory).ToArray();
+                bestUsed = used;
+                bestDonations = donations;
+                bestTiming = timing;
             }
             return true;
         }
@@ -92,19 +155,57 @@ internal sealed class RouteBudget
                 if (TryAreas(sites[i], null)) sufficient |= 1 << i;
             for (int i = 0; i < sites.Count; i++)
             for (int j = i + 1; j < sites.Count; j++)
-                if ((sufficient & ((1 << i) | (1 << j))) == 0) TryAreas(sites[i], sites[j]);
+                // For multiple errands, a second area can supply an early
+                // delivery even when a later chest covers everything.
+                if (several || (sufficient & ((1 << i) | (1 << j))) == 0) TryAreas(sites[i], sites[j]);
         }
         if (best == null) return null;
         if (bestDonations != null)
         {
-            budget.claims.RemoveRange(mandatory, budget.claims.Count - mandatory);
+            ResetClaims();
             budget.claims.AddRange(bestDonations);
         }
-        budget.AddExtras(ref bestUsed);
-        budget.Describe(bestUsed, out packing, out var pickups, best.Pickups);
-        // Only visit a location with a real allocation in the final plan.
-        return pickups.Length == best.Pickups.Length && pickups.All(best.Pickups.Contains) ? best :
-            RouteTravel.Plan(state.Origin, state.Time, pages, pickups, state.Access, preserveOrder);
+        budget.AddExtras(ref bestUsed, bestTiming);
+        // Reassignment can eliminate an entire pickup. Drop only that area,
+        // retaining the exact physical dependencies of the winning allocation.
+        if (best.Pickups.Length == 2)
+        {
+            int a = budget.Dependencies(bestUsed, best.Pickups[0]).Used;
+            int b = budget.Dependencies(bestUsed, best.Pickups[1]).Used;
+            if (a == 0 || b == 0)
+            {
+                var actual = a == 0 && b == 0 ? Array.Empty<string>() : new[] { best.Pickups[a == 0 ? 1 : 0] };
+                best = RouteTravel.Plan(state.Origin, state.Time, pages, actual, state.Access, preserveOrder, a | b);
+                if (best == null) return null;
+            }
+        }
+        budget.Describe(bestUsed, best.Pickups, out packing, out pickupLines);
+        return best;
+    }
+
+    // A mandatory row that cannot be covered without a particular chest
+    // prunes every permutation that visits its destination before that chest.
+    private (int Used, int Required) Dependencies(int[,] allocation, string? map, int mandatory = 0,
+        HashSet<string>? allowed = null)
+    {
+        if (map == null) return default;
+        int used = 0, required = 0;
+        for (int row = 0; row < claims.Count; row++)
+        {
+            var claim = claims[row];
+            int left = allowed == null ? 0 : claim.Need.Quantity;
+            bool takes = false;
+            foreach (int slot in claim.Slots)
+            {
+                var lot = lots[slot];
+                if (!lot.Carried && lot.Location == map) takes |= allocation[row, slot] > 0;
+                else if (left > 0 && (lot.Carried || allowed!.Contains(lot.Location))) left -= lot.Number;
+            }
+            if (takes) used |= claim.TaskBit;
+            if (takes && left > 0 && (row < mandatory || row - mandatory < bundles.Count &&
+                bundles[row - mandatory].Ready.Length == 1)) required |= claim.TaskBit;
+        }
+        return (used, required);
     }
 
     private bool Read(IReadOnlyList<Page> pages, Stock stock, int? gold, string? origin)
@@ -112,8 +213,14 @@ internal sealed class RouteBudget
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var choices = new HashSet<string>(StringComparer.Ordinal);
         if (pages.Count is 0 or > 32) return false;
-        foreach (var page in pages)
+        // Preserve the ID order for deterministic stack assignments, but use
+        // input indices to communicate each dependency to the path search.
+        int[]? indices = origin == null || pages.Count == 1 ? null :
+            Enumerable.Range(0, pages.Count).OrderBy(i => pages[i].Id, StringComparer.Ordinal).ToArray();
+        for (int position = 0; position < pages.Count; position++)
         {
+            int index = indices?[position] ?? position;
+            var page = pages[index];
             if (page.Trip is not { } trip || string.IsNullOrWhiteSpace(trip.Map) || !ids.Add(page.Id) ||
                 trip.Choice.Length > 0 && !choices.Add(trip.Choice) || trip.Cost < 0 ||
                 trip.Cost > 0 && (long)cost + trip.Cost > gold.GetValueOrDefault()) return false;
@@ -153,7 +260,7 @@ internal sealed class RouteBudget
                 if (candidates.Count > 0)
                     ready.Add(new(page, need, candidates.Count == 1 ? candidates.ToArray() :
                         candidates.Distinct().OrderByDescending(i => lots[i].Carried)
-                            .ThenBy(i => lots[i].Quality).ThenByDescending(i => lots[i].Number).ToArray()));
+                            .ThenBy(i => lots[i].Quality).ThenByDescending(i => lots[i].Number).ToArray(), 1 << index));
             }
             if (ready.Count == 0) return false;
             if (page.Options == 0)
@@ -168,40 +275,40 @@ internal sealed class RouteBudget
 
     // Require one whole donation per item bundle before offering any extras.
     // Backtrack if an earlier flexible bundle took a later one's only option.
-    private bool Covered(Claim claim, HashSet<string> allowed)
+    private bool Covered(Claim claim, HashSet<string> allowed, Timing timing)
     {
         int left = claim.Need.Quantity;
         foreach (int slot in claim.Slots)
         {
             if (--work < 0) return false;
             var lot = lots[slot];
-            if (!lot.Carried && !allowed.Contains(lot.Location)) continue;
+            if (!lot.Carried && (!allowed.Contains(lot.Location) || timing.Blocked(claim, lot))) continue;
             if (lot.Number >= left) return true;
             left -= lot.Number;
         }
         return false;
     }
 
-    private bool Select(int index, out int[,] used, HashSet<string>? allowed = null)
+    private bool Select(int index, out int[,] used, HashSet<string>? allowed = null, Timing timing = default)
     {
         used = None;
         if (index == 0 && allowed != null)
             foreach (var claim in claims)
-                if (!Covered(claim, allowed)) return false;
-        if (bundles.Count == 0) return Assign(out used, allowed);
+                if (!Covered(claim, allowed, timing)) return false;
+        if (bundles.Count == 0) return Assign(out used, allowed, timing);
         foreach (var claim in bundles[index].Ready)
         {
-            if (allowed != null && !Covered(claim, allowed)) continue;
+            if (allowed != null && !Covered(claim, allowed, timing)) continue;
             if (--attempts < 0) return false;
             claims.Add(claim);
-            if (Assign(out used, allowed) &&
-                (index + 1 == bundles.Count || Select(index + 1, out used, allowed))) return true;
+            if (Assign(out used, allowed, timing) &&
+                (index + 1 == bundles.Count || Select(index + 1, out used, allowed, timing))) return true;
             claims.RemoveAt(claims.Count - 1);
         }
         return false;
     }
 
-    private void AddExtras(ref int[,] used)
+    private void AddExtras(ref int[,] used, Timing timing = default)
     {
         if (!bundles.Any(b => b.Limit > 1 && b.Ready.Length > 1)) return;
         // Extra donations must not force a detour that could spoil the trip.
@@ -219,7 +326,7 @@ internal sealed class RouteBudget
                 if (ReferenceEquals(claim, claims[first + i])) continue;
                 attempts--;
                 claims.Add(claim);
-                if (Assign(out var expanded, allowed)) { used = expanded; count++; }
+                if (Assign(out var expanded, allowed, timing)) { used = expanded; count++; }
                 else claims.RemoveAt(claims.Count - 1);
             }
         }
@@ -228,7 +335,7 @@ internal sealed class RouteBudget
     // Integral flow on a small graph of claims and stacks. An augmenting path
     // can shift an earlier claim to another compatible stack. A greedy order
     // alone can strand either an exact item or a high-quality category need.
-    private bool Assign(out int[,] used, HashSet<string>? allowed = null)
+    private bool Assign(out int[,] used, HashSet<string>? allowed, Timing timing)
     {
         if (claims.Count > 64 || work <= 0) { used = None; return false; }
         if (claims.Count == 0) { used = None; return true; }
@@ -247,6 +354,7 @@ internal sealed class RouteBudget
             {
                 if (bagOnly && !lots[slot].Carried) break;
                 if (--work < 0) return 0;
+                if (timing.Blocked(claims[row], lots[slot])) continue;
                 int amount = Math.Min(count, free[slot]);
                 if (amount == 0) continue;
                 free[slot] -= amount;
@@ -256,6 +364,7 @@ internal sealed class RouteBudget
             foreach (int slot in claims[row].Slots)
             {
                 if (bagOnly && !lots[slot].Carried) break;
+                if (timing.Blocked(claims[row], lots[slot])) continue;
                 for (int other = 0; other < claims.Count; other++)
                 {
                     if (--work < 0) return 0;
@@ -284,19 +393,16 @@ internal sealed class RouteBudget
         return true;
     }
 
-    private void Describe(int[,] used, out string[] packing, out string[] pickupMaps, string[]? itinerary = null)
+    private void Describe(int[,] used, string[] itinerary, out string[] packing, out int[] pickupLines)
     {
         var lines = new List<string>();
-        var maps = new List<string>();
-        List<string>? lastPickup = null;
+        var stops = itinerary.Length == 0 ? Array.Empty<List<string>>() : new List<string>[itinerary.Length];
         if (cost > 0) lines.Add($"Budget {cost:N0}g");
         void Pack(Lot lot, int quantity, string title)
         {
             string place = lot.Carried ? "Backpack" : lot.Container;
-            if (!lot.Carried && !maps.Contains(lot.Location)) maps.Add(lot.Location);
             string grade = lot.Quality == 0 ? "" : $" ({Rules.Quality(lot.Quality)})";
-            var destination = !lot.Carried && itinerary is { Length: 2 } && lot.Location == itinerary[1]
-                ? (lastPickup ??= new()) : lines;
+            var destination = lot.Carried ? lines : (stops[Array.IndexOf(itinerary, lot.Location)] ??= new());
             destination.Add($"{place} • {quantity} x {lot.Label}{grade} for {title}");
         }
         for (int row = 0; row < claims.Count; row++)
@@ -313,8 +419,12 @@ internal sealed class RouteBudget
             foreach (var group in packed)
                 Pack(lots[group.First()], group.Sum(i => used[row, i]), claim.Page.Title);
         }
-        if (lastPickup != null) lines.AddRange(lastPickup);
+        pickupLines = stops.Length == 0 ? Array.Empty<int>() : new int[stops.Length];
+        for (int i = 0; i < stops.Length; i++)
+        {
+            pickupLines[i] = lines.Count;
+            if (stops[i] != null) lines.AddRange(stops[i]);
+        }
         packing = lines.ToArray();
-        pickupMaps = maps.ToArray();
     }
 }

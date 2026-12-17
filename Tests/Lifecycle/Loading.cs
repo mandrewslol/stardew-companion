@@ -103,8 +103,20 @@ internal static class Loading
         var appointments = jobs.Take(5).Select((p, i) => p with { Needs = null, Days = null,
             Trip = i < 3 ? new("Farm", Minutes: 60) : new("Farm", 1130, 1220, 20) }).ToArray();
         var schedule = Search(appointments);
+        state = state with { Origin = "Town" };
+        var pickup = Search(new[] {
+            jobs[0] with { Needs = null, Trip = new("Town", Close: 920) },
+            jobs[1] with { Days = null, Trip = new("Farm") }
+        });
+        state = state with { Origin = "BusStop" };
+        var busy = Search(Enumerable.Range(0, 12).Select(i => jobs[0] with
+        {
+            Id = "visit" + i, Days = null, Needs = null,
+            Trip = i == 11 ? new("Custom_GE_MonsterHouse", Close: 1040) : new("BusStop", Minutes: 20)
+        }).ToArray());
         Console.WriteLine($"{times[samples/2]}|{allocations[samples/2]}|" +
-            $"{string.Join(',', plan.Ids)}@{plan.Path.Finish}|{string.Join(',', schedule.Ids)}@{schedule.Path.Finish}");
+            $"{string.Join(',', plan.Ids)}@{plan.Path.Finish}|{string.Join(',', schedule.Ids)}@{schedule.Path.Finish}|" +
+            $"{pickup.Ids.Length}|{busy.Ids.Contains("visit11")}");
     }
 
     public static void Measure(IModHelper store, string profile)

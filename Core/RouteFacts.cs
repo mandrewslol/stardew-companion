@@ -79,6 +79,16 @@ internal static class RouteFacts
     internal static int Minutes(int value) => value / 100 * 60 + value % 100;
     internal static int StartMinute(Trip trip, int time, int walk) => Math.Max(Minutes(time) + walk, Minutes(trip.Open));
 
+    // Event keys give the last clock tick at which the player may ENTER.
+    // The planner needs the latest finish after allowing for that visit.
+    internal const int SceneMinutes = 20;
+    internal static int SceneDeadline(int lastEntry)
+    {
+        if (!ValidClock(lastEntry)) return 0;
+        int finish = Math.Min(26 * 60, Minutes(lastEntry) + SceneMinutes);
+        return finish / 60 * 100 + finish % 60;
+    }
+
     internal static bool Fits(Trip trip, int time, int? wallet, int walk = 0)
     {
         return trip.Map.Length > 0 && !trip.Map.Contains('|') && ValidClock(trip.Open) && ValidClock(trip.Close) && ValidClock(time) &&
@@ -93,7 +103,8 @@ internal static class RouteFacts
         if (!ValidClock(trip.Open) || !ValidClock(trip.Close)) return null;
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
-        if (atMap && trip.Choice == "event:" + map) atMap = false;
+        bool scene = trip.Choice.StartsWith("event:", StringComparison.Ordinal) && trip.Choice == "event:" + map;
+        if (scene) atMap = false;
         if (festival && map is not ("Farm" or "FarmHouse")) return null;
         if (map == "SeedShop" && day % 7 == 3 && !shoppingWednesday) return null;
         // These quests can ask for the very first visit. Only the exact journal
@@ -117,6 +128,10 @@ internal static class RouteFacts
 
         var (open, close) = Hours(map, expanded, earlyShop, atMap);
         if (open == 0 || open >= trip.Close || trip.Open >= close) return null;
+        // The front door closes before the named tick. Only an entry scene
+        // can finish inside after closing. A handoff still has to finish by it.
+        if (scene && trip.Minutes == SceneMinutes)
+            close = SceneDeadline(close % 100 == 0 ? close - 50 : close - 10);
         return trip with { Open = Math.Max(open, trip.Open), Close = Math.Min(close, trip.Close) };
     }
 

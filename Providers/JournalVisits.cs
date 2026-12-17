@@ -81,9 +81,10 @@ internal sealed partial class Scanner
         if (access && loaded && !duplicate && check == "" && locked == "" &&
             route is { State: State.Now or State.Today } && (need == null || need.Missing == 0))
         {
-            int end = route.RequiresPresence ? PersonWindow(route.Person ?? "", map, route.Closes) : route.Closes;
+            int end = RouteFacts.SceneDeadline(route.Closes);
+            if (route.RequiresPresence) end = PersonWindow(route.Person ?? "", map, end);
             if (end > route.Opens)
-                RouteHint("quest:" + id, new(map, route.Opens, end, 20, "event:" + map,
+                RouteHint("quest:" + id, new(map, route.Opens, end, RouteFacts.SceneMinutes, "event:" + map,
                     Note: route.RequiresPresence ? RouteFacts.Moving : RouteFacts.Scene));
         }
         Add("quest:" + id, Subject.Journal, title, body, locked != "" ? State.Blocked :

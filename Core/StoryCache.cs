@@ -13,8 +13,9 @@ internal sealed class StoryCache
     internal readonly record struct Clause(string Command, bool Negated, string[] Arguments);
     internal sealed record Entry(string Id, Clause[] Conditions, bool Placeholder, bool Script)
     {
-        internal bool HasResourceGate { get; } = Conditions.Any(c => c.Command is "i" or "HasItem" or
-            "M" or "HasMoney" or "c" or "FreeInventorySlots" or "HasFreeInventorySlots");
+        internal bool HasRouteGate { get; } = Conditions.Any(c => c.Command is "i" or "HasItem" or
+            "M" or "HasMoney" or "c" or "FreeInventorySlots" or "HasFreeInventorySlots" ||
+            c.Negated && c.Command is "t" or "Time");
     }
     private readonly Dictionary<string, Entry> scenes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string[]> quests = new(StringComparer.Ordinal);

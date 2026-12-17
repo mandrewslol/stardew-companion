@@ -14,6 +14,17 @@ internal static class GroupStops
         new(materials.All(n => n.Bag >= n.Quantity) ? here : "Farm", Choice: "craft:" + Rules.ObjectId(output),
             Note: "Gather the reserved ingredients and craft one batch in your menu.");
 
+    // A journal milestone and the unlock page can both advance on the
+    // same descent. Reserve one attempt at the next elevator checkpoint.
+    internal static Trip? Descent(int target, int deepest, bool pickaxe, bool visited)
+    {
+        if (!pickaxe || !visited || deepest < 0 || target <= deepest || target > 120) return null;
+        int next = Math.Min(ProgressPaths.NextFloor(deepest), target);
+        string start = next == 5 ? "Start at the entrance." : $"Check the elevator for floor {next - 5}.";
+        return new("Mine", Minutes: 120, Choice: "mine:descent",
+            Note: $"{start} Aim for floor {next}. Allow extra time for ladders and turn back if needed.");
+    }
+
     internal static bool CatchAttempt(Page page) =>
         page.Subject == Subject.Journal && page.Active && page.History == History.Incomplete &&
         page.Needs is { Length: 1 } needs && needs[0] is { Fresh: true, Quantity: > 0, Quality: 0 } need &&
@@ -96,6 +107,11 @@ internal static class GroupStops
     internal static bool RemoteAccess(string here, string map, bool visited) => visited &&
         (Island(here) && Island(map) || Desert(here) && Desert(map));
 
+    // The tent is already loaded and its counters are readable from other
+    // maps. Only offer the walk from a connected part of Ginger Island.
+    internal static bool FieldOfficeVisit(string here, bool officeVisited, bool northVisited, bool bridge, bool rescued) =>
+        rescued && officeVisited && (here == "IslandFieldOffice" || northVisited && bridge && Island(here));
+
     // A Check row needs an identified interaction. Only these dedicated
     // providers may promote an incomplete secret to a concrete route step.
     internal static bool SecretStep(Page page) =>
@@ -128,7 +144,7 @@ internal static class GroupStops
                 "StardropPool" when rod => new(walnut.Map, Minutes: 20, Note: "Cast into the middle of the pool."),
                 "Darts" => new(walnut.Map, 2000, 2600, 40, Note: "Enter after 8 PM and try a round. Winning takes practice."),
                 "IslandWestCavePuzzle" => new(walnut.Map, Minutes: 40, Note: "Try the crystal sequence. Allow time for retries."),
-                _ when walnut.Need == "office" && page.State == State.Now => new(walnut.Map),
+                _ when walnut.Need == "office" && page.Active => new(walnut.Map),
                 _ => null
             };
         }
@@ -139,7 +155,7 @@ internal static class GroupStops
                 Note: page.Needs == null ? "Speak to the raccoon to see the next request." : "Check the basket and fill one open slot.");
         return page.Id switch
         {
-            "office:finale" when page.State == State.Now => new("IslandFieldOffice"),
+            "office:finale" when page.Active => new("IslandFieldOffice"),
             "secret:tunnel" when page.Needs?.Length == 1 => new("Tunnel"),
             "quest:2" when page.Needs?.Length == 1 => new("Railroad"),
             "quest:3" when page.Needs?.Length == 1 => new("ManorHouse"),

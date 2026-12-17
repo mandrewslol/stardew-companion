@@ -170,9 +170,10 @@ internal sealed partial class Scanner
                     Subject.Unlocks when page.Id == "unlock:skull" && here == "SkullCave" => new("SkullCave"),
                     Subject.Unlocks when page.Id == "unlock:guild" && p.mailbox.Contains("guildQuest") =>
                         new("Farm", Note: "Read the guild invitation in the mailbox."),
-                    Subject.Unlocks when page.Id == "unlock:mines" && pick && JournalVisited("Mine") =>
-                        new("Mine", Minutes: 120, Choice: "mine:descent",
-                            Note: "Start at the last elevator stop. Allow extra time for ladders and turn back if needed."),
+                    Subject.Unlocks when page.Id == "unlock:mines" =>
+                        GroupStops.Descent(120, p.deepestMineLevel, pick, JournalVisited("Mine")),
+                    Subject.Journal when page.Place == "Mine" && page.Id.StartsWith("quest:", StringComparison.Ordinal) =>
+                        GroupStops.Descent(Orders.MineTarget(page.Id[6..]), p.deepestMineLevel, pick, JournalVisited("Mine")),
                     Subject.Secrets or Subject.Journal when page.Id is "forest:stump" or "quest:134" &&
                         page.Place == "Forest" && page.Needs is { Length: 1 } => new("Forest", Minutes: 20),
                     Subject.Secrets => SecretStop(page),

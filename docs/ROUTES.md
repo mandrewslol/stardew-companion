@@ -5,7 +5,7 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 ## Follow the walkthrough
 
 1. With Routes on, the checklist shows one adaptive **Active** list. At startup an independent first action may appear while the route is being calculated.
-2. Open the first numbered task. Collect the supplies on the list. Check the destination and closing time before leaving.
+2. Open the first numbered task for your budget and backpack list. Open each stop in turn for pickup directions. If a door is about to close, you might visit it before returning for supplies.
 3. Play normally. Companion updates the remaining stops when the game reports progress. When you’re finished, the next group appears in Active. If there’s only one useful stop, the guide can pick that too.
 4. Click the minus beside a stop to skip it for the rest of today or until you reload. If you skip a Help Wanted posting and then accept the job yourself, the new assignment can still appear. Turn Routes off to see your manual tasks in their original order.
 
@@ -21,7 +21,7 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 ## What to do together
 
-Green brackets connect consecutive tasks in the same area. Look for **Together** under each title. Open any of those tasks to see which numbered stops go together. A return later in the day can count as a separate visit.
+Green brackets connect consecutive tasks in the same area. Look for **Together** under each title. Open any of those tasks to see which numbered stops go together. A pickup in between, or a return later in the day, can split a visit. If a short errand becomes possible while waiting for a door, the guide can fit it in while keeping the original appointments on time.
 
 When several goals need the same item or you can look for different items in the same place, the guide can show a gathering checklist. Open a foraging task to see what each goal needs. Check each quantity, quality and fresh collection requirement separately. Wild items can grow in the suggested area this season, but a particular item might not have spawned. The guide uses observed stock for handoffs.
 
@@ -35,7 +35,7 @@ For example, if two deliveries need three parsnips each and you own one, the sha
 
 The walkthrough favors deadlines today, then actions that advance tasks, including steps linked to enabled completion goals. A request to read a posting carries less weight than a delivery. The guide tries to fit more compatible stops and breaks ties by earlier finish and shorter travel. It usually starts with stops you can leave for within two game hours. It also checks whether that trip would make you miss a later appointment. A new deadline, a missed window or a long wait can change the plan.
 
-Times are estimates between areas. Waiting for a door and time at each stop count toward the finish. If a trip leaves more than two hours free before departure, the guide can suggest gathering in the meantime. Walking to the first stop and collecting supplies count as time spent on the trip.
+Times are estimates between areas. Waiting for a door and time at each stop count toward the finish. If a trip leaves more than two hours free before departure, the guide can suggest gathering in the meantime. Last-day appointments stay visible. If you have at least 30 minutes free at a stop, its instructions may suggest local forage and a time to stop looking. Walking to the first stop and collecting supplies count as time spent on the trip.
 
 - Each trip has up to five tasks and two pickup areas. Supplies may come from your backpack, current area, farm, farmhouse or farm cave. Collect items from other buildings first. The packing list checks competing uses of the same stack, quality, bundle choices and total gold.
 - Only eligible actions can join. A board stop lets you inspect an offer. A bundle stop can cover one donation. A fishing attempt needs a usable window and equipment. A forecast purchase or future reward cannot supply a later stop.
@@ -44,7 +44,11 @@ Times are estimates between areas. Waiting for a door and time at each stop coun
 
 ## Implementation and verification
 
-[Visit checks](../Providers/RouteFacts.cs) use [observed travel access](../Providers/TravelAccess.cs). [Packing](../Core/RouteBudget.cs) compares the backpack and eligible pickup areas, assigning each observed stack across competing needs. [Travel](../Core/RouteTravel.cs) compares pickup and visit orders. For up to ten visits with simple carried supplies, the [day planner](../Core/DayPlan.cs) compares whole schedules, including afternoon appointments, before showing up to five stops. It can move a flexible errand later so you can make two short appointments in a row. A gap of more than two hours can split the displayed itinerary.
+[Visit checks](../Providers/RouteFacts.cs) use [observed travel access](../Providers/TravelAccess.cs). [Packing](../Core/RouteBudget.cs) compares the backpack and eligible pickup areas, assigning each observed stack across competing needs. [Travel](../Core/RouteTravel.cs) can put a visit before, between or after pickups. Every planned handoff needs supplies by the time it happens. Reassigning shared stacks and comparing optional donations use bounded searches.
+
+The [day planner](../Core/DayPlan.cs) compares whole schedules, including afternoon appointments, before showing up to five stops. It handles ten individual jobs with simple supplies. For larger lists it counts equivalent visits at each door when hours, duration, cost, choice and priority match. Distinct task IDs and directions remain separate. Any required items must fit together in the backpack. On a day too crowded to fit even the shortest jobs, an imminent closing ranks just below a real last-day deadline. A gap of more than two hours can split the itinerary.
+
+This comparison allows up to eleven kinds of visits, 128 scheduled actions and 11,264 arrival slots. Exceeding a limit switches to the smaller group search. The [busy-day checks](../Tests/BatchPlanChecks.cs) and [pickup checks](../Tests/InterleaveChecks.cs) compare the results to independent schedules.
 
 For pickups, flexible donations and complex supply conflicts, [search](../Core/RouteSearch.cs) compares subsets of up to five from pools of eight or fewer. It checks the best priority tier first and only drops to the next tier if none fit. Larger pools use several starting points and a limited number of additions. One search favors shorter or less expensive tasks so a long list of costly errands has less chance of exhausting the budget. These shorter searches give extra priority to actions with at most an hour to spare. [Walkthrough](../Core/Walkthrough.cs) shows one group and keeps temporary selections separate from manual choices. [Progress checks](../Core/GuideProgress.cs) expire at the day boundary or reload.
 

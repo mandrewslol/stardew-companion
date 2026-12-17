@@ -1,5 +1,7 @@
 using StardewModdingAPI;
 using StardewValley;
+using StardewValley.Quests;
+using StardewValley.SpecialOrders;
 using System.Diagnostics;
 
 namespace StardewCompanion;
@@ -19,6 +21,9 @@ internal sealed class Session : IDisposable
     private readonly CartStock cart = new();
     private readonly StoryCache storyCache = new();
     private bool dirty = true, baseline = true, retryRouting;
+    private bool storageQueued, storageRetry;
+    private int journalStamp;
+    private uint checkedJournalAt;
     private readonly long controlAt;
     private bool earlyRows, reportedRows;
     private int startupTicks;
@@ -49,9 +54,14 @@ internal sealed class Session : IDisposable
     public bool Partial { get; private set; }
     public bool Indexed => indexed;
     public bool RouteReady => (indexed || !full && Board.Walkthrough) && published &&
-        !dirty && !invalidated && !modeChanged && !job.Running && Current;
+        !RouteOutdated && !WaitingForStorage && !job.Running && Current;
     private bool outdated = true;
-    public bool RouteOutdated => (outdated && !earlyRows) || invalidated || dirty || modeChanged;
+    // During the debounce an unrelated chest change should not keep a
+    // walk-in visit or a carried delivery hidden on a busy automated farm.
+    private bool WaitingForStorage => storageQueued && !storageRetry;
+    public bool RouteOutdated => (outdated && !earlyRows) || invalidated || dirty || modeChanged ||
+        WaitingForStorage && (Board.CurrentPrep != null || Board.CurrentTrip is { } trip &&
+            (trip.Path.Pickups.Length != 0 || Array.Exists(trip.Path.Order, p => p.CartFor.Length > 0)));
     public string Notice => readOnly ? "Preferences in memory only" : full && !indexed ? "Reading the full guide..." : Partial ? "Partial coverage" :
         pages.Length == 0 ? "Reading your farm..." : job.Running ? "Refreshing..." : "";
     public TaskBoard Board { get; }
@@ -89,6 +99,14 @@ internal sealed class Session : IDisposable
     }
 
     public void Refresh() => dirty = true;
+    public void StorageChanged()
+    {
+        if (Closed) return;
+        storageQueued = true;
+        // Retry the first interrupted scan. A busy farm can change storage
+        // every tick, so subsequent scans must still finish without pickups.
+        if (job.Running && !storageRetry) dirty = storageRetry = true;
+    }
     public void OpenSettings()
     {
         if (full && job.Running && !modeChanged) return;
@@ -118,6 +136,7 @@ internal sealed class Session : IDisposable
         Drag.Cancel();
         Overlay.Hide();
         published = false;
+        storageQueued = storageRetry = false;
         Invalidate(false);
         retryDelay = discardDelay = lastScan = 0;
         StopScan();
@@ -188,19 +207,73 @@ internal sealed class Session : IDisposable
         if (warnings.Add(section))
             log.Log($"Some {section} records could not be read ({ex.GetType().Name}).", LogLevel.Warn);
     }
+    // A quest can finish without leaving the journal, and another farmer
+    // can advance an order without adding or removing it. Only fingerprint
+    // existing fields, never generated descriptions or quest initialization.
+    private bool JournalChanged()
+    {
+        var stamp = new HashCode();
+        void QuestState(Quest? quest)
+        {
+            if (quest == null) return;
+            stamp.Add(quest.id.Value);
+            stamp.Add(quest.completed.Value);
+            stamp.Add(quest.destroy.Value);
+            stamp.Add(quest.daysLeft.Value);
+            switch (quest)
+            {
+                case FishingQuest fish: stamp.Add(fish.numberFished.Value); break;
+                case ResourceCollectionQuest resource: stamp.Add(resource.numberCollected.Value); break;
+                case SlayMonsterQuest slay: stamp.Add(slay.numberKilled.Value); break;
+                case ItemHarvestQuest harvest: stamp.Add(harvest.Number.Value); break;
+                case LostItemQuest lost: stamp.Add(lost.itemFound.Value); break;
+                case SocializeQuest social: stamp.Add(social.whoToGreet.Count); break;
+                case ItemDeliveryQuest delivery:
+                    stamp.Add(delivery.target.Value);
+                    stamp.Add(delivery.ItemId.Value);
+                    stamp.Add(delivery.number.Value);
+                    break;
+            }
+        }
+        void OrderState(SpecialOrder? order)
+        {
+            if (order == null) return;
+            stamp.Add(order.questKey.Value);
+            stamp.Add(order.generationSeed.Value);
+            stamp.Add(order.questState.Value);
+            stamp.Add(order.readyForRemoval.Value);
+            stamp.Add(order.dueDate.Value);
+            foreach (var step in order.objectives)
+            {
+                if (step == null) continue;
+                stamp.Add(step.currentCount.Value);
+                stamp.Add(step.maxCount.Value);
+            }
+        }
+        foreach (var quest in player.questLog) QuestState(quest);
+        if (!player.acceptedDailyQuest.Value) QuestState(Game1.questOfTheDay);
+        foreach (var order in player.team.specialOrders) OrderState(order);
+        foreach (var order in player.team.availableSpecialOrders) OrderState(order);
+        int next = stamp.ToHashCode();
+        if (next == journalStamp) return false;
+        journalStamp = next;
+        return true;
+    }
     // Another screen can accept a competing order or change the wallet.
     // Check both at tick start and at publication after the last provider
     // callback. A whole scan can finish inside a single tick.
-    private bool InputsChanged()
+    private bool InputsChanged(bool journal = true)
     {
         // A wallet read may be wrapped by another mod. Check the remaining
         // counters afterwards so a change during that read is still observed.
         int? funds = Scanner.Wallet(player);
+        if (!Current) return true;
         var boards = (player.acceptedDailyQuest.Value, player.team.acceptedSpecialOrderTypes.Count,
             player.team.availableSpecialOrders.Count, player.questLog.Count);
         var progress = (Game1.year, Game1.currentSeason, Game1.dayOfMonth, Game1.timeOfDay, Here, player.eventsSeen.Count,
             player.mailReceived.Count, player.team.specialOrders.Count, funds);
-        if (lastBoards == boards && lastProgress == progress) return false;
+        bool updated = journal && JournalChanged();
+        if (!updated && lastBoards == boards && lastProgress == progress) return false;
         lastBoards = boards;
         lastProgress = progress;
         // This can be the last check before publication. Block skips on the
@@ -261,10 +334,15 @@ internal sealed class Session : IDisposable
             }
         }
         catch (Exception ex) { cart.Clear(); Warn("cart window", ex); }
-        if (InputsChanged())
+        // Read objective counters at scan boundaries and twice a second
+        // between scans, including while the player browses a paused guide.
+        bool checkJournal = !job.Running && unchecked(tick - checkedJournalAt) >= 30u;
+        if (checkJournal) checkedJournalAt = tick;
+        if (InputsChanged(checkJournal))
         {
             StopScan();
             lastScan = 0;
+            if (!Current) return;
         }
         if (invalidated)
         {
@@ -284,9 +362,11 @@ internal sealed class Session : IDisposable
             // A routing failure needs another observation even in a paused
             // menu. Use the ordinary periodic interval, never a retry per frame.
             bool paused = guide && !Context.IsMultiplayer && !(retryRouting && Board.Walkthrough);
-            if (!ScanScope.Due(tick, lastScan, dirty, paused, indexed)) return;
-            outdated |= dirty;
-            dirty = false;
+            if (!ScanScope.Due(tick, lastScan, dirty || storageQueued, paused, indexed)) return;
+            if (!checkJournal) dirty |= JournalChanged();
+            checkedJournalAt = tick;
+            outdated |= dirty || WaitingForStorage;
+            dirty = storageQueued = false;
             published = false;
             job.Begin(Scan());
         }
@@ -357,10 +437,14 @@ internal sealed class Session : IDisposable
         var travel = scanner.Travel(next.Here);
         if (Stale() || revision != visibilityRevision || InputsChanged()) yield break;
         if (Stale() || revision != visibilityRevision) yield break;
+        // Storage changed again during the retry. Keep ordinary visits and
+        // backpack deliveries, then recheck storage on the next refresh.
+        if (storageQueued) travel.Items.DropStored();
+        storageRetry = storageQueued;
         pages = snapshot;
         indexed = full;
         retryRouting = travel.Partial;
-        Partial = scanner.Partial || scanner.SkippedRecords;
+        Partial = scanner.Partial || scanner.SkippedRecords || storageQueued;
         Book = next;
         baseline = Partial;
         earlyRows = false;

@@ -151,3 +151,11 @@ Build on P30. Review route selection, feasibility, timetables, shared stock, def
 ### P32 • 1.2.2 cleanup
 
 Remove obsolete implementation paths and redundant code after checking runtime entry points, serialized settings, reflection and tests. Preserve manual tracking, automatic planning and existing player behavior. Run the [regression, safety and package checks](TESTS.md), including both panel previews. Keep [file-based execution](../AGENTS.md) and [read-only boundaries](EVIDENCE.md#read-only-hazards).
+
+### P33 • 1.2.3 adaptive route optimization
+
+Audit [grouping](ROUTES.md) across the base game and supported expansions. Improve scheduling and grouping with the same player controls and evidence rules. Compare to 1.2.2 and independent schedules. Follow with a separate bug, performance, stability and save-protection review, [regression checks](TESTS.md) and T16. Observe [read-only boundaries](EVIDENCE.md#read-only-hazards) and the [file-based rule](../AGENTS.md). The owner controls deployment and live testing.
+
+### P34 • Continuous route optimization
+
+The owner authorized ongoing route work across patch releases. Build a reproducible account of every task and grouping method across the base game, SVE, RSV, AGE and other supported content. Track which jobs have verified visits, simultaneous steps, gathering, dependencies, restrictions or missing evidence. Keep unknowns open until resolved. Compare optimized groups against independent examples and the previous patch. Protect manual choices, spoilers and save safety on every pass. For each significant verified improvement, increment the patch version, update the handoff, run [release checks](TESTS.md), retain the verified Vortex ZIP and source snapshot locally, and push source and tag to the existing GitHub repository.

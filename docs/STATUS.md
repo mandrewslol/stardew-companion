@@ -2,14 +2,24 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Planning only**. P32 is complete. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
+| Mode | **Continuous route optimization authorized**. Continue [P34](PLAN.md#p34--continuous-route-optimization) across significant patch releases until every task is accounted for in an optimized group. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.2 (`dist/StardewCompanion-1.2.2-EA65A5BD.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `EA65A5BD887472B977A435659C77A199FEA704226C36E734260092399C04946C` |
-| Next action | T17 [owner tests](TESTS.md#owner-testing). Confirm manual pins, route order, skips, gathering, F8 navigation and hidden entries on the same backed-up test farm. |
+| Release | Stardew Companion 1.2.3 (`dist/StardewCompanion-1.2.3-73ABDD47.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `73ABDD47BC2DA64B279BC25ADC650BA540B010BC6202E41FA9613AAF2E29D58F` |
+| Next action | P34 starts with per-task grouping evidence and unresolved doors. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.3 • Appointments and pickup order
+
+P33 introduced [whole-day scheduling for repeated visits](../Core/DayPlan.cs), [pickups between stops](../Core/RouteBudget.cs) and [new errands during waits](../Core/Walkthrough.cs). The checklist can show nearby seasonal forage while waiting and keeps a last-day appointment visible. Door checks cover final entry ticks, mine milestones and eligible Field Office visits. [Session checks](../Providers/Session.cs) detect progress changes without relying on quest counts alone. Interrupted chest observations can temporarily exclude storage from grouping. Static item totals may be stale during sustained changes. Stale menu input and old pickup directions are guarded.
+
+The file-based release build passed 2,845 checks, 216 lifecycle assertions including 22 scan interruptions, compiled reader and preference isolation checks, all three expansion inputs, 64 eligibility transitions, both HUD comparisons and T16. No compiler warnings or errors. Added 64 independent busy days and 240 pickup schedules. The definition audit found 130 quest IDs, 83 order IDs and seven unpaired code hooks. These totals do not measure how many can be grouped. Entrance hours, scripted conditions and exclusive choices remain open for review.
+
+Seven paired synthetic runs against v1.2.2 matched the task lists in three profiles. The eight-delivery search fell from 0.319 to 0.110 ms median and 87,264 to 25,104 allocated bytes. The separate pickup day fit both errands instead of one and the twelve-visit case retained its closing appointment. The simulated guide's first list took 59.7 ms versus 59.3 ms and final publication took 158.0 ms versus 150.5 ms. This does not measure farm load time. The game, saves and Vortex were untouched. Live play and compatibility remain untested.
+
+[Source tag v1.2.3](https://github.com/mandrewslol/stardew-companion/tree/v1.2.3) · Local `StardewCompanion-1.2.3-73ABDD47.zip` · SHA-256 `73ABDD47BC2DA64B279BC25ADC650BA540B010BC6202E41FA9613AAF2E29D58F`
 
 ## 1.2.2 • Cleanup
 

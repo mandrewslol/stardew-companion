@@ -10,8 +10,6 @@ public sealed partial class ModEntry : Mod
     private Settings settings = new();
     private bool watching;
     private readonly FirstFrame frames = new();
-    private static bool ClearWorld => Game1.currentLocation != null && Game1.activeClickableMenu == null &&
-        !Game1.eventUp && !Game1.game1.takingMapScreenshot && Game1.fadeToBlackAlpha <= 0f;
     private static Microsoft.Xna.Framework.Point UiPoint(ICursorPosition cursor) =>
         Utility.ModifyCoordinatesForUIScale(cursor.ScreenPixels).ToPoint();
 
@@ -101,6 +99,13 @@ public sealed partial class ModEntry : Mod
         events.GameLoop.TimeChanged += (_, _) => sessions.Value?.Refresh();
         events.Player.InventoryChanged += (_, e) => { if (e.IsLocalPlayer) sessions.Value?.Refresh(); };
         events.Player.Warped += (_, e) => { if (e.IsLocalPlayer) sessions.Value?.Refresh(); };
+        events.World.ChestInventoryChanged += (_, _) =>
+        {
+            if (!frames.Any) return;
+            // A teammate or machine may have moved a shared pickup. Queue
+            // verification on each screen without opening the changed chest.
+            foreach (var screen in sessions.GetActiveValues()) screen.Value?.StorageChanged();
+        };
         events.Content.AssetsInvalidated += (_, e) =>
         {
             if (!frames.Any) return;
@@ -125,11 +130,10 @@ public sealed partial class ModEntry : Mod
         }
         events.Input.ButtonPressed += (_, e) =>
         {
-            if (!frames.Ready(Context.ScreenId) || !Live || sessions.Value is not { Current: true } s ||
-                !Context.CanPlayerMove || Game1.activeClickableMenu != null ||
-                Game1.keyboardDispatcher?.Subscriber?.Selected == true || Game1.chatBox?.isActive() == true || Game1.eventUp) return;
+            if (!frames.Ready(Context.ScreenId) || !WorldInput || !Context.CanPlayerMove ||
+                sessions.Value is not { Current: true } s) return;
             if (e.IsSuppressed()) return;
-            if (e.Button is SButton.MouseLeft or SButton.MouseRight && CanDrawPanel && s.Prefs.PanelVisible)
+            if (e.Button is SButton.MouseLeft or SButton.MouseRight && Game1.displayHUD && s.Prefs.PanelVisible)
             {
                 var point = UiPoint(e.Cursor);
                 if (s.Overlay.Over(point))

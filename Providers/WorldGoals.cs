@@ -76,8 +76,13 @@ internal sealed partial class Scanner
         var office = locations.OfType<IslandFieldOffice>().FirstOrDefault();
         var north = locations.OfType<IslandNorth>().FirstOrDefault();
         if (office == null || office.piecesDonated.Count < Goals.Fossils.Length) return;
-        bool accessible = north?.caveOpened.Value == true && JournalVisited("IslandFieldOffice");
+        bool rescued = north?.caveOpened.Value == true;
+        bool visited = JournalVisited("IslandFieldOffice");
+        bool accessible = rescued && visited;
         bool here = Game1.currentLocation is IslandFieldOffice;
+        bool canVisit = GroupStops.FieldOfficeVisit(Game1.currentLocation?.Name ?? "", visited, JournalVisited("IslandNorth"),
+            Game1.MasterPlayer.mailReceived.Contains("Island_UpgradeBridge"), rescued);
+        State visit = here ? State.Now : canVisit ? State.Today : State.Check;
         bool flowers = office.plantsRestoredLeft.Value, stars = office.plantsRestoredRight.Value;
         int count = office.piecesDonated.Count(x => x);
         var links = new List<string> { "island:Bridge" };
@@ -98,8 +103,8 @@ internal sealed partial class Scanner
                 Action = offer ? action : "", Needs = offer ? needs : null,
                 Steps = new[] { details, old.Steps?.FirstOrDefault() ?? "Visit the Field Office." },
                 GuideOnly = !offer, Locked = offer ? block : "",
-                Uncertain = offer && block == "" && !here ? "Confirm access to the Field Office today." : "",
-                State = !offer ? State.Reference : block != "" ? State.Blocked : here ? State.Now : State.Check
+                Uncertain = offer && block == "" && !canVisit ? "Confirm access to the Field Office today." : "",
+                State = !offer ? State.Reference : block != "" ? State.Blocked : visit
             };
         }
         string survey = office.hasFailedSurveyToday.Value ? "Survey closed until tomorrow." : "";
@@ -124,10 +129,10 @@ internal sealed partial class Scanner
         Add("office:finale", Subject.Secrets, "Field Office research",
             $"Donations • {count}/11. Surveys • {(flowers ? 1 : 0) + (stars ? 1 : 0)}/2. Rewards waiting • {office.uncollectedRewards.Count}.\n" +
             "Repair the dig site bridge. Free the professor from the blocked cave, then visit his tent. Complete both surveys and all four exhibits. Speak to him again for the finale.",
-            readyForVisit ? here ? State.Now : State.Check : State.Reference, complete ? History.Complete : History.Incomplete,
+            readyForVisit ? visit : State.Reference, complete ? History.Complete : History.Incomplete,
             "IslandFieldOffice", true, links.ToArray(), action: readyForVisit ? "Visit the professor" : "",
             hint: "Island Field Office", guideOnly: !readyForVisit,
-            uncertain: readyForVisit && !here ? "Confirm a return trip to the island." : "",
+            uncertain: readyForVisit && !canVisit ? "Confirm a return trip to the island." : "",
             pack: "Base", catalogue: true);
     }
 

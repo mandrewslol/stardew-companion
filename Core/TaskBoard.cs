@@ -201,7 +201,9 @@ internal sealed partial class TaskBoard
         return true;
     }
 
-    public void Sync(Index next)
+    public void Sync(Index next) => Sync(next, null);
+
+    private void Sync(Index next, RoutePlan? justPlanned)
     {
         if (!ReferenceEquals(next, book))
         {
@@ -230,7 +232,7 @@ internal sealed partial class TaskBoard
             .ThenBy(p => p.Title, StringComparer.OrdinalIgnoreCase)
             .ThenBy(p => p.Id, StringComparer.Ordinal)
             .Select(Suggestion.From).ToArray();
-        LoadActive();
+        LoadActive(justPlanned);
     }
 
     // Read the same spoiler-filtered snapshot as the panel. Do not enumerate

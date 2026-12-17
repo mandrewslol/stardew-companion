@@ -16,7 +16,7 @@ internal sealed class TaskOverlay
     private long guardUntil;
     private TaskBoard Board => session.Board;
     private PanelLayout layout;
-    private bool picking, drawn, drawnPicking, drawnDragging;
+    private bool picking, drawn, drawnPicking, drawnDragging, routePending;
     private int drawnPage, drawnSubjects, drawnRows;
     private int upcomingAnchor, activeAnchor, stepAnchor, subjectPage, revision, pages;
     private readonly List<(string? Number, string Text)> lines = new();
@@ -28,7 +28,7 @@ internal sealed class TaskOverlay
     private int LinesPerPage => Math.Max(1, (layout.List.Height - PanelLayout.RowHeight - 6) / 24);
     // Store the row or line the player navigated to. Rounding a page number on
     // every drag frame would gradually lose that position as the capacity changes.
-    private int Page => Board.Expanded != null ? stepAnchor / LinesPerPage :
+    private int Page => Board.Expanded != null ? routePending ? 0 : stepAnchor / LinesPerPage :
         (Board.InActive ? activeAnchor : upcomingAnchor) / layout.Capacity;
     private int SubjectPages => (TaskBoard.Categories.Length + layout.SubjectRows * 2 - 1) / (layout.SubjectRows * 2);
 
@@ -62,6 +62,7 @@ internal sealed class TaskOverlay
         if (layout.Folded || !drawn || !CurrentLayout || direction == 0) return;
         int step = direction < 0 ? 1 : -1;
         if (picking) subjectPage = Math.Clamp(subjectPage + step, 0, SubjectPages - 1);
+        else if (Board.Expanded != null && Board.Walkthrough && (routePending || session.RouteOutdated)) return;
         else Go(Page + step);
     }
     // An expanded task always occupies the top row, even on later pages of its steps.
@@ -71,12 +72,15 @@ internal sealed class TaskOverlay
     {
         if (!Over(point) || !CurrentFrame) return;
         var target = layout.Locate(point.X, point.Y, Board.InActive, Board.Expanded != null, picking, HasEye, Board.Walkthrough);
+        // An input can arrive after invalidation or just before the new
+        // directions have drawn. Allow folding the panel or closing a row.
+        if (Board.Walkthrough && (routePending || session.RouteOutdated) &&
+            (target.Hit is Hit.Add or Hit.Untrack or Hit.Eye || target.Hit == Hit.Expand && Board.Expanded == null)) return;
         int i = Page * layout.Capacity + target.Slot;
         // Moving a task shifts the next row under the pointer. Ignore the second
         // half of a double-click at that dot, even after the overlay has redrawn.
         if (target.Hit is Hit.Add or Hit.Untrack)
         {
-            if (Board.Walkthrough && session.RouteOutdated) return;
             long now = milliseconds();
             if (movedDot.Contains(point.X, point.Y) && now < guardUntil) return;
             string? id = target.Hit == Hit.Add ? Board.Upcoming.ElementAtOrDefault(i)?.Id : ActiveRow(target.Slot)?.Id;
@@ -142,7 +146,7 @@ internal sealed class TaskOverlay
             activeLabel = $"Active  {activeCount}";
             foldedLabel = $"+ Tasks {activeCount}";
         }
-        if (Board.Expanded is not { } expanded) return;
+        if (routePending || Board.Expanded is not { } expanded) return;
         int n = 0;
         foreach (string step in expanded.Directions())
         {
@@ -184,7 +188,10 @@ internal sealed class TaskOverlay
         if (session.Prefs.Collapsed) picking = false;
         var next = session.Drag.Layout(width, height, settings.HudX, settings.HudY, picking);
         // Moving the panel changes its origin but doesn't change how text wraps.
-        bool changed = layout.Frame.Width != next.Frame.Width || revision != Board.Revision || !ReferenceEquals(measuredFont, Font);
+        bool pending = routing && session.RouteOutdated;
+        bool changed = routePending != pending || layout.Frame.Width != next.Frame.Width ||
+            revision != Board.Revision || !ReferenceEquals(measuredFont, Font);
+        routePending = pending;
         layout = next;
         drawn = true;
         if (changed) Reflow();
@@ -193,7 +200,7 @@ internal sealed class TaskOverlay
         pages = Math.Max(1, (count + size - 1) / size);
         upcomingAnchor = Math.Min(upcomingAnchor, Math.Max(0, Board.Upcoming.Length - 1));
         activeAnchor = Math.Min(activeAnchor, Math.Max(0, Board.ActiveRows.Length - 1));
-        stepAnchor = Math.Min(stepAnchor, Math.Max(0, lines.Count - 1));
+        if (!routePending) stepAnchor = Math.Min(stepAnchor, Math.Max(0, lines.Count - 1));
         drawnPage = Page;
         drawnPicking = picking;
         drawnDragging = session.Drag.Dragging;
@@ -234,6 +241,9 @@ internal sealed class TaskOverlay
         if (Board.Expanded is { } expanded)
         {
             DrawRow(b, expanded, 0, mouse);
+            if (routePending)
+                Label(b, "Checking supplies and timing...", layout.List.X + 15, layout.Row(0).Bottom + 4,
+                    layout.List.Width - 30, Sub, .84f);
             int start = Page * LinesPerPage;
             for (int i = 0; i < LinesPerPage && i + start < lines.Count; i++)
             {
@@ -351,10 +361,11 @@ internal sealed class TaskOverlay
         bool pending = seasonal && Board.Pending(task.Id);
         bool eyeHover = seasonal && !picking && eye.Contains(mouse.X, mouse.Y);
         bool selected = Board.InActive;
-        bool dotHover = !picking && button.Contains(mouse.X, mouse.Y);
-        bool hover = !picking && !eyeHover && (selected ? row : button).Contains(mouse.X, mouse.Y);
+        bool dotHover = !routePending && !picking && button.Contains(mouse.X, mouse.Y);
+        bool hover = (!routePending || Board.Expanded != null) && !picking && !eyeHover &&
+            (selected ? row : button).Contains(mouse.X, mouse.Y);
         bool done = task.Page.History == History.Complete && !task.Page.Active;
-        bool shared = routing && task.Together > 0;
+        bool shared = routing && !routePending && task.Together > 0;
         int index = Page * layout.Capacity + slot;
         bool joinsAbove = shared && Board.Expanded == null && slot > 0 &&
             Board.Rows[index - 1].Together == task.Together;
@@ -375,7 +386,7 @@ internal sealed class TaskOverlay
         int indent = selected ? 20 : 0;
         Label(b, task.Title, row.X + 15 + indent, row.Y + 3, w - indent, Ink, .91f);
         string cue = task.Cue;
-        if (routing && session.RouteOutdated) cue = "Updating route...";
+        if (routePending) cue = "Updating route...";
         else if (dotHover) cue = routing ? "Skip for today" : selected ? "Uncheck to stop tracking" : "Add to Active";
         else if (pending) cue = eyeHover ? "Click to undo" : w < 190 ? "Eye to undo" : "Fold to hide - eye to undo";
         else if (eyeHover) cue = task.Page.Seasonal is { Label.Length: <= 12 } window

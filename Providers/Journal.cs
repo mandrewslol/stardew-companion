@@ -188,6 +188,7 @@ internal sealed partial class Scanner
         string place = "", item = "", target = "";
         int quantity = 0;
         long remaining = 0;
+        int? mineDepth = null, mineTarget = null;
         Requirement? need = null;
         Requirement[]? materials = null;
         string uncertain = "", locked = "";
@@ -310,6 +311,22 @@ internal sealed partial class Scanner
             place = "Forest";
             detail = "Bring 100 Hardwood to the fallen stump in Cindersap Forest and inspect it.";
         }
+        if (!board && !q.completed.Value && q.GetType() == typeof(Quest) && fields.FirstOrDefault() == "Basic")
+        {
+            int floor = Orders.MineTarget(id);
+            if (floor > 0 && p.deepestMineLevel < floor)
+            {
+                place = "Mine";
+                mineDepth = p.deepestMineLevel;
+                mineTarget = floor;
+                detail += $"\nReach floor {floor}. Deepest floor recorded • {mineDepth}.";
+            }
+            else if (id == "19" && Game1.currentLocation?.Name == "SkullCave")
+            {
+                place = "SkullCave";
+                detail += "\nUse the Skull Key on the locked door.";
+            }
+        }
         if (target.Length > 0)
         {
             links.Add("person:" + target);
@@ -331,7 +348,7 @@ internal sealed partial class Scanner
         {
             need = ForTask(item, quantity);
             int bag = stock.Bag(item);
-            State access = target != "" && place == Game1.currentLocation.Name ? State.Now : State.Check;
+            State access = target != "" && place == Game1.currentLocation?.Name ? State.Now : State.Check;
             var answer = Rules.Delivery(quantity, bag, stock.Complete ? stock.Count(item) - bag : null, stock.Locations(item), access);
             detail += "\n\n" + Need(item, quantity) + "\n" + answer.Action;
             state = answer.State;
@@ -406,12 +423,17 @@ internal sealed partial class Scanner
                     RouteFacts.Moving));
             }
             else if (id == "21" && p.eventsSeen.Contains("91") && !p.eventsSeen.Contains("92"))
-                RouteHint(key, new("AnimalShop", 900, 1700, 20, "event:AnimalShop", Note: RouteFacts.Scene));
+                RouteHint(key, new("AnimalShop", 900, RouteFacts.SceneDeadline(1700), RouteFacts.SceneMinutes,
+                    "event:AnimalShop", Note: RouteFacts.Scene));
             else if (id == "22" && p.eventsSeen.Contains("93") && !p.eventsSeen.Contains("94") && !p.eventsSeen.Contains("95"))
-                RouteHint(key, new("SamHouse", 1800, 1950, 20, "event:SamHouse", Note: RouteFacts.Scene));
+                RouteHint(key, new("SamHouse", 1800, RouteFacts.SceneDeadline(1950), RouteFacts.SceneMinutes,
+                    "event:SamHouse", Note: RouteFacts.Scene));
             else if (id == "13" && !p.eventsSeen.Contains("739330"))
-                RouteHint(key, new("Beach", 600, 1700, 20, "event:Beach", Note: RouteFacts.Scene));
+                RouteHint(key, new("Beach", 600, RouteFacts.SceneDeadline(1700), RouteFacts.SceneMinutes,
+                    "event:Beach", Note: RouteFacts.Scene));
             else if (id == "134" && need != null) RouteHint(key, new("Forest", Minutes: 20));
+            else if (id == "19" && place == "SkullCave")
+                RouteHint(key, new(place, Note: "Use the Skull Key on the locked door."));
             else if (q is GoSomewhereQuest && id == "1" && place == "WizardHouse")
                 RouteHint(key, new(place, Minutes: 20, Choice: "event:WizardHouse", Note: RouteFacts.Scene));
             else if (q is GoSomewhereQuest && place != "")
@@ -428,6 +450,7 @@ internal sealed partial class Scanner
             remaining: materials == null ? remaining : 0,
             distance: board || target == "" ? null : DistanceTo(target, place),
             guideOnly: !TaskAccess.Journal(board, id), uncertain: uncertain, locked: locked, pack: pack,
+            current: mineDepth, target: mineTarget,
             catalogue: !board && !q.dailyQuest.Value && !StoryRules.DailyQuest(id) && id.Length > 0);
     }
 
@@ -456,11 +479,13 @@ internal sealed partial class Scanner
         }
         if (Orders.MineTarget(id) > 0)
         {
+            if (p.deepestMineLevel >= Orders.MineTarget(id)) return ("", "The recorded mine depth already meets this milestone.");
             if (!PickaxeObserved) return ("No pickaxe located in checked storage.", "");
             if (p.deepestMineLevel == 0 && !JournalVisited("Mine")) return ("Mine access unconfirmed.", "");
         }
         if (id is "19" or "20" or "30")
         {
+            if (id == "19" && Has("HasUnlockedSkullDoor")) return ("", "The permanent cave door is already unlocked.");
             if (id == "19" && DesertFestivalWindow()) return ("", "The festival bypasses the permanent door unlock.");
             if (!p.hasSkullKey) return ("", "Retrieve the key at the bottom of the mines.");
             if (!JournalVisited("Desert") && !Has("ccVault")) return ("Desert access unconfirmed.", "");

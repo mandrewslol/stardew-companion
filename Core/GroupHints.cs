@@ -26,13 +26,18 @@ internal static class GroupHints
         items = Array.Empty<string>();
         if (route.State is not (State.Now or State.Today) || route.Locked != "" || route.Uncertain != "" ||
             route.Days > 0) return null;
-        int end = route.Closes;
+        int end = RouteFacts.SceneDeadline(route.Closes);
+        if (end == 0 || route.Opens > route.Closes) return null;
         bool presence = false;
         HashSet<string>? bring = null;
         foreach (var clause in conditions)
         {
             switch (clause.Command)
             {
+                // A denied interval can split today's window. EventRules
+                // checks it at scan time only, so don't schedule across it.
+                case "t" or "Time" when clause.Negated:
+                    return null;
                 case "p": case "NpcVisibleHere":
                     if (clause.Negated || clause.Arguments.Length != 1) return null;
                     end = Math.Min(end, personWindow(clause.Arguments[0], route.Map, end));
@@ -53,7 +58,7 @@ internal static class GroupHints
         }
         if (route.RequiresPresence && !presence) return null;
         if (bring != null) items = bring.ToArray();
-        return new(route.Map, route.Opens, end, 20, "event:" + route.Map,
+        return new(route.Map, route.Opens, end, RouteFacts.SceneMinutes, "event:" + route.Map,
             Note: presence ? RouteFacts.Moving : RouteFacts.Scene);
     }
 

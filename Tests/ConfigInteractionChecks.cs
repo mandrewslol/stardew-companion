@@ -133,6 +133,7 @@ namespace StardewCompanion
                     menu.receiveLeftClick((int)at.X + 2, (int)at.Y + 3);
                     Render();
                 }
+                int layoutRevision = session.Board.Revision;
                 MoreRows();
                 MoreRows();
                 MoreRows();
@@ -142,6 +143,15 @@ namespace StardewCompanion
                 int maxWrites = session.Writes;
                 MoreRows();
                 check(session.Prefs.PanelRows == 11 && session.Writes == maxWrites, "F8 stops at the current screen limit");
+                Press("Show the task panel");
+                check(!session.Prefs.PanelVisible && session.Writes == maxWrites + 1 &&
+                    session.Board.Revision == layoutRevision, "F8 rows and visibility save without refreshing the task board");
+                Press("Show the task panel");
+                var forecastMinus = frame.Labels.Where(l => l.Text == "-").OrderByDescending(l => l.At.Y).First().At;
+                menu.receiveLeftClick((int)forecastMinus.X + 2, (int)forecastMinus.Y + 3);
+                Render();
+                check(session.Prefs.ForecastDays == 6 && session.Board.Revision != layoutRevision &&
+                    session.Prefs.PanelRows == 11, "forecast changes still refresh task eligibility");
                 Press("None");
                 check(!TaskBoard.Categories.Any(session.Board.Enabled), "F8 can disable all categories");
                 Press("Defaults");
@@ -166,8 +176,18 @@ namespace StardewCompanion
                 ModEntry.Live = false;
                 Press("Alex");
                 ModEntry.Live = true;
-                check(session.Writes == writes && session.Prefs.FocusedPeople.Count == 0,
-                    "a click during save or load cannot change the selection");
+                check(frame.Calls.Count == 0 && session.Writes == writes && session.Prefs.FocusedPeople.Count == 0,
+                    "the old settings screen neither draws nor accepts a click during save or load");
+                Render();
+                var previousAlex = frame.Labels.Single(l => l.Text == "Alex").At;
+                session.Current = false;
+                var stale = new SpriteBatch();
+                menu.draw(stale);
+                session.Current = true;
+                menu.receiveLeftClick((int)previousAlex.X + 3, (int)previousAlex.Y + 5);
+                check(stale.Calls.Count == 0 && session.Writes == writes && session.Prefs.FocusedPeople.Count == 0,
+                    "a settings draw after a farmer change invalidates old callbacks even before the next update");
+                Render();
                 Press("Alex");
                 check(Checked("Alex") && !Checked("Bea") && session.Writes == writes + 1 &&
                     session.Board.Enabled(Subject.People) && session.Prefs.FocusedPeople.SetEquals(new[] { "Alex" }) &&

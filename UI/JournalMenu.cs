@@ -88,7 +88,10 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         visibleRows = Math.Max(1, list.Height / Row);
         first = Math.Clamp(first, 0, Math.Max(0, results.Length - visibleRows));
     }
-    public override void gameWindowSizeChanged(Rectangle oldBounds, Rectangle newBounds) => Resize();
+    public override void gameWindowSizeChanged(Rectangle oldBounds, Rectangle newBounds)
+    {
+        if (Ready()) Resize();
+    }
     private void Filter(bool reset)
     {
         buttons.Clear();
@@ -138,9 +141,12 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     }
     public override void update(GameTime time)
     {
-        if (!CanInteract) { buttons.Clear(); Dispose(); return; }
+        if (!Ready())
+        {
+            if (CanInteract) exitThisMenu();
+            return;
+        }
         base.update(time);
-        if (!s.Current) { exitThisMenu(); return; }
         if (Resized) Resize();
         if (!MenuFits) return;
         if (lastQuery != input.Text || lastBook != s.Book) Filter(lastQuery != input.Text);
@@ -157,7 +163,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     }
     private void Back()
     {
-        if (!CanInteract || !s.Current) return;
+        if (!Ready()) return;
         buttons.Clear();
         if (confirm) confirm = false;
         else if (popup != 0) popup = 0;
@@ -178,7 +184,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     }
     public override void receiveKeyPress(Keys k)
     {
-        if (!CanInteract || !s.Current) return;
+        if (!Ready()) return;
         buttons.Clear();
         if (k == Keys.Escape) { Back(); return; }
         if (!MenuFits) return;
@@ -199,6 +205,13 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         }
     }
     private bool CanInteract => ModEntry.Live && ReferenceEquals(Game1.activeClickableMenu, this);
+    private bool Ready()
+    {
+        if (CanInteract && s.Current) return true;
+        buttons.Clear();
+        Dispose();
+        return false;
+    }
     public void Dispose()
     {
         if (ReferenceEquals(Game1.keyboardDispatcher?.Subscriber, input)) input.Selected = false;
@@ -209,7 +222,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     {
         // Callbacks capture the page or popup option that was actually drawn.
         // A refresh, a changed query or a second click can invalidate them.
-        if (!CanInteract || !s.Current || Resized || buttons.Count == 0 || drawnRevision != s.Board.Revision ||
+        if (!Ready() || Resized || buttons.Count == 0 || drawnRevision != s.Board.Revision ||
             lastBook != s.Book || lastQuery != input.Text) return;
         input.Selected = false;
         for (int i = buttons.Count - 1; i >= 0; i--)
@@ -227,7 +240,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     private void ScrollList(int delta) => first = Math.Clamp(first + delta, 0, Math.Max(0, results.Length - visibleRows));
     public override void receiveScrollWheelAction(int direction)
     {
-        if (!CanInteract || !s.Current || confirm || direction == 0) return;
+        if (!Ready() || confirm || direction == 0) return;
         buttons.Clear();
         int delta = direction < 0 ? 1 : -1;
         if (popup != 0) { dropFirst = Math.Max(0, dropFirst + delta); return; }
@@ -354,6 +367,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     }
     public override void draw(SpriteBatch b)
     {
+        if (!Ready()) return;
         if (Resized) Resize();
         if (!MenuFits) { DrawResizeHint(b); return; }
         if (lastQuery != input.Text || lastBook != s.Book) Filter(lastQuery != input.Text);

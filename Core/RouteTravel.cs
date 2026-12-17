@@ -302,8 +302,11 @@ internal static class RouteTravel
 
     private readonly record struct VisitInfo(int Map, int Open, int Close, int Duration);
 
+    // Dependency masks use input task indices. Without reservation evidence
+    // both masks default to all tasks, so all pickups must precede the visits.
     public static Journey? Plan(string origin, int time, IReadOnlyList<Page> pages, string[] pickupMaps,
-        TravelAccess access = default, bool preserveOrder = false)
+        TravelAccess access = default, bool preserveOrder = false, int firstNeeds = -1, int secondNeeds = -1,
+        Func<int, int, bool>? reserve = null)
     {
         int now = Minutes(time);
         if (pages.Count is < 1 or > 5 || now < 0 || string.IsNullOrWhiteSpace(origin) || origin.Contains('|')) return null;
@@ -347,82 +350,112 @@ internal static class RouteTravel
             else if (second == null) second = map;
             else return null;
         }
-        // Collect here before leaving. A later return can tie on travel and
-        // finish but may require re-entering a door whose hours are unknown.
-        if (second == origin) (first, second) = (second, first);
+        // Try a local pickup first on ties. The allocation callback still
+        // receives its masks in input order, even after this normalization.
+        bool swapped = second == origin;
+        if (swapped)
+        {
+            (first, second) = (second, first);
+            (firstNeeds, secondNeeds) = (secondNeeds, firstNeeds);
+        }
+        bool localOnly = first == origin && (firstNeeds < 0 || !RouteBudget.Returnable(origin));
         int firstNode = home, secondNode = home;
         if (first != null && !Locate(first, out firstNode) || second != null && !Locate(second, out secondNode)) return null;
-        int pickupTime = (second != null ? 2 : first != null ? 1 : 0) * PickupMinutes;
-        if (now + pickupTime + service >= 26 * 60) return null;
+        int pickups = second != null ? 2 : first != null ? 1 : 0;
+        service += pickups * PickupMinutes;
+        if (now + service >= 26 * 60) return null;
 
-        // At most 2! pickup orders times 5! task orders. Finish soonest, then
-        // minimize travel. Preserve input order on exact ties. Waiting and
-        // service take clock time but never count as travel or travel saved.
+        // At most five tasks and two pickups. The two extra actions carry
+        // no task credit. Try pickups first to preserve the old order on ties.
+        // A negative mask means that area hasn't been visited yet. Once
+        // visited, remember which tasks had to be possible without it.
         int bestWalk = Unreachable, bestFinish = Unreachable;
-        bool swap = false;
-        // Five stops fit into five three-bit indices. Retain the best visit
-        // sequence and materialize its times only once, after the search.
         int chosen = 0;
-        void Visit(int depth, int used, int from, int clock, int walked, int remaining, bool reversed, int order)
+        void Visit(int depth, int used, int from, int clock, int walked, int remaining,
+            int beforeFirst, int beforeSecond, int order)
         {
-            // Even with zero further travel or waiting, all service remains.
-            int earliest = clock + remaining;
-            if (earliest > bestFinish || earliest == bestFinish && walked >= bestWalk) return;
+            // Even with intervening errands we still have to walk to all
+            // remaining pickup areas. Do not charge any wait in this bound.
+            int walkLeft = beforeFirst < 0
+                ? beforeSecond < 0 ? Math.Min(Walk(from, firstNode) + Walk(firstNode, secondNode),
+                    Walk(from, secondNode) + Walk(secondNode, firstNode)) : Walk(from, firstNode)
+                : beforeSecond < 0 ? Walk(from, secondNode) : 0;
+            int earliest = clock + remaining + walkLeft;
+            if (earliest >= 26 * 60 || earliest > bestFinish || earliest == bestFinish && walked + walkLeft >= bestWalk) return;
             if (depth == n)
             {
+                if (reserve != null && !(swapped ? reserve(beforeSecond, beforeFirst) : reserve(beforeFirst, beforeSecond))) return;
                 bestWalk = walked;
                 bestFinish = clock;
-                swap = reversed;
                 chosen = order;
                 return;
             }
+            int position = depth + pickups;
+            int blocked = 0;
+            bool stay = localOnly && beforeFirst < 0;
+            if (beforeFirst < 0) { position--; blocked |= firstNeeds; }
+            if (beforeSecond < 0) { position--; blocked |= secondNeeds; }
+            int shift = position * 3;
+            // A chest accessible only because we're inside must be collected
+            // before leaving. A same-room errand may still be more urgent.
+            if (beforeFirst < 0)
+            {
+                int leg = Walk(from, firstNode);
+                Visit(depth, used, firstNode, clock + leg + PickupMinutes, walked + leg,
+                    remaining - PickupMinutes, used, beforeSecond, order | (n << shift));
+            }
+            if (beforeSecond < 0 && !stay)
+            {
+                int leg = Walk(from, secondNode);
+                Visit(depth, used, secondNode, clock + leg + PickupMinutes, walked + leg,
+                    remaining - PickupMinutes, beforeFirst, used, order | ((n + 1) << shift));
+            }
+            // A pickup after the last handoff could never supply this trip.
+            if (blocked == -1 || depth + 1 == n && (beforeFirst < 0 || beforeSecond < 0)) return;
             for (int i = preserveOrder ? depth : 0; i < (preserveOrder ? depth + 1 : n); i++)
             {
-                if ((used & (1 << i)) != 0) continue;
+                if (((used | blocked) & (1 << i)) != 0) continue;
                 var stop = visits[i];
+                if (stay && stop.Map != home) continue;
                 int leg = Walk(from, stop.Map);
                 int finish = Math.Max(clock + leg, stop.Open) + stop.Duration;
                 if (finish > stop.Close || finish >= 26 * 60) continue;
                 Visit(depth + 1, used | (1 << i), stop.Map, finish, walked + leg, remaining - stop.Duration,
-                    reversed, order | (i << (depth * 3)));
+                    beforeFirst, beforeSecond, order | (i << shift));
             }
         }
-        int PickupWalk(int a, int b) => Walk(home, a) + (second == null ? 0 : Walk(a, b));
-        int outbound = PickupWalk(firstNode, secondNode);
-        Visit(0, 0, second == null ? firstNode : secondNode, now + outbound + pickupTime, outbound, service, false, 0);
-        if (second != null && first != origin)
-        {
-            int reverse = PickupWalk(secondNode, firstNode);
-            Visit(0, 0, firstNode, now + reverse + pickupTime, reverse, service, true, 0);
-        }
+        Visit(0, 0, home, now, 0, service, first == null ? 0 : -1, second == null ? 0 : -1, 0);
         if (bestWalk == Unreachable) return null;
-        if (swap)
-        {
-            (first, second) = (second, first);
-            (firstNode, secondNode) = (secondNode, firstNode);
-        }
-        string[] pickups = first == null ? Array.Empty<string>() :
-            second == null ? new[] { first } : new[] { first, second };
+        var collected = pickups == 0 ? Array.Empty<string>() : new string[pickups];
+        var pickupBefore = pickups == 0 ? Array.Empty<int>() : new int[pickups];
         var ordered = new Page[n];
         var times = new int[n];
-        int previous = second == null ? firstNode : secondNode;
-        int cursor = now + pickupTime + PickupWalk(firstNode, secondNode);
-        // The comparison buys no extra pickups. Both trips start at the same
-        // origin, gather the same supplies once and finish at the last stop.
-        // Independent errands return to the origin only between task visits.
-        int saved = 0;
-        for (int i = 0; i < n; i++)
+        int previous = home, cursor = now, saved = 0, done = 0, picked = 0;
+        bool afterTask = false;
+        // Seven actions fit in seven three-bit indices. Replay just the
+        // winning sequence. Separate errands return home after each task,
+        // keeping the same pickups and ending at the same final stop.
+        for (int i = 0; i < n + pickups; i++)
         {
             int index = (chosen >> (i * 3)) & 7;
-            var stop = visits[index];
-            int walk = Walk(previous, stop.Map);
-            if (i > 0) saved += Walk(previous, home) + Walk(home, stop.Map) - walk;
-            cursor = Math.Max(cursor + walk, stop.Open);
-            ordered[i] = pages[index];
-            times[i] = Clock(cursor);
-            cursor += stop.Duration;
-            previous = stop.Map;
+            int target = index < n ? visits[index].Map : index == n ? firstNode : secondNode;
+            int walk = Walk(previous, target);
+            if (afterTask) saved += Walk(previous, home) + Walk(home, target) - walk;
+            previous = target;
+            cursor += walk;
+            afterTask = index < n;
+            if (!afterTask)
+            {
+                collected[picked] = index == n ? first! : second!;
+                pickupBefore[picked++] = done;
+                cursor += PickupMinutes;
+                continue;
+            }
+            cursor = Math.Max(cursor, visits[index].Open);
+            ordered[done] = pages[index];
+            times[done++] = Clock(cursor);
+            cursor += visits[index].Duration;
         }
-        return new(ordered, times, pickups, bestWalk, saved, Clock(bestFinish));
+        return new(ordered, times, collected, bestWalk, saved, Clock(bestFinish), pickupBefore);
     }
 }

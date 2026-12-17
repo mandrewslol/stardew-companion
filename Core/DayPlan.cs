@@ -15,7 +15,54 @@ internal static partial class RoutePlanner
     private static bool GoalStep(Page p, HashSet<string>? linked) =>
         Advances(p) && (p.Catalogue && p.History == History.Incomplete || linked?.Contains(p.Id) == true);
 
-    private const int DayLimit = 10;
+    private const int IndividualLimit = 10;
+    private const int KindLimit = 11;
+    private const int MaxCells = 11264;
+
+    // An extra identical job at the same door adds service time, not a
+    // different itinerary. Count such jobs instead of enumerating every
+    // permutation of their IDs. Retain the original rows for instructions.
+    private readonly record struct Window(string Map, int From, int Until, int Duration, int Cost,
+        string Choice, bool Deadline, bool Step, bool Goal);
+    private static Window VisitWindow(Page p, HashSet<string>? linked)
+    {
+        var t = p.Trip!;
+        return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice, Due(p), Advances(p), GoalStep(p, linked));
+    }
+
+    private static List<Page>[]? BatchVisits(TravelState state, Page[] pages, HashSet<string>? linked)
+    {
+        var batches = new Dictionary<Window, List<Page>>();
+        List<Page>? carried = null;
+        foreach (var page in pages)
+        {
+            var trip = page.Trip!;
+            if (!ReviewOnly(page) && !GroupStops.CatchAttempt(page))
+            {
+                if (page.Options != 0) return null;
+                if (page.Needs is { Length: > 0 } needs)
+                {
+                    if (needs.Any(n => n.Bag < n.Quantity)) return null;
+                    (carried ??= new()).Add(page);
+                    if (carried.Count > 32) return null;
+                }
+            }
+            var key = VisitWindow(page, linked);
+            if (!batches.TryGetValue(key, out var rows))
+            {
+                if (batches.Count >= KindLimit) return null;
+                batches.Add(key, rows = new());
+            }
+            // With the same exclusive choice only one can occur. Otherwise
+            // count up to the maximum that could ever fit before closing.
+            int span = Math.Min(Minutes(trip.Close), 26 * 60 - 1) - Math.Max(Minutes(state.Time), Minutes(trip.Open));
+            if (rows.Count == 0 || trip.Choice == "" && rows.Count < span / trip.Minutes) rows.Add(page);
+        }
+        // Batching different deliveries is safe only if they can ALL be
+        // reserved together. Any conflict goes to the ordinary stack solver.
+        if (carried != null && !RouteBudget.FitsBag(carried, state.Items, state.Gold)) return null;
+        return batches.Values.ToArray();
+    }
 
     // Most subsets have just one useful arrival. Only allocate a list when
     // waiting for a door allowed a shorter walk to finish later.
@@ -50,8 +97,34 @@ internal static partial class RoutePlanner
     // cannot improve a continuation. A later *shorter* path remains useful.
     private static RoutePlan? DayPlan(TravelState state, Page[] pool, HashSet<string>? linked)
     {
-        int n = pool.Length;
-        if (n is 0 or > DayLimit) return null;
+        if (pool.Length == 0) return null;
+        List<Page>[]? batches = null;
+        int available = 26 * 60 - 1 - Minutes(state.Time);
+        bool overfull = false;
+        if (pool.Length > IndividualLimit)
+        {
+            batches = BatchVisits(state, pool, linked);
+            if (batches == null) return null;
+            overfull = pool.Length > available / pool.Min(p => p.Trip!.Minutes);
+            pool = batches.Select(b => b[0]).ToArray();
+        }
+        // A mixed-radix index stores how many jobs were done at each
+        // window. With one job per window this reduces to the usual bitset.
+        int n = pool.Length, states = 1, total = 0;
+        var stride = new int[n];
+        var capacity = new int[n];
+        for (int i = 0; i < n; i++)
+        {
+            int count = batches?[i].Count ?? 1;
+            stride[i] = states;
+            capacity[i] = count;
+            states *= count + 1;
+            total += count;
+            if (total > 128 || states > MaxCells * 2 / n) return null;
+        }
+        int cells = 0;
+        foreach (int count in capacity) cells += states / (count + 1) * count;
+        if (cells > MaxCells) return null;
         var distance = new int[n + 1, n];
         var incompatible = new int[n];
         var open = new int[n];
@@ -65,7 +138,7 @@ internal static partial class RoutePlanner
         {
             Page page = pool[i];
             var trip = page.Trip!;
-            if (!ReviewOnly(page) && !GroupStops.CatchAttempt(page))
+            if (batches == null && !ReviewOnly(page) && !GroupStops.CatchAttempt(page))
             {
                 if (page.Options != 0) return null;
                 if (page.Needs is { Length: > 0 } needs)
@@ -77,14 +150,18 @@ internal static partial class RoutePlanner
             }
             open[i] = Minutes(trip.Open);
             close[i] = Minutes(trip.Close);
-            due[i] = Due(page) ? 1 : 0;
+            // On a saturated day, hundreds of all-day jobs would always
+            // beat a round trip for one closing door. Keep actual deadlines
+            // above every combination of those short windows.
+            due[i] = Due(page) ? total + 1 : 0;
+            if (overfull && Tight(state, page)) due[i]++;
             steps[i] = Advances(page) ? 1 : 0;
             goals[i] = GoalStep(page, linked) ? 1 : 0;
             distance[n, i] = RouteTravel.TravelMinutes(state.Origin, trip.Map, state.Access);
             for (int j = 0; j < n; j++)
             {
                 distance[j, i] = RouteTravel.TravelMinutes(pool[j].Trip!.Map, trip.Map, state.Access);
-                if (i == j || trip.Choice.Length > 0 && pool[j].Trip!.Choice == trip.Choice)
+                if (trip.Choice.Length > 0 && pool[j].Trip!.Choice == trip.Choice)
                     incompatible[i] |= 1 << j;
             }
         }
@@ -111,37 +188,42 @@ internal static partial class RoutePlanner
             packed[mask] = valid;
             return valid;
         }
-        // The arrival stop's bit is always set. Remove it to halve the table.
-        var seen = new Arrivals[n, 1 << (n - 1)];
-        var order = new Page[n];
-        var prefix = new Page[Math.Min(5, n)];
+        // A last stop must have been visited at least once. Omit zero
+        // counts in its table to keep even an eleven-window day bounded.
+        var seen = new Arrivals[n][];
+        for (int i = 0; i < n; i++) seen[i] = new Arrivals[states / (capacity[i] + 1) * capacity[i]];
+        var taken = new int[n];
+        var order = new Page[Math.Min(5, total)];
+        var prefix = new Page[order.Length];
         var best = (Due: 0, Steps: 0, Goals: 0, Count: 0, Finish: int.MaxValue, Travel: int.MaxValue);
-        void Visit(int mask, int from, int count, int clock, int travel, int funds, int urgent, int progress, int linkedSteps)
+        void Visit(int code, int mask, int from, int count, int clock, int travel, int funds, int urgent, int progress, int linkedSteps)
         {
             for (int i = 0; i < n; i++)
             {
                 var trip = pool[i].Trip!;
-                if ((incompatible[i] & mask) != 0 || trip.Cost > funds) continue;
+                if (taken[i] == capacity[i] || (incompatible[i] & mask) != 0 || trip.Cost > funds) continue;
                 int leg = distance[from, i];
                 int end = Math.Max(clock + leg, open[i]) + trip.Minutes;
                 if (end > close[i] || end >= 26 * 60) continue;
                 int next = mask | (1 << i);
                 int walked = travel + leg;
-                int below = (1 << i) - 1;
-                int slot = (mask & below) | ((mask >> 1) & ~below);
-                if (!FitsBag(next) || !seen[i, slot].Admit(end, walked)) continue;
-                order[count] = pool[i];
+                int block = stride[i] * (capacity[i] + 1);
+                int slot = code - code / block * stride[i];
+                if (!FitsBag(next) || !seen[i][slot].Admit(end, walked)) continue;
+                if (count < order.Length) order[count] = batches?[i][taken[i]] ?? pool[i];
                 var score = (-urgent - due[i], -progress - steps[i], -linkedSteps - goals[i], -count - 1, end, walked);
                 if (score.CompareTo(best) < 0)
                 {
                     best = score;
                     Array.Copy(order, prefix, Math.Min(count + 1, prefix.Length));
                 }
-                Visit(next, i, count + 1, end, walked, funds - trip.Cost, urgent + due[i],
+                taken[i]++;
+                Visit(code + stride[i], next, i, count + 1, end, walked, funds - trip.Cost, urgent + due[i],
                     progress + steps[i], linkedSteps + goals[i]);
+                taken[i]--;
             }
         }
-        Visit(0, n, 0, Minutes(state.Time), 0, Math.Max(0, state.Gold.GetValueOrDefault()), 0, 0, 0);
+        Visit(0, 0, n, 0, Minutes(state.Time), 0, Math.Max(0, state.Gold.GetValueOrDefault()), 0, 0, 0);
         if (best.Count == 0) return null;
         if (-best.Count < prefix.Length) Array.Resize(ref prefix, -best.Count);
         // Consider *all* appointments together before dropping a distant

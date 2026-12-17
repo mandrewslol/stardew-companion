@@ -89,7 +89,7 @@ internal sealed partial class Scanner
                         route = EventEntry.Check(route, "Leave the area before checking this scene again.");
                     else route = queue.Consider(id, route, time);
                     if (route.State is State.Now or State.Today)
-                        triggers[route] = entry.HasResourceGate || route.RequiresPresence
+                        triggers[route] = entry.HasRouteGate || route.RequiresPresence
                             ? entry.Conditions : Array.Empty<StoryCache.Clause>();
                 }
                 if (!routes.TryGetValue(id, out var variants)) routes[id] = variants = new(1);

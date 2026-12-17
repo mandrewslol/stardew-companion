@@ -37,6 +37,23 @@ internal static class JournalInteractionChecks
         check(!frame.Shows("<") && !frame.Shows(">") && frame.Rectangles.Count(r => r.Width == 3 && r.Height == 20) >= 2,
             "guide draws page arrows with pixels instead of special font symbols");
         check(frame.Shows("First step") && !frame.Shows("Concealed"), "journal starts with a visible, spoiler-safe page");
+        menu.receiveKeyPress(Keys.Tab);
+        ModEntry.Live = false;
+        var saving = new SpriteBatch();
+        menu.draw(saving);
+        menu.receiveKeyPress(Keys.Tab);
+        ModEntry.Live = true;
+        check(saving.Calls.Count == 0 && Game1.keyboardDispatcher.Subscriber == null,
+            "an interrupted journal draw releases its own search focus and ignores new input");
+        Draw();
+        session.Current = false;
+        var stale = new SpriteBatch();
+        menu.draw(stale);
+        session.Current = true;
+        Click("Pin");
+        check(stale.Calls.Count == 0 && session.Writes == 0,
+            "a replaced farmer's guide suppresses pages and invalidates callbacks before another update");
+        Draw();
         Game1.uiViewport = (720, 410);
         Click("Pin");
         check(session.Writes == 0, "guide ignores stale coordinates before a resize notification");
@@ -114,7 +131,11 @@ internal static class JournalInteractionChecks
         check(Game1.keyboardDispatcher.Subscriber == null, "replacing the open guide releases its search focus");
         var other = new StardewValley.Menus.TextBox(null, null, Game1.smallFont, Color.White) { Selected = true };
         menu.update(new GameTime());
-        check(other.Selected, "a stale guide cannot release another menu's keyboard focus");
+        var replaced = new SpriteBatch();
+        menu.draw(replaced);
+        menu.receiveKeyPress(Keys.Tab);
+        check(other.Selected && replaced.Calls.Count == 0 && Game1.activeClickableMenu == config,
+            "a replaced guide cannot draw, take focus, or release another menu's keyboard focus");
         other.Selected = false;
         Game1.activeClickableMenu = menu;
         menu.receiveKeyPress(Keys.Tab);

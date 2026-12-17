@@ -144,6 +144,41 @@ namespace StardewCompanion
             host.Tick(8);
             check(Scanner.Releases == before + 2 && helper.Reads == 9 && helper.Writes == 0 && host.Subscriptions(1),
                 "the interrupted load recovers without retaining the abandoned session");
+            foreach (var transition in new Action<bool>[] {
+                on => Game1.dialogueUp = on, on => Game1.fadeToBlackAlpha = on ? .01f : 0f,
+                on => Game1.game1.takingMapScreenshot = on, on => Game1.eventUp = on,
+                on => Game1.game1.IsSaving = on, on => Game1.chatBox.Selected = on,
+                on => Game1.keyboardDispatcher.Selected = on, on => Context.CanPlayerMove = !on })
+            {
+                transition(true);
+                host.Press(SButton.F8);
+                host.Press(SButton.F9);
+                check(helper.Suppressed == 0 && helper.Writes == 0 && Game1.activeClickableMenu == null,
+                    "unsafe world input leaves hotkeys untouched");
+                transition(false);
+            }
+            first = Game1.player;
+            Context.ScreenId = 1;
+            Game1.player = new Farmer { UniqueMultiplayerID = 45 };
+            host.Load();
+            host.Render();
+            host.Tick(8);
+            before = Scanner.Releases;
+            for (int i = 0; i < 25; i++) host.Chest();
+            host.Tick(36);
+            check(Scanner.Releases == before + 1 && helper.Writes == 0, "coalesce a burst of related chest changes");
+            host.Title();
+            Context.ScreenId = 0;
+            Game1.player = first;
+            host.Tick(12);
+            check(Scanner.Releases == before + 2 && helper.Writes == 0 && host.Subscriptions(1),
+                "a shared chest also invalidates the other screen without duplicating subscriptions");
+            Game1.displayHUD = false;
+            host.Press(SButton.F8);
+            check(helper.Suppressed == 1 && Game1.activeClickableMenu is CompanionConfig && helper.Writes == 0,
+                "players hiding the standard HUD can open settings when gameplay resumes");
+            Game1.displayHUD = true;
+            Game1.activeClickableMenu = null;
             host.Title();
         }
     }
@@ -181,7 +216,8 @@ namespace StardewModdingAPI
         internal ICursorPosition GetCursorPosition() => new();
         internal bool IsDown(SButton key) => false;
         internal bool IsSuppressed(SButton key) => false;
-        internal void Suppress(SButton key) { }
+        internal int Suppressed;
+        internal void Suppress(SButton key) => Suppressed++;
         internal void SuppressScrollWheel() { }
     }
     internal sealed class HostArgs : EventArgs
@@ -191,7 +227,7 @@ namespace StardewModdingAPI
         public IEnumerable<HostArgs> NamesWithoutLocale => Array.Empty<HostArgs>();
         public string Name => "";
         public bool IsSuppressed() => false;
-        public SButton Button => SButton.F8;
+        public SButton Button { get; init; }
         public ICursorPosition Cursor => new();
         public ICursorPosition Position => new();
         public int Delta => 0;
@@ -203,15 +239,18 @@ namespace StardewModdingAPI
         public EventHost Display => this;
         public EventHost Player => this;
         public EventHost Input => this;
+        public EventHost World => this;
         public EventHost Content => this;
         public event EventHandler<HostArgs>? Rendered, SaveLoaded, ReturnedToTitle, UpdateTicked,
             DayStarted, TimeChanged, InventoryChanged, Warped, AssetsInvalidated, ButtonPressed,
-            MouseWheelScrolled, RenderedHud;
+            MouseWheelScrolled, RenderedHud, ChestInventoryChanged;
         private uint tick;
         public void Load() => SaveLoaded?.Invoke(this, new());
         public void Title() => ReturnedToTitle?.Invoke(this, new());
         public void Render() => Rendered?.Invoke(this, new());
         public void Hud() => RenderedHud?.Invoke(this, new());
+        public void Press(SButton key) => ButtonPressed?.Invoke(this, new() { Button = key });
+        public void Chest() => ChestInventoryChanged?.Invoke(this, new());
         public void Tick(int count = 1)
         {
             for (int i = 0; i < count; i++) UpdateTicked?.Invoke(this, new() { Ticks = ++tick });
@@ -219,7 +258,7 @@ namespace StardewModdingAPI
         public bool Subscriptions(int farm) =>
             new[] { Rendered, SaveLoaded, ReturnedToTitle, UpdateTicked }.All(e => e?.GetInvocationList().Length == 1) &&
             new[] { DayStarted, TimeChanged, InventoryChanged, Warped, AssetsInvalidated, ButtonPressed,
-                MouseWheelScrolled, RenderedHud }.All(e => (e?.GetInvocationList().Length ?? 0) == farm);
+                MouseWheelScrolled, RenderedHud, ChestInventoryChanged }.All(e => (e?.GetInvocationList().Length ?? 0) == farm);
     }
 }
 
@@ -241,7 +280,6 @@ namespace StardewValley
 {
     internal sealed partial class Game1
     {
-        public static float fadeToBlackAlpha;
         public static (int Width, int Height) uiViewport => (1280, 720);
     }
     internal static class Utility { public static Point ModifyCoordinatesForUIScale(Point point) => point; }

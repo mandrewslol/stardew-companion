@@ -3,18 +3,32 @@ namespace StardewCompanion;
 internal sealed record TravelState(string Origin, int Time, int Day, Stock Items, int? Gold, bool Summit = false,
     bool Partial = false, TravelAccess Access = default, string Season = "", int Year = 1);
 internal sealed record RoutePlan(Journey Path, string[] Packing, string Origin, bool Summit,
-    TravelAccess Access, bool DayOrder)
+    TravelAccess Access, bool DayOrder, int[] PickupLines)
 {
     public string[] Ids => Path.Order.Select(p => p.Id).ToArray();
-    public string Walk(int i) => RouteTravel.WalkFrom(i > 0 ? Path.Order[i-1].Trip!.Map :
-        Path.Pickups.LastOrDefault() ?? Origin, Path.Order[i].Trip!.Map, Summit, Access);
-    public IEnumerable<string> Collect()
+    private string From(int i) => i > 0 ? Path.Order[i - 1].Trip!.Map : Origin;
+    public string Walk(int i)
     {
-        string from = Origin;
-        foreach (string map in Path.Pickups)
+        int pickup = Array.LastIndexOf(Path.PickupBefore, i);
+        return RouteTravel.WalkFrom(pickup < 0 ? From(i) : Path.Pickups[pickup],
+            Path.Order[i].Trip!.Map, Summit, Access);
+    }
+    public IEnumerable<string> PackingFor(int i)
+    {
+        // Budget and backpack reminders precede the trip. Give the exact
+        // container lines at the point we actually pass through each area.
+        if (i == 0)
+            for (int line = 0; line < (PickupLines.Length == 0 ? Packing.Length : PickupLines[0]); line++)
+                yield return Packing[line];
+        string from = From(i);
+        for (int k = 0; k < Path.Pickups.Length; k++)
         {
+            if (Path.PickupBefore[k] != i) continue;
+            string map = Path.Pickups[k];
             string leg = RouteTravel.WalkFrom(from, map, Summit, Access);
-            yield return leg == "" ? RouteTravel.Label(map) : leg;
+            yield return "Pick up supplies first • " + (leg == "" ? RouteTravel.Label(map) : leg);
+            int end = k + 1 < PickupLines.Length ? PickupLines[k + 1] : Packing.Length;
+            for (int line = PickupLines[k]; line < end; line++) yield return Packing[line];
             from = map;
         }
     }
@@ -50,14 +64,15 @@ internal static partial class RoutePlanner
         if (cost > 0 && cost > state.Gold.GetValueOrDefault()) return null;
         Journey? journey;
         string[] packing;
+        int[] pickupLines = Array.Empty<int>();
         if (materials)
-            journey = RouteBudget.PlanTrip(state, pages, preserveOrder, out packing);
+            journey = RouteBudget.PlanTrip(state, pages, preserveOrder, out packing, out pickupLines);
         else
         {
             // Pure visits and purchases need no stack allocation or sorting.
             journey = RouteTravel.Plan(state.Origin, state.Time, pages, Array.Empty<string>(), state.Access, preserveOrder);
             packing = cost > 0 && journey != null ? new[] { $"Budget {cost:N0}g" } : Array.Empty<string>();
         }
-        return journey == null ? null : new(journey, packing, state.Origin, state.Summit, state.Access, preserveOrder);
+        return journey == null ? null : new(journey, packing, state.Origin, state.Summit, state.Access, preserveOrder, pickupLines);
     }
 }
