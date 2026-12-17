@@ -1,4 +1,4 @@
-# Coverage of 1.2.41
+# Coverage of 1.2.42
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -15,6 +15,8 @@ Fishing checks compare reachable time windows using observed transport. If the e
 **Together** joins consecutive compatible visits on the same map, including expansion stops. Foraging groups with different items currently cover eligible seasonal sources in Cindersap Forest, Pelican Town, the Mountain, the Beach, the Bus Stop and the Backwoods. They require an observed, accessible area. Unknown custom maps, hidden sources, quality requirements and recipe ingredients cannot establish a shared forage area. Spawns vary. The compact scan also checks passive festival dates for substituted fishing maps. A custom condition can suppress an actual festival while Companion still conservatively withholds ordinary fishing there.
 
 ## Story route coverage
+
+The Legendary Trio invitation checks team milestones. The Guild meeting checks the player's invitation, entrance and arrival time. The follow-up uses shared completion mail. The active order checks three individual deliveries and can pack them together. Search guidance uses the installed spawn schedule. Live target tracking and paths to the three bosses remain open.
 
 Lance's four Monster Crops deliveries have separate checks for stock, backpack space and harvesting. One reachable handoff can cover several crops. The other crops stay in the guide and cart demand. If nothing can be handed over or picked, the planner checks seeds and watered plots on the farm, in a visited unlocked greenhouse and on the island farm while there. It excludes pots, dry plots and unverified planting rules. Enemy drops remain guidance.
 

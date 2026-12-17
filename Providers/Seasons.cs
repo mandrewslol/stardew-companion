@@ -276,6 +276,11 @@ internal sealed partial class Scanner
             try
             {
                 bool posted = offerIds.Contains(page.Id);
+                if (page.Id==trioOrder)
+                {
+                    Pages[i]=PlanTrio(page);
+                    continue;
+                }
                 if (page.Id==monsterOrder)
                 {
                     Pages[i]=PlanMonsterCrops(page);

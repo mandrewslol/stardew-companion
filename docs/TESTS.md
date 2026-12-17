@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.42 check the invitation, Guild meeting at 11 pm and the follow-up on the farm, including a farmhand who has not yet received a personal invitation. Try different trophies and a near departure. Confirm the path west of the counter is open and only a handed-over trophy retires. Verify the guide with Secrets off and on.
+
 For 1.2.41 try Monster Crops with two missing products and two seeds. Leave two empty watered greenhouse plots. Check the two distinct coordinates, then plant one and verify the next scan removes it. Repeat with a dry or occupied plot, a stored seed with a full pack and a late outdoor planting date. On the island compare tilled farmland with a different tile sheet.
 
 For 1.2.40 try an active Monster Crops order with a carried item, a stored item and a ripe crop. Check the cart before supplying Lance. Compare the delivery list before and after his next move and watch for the next unfinished crop. Check the seed guide with and without Secrets.
@@ -191,6 +193,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.42 Legendary Trio
+
+[TrioChecks](../Tests/TrioChecks.cs) covers 32 team flag combinations, personal invitation and shared reward, 240 timed approaches, all 16 counter passage tiles and 64 trophy states at four backpack capacities. [TrioEvidence](../Tests/TrioEvidence.ps1) checks the schedule, Guild entrance and route, items and order. The installed event tests check ten transitions. Farm Type Manager checks cover three schedules, targets and loot lists. The ID report matches 1.2.41.
 
 ## 1.2.41 Planting
 

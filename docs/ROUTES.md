@@ -13,6 +13,8 @@ In Stardew Valley Expanded, a short boat trip can share a group with a task at t
 
 For the northern Highlands search, the clock estimate gets shorter as you follow the trail. Stay near the listed waypoints. The guide can lose track of a detour and allow time for the full walk again. Related hunts show their own counters, and the game decides which ones advance.
 
+The Legendary Trio meeting checks your invitation and the time needed to enter the Guild. When you have trophies, the route packs the ones you can hand to Marlon before he moves. At his shop the guide checks the path around the counter. The guide lists the search area for each missing trophy. A scheduled spawn can be absent or already defeated.
+
 When Monster Crops is active, the guide checks each crop separately. If Lance is nearby, it packs as many deliveries as you can make before he moves. Otherwise it looks for a ripe crop you still need. The guide lists planting dates at base speed. The optional seed sources page appears under Secrets.
 
 If you have seeds and no ready handoff or harvest, check the route for planting coordinates. You can plant several kinds in one greenhouse visit. Companion looks for watered, empty soil, skips crops you already have or are growing, and checks the outdoor harvest deadline. It also checks island soil when you are on the island farm. Keep watering and give the harvested crops to Lance for credit.

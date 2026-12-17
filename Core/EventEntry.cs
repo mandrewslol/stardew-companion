@@ -140,6 +140,19 @@ internal static class EventEntry
             return f.Mail("hasPickedUpMagicInk") ? r with { Safe = false, HasProgressGate = true }
                 : Wait(r with { Safe = false }, "Collect the ink first.");
         if (!sve) return r;
+        if (id is LegendaryTrio.Invite or LegendaryTrio.Meeting or LegendaryTrio.Return)
+        {
+            var visit=r with { Safe=false,HasProgressGate=true };
+            if (r.Map!=(id==LegendaryTrio.Meeting ? LegendaryTrio.Guild : "Farm"))
+                return Check(visit,"Confirm this Guild storyline entrance.");
+            if (id==LegendaryTrio.Invite)
+                return LegendaryTrio.Missing(f.AnySeen ?? f.Seen) is { } step ? Wait(visit,step) : visit;
+            if (id==LegendaryTrio.Return)
+                return (f.AnyMail ?? f.Mail)(LegendaryTrio.Reward) ? visit :
+                    Wait(visit,"Finish the three deliveries and wait for the completion flag.");
+            if (!f.Seen(LegendaryTrio.Invite)) return Wait(visit,"Receive Marlon's invitation on the farm first.");
+            return f.Mail("guildMember") ? visit : Wait(visit,"Join the Adventurer's Guild first.");
+        }
         if (id is Badlands.WeaponMarker or Badlands.ScheduleMarker or Highlands.Chest)
             return r with { Safe = false, HasProgressGate = false };
         if (id == Highlands.Reward)

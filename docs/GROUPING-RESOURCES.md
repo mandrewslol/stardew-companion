@@ -10,6 +10,14 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## The Legendary Trio for 1.2.42
+
+MarlonFay.json checks four team milestones for 1337932. The third accepts either 1337731 or 181091231. The 1337930 key requires a personal invitation. Its window begins at 23:00, earlier than the dialogue suggests. The Guild door at [32, 21] on Adventurer Summit opens at noon. The three deliveries give LegendaryTrioSlayed, which gates 1337931 on the farm for any player. The SVE hook table connects the two events to the order.
+
+[The handoff](../Core/LegendaryTrio.cs) checks the recipient's reported location and departure against thirteen installed schedule stops. The Guild shop covers [4, 12]. Approach via the west side and stand at [3, 11]. AGE edits farther east. Both the source audit and the live scanner check the west path. Location and hours can change during the walk.
+
+Farm Type Manager schedules one attempt at dawn in each of the Forbidden Maze, Highlands and Crimson Badlands after a team member sees 1337930. The items can already exist, so avoid an unnecessary hunt if a delivery is possible. Only the individual Deliver counters give order credit.
+
 ## Planting for 1.2.41
 
 In 1.6.15, HoeDirt.canPlantThisSeedHere checks current soil and crop seasons. GameLocation.CanPlantSeedsHere uses the location data override or farm flag and may evaluate custom crop conditions. IslandLocation ignores seasons and IslandWest first checks the Back layer's tile sheet. [The scanner](../Providers/MonsterPlanting.cs) checks existing watered plots against those restrictions and rejects crops with custom rules or trellises.

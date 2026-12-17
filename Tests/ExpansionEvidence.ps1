@@ -38,6 +38,23 @@ if ($age) {
 $sve = Read-ExpansionInput 'Stardew Valley Expanded/[FTM] Stardew Valley Expanded/content.json'
 if ($sve) {
     $areas=$sve.Monster_Spawn_Settings.Areas
+    foreach ($target in @(
+        @('Mega Purple Mushroom','Custom_ForbiddenMaze','iridium crab',6000,60),
+        @('Gold Slime Egg','Custom_Highlands','iridium golem',10000,80),
+        @('Magic Lamp','Custom_CrimsonBadlands','iridium golem',12000,100))) {
+        $source=@($areas | Where-Object { $_.MonsterTypes.Settings.Loot -ccontains $target[0] })
+        if ($source.Length -ne 1) { throw "Review the monster source for $($target[0])." }
+        $spawn=$source[0]
+        if ($spawn.MapName -cne $target[1] -or $spawn.MonsterTypes.Count -ne 1 -or
+            $spawn.MonsterTypes[0].MonsterName -cne $target[2] -or $spawn.MonsterTypes[0].Settings.HP -ne $target[3] -or
+            $spawn.MonsterTypes[0].Settings.Damage -ne $target[4] -or
+            $spawn.MinimumSpawnsPerDay -ne 1 -or $spawn.MaximumSpawnsPerDay -ne 1 -or
+            $spawn.SpawnTiming.StartTime -ne 600 -or $spawn.SpawnTiming.EndTime -ne 600 -or
+            $spawn.ExtraConditions.Seasons.Count -ne 0 -or $spawn.ExtraConditions.CPConditions.Count -ne 1 -or
+            $spawn.ExtraConditions.CPConditions['HasSeenEvent:AnyPlayer|contains=1337930'] -cne 'true') {
+            throw "Review the Legendary Trio schedule for $($target[0])."
+        }
+    }
     foreach ($season in 'Spring','Summer','Fall','Winter') {
         $seeds=@($areas | Where-Object UniqueAreaID -ceq "Highlands Slime Berry and Monster Fruit seeds [$season]")
         $dust=if ($season -eq 'Winter') { 'Fungus Seed - winter' } else { 'Highlands Ruins Seed Spawns' }

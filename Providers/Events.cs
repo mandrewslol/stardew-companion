@@ -112,6 +112,14 @@ internal sealed partial class Scanner
                 if (!facts.Seen(id))
                 {
                     route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
+                    if (sve && id is LegendaryTrio.Invite or LegendaryTrio.Meeting or LegendaryTrio.Return)
+                    {
+                        if (!ExpandedRoutesInstalled() || !LegendaryTrio.Matches(map,key) ||
+                            id==LegendaryTrio.Meeting && !TrioDoor())
+                            route=EventEntry.Check(route with { Safe=false },"Confirm the Guild visit and its entrance.");
+                        else if (id==LegendaryTrio.Meeting)
+                            route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
+                    }
                     if (sve && (Highlands.Place(id) != null || id is Highlands.Intro or Highlands.Reward) &&
                         (!ExpandedRoutesInstalled() || !Highlands.Matches(map,key)))
                         route = EventEntry.Check(route with { Safe = false }, "Confirm the changed Highlands visit.");
@@ -232,6 +240,20 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (sve && id is LegendaryTrio.Invite or LegendaryTrio.Meeting or LegendaryTrio.Return && ExpandedRoutesInstalled())
+            {
+                string step=id switch
+                {
+                    LegendaryTrio.Invite => "Enter the farm to receive Marlon's invitation. Plan a late Guild visit afterward.",
+                    LegendaryTrio.Meeting => LegendaryTrio.Approach,
+                    _ => "Return to the farm after the three deliveries to see the follow-up."
+                };
+                steps.Add(step);
+                body.Append("\n\n").Append(step);
+                if (id==LegendaryTrio.Invite)
+                    links=links.Concat(new[]{"event:"+Badlands.Treasure,"event:"+Highlands.Return,"event:1337731",
+                        "event:181091231","event:1004200"}).Distinct().ToArray();
+            }
             if (sve && (Highlands.Place(id) == best.Map || id is Highlands.Intro or Highlands.Reward) && ExpandedRoutesInstalled())
             {
                 foreach (var step in Highlands.Directions(id,Game1.currentLocation?.Name ?? "",stock.Bag(Highlands.Key)>0,
@@ -466,6 +488,9 @@ internal sealed partial class Scanner
             "908074" => "Farm connection",
             "908075" => "Vineyard connection",
             Badlands.Unlock => "Open the northeast portal",
+            LegendaryTrio.Invite => "Marlon's invitation",
+            LegendaryTrio.Meeting => "Late Guild meeting",
+            LegendaryTrio.Return => "Legendary Trio follow-up",
             Badlands.Arrival => "Meet the guards",
             Badlands.Treasure => "Cross the Badlands",
             Badlands.WeaponMarker or Badlands.ScheduleMarker or Highlands.Chest => "Chest spawn record",

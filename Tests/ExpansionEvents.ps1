@@ -249,6 +249,25 @@ if ($installed.RSV) {
 }
 if ($installed.SVE) {
     Reset-EventFixture
+    Confirm-Event 1337932 $false Blocked '1925178'
+    $seen.UnionWith([string[]]@('1925178','55134263','1004200'))
+    Confirm-Event 1337932 $false Blocked '55134263'
+    $null=$seen.Add('181091231')
+    Confirm-Event 1337932 $true Now '1337731, 181091231'
+    $null=$seen.Remove('181091231')
+    $null=$seen.Add('1337731')
+    Confirm-Event 1337932 $true Now '1004200'
+    Confirm-Event 1337930 $false Blocked
+    $null=$seen.Add('1337932')
+    Confirm-Event 1337930 $false Blocked
+    $null=$flags.Add('guildMember')
+    Confirm-Event 1337930 $true Today
+    $facts.Time=2300
+    Confirm-Event 1337930 $true Now
+    Confirm-Event 1337931 $false Blocked 'LegendaryTrioSlayed'
+    $null=$flags.Add('LegendaryTrioSlayed')
+    Confirm-Event 1337931 $true Now
+    Reset-EventFixture
     $paths = @($rows | Where-Object Id -ceq '908078')
     if ($paths.Count -ne 4 -or ($paths.Key | Select-Object -Unique) -cne '908078/t 600 2400' -or
         $paths[0].When -notmatch '908077' -or $paths[1].When -notmatch '908075' -or

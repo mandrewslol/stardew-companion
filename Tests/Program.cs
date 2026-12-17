@@ -163,6 +163,7 @@ HighlandsChecks.Run(Check);
 HighlandKeyChecks.Run(Check);
 MonsterCropChecks.Run(Check);
 MonsterPlantingChecks.Run(Check);
+TrioChecks.Run(Check);
 RidgeErrandChecks.Run(Check);
 CellarChecks.Run(Check);
 SwampChecks.Run(Check);
