@@ -137,7 +137,7 @@ internal static partial class RoutePlanner
     private static int Earliest(TravelState state, Page page)
     {
         var trip = page.Trip!;
-        if (!RouteFacts.Fits(trip, state.Time, state.Gold)) return int.MaxValue;
+        if (!RouteFacts.Fits(trip, state.Time, state.Gold) || !RidgeLanding.Allowed(state,page)) return int.MaxValue;
         int walk = RouteTravel.Approach(state.Origin, trip, state.Access);
         int start = StartMinute(trip, state.Time, walk);
         int end = start + trip.Minutes;

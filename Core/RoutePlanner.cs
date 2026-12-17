@@ -19,6 +19,8 @@ internal sealed record RoutePlan(Journey Path, string[] Packing, string Origin, 
     {
         string from = Departure(i);
         var trip = Path.Order[i].Trip!;
+        if (trip.Landing is { } landing)
+            return RouteTravel.WalkFrom(from,landing.Via,Summit,Access);
         if (trip.FarmApproach)
         {
             string back = RouteTravel.WalkFrom(from, "Farm", Summit, Access);
@@ -76,6 +78,7 @@ internal static partial class RoutePlanner
         {
             var page = pages[i];
             if (page.Trip is not { } trip || trip.Cost < 0) return null;
+            if (!RidgeLanding.Allowed(state,page)) return null;
             if (Volcano.Attempt(page) && (state.Partial || !state.Items.Complete ||
                 !Volcano.Allowed(page,state.Origin,state.Access))) return null;
             if ((Reef.Entry(trip.Map) || Reef.Task(page.Id)) &&

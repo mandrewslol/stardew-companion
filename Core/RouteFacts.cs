@@ -56,6 +56,8 @@ internal static class RouteFacts
         if (page.Action.Length == 0 || page.GuideOnly || page.Locked != "" || page.Uncertain != "" ||
             page.PriorCompletion || page.History == History.Complete || page.Days > 0) return false;
         if (Volcano.Attempt(page)) return Volcano.Valid(page);
+        if (page.Trip?.Landing!=null || page.Subject==Subject.Events && RidgeLanding.For(page.Id)!=null)
+            return RidgeLanding.For(page.Id)?.Valid(page)==true;
         if (page.Subject==Subject.Events && StoryLetter.TryGet(page.Id,out _)) return StoryLetter.Valid(page);
         if (Reef.Task(page.Id) || page.Trip?.Map is Reef.Map or Reef.Room) return Reef.Valid(page);
         if (page.Id==Cinema.Id || page.Trip?.Map==Cinema.Map) return Cinema.Valid(page);
@@ -116,6 +118,9 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
+        if (trip.Landing is { } landing)
+            return restrictedAccess && !festival && landing==RidgeLanding.For(id) && trip==landing.Visit ? trip : null;
+        if (scene && RidgeLanding.For(id)!=null) return null;
         if (VolcanoFloor.Number(map)>0)
             return atMap && restrictedAccess && !festival && (id==Volcano.Id && expanded && Volcano.AscentTrip(trip) ||
                 (id==Volcano.Flames || id.StartsWith("order:"+LolaOrder.Key+".",StringComparison.Ordinal)) &&

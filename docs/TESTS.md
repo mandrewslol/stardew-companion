@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.53 enable Secrets, Events and the individual relationship. On a sunny day compare a generic village arrival with leaving Bert's, Faye's or Ezekiel's house. Check the clock before exiting. For Sean compare coming north from the Bus Stop with riding in from the cliff. Recheck after seeing the scene.
+
 For 1.2.52 check Marlon's milestone during a hunt as the host, then after any one farmer reaches 1,000 and after the host visits town. Confirm that the board is allowed to rotate independently. Check both event filters, the Wizard's visit after reading his letter and Penny's forest scene around the derby.
 
 For 1.2.51 check a farm return with two eligible letters. Check the day before and after delivery and read one at a time. Try a full bag, a competing scene, a farmhouse visit and a different farmer. Verify the relationship selection and both visibility toggles. Only the chosen reward should appear.
@@ -211,6 +213,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.53 Ridgeside arrivals
+
+[Door tests](../Tests/RidgeLandingChecks.cs) cover 1,092 departures across four scenes, three origins and 91 clock ticks. Each checks the event window and both planners against the expected crossing. They also check changed keys, failed access, incomplete scans, missed exits, selection, concealment and single directions. The [lifecycle pairs](../Tests/Lifecycle/SceneRouteAudit.cs) place a synthetic errand at the required approach and require it before the scene.
+
+[Installed evidence](../Tests/RidgeErrandEvidence.ps1) compares unmodified door actions and all six bus crossing warps. [Event tests](../Tests/ExpansionEvents.ps1) supply synthetic access and check the five actual keys before and after changes to doors, friendship, rain and both Faye branches. [Metadata](../Tests/StoryAudit.ps1) checks the game uses coordinates after a warp.
 
 ## 1.2.52 Story conditions
 

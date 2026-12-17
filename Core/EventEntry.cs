@@ -46,7 +46,7 @@ internal static class EventEntry
     internal static Route Window(Route route, string origin, int time, TravelAccess access)
     {
         if (route.State is not (State.Now or State.Today)) return route;
-        var trip = new Trip(route.Map,route.Opens,RouteFacts.SceneDeadline(route.Closes),
+        var trip = route.Landing?.Visit ?? new Trip(route.Map,route.Opens,RouteFacts.SceneDeadline(route.Closes),
             RouteFacts.SceneMinutes,"event:" + route.Map);
         int walk = RouteTravel.Approach(origin,trip,access);
         if (walk >= RouteTravel.Unreachable) return Check(route,"Confirm the connection from here.");
@@ -439,7 +439,8 @@ internal sealed class EventQueue
         // precedence over another scene later in its own window.
         bool conflict = false;
         foreach (var entry in prior)
-            if (entry.Id != id && entry.Route.Opens <= arrival && arrival <= entry.Route.Closes)
+            if (entry.Id != id && entry.Route.Opens <= arrival && arrival <= entry.Route.Closes &&
+                (entry.Route.Landing==null || route.Landing==null || entry.Route.Landing==route.Landing))
             {
                 conflict = true;
                 break;

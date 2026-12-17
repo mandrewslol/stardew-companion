@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.52 (`dist/StardewCompanion-1.2.52-FC18CBA9.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `FC18CBA9FFC14A0CC981380DB680CE62914274F4645215159C911888AE1F1B57` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.53. Verify five Ridgeside arrival variants through four specific entrances, followed by nine dynamic keys. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.53 (`dist/StardewCompanion-1.2.53-31FEFE6B.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `31FEFE6B4DEF9B20A00EE46C5DAB40AB225594DCAFB5E3871EEFB420AF60A3C8` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.54. Resolve the Ridgeside dynamic keys, check the two Irene definitions and verify the theater's outer conditions. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.53 • Ridgeside arrival tiles
+
+[Four entrances](../Core/RidgeLanding.cs) cover five installed scene keys. [Events](../Providers/Events.cs) and [access](../Providers/Interiors.cs) verify the crossing before making a suggestion. Both planners budget the walk to the required exit and allow a handoff there first. Keep the relationship selection and secret toggle enabled for the relevant scene.
+
+[Tests](TESTS.md#1253-ridgeside-arrivals) passed 104,876 checks, 287 lifecycle checks including 22 interruptions, 344 event cases, 1,953 portal paths, installed evidence and both previews. No warnings or errors. Safety retained 231 roots, 358 bodies or signatures and 50 review points. Report hashes matched across 1,116 audit rows and the separate 58 script or hook rows. All 845 structural pairs remain.
+
+Seven synthetic pairs against v1.2.52 matched IDs and order. Median final ms were 77.660 to 77.980 for the panel, 110.385 to 110.307 for the guide and 122.259 to 123.576 for all. No game, saves, deployment or live timing. Actual exits, door patches and event precedence need play testing.
 
 ## 1.2.52 • Individual combat milestone and story conditions
 

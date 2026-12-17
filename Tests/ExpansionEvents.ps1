@@ -16,6 +16,7 @@ $rules = $dll.GetType('StardewCompanion.EventRules')
 $read = $rules.GetMethod('Read')
 $suggest = $rules.GetMethod('Suggest')
 $apply = $dll.GetType('StardewCompanion.EventEntry').GetMethod('Apply')
+$landing = $dll.GetType('StardewCompanion.RidgeLanding').GetMethod('Read')
 $isEntry = $rules.GetMethod('IsEntryKey')
 $roots = [ordered]@{
     AGE = "[CP] Adventurer's Guild Expanded for 1.6"
@@ -76,6 +77,7 @@ $rows = foreach ($pack in $roots.Keys) {
 }
 
 function Reset-EventFixture {
+    $script:arrival = $true
     $script:seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $script:flags = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $script:quests = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
@@ -116,7 +118,9 @@ function Reset-EventFixture {
 }
 function Read-EventFixture($row) {
     $conditions = [string[]]@([StardewValley.Event]::SplitPreconditions($row.Key) | Select-Object -Skip 1)
-    $route = $read.Invoke($null, [object[]]@($facts, $row.Map, $conditions, $green))
+    $route = if ($row.Id -cin '75160065','75160070','75160353','75160319') {
+        $landing.Invoke($null,[object[]]@($facts,$row.Map,$row.Key,$green,$script:arrival))
+    } else { $read.Invoke($null, [object[]]@($facts, $row.Map, $conditions, $green)) }
     if ($null -ne $route) {
         $apply.Invoke($null, [object[]]@($facts, $row.Id, $route, $green, $installed.SVE, $installed.RSV, $installed.AGE))
     }
@@ -201,6 +205,34 @@ if ($installed.AGE) {
     Confirm-Event 9280008 $false Now
 }
 if ($installed.RSV) {
+    $arrivals=@($rows | Where-Object Id -in '75160065','75160070','75160353','75160319')
+    if ($arrivals.Count -ne 5) { throw 'Recheck Ridgeside arrival alternatives' }
+    foreach ($visit in $arrivals) {
+        Reset-EventFixture
+        $facts.Time=if ($visit.Id -eq '75160070') {900} else {1100}
+        $seen.UnionWith([string[]]@('75160416','75160375'))
+        if ($visit.Key.EndsWith('/e 75160453')) { [void]$seen.Add('75160453') }
+        $friend=[regex]::Match($visit.Key,'/f (\w+) (\d+)')
+        $name=$friend.Groups[1].Value
+        $points[$name]=[int]$friend.Groups[2].Value
+        Confirm-EventRow $visit $true Now
+        $arrival=$false
+        Confirm-EventRow $visit $false Check
+        $arrival=$true
+        $points[$name]--
+        Confirm-EventRow $visit $false Blocked
+        $points[$name]++
+        $green=$true
+        Confirm-EventRow $visit $false Blocked
+        $green=$false
+        if ($visit.Id -eq '75160319') {
+            [void]$topics.Add('RSV_BryleIntro')
+            Confirm-EventRow $visit $false Blocked
+            $topics.Clear()
+            if (!$seen.Remove('75160453')) { [void]$seen.Add('75160453') }
+            Confirm-EventRow $visit $false Blocked
+        }
+    }
     Reset-EventFixture
     $points.Bert=2000
     [void]$seen.Add('75160067')

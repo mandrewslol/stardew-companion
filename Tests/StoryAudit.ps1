@@ -235,6 +235,8 @@ try {
     Assert-VolcanoMethods $game
     Assert-SendMail $game
     Assert-QueryMethods $game
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Preconditions')) 'Tile' @(
+        'ldsfld StardewValley.Game1::xLocationAfterWarp','ldsfld StardewValley.Game1::yLocationAfterWarp')
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.SpecialOrders.Objectives.DonateObjective')) 'GetDropboxLocationName' @(
         'ldstr Trailer','ldstr pamHouseUpgrade','callvirt StardewValley.Farmer::hasOrWillReceiveMail','ldstr Trailer_Big')
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Game1')) 'warpFarmer' @(

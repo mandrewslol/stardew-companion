@@ -66,6 +66,10 @@ internal static class SceneRouteAudit
         bool summit=id=="6951319";
         bool reef=id is "65360193" or "65360195" or "65360196";
         var access=Access;
+#if STARTUP || LANDING
+        var landing=RidgeLanding.For(id);
+        if (landing!=null) sceneHint=landing.Visit;
+#endif
 #if STARTUP || VOLCANO
         if (summit)
         {
@@ -87,6 +91,9 @@ internal static class SceneRouteAudit
         var entry = new Page("event:" + id, Subject.Events, "Visit", "", State.Today, History.Incomplete,
             Place: map, Action: "Enter", Trip: scene, Pack: source.Pack);
         if (reef || summit) entry=entry with { Hidden=true };
+#if STARTUP || LANDING
+        if (landing!=null) entry=entry with { Hidden=true, Relationships=new[]{landing.Person} };
+#endif
         if (movie)
         {
             state.Items.Add(new("(O)809",1,0,0,"Movie Ticket","Farm","Bag",true));
@@ -120,6 +127,15 @@ internal static class SceneRouteAudit
             History.Incomplete, Place: delivery, Action: "Deliver", Trip: movie || reef || summit ?
                 RouteFacts.Access(new(delivery,Open:id=="65360196"?1720:900),true,false,true,false,false,true,1,true,"quest:partner") :
                 Permit(new(delivery, Open: approach ? scene.Open : 600)));
+#if STARTUP || LANDING
+        if (landing!=null)
+        {
+            delivery=landing.Via;
+            approach=true;
+            partner=partner with { Place=delivery, Trip=RouteFacts.Access(new(delivery,Open:landing.Open),
+                true,false,true,false,false,true,1,true,partner.Id) };
+        }
+#endif
         // Keep the comparison harness compilable against pre-portal tags.
         if (id == "908079")
         {
@@ -145,8 +161,17 @@ internal static class SceneRouteAudit
         }
         if (RoutePlanner.Search(state, new[] { entry }) == null) return "NoSolo";
         if (partner.Trip == null) return "NoPartner";
-        var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true, SecretsEnabled = partner.Hidden || entry.Hidden });
-        board.Publish(new Index(new[] { partner, entry }, false, dayOfMonth: 1, here: origin), state);
+        var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true, SecretsEnabled = partner.Hidden || entry.Hidden };
+        var pages=new[]{partner,entry};
+#if STARTUP || LANDING
+        if (landing!=null)
+        {
+            prefs.FocusedPeople.Add(landing.Person);
+            pages=new[]{partner,entry,new Page("person:"+landing.Person,Subject.People,landing.Person,"",GuideOnly:true)};
+        }
+#endif
+        var board = new TaskBoard(prefs);
+        board.Publish(new Index(pages, false, dayOfMonth: 1, here: origin), state);
         if (board.CurrentTrip is not { Ids.Length: 2 } trip || board.Rows.Length != 2 ||
             !trip.Ids.Contains(entry.Id) || !trip.Ids.Contains(partner.Id)) return "NoPair";
         if (map == delivery && trip.Ids[0] != entry.Id) return "EntryOrder";

@@ -10,6 +10,10 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Ridgeside arrivals for 1.2.53
+
+The game's Tile precondition uses the landing coordinates. The installed Ridgeside 2.5.17 village map and MapWarps patch connect 75160065, 75160070 and both 75160319 alternatives to house exits. The houses open at 8 am. A 20 minute allowance for leaving makes 8:20 the first planned arrival for the latter two. Scene 75160353 requires the north Bus Stop exit. Allow a handoff at the approach followed by the crossing, with at most one tick of waiting. The [reader](../Core/RidgeLanding.cs) rechecks the exact keys and exits.
+
 ## Marlon's board request for 1.2.52
 
 The installed `code/OtherEvents/SpecialOrder.json` ties the town marker 5555295 to the host and the highest qualifying individual monster count. The [game method check](../Tests/MarlonEvidence.ps1) traces the player selector, stat name and inclusive bounds. [MarlonSupplies](../Core/MarlonSupplies.cs) adds that tally to compatible hunts. It never uses the total to advance a specific slay counter. The rotating request has three Guild donations. Completion mail opens the summit follow-up 5407921.

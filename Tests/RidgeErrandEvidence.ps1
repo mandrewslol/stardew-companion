@@ -123,6 +123,22 @@ function Assert-RidgeWalks([string]$root) {
     }
     $maps = Join-Path $root 'Assets/Maps'
     Assert-RidgeVisitMaps $root $maps $warps
+    [xml]$villageMap=[IO.File]::ReadAllText((Join-Path $maps 'OutdoorMaps/Custom_Ridgeside_RidgesideVillage.tmx'))
+    foreach ($person in 'Bert','Ezekiel','Faye','Sean') {
+        $path=$dll.GetType('StardewCompanion.RidgeLanding').GetField($person,'NonPublic,Static').GetValue($null)
+        if ($person -eq 'Sean') {
+            foreach ($dx in -1..1) {
+                Assert-Story ($warps.Contains("Maps/BusStop $($path.ExitX+$dx) -1 Custom_Ridgeside_RSVCableCar 20 28") -and
+                    $warps.Contains("Maps/Custom_Ridgeside_RSVCableCar $($path.X+$dx) 30 BusStop 38 1")) "cable station crossing $dx"
+            }
+            continue
+        }
+        $px=$path.X*16
+        $py=($path.Y-1)*16
+        $actions=$villageMap.SelectNodes("/map/objectgroup[@name='Buildings']/object[@x='$px' and @y='$py']/properties/property[@name='Action']")
+        Assert-Story ($actions.Count -eq 1 -and $actions[0].GetAttribute('value') -ceq $path.Door -and
+            $warps.Contains("Maps/$($path.Via) $($path.ExitX) $($path.ExitY) Custom_Ridgeside_RidgesideVillage $($path.X) $($path.Y)")) "house arrival for $person"
+    }
     [xml]$ridge = [IO.File]::ReadAllText((Join-Path $maps 'OutdoorMaps/Custom_Ridgeside_Ridge.tmx'))
     $door = $ridge.SelectNodes('/map/objectgroup[@name="Buildings"]/object[@x="1424" and @y="304"]/properties/property[@name="Action"]')
     Assert-Story ($door.Count -eq 1 -and $door[0].value -ceq 'LockedDoorWarp 8 12 Custom_Ridgeside_RSVNinjaHouse 800 2000' -and

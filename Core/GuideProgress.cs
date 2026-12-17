@@ -96,7 +96,7 @@ internal sealed class GuideProgress
             watch.Left -= elapsed;
             if (p.Trip != null)
             {
-                int distance = RouteTravel.TravelMinutes(state.Origin, p.Trip.Map, state.Access);
+                int distance = RouteTravel.Approach(state.Origin, p.Trip, state.Access);
                 if (distance < watch.BestApproach)
                 {
                     watch.BestApproach = distance;
@@ -114,7 +114,7 @@ internal sealed class GuideProgress
         lead = page.Id;
         observedAt = RouteFacts.Minutes(state.Time);
         if (visits.ContainsKey(lead)) return;
-        int approach = trip == null ? 0 : RouteTravel.TravelMinutes(state.Origin, page.Trip!.Map, state.Access);
+        int approach = trip == null ? 0 : RouteTravel.Approach(state.Origin, page.Trip!, state.Access);
         int allowance = 120;
         if (trip != null)
         {

@@ -120,7 +120,9 @@ internal sealed partial class Scanner
                 // replace that clause when the live farm warp reaches them.
                 bool winter = id == TownVisit.Winter && map == "BusStop";
                 bool viaFarm = winter && key == TownVisit.WinterKey && WinterLanding();
-                var route = EventRules.ReadParsed(facts, map, viaFarm ? entry.Conditions[1..] : entry.Conditions, rain);
+                var route = rsv && RidgeLanding.For(id) is { } landing
+                    ? RidgeLanding.Read(facts,map,key,rain,LandingAccess(landing))
+                    : EventRules.ReadParsed(facts, map, viaFarm ? entry.Conditions[1..] : entry.Conditions, rain);
                 if (route == null) return;
                 if (viaFarm) route = route with { Description = TownVisit.Approach + "\n" + route.Description };
                 if (winter && !viaFarm && (!sve || key != TownVisit.WinterExpanded))
@@ -207,6 +209,8 @@ internal sealed partial class Scanner
                     if (rsv && (RidgeVisits.Scene(map) != null || RidgeVisits.Directions(id) != null) &&
                         (!ShrineInstalled() || !RidgeVisits.Matches(map, id, key)))
                         route = EventEntry.Check(route with { Safe = false }, "Confirm the changed Ridgeside event and entrance.");
+                    if (route.Landing!=null && route.State is State.Now or State.Today)
+                        route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
                     if (Game1.eventsSeenSinceLastLocationChange.Contains(id) && route.State is State.Now or State.Today)
                         route = EventEntry.Check(route, "Leave the area before checking this scene again.");
                     else route = queue.Consider(id, route, time);
@@ -234,6 +238,7 @@ internal sealed partial class Scanner
                 if (!route.Safe || !Visited(route.Map)) { safe = false; break; }
             StorySources.Events.TryGetValue(id, out var scene);
             Func<string, bool> access = id == "0" ? map => map == TownVisit.Museum && MuseumEntrance() :
+                rsv && RidgeLanding.For(id) is { } landing ? map=>map==landing.Map && (seen || LandingAccess(landing)) :
                 sve && id==Volcano.Scene ? map=>map==Volcano.Map && (seen || summit!=null) :
                 sve && id==Cinema.Scene ? map=>map==Cinema.Map && (seen || admission?.Stop!=null) :
                 sve && Reef.Place(id)!=null ? map=>map==Reef.Place(id) && (seen || ReefAccess(map)) :
@@ -475,9 +480,12 @@ internal sealed partial class Scanner
                 body.Append("\n\n").Append(path);
                 steps.Add(path);
             }
-            steps.Add("Enter " + destination);
+            if (best.Landing is { } arrival) steps.Add(arrival.Directions);
+            else steps.Add("Enter " + destination);
             Requirement[]? supplies = null;
-            if (task && !review && id==Volcano.Scene && summit!=null && triggers.ContainsKey(best))
+            if (task && !review && best.Landing is { } through && triggers.ContainsKey(best))
+                RouteHint("event:"+id,through.Visit);
+            else if (task && !review && id==Volcano.Scene && summit!=null && triggers.ContainsKey(best))
                 RouteHint(Volcano.Id,summit);
             else if (task && !review && id==Cinema.Scene && admission is { Stop:{ } visit } &&
                 triggers.ContainsKey(best))

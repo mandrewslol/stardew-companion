@@ -54,7 +54,7 @@ internal static partial class RoutePlanner
     private static Window VisitWindow(Page p, HashSet<string>? linked)
     {
         var t = p.Trip!;
-        return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice, p.Harvest?.Building ?? p.Mine?.Key ??
+        return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice, t.Via ?? p.Harvest?.Building ?? p.Mine?.Key ??
             (t.Choice == "mine:descent" ? t.Note : null),
             Due(p), Advances(p), GoalStep(p, linked));
     }
@@ -271,11 +271,11 @@ internal static partial class RoutePlanner
                 if ((pond & (1 << i)) != 0 && Pondwood.Crosses(from == n ? state.Origin : pool[from].Trip!.Map,
                     trip.Map, local || (pond & mask) != 0, ~mask, station, village)) continue;
                 int leg = distance[from, i];
-                if (trip.FarmApproach)
+                if (trip.Via is { } via)
                 {
                     string previous = from == n ? state.Origin : pool[from].Trip!.Map;
-                    if (previous != "Farm" && Triggers("Farm",
-                        clock + RouteTravel.TravelMinutes(previous, "Farm", state.Access), mask)) continue;
+                    if (previous != via && Triggers(via,
+                        clock + RouteTravel.TravelMinutes(previous,via,state.Access),mask)) continue;
                 }
                 if (entries != 0 && leg > 0 && !trip.Entry && Triggers(trip.Map, clock + leg, mask)) continue;
                 if (entries != 0 && leg > 0 && trip.Map == SwampRoute.Clearing &&

@@ -43,6 +43,13 @@ internal sealed partial class Scanner
         UniqueLocation("JojaMart") && JournalVisited("Town") &&
         Townhouse.Store((x,y)=>InteriorTile("Town",x,y,false),MatchingWarp);
 
+    private bool LandingAccess(RidgeLanding path)
+    {
+        if (!ShrineInstalled() || JournalFestival || !UniqueLocation(path.Map) || !UniqueLocation(path.Via) ||
+            !path.Doorway(InteriorTile,MatchingWarp)) return false;
+        return JournalVisited(path.Via) || JournalVisited(path.Map);
+    }
+
     private bool ErrandAccess(RidgeErrand path)
     {
         if (!Mod("Rafseazz.RSVCP") || !Mod("Rafseazz.RidgesideVillage") ||
