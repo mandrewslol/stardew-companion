@@ -21,6 +21,9 @@ internal sealed class GuideProgress
                     quantity += n.Outstanding;
                 }
             var phase = page.Trip?.Choice ?? "gather";
+            // A sighting disappearing can send the same hunt back to the cave.
+            // Only the journal counter or an actual report step is progress.
+            if (page.Mine?.Combat is { Monster: "Pepper Rex" }) phase = "hunt:rex";
             if (page.Mine?.PreparingFloor is int lift) phase += ":elevator:" + lift;
             if (page.Trip is { Choice: FestivalBoard.Choice } review)
                 phase += ":" + review.Map + ":" + review.Minutes;

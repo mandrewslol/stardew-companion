@@ -45,15 +45,43 @@ internal sealed partial class Scanner
     private static bool ForestDinosaur(DinoMonster monster) => monster.GetType() == typeof(DinoMonster) &&
         monster.Health > 0 && monster.Name == "Pepper Rex";
 
-    private IEnumerable<DaiaOrder.Sight> ForestSightings(GameLocation forest)
+    private bool UniqueRidgeMap(string map) => firstLocation.ContainsKey(map) && duplicateLocations?.Contains(map) != true;
+
+    private DaiaOrder.Access ForestAccess(string here, bool ridge, bool box, bool armed)
     {
-        foreach (var spot in observations.Keys)
+        bool trail = UniqueRidgeMap(DaiaOrder.Forest) && JournalVisited(DaiaOrder.Forest) &&
+            (here == DaiaOrder.Forest || ridge && DaiaOrder.ForestGate(ExactPlayerWarp));
+        var pos = p.position.Field.Value / Game1.tileSize;
+        return new(trail, box, armed, p.MaxItems - p.Items.Count(i => i != null),
+            float.IsFinite(pos.X) ? (int)pos.X : -1, float.IsFinite(pos.Y) ? (int)pos.Y : -1);
+    }
+
+    private MineRun? TryForestHunt(Hunt hunt, Trip? cave)
+    {
+        if (Partial || !ShrineInstalled()) return null;
+        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        var access = ForestAccess(here, UniqueRidgeMap(DaiaOrder.Ridge) && JournalVisited(DaiaOrder.Ridge), false, true);
+        if (!access.ForestOpen || ForestHunt.Nearest(ForestSightings(firstLocation[DaiaOrder.Forest], combatOnly: true),
+            here, access) is not { } sight) return null;
+        var permit = AccessChecks(here, false);
+        return MineRun.ForForest(hunt, sight, new(here, time, day, stock, funds, Access: ReadTravelAccess()),
+            access, t => permit(t, hunt.Id), cave);
+    }
+
+    private IEnumerable<DaiaOrder.Sight> ForestSightings(GameLocation forest, bool combatOnly = false)
+    {
+        if (!combatOnly)
         {
-            if (spot.Map != DaiaOrder.Forest || spot.Kind != HarvestKind.Forage) continue;
-            int index = Array.FindIndex(DaiaOrder.Lines, l => l.Item == spot.Item);
-            if (index >= 0 && StillPresent(spot)) yield return new(index, spot.X, spot.Y, spot);
+            foreach (var spot in observations.Keys)
+            {
+                if (spot.Map != DaiaOrder.Forest || spot.Kind != HarvestKind.Forage) continue;
+                int index = Array.FindIndex(DaiaOrder.Lines, l => l.Item == spot.Item);
+                if (index >= 0 && StillPresent(spot)) yield return new(index, spot.X, spot.Y, spot);
+            }
         }
-        bool pack = helper.ModRegistry.Get("Rafseazz.RSVFTM")?.Manifest.Version.ToString() == "2.5.17";
+        bool pack = helper.ModRegistry.Get("Rafseazz.RSVFTM")?.Manifest.Version.ToString() == "2.5.17" &&
+            helper.ModRegistry.Get("Esca.FarmTypeManager")?.Manifest.Version.ToString() == "1.26.1";
+        if (combatOnly && !pack) yield break;
         foreach (var actor in forest.characters)
         {
             if (actor == null || actor.IsInvisible) continue;
@@ -65,6 +93,7 @@ internal sealed partial class Scanner
             }
             else
             {
+                if (combatOnly) continue;
                 index = actor.Name == DaiaOrder.Lines[2].Actor ? 2 : actor.Name == DaiaOrder.Lines[5].Actor ? 5 : -1;
                 if (index < 0 ||
                     npcMaps.GetValueOrDefault(actor.Name) != DaiaOrder.Forest ||
@@ -80,20 +109,15 @@ internal sealed partial class Scanner
     {
         if (!DaiaTerms(order, data, out int flowers, out int mask)) return record;
         string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
-        bool Unique(string map) => firstLocation.ContainsKey(map) && duplicateLocations?.Contains(map) != true;
-        bool ridge = Unique(DaiaOrder.Ridge) && JournalVisited(DaiaOrder.Ridge);
-        bool trail = Unique(DaiaOrder.Forest) && JournalVisited(DaiaOrder.Forest) &&
-            (here == DaiaOrder.Forest || ridge && DaiaOrder.ForestGate(ExactPlayerWarp));
-        bool box = mask != DaiaOrder.All && Unique(DaiaOrder.Map) && JournalVisited(DaiaOrder.Map) &&
+        bool ridge = UniqueRidgeMap(DaiaOrder.Ridge) && JournalVisited(DaiaOrder.Ridge);
+        bool box = mask != DaiaOrder.All && UniqueRidgeMap(DaiaOrder.Map) && JournalVisited(DaiaOrder.Map) &&
             (here == DaiaOrder.Map || ridge) && FirstBoxOwner(order, DaiaOrder.Box) &&
             DaiaOrder.BoxGate(here == DaiaOrder.Map, InteriorTile, ExactPlayerWarp);
         var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess(), Partial: Partial);
-        var pos = p.position.Field.Value / Game1.tileSize;
-        var access = new DaiaOrder.Access(trail, box, Armed(), p.MaxItems - p.Items.Count(i => i != null),
-            float.IsFinite(pos.X) ? (int)pos.X : -1, float.IsFinite(pos.Y) ? (int)pos.Y : -1);
+        var access = ForestAccess(here, ridge, box, Armed());
         var permit = AccessChecks(here, false);
         var result = DaiaOrder.Plan(record, flowers, mask, state, access,
-            trail ? ForestSightings(firstLocation[DaiaOrder.Forest]) : Array.Empty<DaiaOrder.Sight>(),
+            access.ForestOpen ? ForestSightings(firstLocation[DaiaOrder.Forest]) : Array.Empty<DaiaOrder.Sight>(),
             t => permit(t, record.Id), here == DaiaOrder.Cave ? (task, need) =>
                 HarvestVisit(task, new[] { need }, "", t => t.Map == DaiaOrder.Cave ? t : null) : null);
         foreach (var stop in result.Stops)

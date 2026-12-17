@@ -23,7 +23,14 @@ internal sealed partial class Scanner
         bool bomb = stock.Bag("(O)286") > 0 || stock.Bag("(O)287") > 0 || stock.Bag("(O)288") > 0;
         bool quarry = Game1.MasterPlayer.mailReceived.Contains("ccCraftsRoom") && Has("VisitedQuarryMine");
         var run = MineRun.ForHunt(hunt, ReadMines(), p.deepestMineLevel, quarry, weapon, bomb);
-        if (!weapon || !Carried<Pickaxe>()) check = "Bring a melee weapon and pickaxe for this hunt.";
+        bool pick = Carried<Pickaxe>();
+        if (weapon && hunt.Monster == "Pepper Rex" && TryForestHunt(hunt,
+            pick && run != null && JournalVisited(run.Visit.Map) ? run.Visit : null) is { } forest)
+        {
+            check = "";
+            return forest;
+        }
+        if (!weapon || !pick) check = "Bring a melee weapon and pickaxe for this hunt.";
         else if (hunt.NeedsBomb && !bomb) check = "Bring a bomb to finish a downed mummy.";
         else if (run == null || !JournalVisited(run.Visit.Map)) check = "Check access to the hunting area and the current mine rules.";
         else { check = ""; return run; }

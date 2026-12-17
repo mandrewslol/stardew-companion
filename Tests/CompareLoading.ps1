@@ -4,7 +4,7 @@
 # From v1.2.7, also check order-choices.tsv. From v1.2.8, check harvest-evidence.tsv.
 param([ValidateRange(1,31)][int]$Rounds = 9,
     [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11','v1.2.12','v1.2.13','v1.2.14','v1.2.15','v1.2.16','v1.2.17','v1.2.18','v1.2.19','v1.2.20','v1.2.21','v1.2.22','v1.2.23','v1.2.24',
-        'v1.2.25','v1.2.26','v1.2.27','v1.2.28','v1.2.29','v1.2.30','v1.2.31')][string]$Baseline = 'v1.2.31',
+        'v1.2.25','v1.2.26','v1.2.27','v1.2.28','v1.2.29','v1.2.30','v1.2.31','v1.2.32')][string]$Baseline = 'v1.2.32',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -13,6 +13,7 @@ if ($PSBoundParameters.ContainsKey('PriorJournal') -ne $PSBoundParameters.Contai
     throw 'Supply both -PriorJournal and -CurrentJournal or omit both.'
 }
 $journalHashes = @{
+    'v1.2.32' = 'F448AED5490443728668B3D512E98CF1410AD2D3DCB99ADFFD0A9E163CD08CCB'
     'v1.2.31' = '8F2385CA5E005A9F49B4E94017E2E617E04B3ABB69EE668DC1D39FBEF09D5A4E'
     'v1.2.30' = '8F2385CA5E005A9F49B4E94017E2E617E04B3ABB69EE668DC1D39FBEF09D5A4E'
     'v1.2.29' = '8C3A6D150C30119E8468393FECD509736C375DCED2D02364C9323BB0C6E29A69'
@@ -42,6 +43,7 @@ $journalHashes = @{
     'v1.2.25' = '49B3F814E94CDD0F9105836D424C06271E9FEA9C5399969E26A0AB76F755423C'
 }
 $reportHashes = @{
+    'v1.2.32' = '7B29039600B10B48C4AD8379EF63F04A5112842861C51FBD1135AAB04FA2470A'
     'v1.2.31' = '9274AD8CFE6EECBA89DF35F2E9A3B22BB7C1A2A9273E30C5D96334314D94C9DE'
     'v1.2.30' = '9274AD8CFE6EECBA89DF35F2E9A3B22BB7C1A2A9273E30C5D96334314D94C9DE'
     'v1.2.29' = '36DD710C866883869066E0BD1C8B014140D2494CC8CE99AFBC2E55D67E7FEAEC'
@@ -177,6 +179,10 @@ function Compare-JournalReports($Before, $After) {
             $changes++
             # The release audit pins the final result. The comparison can also
             # run against an identical report or an intermediate candidate.
+            if ($Baseline -eq 'v1.2.32') {
+                $lost.Add($change)
+                continue
+            }
             if ($key -ceq 'Order/RSV.UntimedSpecialOrder.DaiaQuest' -and $from -ceq 'PartialForageDonate' -and $to -ceq 'FixtureForest') { continue }
             if ($Baseline -in 'v1.2.30','v1.2.31') {
                 $lost.Add($change)
@@ -362,6 +368,7 @@ $work = Join-Path $root "obj/load-$([guid]::NewGuid().ToString('N'))"
 $prior = Join-Path $work 'baseline'
 $archive = Join-Path $work 'source.zip'
 $expectedCommit = switch ($Baseline) {
+    'v1.2.32' { 'fdd533f1dbf6c46ac15ce1c4f4f76b8636d103ea' }
     'v1.2.31' { '20e459621c1713f2ea4be036f520ba27fdefddf9' }
     'v1.2.30' { '1b39b529b7da9a260eaa81458d42eebbd22849c8' }
     'v1.2.29' { '93f06a3733504daff39ab677dc92f9f6ecaee9f3' }

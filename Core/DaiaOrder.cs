@@ -147,9 +147,11 @@ internal static class DaiaOrder
             if (page == null) return null;
             return new(state.Origin == Forest ? page : page with { Steps = page.Steps!.Prepend(Passage).ToArray() }, selected);
         }
-        var hint = new Trip(Forest, Minutes: cost, Choice: "daia:" + selected[0].Index);
+        var fight = selected.Select(ForestHunt.At).FirstOrDefault(s => s != null);
+        var hint = fight == null ? new Trip(Forest, Minutes: cost, Choice: "daia:" + selected[0].Index) :
+            new Trip(Forest, Minutes: cost, Choice: ForestHunt.Choice, Note: ForestHunt.Note);
         if (permit(hint) is not { } best || best.Map != Forest || best.Choice != hint.Choice ||
-            best.Minutes != cost || best.Cost != 0 || !RouteFacts.Fits(best, state.Time, state.Gold, walk) ||
+            best.Minutes != cost || best.Cost != 0 || best.Note != hint.Note || !RouteFacts.Fits(best, state.Time, state.Gold, walk) ||
             RouteFacts.StartMinute(best, state.Time, walk) + cost >= 1560) return null;
         var steps = new List<string>();
         if (state.Origin != Forest) steps.Add(Passage);
@@ -168,6 +170,7 @@ internal static class DaiaOrder
         steps.Add("Locations can change. Check your items and journal after each stop.");
         var visit = work with { Place = Forest, Trip = best, Steps = steps.ToArray(), Hint = "Ridge Forest",
             Action = selected.Length == 1 ? "Find " + Lines[selected[0].Index].Name : $"Follow {selected.Length} forest stops" };
+        if (fight != null) visit = visit with { Mine = MineRun.ForOfferings(visit, fight) };
         return RoutePlanner.Plan(state, new[] { visit }) != null ? new(visit, selected) : null;
     }
 

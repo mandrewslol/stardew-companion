@@ -404,6 +404,16 @@ internal sealed partial class TaskBoard
             if (others != null) steps = steps.Concat(SharedActions.Directions(page, others));
             if (page.Gift != null && others != null)
                 steps = steps.Append("Confirm their location and gift limit first.");
+            else if (page.Mine is { Forest: { } sight } forest)
+            {
+                if (forest.Combat == null) steps = steps.Concat(page.Steps!);
+                else
+                {
+                    if (others == null) steps = steps.Append(forest.Combat.Counter);
+                    if (trip.Origin != DaiaOrder.Forest || i > 0) steps = steps.Append(DaiaOrder.Passage);
+                    steps = steps.Append(sight.Location);
+                }
+            }
             else if (page.Mine is { } run)
             {
                 // The leg already gives the restrictions and access note.

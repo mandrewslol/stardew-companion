@@ -1,4 +1,4 @@
-# Coverage of 1.2.32
+# Coverage of 1.2.33
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -29,6 +29,8 @@ The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example vis
 This tests scheduling for 817 of 848 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 31 unresolved or local examples remain open. The 48 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
 
 ### Journal pairings
+
+The [Ridgeside hunt cases](../Tests/DaiaChecks.cs) cover a visible forest target, two slay counters, a shared search for drops and fallback to a cave attempt. Tests vary the start time over all 120 ten-minute ticks and the order over all 50 unfinished counts. Actual movement, collision, quest credit, combat duration and a later report to the requester need live checks.
 
 The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a second errand at the same stop or along its approach. The planner must display both in a group and remove the completed task. The [quest cases](../Tests/QuestRouteAudit.cs) use the recorded map or rule where available. Other cases use a synthetic example of that type of action. No test here supplies real player progress.
 

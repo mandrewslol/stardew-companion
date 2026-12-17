@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Ridgeside hunts for 1.2.33
+
+The [installed assembly checks](../Tests/HuntEvidence.ps1) follow the Farm Type Manager 1.26.1 branch for the forest spawn to the game's dinosaur constructor. Its internal name appears in both Ridgeside slay definitions. The game's quest and special order readers both compare that name. The player can encounter the same target in Skull Cavern. Other mods may change names, spawn limits and credit.
+
+The [forest alternative](../Core/ForestHunt.cs) compares a visible target at its last observed position against an accessible cavern attempt. A mixed walk can carry both slay counters if the sighting matches. The reverse could omit pickups or underestimate the walk, so only the mixed walk can lead all three. Losing the sighting cannot release a deferred hunt on its own.
+
 ## Ridge Forest for 1.2.32
 
 The [order reader](../Providers/DaiaOrder.cs) checks the ten live counters against the installed request and team progress. [Pack evidence](../Tests/RidgeForageEvidence.ps1) joins the eligible object names to five ground sources, two dialogue rewards and two possible drops from one monster type. Separate flower locations have different conditions. The host event, completion mail and following journal entry can arrive at different times.

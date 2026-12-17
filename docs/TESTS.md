@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.33 compare the two Ridgeside slay requests at a visible forest target and at the cave. Verify both counters after one kill, then the report step. Compare a weapon alone with a weapon and pickaxe. Disable Secrets and check for missing private details.
+
 For 1.2.32 use an active Ridgeside forest order. Toggle Secrets separately from the guide, then try a pickup, a conversation and a moving monster. Check a mixed load, approaching the house near closing and partially donating. Confirm that stored flowers never count as new progress. Recheck after receiving the follow-up.
 
 For 1.2.31 check Willy and Gunther without ready machine outputs. Compare a matching slay request and a floor goal at the same elevator. Confirm the drop and kill counts change independently. Try the final day with a late appointment and compare the box closing time. Repeat with a ready pickup.
@@ -173,6 +175,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.33 Forest hunts
+
+Compare seven paired rounds against v1.2.32. Require unchanged report and phase hashes. The [forest tests](../Tests/DaiaChecks.cs) cover 120 start times, 50 open counts, changing targets, first encounters without a pickaxe, unconfirmed warps, independent counters, hidden drops and deferred hunts. [Metadata checks](../Tests/HuntEvidence.ps1) inspect the Farm Type Manager constructor branch and both game counters.
 
 ## 1.2.32 Forest order
 

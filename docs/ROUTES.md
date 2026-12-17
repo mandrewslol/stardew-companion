@@ -41,7 +41,9 @@ With **Secrets** enabled, the guide can follow a story through gaps between jour
 
 **Combat and mining.** A hunt can join a mine milestone if the next five floors offer the requested monster. Two hunts can share an unlocked elevator stop even if they would normally start on different floors. A compatible Skull Cavern hunt can join a deeper run. The guide reserves time for the attempt and lists each counter separately. Encounters vary. Check your journal after a fight and report to the requester only when the counter is ready.
 
-Carry a melee weapon and a pickaxe. The mummy route also looks for a bomb. The guide checks prior access and treats the Quarry Mine separately. An unfamiliar target, changed order or unverified difficulty can put the hunt in **Check**. The guide does not predict which monsters have spawned.
+For a mine run, carry a melee weapon and a pickaxe. The mummy route also looks for a bomb. The guide checks prior access and treats the Quarry Mine separately. An unfamiliar target, changed order or unverified difficulty can put the hunt in **Check**.
+
+**Ridgeside hunts.** A monster spotted in a familiar part of Ridge Forest can help two hunts and a separate request for drops. Open the stop to see its last position and the counts for each active hunt. Bring a melee weapon. A forest hunt needs no pickaxe. A compatible Skull Cavern run remains an option if the target disappears or you are already at the cave.
 
 **Finished machines.** Open a stop to see the machine, tile, output size and how much you still need. For example, Routes can find potato juice in a keg or quality fertilizer in a bone mill. A machine still working or a product that can change on pickup stays out. Leave space in your backpack. If the drop box still needs checking, you can collect a confirmed item first and check the journal before donating.
 

@@ -114,6 +114,89 @@ internal static class DaiaChecks
             !DaiaOrder.BoxGate(true, (_,_,_,_) => null, (_,_,_,_,_,_) => true) &&
             !DaiaOrder.ForestGate((m,_,_,_,_,_) => m == DaiaOrder.Ridge), "door, box and return warp");
         CompareWalks(check);
+        ForestCombat(check);
+    }
+
+    private static void ForestCombat(Action<bool,string> check)
+    {
+        var state = Start();
+        var hunt = HuntChecks.Quest("quest:72861006");
+        Hunt Order(int done) => Hunt.Order(Hunt.Ninja, 1, "RSVNinjaSO", "Month", 6, "Pepper Rex", "Pepper Rex",
+            50, done, true, false)!;
+        var target = new ForestHunt(76, 120);
+        Trip? Allow(Trip t) => RouteFacts.Access(t, true, false, true, false, false, true, 9, true);
+        Page Job(Hunt h) => new(h.Id, Subject.Journal, h.IsOrder ? "Long hunt" : "Quick hunt", "",
+            State.Today, History.Incomplete, Action: "Fight", Remaining: h.Total - h.Killed,
+            Current: h.IsOrder ? 0 : null, Target: h.IsOrder ? 1 : null);
+        Page Fight(Hunt h, ForestHunt? seen = null) =>
+            MineRun.ForForest(h, seen ?? target, state, Allowed, Allow, null)!.Route(Job(h), false, true, Allow)!;
+        var first = Fight(hunt);
+        var order = Fight(Order(19));
+        var sightings = new[] { See(3, 30, 80), See(1, 78, 139), See(3, 76, 120) };
+        var relics = Plan(state, 25, 0, sightings).Page;
+        check(ForestHunt.Nearest(sightings, state.Origin, Allowed) == target &&
+            ForestHunt.Nearest(sightings, DaiaOrder.Forest, Allowed with { X = 20, Y = 72 }) == new ForestHunt(30, 80) &&
+            ForestHunt.Nearest([See(3, -1, 2), sightings[1]], state.Origin, Allowed) == null,
+            "nearest observed enemy changes with origin");
+        check(MineRun.Covers(relics, first) && MineRun.Covers(relics, order) && !MineRun.Covers(first, relics) &&
+            !MineRun.Covers(relics, Fight(hunt, new(77, 120))) && !MineRun.Covers(first, Fight(Order(19), new(77, 120))) &&
+            MineRun.Covers(first, order) && MineRun.Covers(order, first), "same sighting and complete walk only");
+        var cave = HuntChecks.Route(Job(hunt), hunt);
+        check(!MineRun.Covers(first, cave) && !MineRun.Covers(cave, order) &&
+            target.Visit(state with { Origin = "SkullCave" }, Allowed, Allow, cave.Trip) == null &&
+            target.Visit(state, Allowed, Allow, cave.Trip) != null,
+            "avoid an unnecessary return from inside Skull Cavern");
+        check(MineRun.ForForest(HuntChecks.Quest("quest:15"), target, state, Allowed, Allow, null) == null &&
+            first.Mine!.Route(Job(hunt), false, false, Allow) == null &&
+            first.Mine.Route(Job(hunt), false, true, _ => null) == null &&
+            target.Visit(state, Allowed with { ForestOpen = false }, Allow, null) == null &&
+            target.Visit(state, Allowed with { Weapon = false }, Allow, null) == null &&
+            target.Visit(state with { Partial = true }, Allowed, Allow, null) == null &&
+            target.Visit(state, Allowed, t => t with { Choice = "" }, null) == null,
+            "respect access, incomplete state, target and weapon gates");
+        check(!RouteFacts.Candidate(relics with { Hidden = false }) && !RouteFacts.Candidate(relics with { Mine = null }) &&
+            !RouteFacts.Candidate(first with { Remaining = 0 }) && !RouteFacts.Candidate(first with { PriorCompletion = true }) &&
+            !RouteFacts.Candidate(first with { Trip = first.Trip! with { Minutes = 10 } }) &&
+            !RouteFacts.Candidate(order with { Target = 50 }), "reject stale forest evidence");
+        for (int minute = 0; minute < 1200; minute += 10)
+        {
+            int clock = 600 + minute / 60 * 100 + minute % 60;
+            var visit = target.Visit(state with { Time = clock }, Allowed, Allow, null);
+            check((visit != null) == (minute + 40 + 60 < 1200), "forest finish " + clock);
+        }
+        for (int killed = 0; killed < 50; killed++)
+        {
+            var next = Fight(Order(killed));
+            check(next.Remaining == 50 - killed && MineRun.Covers(relics, next) &&
+                next.Steps!.Any(s => s.Contains((50-killed) + " left")), "forest hunt counter " + killed);
+        }
+        var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true, SecretsEnabled = true };
+        var board = new TaskBoard(prefs);
+        void Show(params Page[] pages) => board.Publish(new Index(pages, false, dayOfMonth: 9, here: state.Origin), state);
+        string Notes() => string.Join(" ", board.Rows.SelectMany(r => r.Directions()));
+        Show(first, order, relics);
+        check(board.Rows.Single().Id == relics.Id && board.Rows[0].Together == 1 &&
+            Notes().Contains("31 left") && Notes().Contains("Freddie") && Notes().Contains("Silver Fish Bones") &&
+            Notes().Contains("Ring") && !Notes().Contains("pickaxe") && !Notes().Contains("Cavern"),
+            "two hunts and two possible drops share one timed walk");
+        board.ToggleSubject(Subject.Secrets);
+        Show(order, first, relics);
+        check(board.Rows.Length == 1 && !Notes().Contains("Ring") && Notes().Contains("31 left") &&
+            Notes().Contains("1 left") && Notes().Contains("[76,120]"), "private order off, both hunts remain");
+        Show(first with { History = History.Complete }, Fight(Order(20)), relics);
+        check(Notes().Contains("30 left") && !Notes().Contains("Freddie"), "journal counters retire independently");
+        var progress = new GuideProgress();
+        progress.Follow(state, RoutePlanner.Plan(state, [first]), null);
+        progress.Check(new Index([first], false), state with { Time = 1300 });
+        progress.Check(new Index([cave], false), state with { Time = 1310 });
+        check(progress.Deferred(first.Id), "an alternate search alone does not clear a stalled hunt");
+        progress.Check(new Index([Job(hunt) with { Remaining = 0, Trip = new("Town") }], false), state with { Time = 1320 });
+        check(!progress.Deferred(first.Id), "ready report releases the hunt");
+        var sharing = new SharedActions();
+        sharing.Attach(first, 900, [order], _ => true);
+        sharing.HoldTogether(first.Id, false);
+        check(sharing.Held(Fight(Order(19), new(30, 80))) && !sharing.Held(Fight(Order(20))),
+            "moving targets do not undo deferrals, counter changes do");
     }
 
     private static void CompareWalks(Action<bool,string> check)

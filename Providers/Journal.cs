@@ -488,7 +488,7 @@ internal sealed partial class Scanner
         }
         if (!q.completed.Value && !board)
         {
-            var gate = QuestGate(q, id, need, remaining);
+            var gate = QuestGate(q, id, need, remaining, descent?.Forest != null);
             if (gate.Locked != "") locked = gate.Locked;
             if (gate.Uncertain != "") uncertain = gate.Uncertain;
             if (locked != "") uncertain = "";
@@ -558,7 +558,7 @@ internal sealed partial class Scanner
             catalogue: !board && !q.dailyQuest.Value && !StoryRules.DailyQuest(id) && id.Length > 0);
     }
 
-    private (string Uncertain, string Locked) QuestGate(Quest quest, string id, Requirement? need, long remaining)
+    private (string Uncertain, string Locked) QuestGate(Quest quest, string id, Requirement? need, long remaining, bool forestHunt)
     {
         if (quest.dailyQuest.Value && quest.daysLeft.Value <= 0) return ("", "This daily request has expired.");
         if (quest is FishingQuest && remaining > 0 && !hasRod)
@@ -604,7 +604,7 @@ internal sealed partial class Scanner
         if (id == "28" && !p.hasRustyKey) return ("", "Sewer access is required.");
         if (id == "130" && !JournalVisited("IslandWest")) return ("Island access unconfirmed.", "");
         if (id == "13" && time >= 1710) return ("", "Visit the beach before 5 pm tomorrow.");
-        if (quest is SlayMonsterQuest && remaining > 0 && p.deepestMineLevel == 0)
+        if (quest is SlayMonsterQuest && remaining > 0 && p.deepestMineLevel == 0 && !forestHunt)
             return ("Monster location unconfirmed.", "");
         if (quest.GetType() == typeof(Quest) && Orders.MineTarget(id) == 0 &&
             id is not ("1" or "13" or "19" or "20" or "21" or "22" or "26" or "28" or "30" or "9280006"))

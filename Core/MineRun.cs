@@ -17,6 +17,7 @@ internal sealed record MineRun
     internal int Best { get; }
     internal Trip Visit { get; }
     internal Hunt? Combat { get; private init; }
+    internal ForestHunt? Forest { get; private init; }
     internal MineralOrder? Minerals { get; private init; }
     internal string Extraction => Minerals?.Instruction(Depth) ?? "";
     internal int? PreparingFloor => Combat?.Preparing == true || Minerals?.Preparing(Depth) == true ? Depth / 5 * 5 : null;
@@ -88,12 +89,25 @@ internal sealed record MineRun
         return new(hunt.Id, hunt.Total, hunt.Killed, visit) { Combat = hunt, Depth = deepest };
     }
 
+    internal static MineRun? ForForest(Hunt hunt, ForestHunt sight, TravelState state, DaiaOrder.Access access,
+        Func<Trip,Trip?> permit, Trip? cave) =>
+        hunt.Monster == "Pepper Rex" && sight.Visit(state, access, permit, cave) is { } visit
+            ? new(hunt.Id, hunt.Total, hunt.Killed, visit) { Combat = hunt, Forest = sight } : null;
+
+    internal static MineRun? ForOfferings(Page order, ForestHunt sight) =>
+        order.Trip is { Map: DaiaOrder.Forest, Choice: ForestHunt.Choice, Note: ForestHunt.Note } visit &&
+        order.Current is >= 0 and < 34 && order.Target == 34 && order.Hidden &&
+        order.Id.StartsWith("order:" + DaiaOrder.Key + ".", StringComparison.Ordinal)
+            ? new(order.Id, 34, order.Current.Value, visit) { Forest = sight } : null;
+
     internal static MineRun? ForMineral(MineralOrder order, MineAccess access, int deepest, bool desert, int close) =>
         order.Visit(access, deepest, desert, close) is { } visit
             ? new(order.Id, order.Total, order.Collected, visit) { Minerals = order, Depth = deepest } : null;
 
     internal string[] Steps()
     {
+        if (Forest != null && Combat != null)
+            return new[] { Combat.Counter, DaiaOrder.Passage, Forest.Location, ForestHunt.Note };
         if (Minerals is { } job)
             return new[] { job.Counter + " " + Extraction, Visit.Note, job.Return ?
                 "Keep the drops and leave time to reach the box today." :
@@ -116,7 +130,7 @@ internal sealed record MineRun
     }
 
     internal static bool IsRun(Page page) =>
-        page.Mine != null || page.Trip?.Choice is Cavern or Mountain or Hunt.Quarry ||
+        page.Mine != null || page.Trip?.Choice is Cavern or Mountain or Hunt.Quarry or ForestHunt.Choice ||
         page.Trip?.Choice == "mine:descent" && page.Remaining > 0;
 
     internal static bool Verified(Page p)
@@ -126,6 +140,9 @@ internal sealed record MineRun
             p.Action == "" || p.Days is > 0 || p.Seasonal is { Wait: > 0 } ||
             p.Needs is { Length: > 0 } || p.Options != 0 || p.Harvest != null || p.CartFor != "" ||
             p.DailyOffer || p.Title.StartsWith("Board •", StringComparison.Ordinal)) return false;
+        if (run.Forest != null && run.Combat == null)
+            return p.Id == run.Key && p.Subject == Subject.Journal && p.Hidden && p.Remaining == 0 &&
+                p.Current == run.Best && p.Target == run.Goal && p.Steps is { Length: > 0 };
         if (run.Combat != null) return run.Combat.Matches(p);
         if (run.Minerals != null) return run.Minerals.Matches(p);
         if (!run.IsOrder)
@@ -139,14 +156,15 @@ internal sealed record MineRun
 
     internal Page? Route(Page page, bool carriedPickaxe, bool visited, Func<Trip, Trip?> permit)
     {
-        if (!carriedPickaxe || !visited || page.Trip != null || page.Mine != null) return null;
+        if ((!carriedPickaxe && Forest == null) || !visited || page.Trip != null || page.Mine != null ||
+            Forest != null && Combat == null) return null;
         var route = page with { Mine = this, Trip = permit(Visit), Place = Visit.Map, Steps = Steps() };
         return Verified(route) ? route : null;
     }
 
     // Both rows must have survived the user's filters and their own visit
     // checks. A longer run can carry shorter goals without a second trip.
-    internal static bool CanShare(Page page) => page.Mine is { IsCavern: true } or { Combat: not null } or { Minerals: not null } ||
+    internal static bool CanShare(Page page) => page.Mine is { IsCavern: true } or { Combat: not null } or { Minerals: not null } or { Forest: not null } ||
         page.Trip?.Choice == "mine:descent";
 
     internal static bool Covers(Page lead, Page other)
@@ -165,6 +183,8 @@ internal sealed record MineRun
         // Only the planned stop can reserve a return journey. An attached
         // goal cannot add a second delivery or borrow a wider time window.
         if (b.NeedsReturn || trip.Close > b.Visit.Close) return false;
+        if (trip.Choice == ForestHunt.Choice)
+            return b.Combat != null && b.Forest != null && lead.Mine?.Forest == b.Forest && Verified(lead);
         if (trip.Note != b.Visit.Note)
         {
             // The elevator used by the lead must serve every target.

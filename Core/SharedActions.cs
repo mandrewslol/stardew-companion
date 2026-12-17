@@ -158,6 +158,14 @@ internal sealed class SharedActions
             yield return "Check the museum collection and your journal after placing it.";
             yield break;
         }
+        if (lead.Mine?.Forest != null)
+        {
+            yield return "Fight here for these goals. Check each journal counter separately.";
+            foreach (var task in others.Prepend(lead))
+                if (task.Mine?.Combat is { } hunt)
+                    yield return task.Title + (RoutePlanner.Due(task) ? " (today)" : "") + " • " + hunt.Counter;
+            yield break;
+        }
         if (lead.Mine is { Combat: not null } or { Minerals: not null } ||
             others.Any(p => p.Mine is { Combat: not null } or { Minerals: not null }))
         {
@@ -233,7 +241,7 @@ internal sealed class SharedActions
 
     internal bool Held(Page page, bool deferredOnly = false) =>
         held.TryGetValue(page.Id, out var hold) && (!deferredOnly || !hold.Skipped) &&
-        (hold.Visit.LastStop ? page.Trip?.Choice == hold.Visit.Choice :
+        (hold.Visit.LastStop || hold.Visit.Choice == ForestHunt.Choice ? page.Trip?.Choice == hold.Visit.Choice :
             hold.HarvestCounter == null ? page.Trip == hold.Visit :
             page.Harvest != null && page.Needs?.FirstOrDefault()?.Id == hold.HarvestCounter) &&
         (hold.Skipped || !(page.Current > hold.Current) && (!(hold.Visit.LastStop || page.Mine != null) || page.Remaining >= hold.Remaining) &&

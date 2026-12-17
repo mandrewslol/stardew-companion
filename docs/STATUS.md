@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.32 (`dist/StardewCompanion-1.2.32-86BAEA82.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `86BAEA82EE970FF7385A4188C9700AA9E1897F74CEE09AD1C3013D13FA20CEEA` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.33. Check shared forest encounters against slay targets, then missing entrances and script triggers. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.33 (`dist/StardewCompanion-1.2.33-4269044B.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `4269044B91942DE4927897F3F0DF23A9ADB1EFAFE7195F32C1318A45CC32F74A` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.34. Check the three remaining Ridgeside event entrances, then Expanded and the script hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.33 • Shared forest encounters
+
+The [forest alternative](../Core/ForestHunt.cs) compares a visible target with a cave attempt. Both combat counters can join [one mixed walk](../Core/DaiaOrder.cs). Route changes alone cannot release a stalled hunt. The reader checks installed mod versions, access, gear and the observed monster. Only the opted-in request adds private details.
+
+The [release checks](TESTS.md#1233-forest-hunts) passed 47,980 checks, 1,953 portal paths, 287 lifecycle assertions including 22 interruptions, 139 event cases, preference checks, both HUD previews and T16 with zero warnings or errors. The compiled audit reached 351 bodies or signatures from 223 roots. No game launch, deployment or save access. Actual spawns, movement, combat and reward credit need owner tests.
+
+Seven paired synthetic rounds against v1.2.32 matched task IDs and order. Median final times in ms were 76.501 to 76.429 for the panel, 106.235 to 106.210 for the guide and 119.317 to 119.597 with all categories. These exclude farm loading. All 1,116 report rows, 817 grouped or linked event examples, 76 target slots and 66 harvest inputs remain unchanged.
 
 ## 1.2.32 • Ridgeside forest order
 

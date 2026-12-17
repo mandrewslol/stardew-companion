@@ -60,11 +60,27 @@ function Assert-HuntOrders($orders) {
 }
 function Assert-HuntMethods($game) {
     $module = $game.MainModule
+    Assert-MethodEvidence ($module.GetType('StardewValley.Monsters.DinoMonster')) '.ctor' @(
+        'ldstr Pepper Rex','call StardewValley.Monsters.Monster::.ctor')
+    $manager = Join-Path $GamePath 'Mods/FarmTypeManager/FarmTypeManager.dll'
+    if (Test-Path -LiteralPath $manager -PathType Leaf) {
+        $ftm = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($manager)
+        try {
+            $utility = $ftm.MainModule.GetType('FarmTypeManager.ModEntry/Utility')
+            Assert-MethodEvidence $utility 'SpawnMonster' @('ldstr pepper rex',
+                'newobj StardewValley.Monsters.DinoMonster::.ctor')
+            $spawn = $utility.Methods | Where-Object Name -CEQ 'SpawnMonster'
+            $branch = @($spawn.Body.Instructions | Where-Object { $_.OpCode.Name -ceq 'ldstr' -and $_.Operand -ceq 'pepper rex' })
+            Assert-Story ($branch.Length -eq 1 -and $branch[0].Next.Operand.Name -ceq 'op_Equality' -and
+                $branch[0].Next.Next.OpCode.Name -ceq 'brtrue' -and
+                $branch[0].Next.Next.Operand.Next.Operand.DeclaringType.FullName -ceq 'StardewValley.Monsters.DinoMonster') 'forest monster constructor branch'
+        } finally { $ftm.Dispose() }
+    }
     Assert-MethodEvidence ($module.GetType('StardewValley.Quests.SlayMonsterQuest')) OnMonsterSlain @(
-        'ldfld StardewValley.Quests.SlayMonsterQuest::monsterName','callvirt System.String::Contains',
+        'ldfld StardewValley.Quests.SlayMonsterQuest::monsterName','callvirt StardewValley.Character::get_Name','callvirt System.String::Contains',
         'ldstr 15','call StardewValley.Quests.SlayMonsterQuest::isSlimeName')
     Assert-MethodEvidence ($module.GetType('StardewValley.SpecialOrders.Objectives.SlayObjective')) OnMonsterSlain @(
-        'ldfld StardewValley.SpecialOrders.Objectives.SlayObjective::targetNames','callvirt System.String::Contains',
+        'ldfld StardewValley.SpecialOrders.Objectives.SlayObjective::targetNames','callvirt StardewValley.Character::get_Name','callvirt System.String::Contains',
         'ldstr Farm','callvirt StardewValley.SpecialOrders.Objectives.OrderObjective::IncrementCount')
     $shaft = $module.GetType('StardewValley.Locations.MineShaft')
     Assert-MethodEvidence ($module.GetType('StardewValley.Monsters.Monster')) parseMonsterInfo @(
