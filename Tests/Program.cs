@@ -160,6 +160,7 @@ ForestVisitChecks.Run(Check);
 PondwoodChecks.Run(Check);
 BadlandsChecks.Run(Check);
 HighlandsChecks.Run(Check);
+HighlandKeyChecks.Run(Check);
 RidgeErrandChecks.Run(Check);
 CellarChecks.Run(Check);
 SwampChecks.Run(Check);

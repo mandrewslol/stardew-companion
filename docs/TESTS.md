@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.39 compare the key hunt on a disposable copy before and after a teammate rescues the prisoner. Try a full backpack, a stored key and a partial walk. Confirm that turning Secrets off conceals the search while keeping ordinary combat objectives available.
+
 For 1.2.38 compare the dock before and after the boat patch, a first meeting without a key and a rescue with the registered key. Check a reentry from the outpost, an unarmed trip, insufficient return time, and the farmhouse visit after Monster Crops. Confirm each visit retires. Use only a disposable backed-up copy.
 
 For 1.2.37 compare a locked portal with an open one on a test farm. Enable Secrets, check reward rows with a full backpack, then make space. A collected or locked chest should drop out. Check the railway visit first and the cave last. A missing weapon or a late start should withhold the crossing.
@@ -185,6 +187,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.39 Northern hunt
+
+[HighlandKeyChecks](../Tests/HighlandKeyChecks.cs) exercises all 128 access combinations, every blocked position and every departure point on the 451-tile dry trail, 240 time windows, storage pickups, independent counters and hidden categories. The installed SVE monster definitions, Farm Type Manager loot method, terrain and warp avoidance passed. Seven paired rounds retained the 1.2.38 report byte for byte.
 
 ## 1.2.38 Highlands
 

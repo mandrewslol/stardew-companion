@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Expanded northern hunt for 1.2.39
+
+[HighlandKey](../Core/HighlandKey.cs) uses the installed SVE 1.15.11 FTM entries Highlands Boss and Custom_Highlands monster area 1. Both use the same 13,000 HP Pepper Rex. Only the first lists Golden Key, and any player's rescue switches off that table. Farm Type Manager 1.26.1 replaces the normal drops in ApplyMonsterSettings. The guide never queries the private loot tracker.
+
+The [field check](../Tests/HighlandsEvidence.ps1) covers 450 steps from the dock to the northern ruins without crossing the cavern entrances. The planner allows 320 minutes for travel and 90 for combat, finishing by 5 pm. It only shortens the walk on that map. A one-kill remainder can increase the value of the trip. A larger counter appears as an opportunity, without assuming enough enemies will spawn to finish it.
+
 ## Expanded Highlands for 1.2.38
 
 [Highlands](../Core/Highlands.cs) uses the personal 65360184 boat patch from SpecialOrder.json. The [map test](../Tests/HighlandsEvidence.ps1) reads the installed patch, TMX floor and three interiors. From the return warp to the dock the checked field path has 187 steps. The cavern has 266 steps between its return landing and the tile above the southern exit. Both directions share this path. The itinerary estimates 130 and 190 minutes for the crossings plus 20 for the boat. Reserve the rest of the day after the prison. Enemy activity and player speed can change travel time.

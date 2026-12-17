@@ -37,6 +37,23 @@ if ($age) {
 
 $sve = Read-ExpansionInput 'Stardew Valley Expanded/[FTM] Stardew Valley Expanded/content.json'
 if ($sve) {
+    $boss = @($sve.Monster_Spawn_Settings.Areas | Where-Object UniqueAreaID -ceq 'Highlands Boss')
+    $repeat = @($sve.Monster_Spawn_Settings.Areas | Where-Object UniqueAreaID -ceq 'Custom_Highlands monster area 1')
+    if (!$sve.MonsterSpawnEnabled -or $boss.Length -ne 1 -or $repeat.Length -ne 1 -or
+        $boss[0].ExtraConditions.CPConditions['HasSeenEvent: AnyPlayer|contains=55134259'] -cne 'false' -or
+        $repeat[0].ExtraConditions.CPConditions['HasSeenEvent: AnyPlayer|contains=55134259'] -cne 'true' -or
+        $boss[0].MonsterTypes[0].Settings.Loot -cnotcontains 'Golden Key' -or
+        $repeat[0].MonsterTypes[0].Settings.Loot -ccontains 'Golden Key') { throw 'Review the Golden Key team rules.' }
+    foreach ($stage in $boss + $repeat) {
+        $actor = $stage.MonsterTypes[0]
+        if ($stage.MapName -cne 'Custom_Highlands' -or $stage.MonsterTypes.Count -ne 1 -or
+            $actor.MonsterName -cne 'Pepper Rex' -or $actor.Settings.HP -ne 13000 -or
+            $actor.Settings.Sprite -cne 'Characters/Monsters/BullyRex' -or
+            ($stage.IncludeCoordinates -join ',') -cne '49,13;46,11' -or $stage.MaximumSpawnsPerDay -ne 1 -or
+            $stage.SpawnTiming.StartTime -ne 600 -or $stage.SpawnTiming.EndTime -ne 600) {
+            throw 'Review Highlands enemy identity and spawn area.'
+        }
+    }
     $weapons = Read-ExpansionInput 'Stardew Valley Expanded/[CP] Stardew Valley Expanded/code/Items/Weapons.json'
     foreach ($name in 'Monster Splitter','Heavy Shield') {
         $key = 'FlashShifter.StardewValleyExpandedCP_' + $name.Replace(' ','_')

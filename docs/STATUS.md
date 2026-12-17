@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.38 (`dist/StardewCompanion-1.2.38-8DC116EB.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `8DC116EB303BD53DC98ECBF749210445F835DFC5FBA29834D7A202B71F4DB548` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.39. Check Highlands combat drops and key acquisition, Monster Crops, Legendary Trio including 1337932 and 1337931, six remaining entrances, scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.39 (`dist/StardewCompanion-1.2.39-1DDC7A56.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `1DDC7A561936543C89656DD9DA76399C89A1977967701D5373E8C7A6A6BCFA09` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.40. Check Monster Crops, Legendary Trio including 1337932 and 1337931, six remaining entrances, scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.39 • Northern hunt
+
+[HighlandKey](../Core/HighlandKey.cs) checks a live target and team rescue status before offering a search. Progress along the trail reduces the time needed. Two Ridgeside kill counters can share the opportunity. A stored key can lead to a farmhouse pickup and registration instead. The optional first prison visit stays in the guide while a key trip is ready.
+
+The [checks](TESTS.md#1239-northern-hunt) passed 54,507 assertions, 287 lifecycle checks including 22 interruptions, 223 event cases, 1,953 portal paths, preference checks, both previews and T16 with 223 roots and 351 bodies or signatures. No warnings or errors. No deployment, game launch or save access. Actual spawn, combat, drops, detours and multiplayer timing remain live checks.
+
+Seven synthetic pairs against v1.2.38 matched task IDs and order. Median final times in ms were 74.937 to 74.532 for the panel, 104.441 to 104.342 for the guide and 117.498 to 117.717 overall. These do not measure farm loading. The 1,116-row report is unchanged with 839 paired event examples.
 
 ## 1.2.38 • Highlands
 

@@ -120,7 +120,8 @@ internal sealed class GuideProgress
             int grace = page.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal) ? 20 : 50;
             // A long cavern run reserves the end of this itinerary. Don't
             // wait ten hours at its entrance if the player has other plans.
-            allowance = untilArrival + Math.Min(page.Trip.Minutes, 120) + grace;
+            allowance = untilArrival + (page.Trip.Choice == HighlandKey.Choice
+                ? page.Trip.Minutes : Math.Min(page.Trip.Minutes, 120)) + grace;
         }
         visits[lead] = new(Evidence.Read(page), allowance, approach);
     }

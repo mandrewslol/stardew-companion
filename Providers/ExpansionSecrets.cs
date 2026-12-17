@@ -1,6 +1,7 @@
 using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Objects;
+using StardewValley.Monsters;
 
 namespace StardewCompanion;
 
@@ -38,6 +39,11 @@ internal sealed partial class Scanner
             Pages.Add(pages);
         yield return 0;
 
+        if (prefs.SecretsEnabled && ExpandedRoutesInstalled())
+        {
+            Try("Highlands key",ReadHighlandKey);
+            yield return 0;
+        }
         if (!ExpandedRoutesInstalled() || helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString() != "1.15.11" ||
             !UniqueLocation(Badlands.Post) || Game1.currentLocation?.Name != Badlands.Post && !InteriorAccess(Badlands.Post)) yield break;
         var outpost = firstLocation[Badlands.Post];
@@ -58,5 +64,62 @@ internal sealed partial class Scanner
             }
         }
         Pages.AddRange(ExpansionSecretRules.OutpostWalk(rewards,slots));
+    }
+
+    private void ReadHighlandKey()
+    {
+        if (Partial || !stock.Complete || p.eventsSeen.Contains(Highlands.Free) || !Has("HasDwarvishTranslationGuide") ||
+            !eventCache.TryGetValue(Highlands.Prison,out var prison) ||
+            !prison.Contains(Highlands.Free+"/e "+Highlands.Marker+
+                (p.eventsSeen.Contains(Highlands.Meet)?"/e ":"/k ")+Highlands.Meet+"/i "+Highlands.Key+"/n HasDwarvishTranslationGuide") ||
+            !Game1.objectData.TryGetValue(Highlands.Key,out var key) || key?.Name!="Golden Key") return;
+        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        int owned = stock.Count(Highlands.Key);
+        int slots = p.MaxItems - p.Items.Count(item=>item!=null);
+        var permit = AccessChecks(here,false);
+        Page? page = null;
+        if (owned>0)
+        {
+            bool enter = p.homeLocation.Value=="FarmHouse" && UniqueLocation("FarmHouse") &&
+                eventCache.TryGetValue("FarmHouse",out var home) && home.Contains(Highlands.Marker+"/i "+Highlands.Key) &&
+                !Game1.eventsSeenSinceLastLocationChange.Contains(Highlands.Marker) &&
+                permit(HighlandKey.Home,HighlandKey.Register)==HighlandKey.Home;
+            page = HighlandKey.RegisterKey(p.eventsSeen.Contains(Highlands.Marker),enter,slots>0,ForTask(Highlands.Key,1));
+        }
+        else if (helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString()=="1.15.11" &&
+            helper.ModRegistry.Get("Esca.FarmTypeManager")?.Manifest.Version.ToString()=="1.26.1" &&
+            HighlandKey.Possible(stock.Complete,JournalVisited(Highlands.Field),Has("HasDwarvishTranslationGuide"),
+                Utility.HasAnyPlayerSeenEvent(Highlands.Free),owned,slots,Armed()) && InteriorAccess(Highlands.Field))
+        {
+            var field = firstLocation[Highlands.Field];
+            (int X,int Y)? target = null;
+            foreach (var actor in field.characters)
+            {
+                if (actor is not DinoMonster monster || !ForestDinosaur(monster) || monster.IsInvisible) continue;
+                var pos = monster.position.Field.Value / Game1.tileSize;
+                if (!HighlandKey.Boss(monster.Name,monster.maxHealth.Value,monster.Health,pos.X,pos.Y)) continue;
+                if (target!=null) return;
+                target = ((int)pos.X,(int)pos.Y);
+            }
+            if (target==null) return;
+            var floor = field.map?.GetLayer("Back");
+            var walls = field.map?.GetLayer("Buildings");
+            if (floor==null || walls==null) return;
+            var player = p.position.Field.Value / Game1.tileSize;
+            bool local = here==Highlands.Field && player.X is >=0 and <156 && player.Y is >=0 and <156;
+            int progress = HighlandKey.Progress((x,y)=>floor.Tiles[x,y]!=null && walls.Tiles[x,y]==null,
+                local?(int)player.X:-1,local?(int)player.Y:-1);
+            if (progress<0) return;
+            if (progress>=440 && player.X is >=43 and <53 && player.Y is >=8 and <16) progress=450;
+            page = HighlandKey.Find(new(here,time,day,stock,funds,Access:ReadTravelAccess()),target.Value.X,target.Value.Y,
+                progress,t=>permit(t,HighlandKey.Id));
+        }
+        if (page==null) return;
+        // The optional meeting consumes an entire trip. Keep it in the guide
+        // when a route to the key can avoid that extra visit.
+        int index = Pages.FindIndex(row=>row.Id=="event:"+Highlands.Meet);
+        if (index>=0 && Pages[index].History!=History.Complete)
+            Pages[index] = Pages[index] with { GuideOnly=true };
+        Pages.Add(page);
     }
 }

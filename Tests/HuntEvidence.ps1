@@ -67,6 +67,9 @@ function Assert-HuntMethods($game) {
         $ftm = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($manager)
         try {
             $utility = $ftm.MainModule.GetType('FarmTypeManager.ModEntry/Utility')
+            Assert-MethodEvidence $utility 'ApplyMonsterSettings' @('ldstr Loot',
+                'call FarmTypeManager.ModEntry/Utility/MonsterTracker::SetLoot',
+                'ldfld StardewValley.Monsters.Monster::objectsToDrop')
             Assert-MethodEvidence $utility 'SpawnMonster' @('ldstr pepper rex',
                 'newobj StardewValley.Monsters.DinoMonster::.ctor')
             $spawn = $utility.Methods | Where-Object Name -CEQ 'SpawnMonster'

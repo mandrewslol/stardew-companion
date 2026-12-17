@@ -430,6 +430,12 @@ internal static class RouteTravel
                     origin == SpiritRoute.Map) return null;
                 last = 1 << i;
             }
+            else if (trip.Choice == HighlandKey.Choice || pages[i].Id == HighlandKey.Id)
+            {
+                if (last != 0 || !HighlandKey.Valid(pages[i]) ||
+                    trip.Minutes < HighlandKey.Minutes && (origin != Highlands.Field || n != 1 || pickupMaps.Length != 0)) return null;
+                last = 1 << i;
+            }
             else if (trip.Map == Highlands.Prison)
             {
                 if (last != 0 || !trip.Entry || pages[i].Id is not ("event:" + Highlands.Meet or "event:" + Highlands.Free) ||

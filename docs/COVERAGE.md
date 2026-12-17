@@ -1,4 +1,4 @@
-# Coverage of 1.2.38
+# Coverage of 1.2.39
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -28,7 +28,9 @@ The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example vis
 
 This tests scheduling for 839 of 845 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The six unresolved or local examples remain open. The 51 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
 
-Three Highlands visits can follow a stop at Adventurer Summit. Both prison visits end a longer outing. The outpost marker is a script. The silent farmhouse visit after Monster Crops still matters for the next reward. Live combat and acquiring the key need separate checks.
+Three Highlands visits can follow a stop at Adventurer Summit. Both prison visits end a longer outing. The outpost marker is a script. The silent farmhouse visit after Monster Crops still matters for the next reward.
+
+The Highlands key search and registration support those visits without adding invented events to the totals. Only an observed target in the verified northern area can start the search. The two compatible Ridgeside hunts remain independent journal objectives. The drop itself, actual player speed, a displaced enemy and co-op timing require live checks.
 
 Two former entry examples govern chest respawns. They are now recorded as scripts. The audit retains both IDs. Three pickups require observed contents and free backpack space. The railway visit can share the pickup outing, and the long cave crossing is a separate final leg. Travel times and combat outcomes remain estimates.
 

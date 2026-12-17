@@ -220,7 +220,7 @@ internal static partial class RoutePlanner
         if (DayPlan(state, all, linked) is { } full)
             return full;
         foreach (var page in all)
-            if (MineRun.CanShare(page))
+            if (MineRun.CanShare(page) || page.Id == HighlandKey.Id)
                 (runs ??= new(StringComparer.Ordinal))[page.Id] = RunBenefit(page, all, linked);
 
         // The time before departure matters. A long walk can require
@@ -257,7 +257,7 @@ internal static partial class RoutePlanner
             {
                 foreach (var g in group)
                     if (g.Id == p.Id || g.Trip!.Choice != "" && g.Trip.Choice == p.Trip!.Choice ||
-                        HarvestRoute.Conflict(g, p)) return false;
+                        HarvestRoute.Conflict(g, p) || HighlandKey.Competes(g,p)) return false;
                 return true;
             }
             if (pool.Length <= 8)

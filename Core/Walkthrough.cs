@@ -401,7 +401,21 @@ internal sealed partial class TaskBoard
                     .Select(s => book!.Pages[s.Id]);
                 others = sharedActions.Attach(page, trip.Path.Arrival[i], peers, p => Timed(p) && Consider(p));
             }
-            if (others != null) steps = steps.Concat(SharedActions.Directions(page, others));
+            if (page.Id == HighlandKey.Id && HighlandKey.Valid(page))
+            {
+                // The key trip may offer one kill toward an otherwise much
+                // longer hunt. Keep the other locations and counters intact.
+                var counters = VisibleTasks.Where(p => HighlandKey.Counter(p) && Consider(p) && Timed(p) &&
+                    !trip.Ids.Contains(p.Id)).ToArray();
+                if (counters.Length > 0)
+                {
+                    others = counters;
+                    steps = steps.Append("This fight can also count toward these hunts. Check the journal after the fight.");
+                    foreach (var job in counters)
+                        steps = steps.Append(job.Title + " • " + job.Mine!.Combat!.Counter);
+                }
+            }
+            else if (others != null) steps = steps.Concat(SharedActions.Directions(page, others));
             if (page.Gift != null && others != null)
                 steps = steps.Append("Confirm their location and gift limit first.");
             else if (page.Mine is { Forest: { } sight } forest)

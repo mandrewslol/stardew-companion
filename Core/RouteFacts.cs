@@ -56,6 +56,7 @@ internal static class RouteFacts
         if (page.Action.Length == 0 || page.GuideOnly || page.Locked != "" || page.Uncertain != "" ||
             page.PriorCompletion || page.History == History.Complete || page.Days > 0) return false;
         if (MineRun.IsRun(page)) return MineRun.Verified(page);
+        if (page.Id == HighlandKey.Id || page.Trip?.Choice == HighlandKey.Choice) return HighlandKey.Valid(page);
         if (page.Harvest != null || page.Trip?.Choice.StartsWith("harvest:", StringComparison.Ordinal) == true)
             return HarvestRoute.Attempt(page);
         // Inspecting a live offer doesn't require growing or gathering its eventual delivery.
@@ -108,7 +109,13 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
-        if (map is Highlands.Field or Highlands.Prison)
+        if (trip.Choice == HighlandKey.Choice || id == HighlandKey.Id)
+        {
+            if (!expanded || !visited || !restrictedAccess || id != HighlandKey.Id ||
+                trip != HighlandKey.Search && (!atMap || !trip.ValidDuration ||
+                    trip != HighlandKey.Search with { Minutes=trip.Minutes })) return null;
+        }
+        else if (map is Highlands.Field or Highlands.Prison)
         {
             if (!expanded || !restrictedAccess || !scene || trip.Minutes != SceneMinutes || trip.Cost != 0 ||
                 !id.StartsWith("event:",StringComparison.Ordinal) || Highlands.Place(id[6..]) != map) return null;

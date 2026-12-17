@@ -45,4 +45,13 @@ function Assert-Highlands([string]$root, $mod) {
     $landing = $check.Invoke($null,@('Custom_Highlands',$seen,$visited,$tile,$warp,$armed,$clear))
     $visit = $check.Invoke($null,@('Custom_HighlandsCavernPrison',$seen,$visited,$tile,$warp,$armed,$clear))
     Assert-Story ($landing -and $visit -and $points.Count -eq 456) "Highlands landing $landing, prison $visit, $($points.Count) floor tiles"
+    $walk = $mod.GetType('StardewCompanion.HighlandKey').GetMethod('Walk',[Reflection.BindingFlags]'NonPublic,Static')
+    $points.Clear()
+    $floor = [Func[int,int,bool]]{
+        param($x,$y)
+        $null = $points.Add("$x,$y")
+        return $dry[$x+156*$y] -and !($y -eq 36 -and $x -in 49,50) -and !($x -eq 30 -and $y -eq 26)
+    }
+    Assert-Story ($walk.Invoke($null,@($floor)) -and $points.Count -eq 451 -and
+        $points.Contains('49,13') -and $points.Contains('129,143')) 'Highlands key trail and warp avoidance'
 }

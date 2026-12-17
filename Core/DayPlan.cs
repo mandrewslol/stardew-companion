@@ -22,7 +22,11 @@ internal static partial class RoutePlanner
         int due = 0, steps = 0, goals = 0;
         foreach (var other in pool)
         {
-            if (!MineRun.Covers(lead, other)) continue;
+            if (lead.Id == HighlandKey.Id)
+            {
+                if (other.Remaining != 1 || !HighlandKey.Counter(other)) continue;
+            }
+            else if (!MineRun.Covers(lead, other)) continue;
             steps++;
             if (Due(other)) due++;
             if (GoalStep(other, linked)) goals++;
@@ -185,7 +189,7 @@ internal static partial class RoutePlanner
             if (overfull && Tight(state, page)) due[i]++;
             steps[i] = Advances(page) ? 1 : 0;
             goals[i] = GoalStep(page, linked) ? 1 : 0;
-            if (MineRun.CanShare(page))
+            if (MineRun.CanShare(page) || page.Id == HighlandKey.Id)
             {
                 var extra = RunBenefit(page, eligible, linked);
                 due[i] += extra.Due * (total + 1);
@@ -197,7 +201,7 @@ internal static partial class RoutePlanner
             {
                 distance[j, i] = RouteTravel.Approach(pool[j].Trip!.Map, trip, state.Access);
                 if (trip.Choice.Length > 0 && pool[j].Trip!.Choice == trip.Choice ||
-                    HarvestRoute.Conflict(page, pool[j]))
+                    HarvestRoute.Conflict(page, pool[j]) || HighlandKey.Competes(page,pool[j]))
                     incompatible[i] |= 1 << j;
             }
         }
@@ -264,6 +268,8 @@ internal static partial class RoutePlanner
                 if (entries != 0 && leg > 0 && trip.Map == SwampRoute.Clearing &&
                     Triggers(SwampRoute.Maze, SwampRoute.Crossing(from == n ? state.Origin : pool[from].Trip!.Map,
                         clock, clock + leg), mask)) continue;
+                if (trip.Choice == HighlandKey.Choice && trip.Minutes < HighlandKey.Minutes &&
+                    (count != 0 || state.Origin != Highlands.Field)) continue;
                 int end = Math.Max(clock + leg, open[i]) + trip.Minutes;
                 if (end > close[i] || end >= 26 * 60) continue;
                 int next = mask | (1 << i);
@@ -281,7 +287,7 @@ internal static partial class RoutePlanner
                     best = score;
                     Array.Copy(order, prefix, Math.Min(count + 1, prefix.Length));
                 }
-                if (trip.LastStop || trip.Map is Badlands.Cave or Highlands.Prison) continue;
+                if (trip.LastStop || trip.Map is Badlands.Cave or Highlands.Prison || trip.Choice == HighlandKey.Choice) continue;
                 taken[i]++;
                 Visit(code + stride[i], next, i, count + 1, end, walked, funds - charge, urgent + due[i],
                     progress + steps[i], linkedSteps + goals[i], shared);

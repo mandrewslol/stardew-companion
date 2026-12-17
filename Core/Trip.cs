@@ -9,7 +9,9 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
         Choice.StartsWith("errand:", StringComparison.Ordinal) && RidgeErrand.At(Map) is { Search: false } trail && trail.Choice == Choice;
     internal bool FarmApproach => Map == "BusStop" && Choice == "event:BusStop" && Note == TownVisit.Approach;
     internal bool LastStop => Choice is MineRun.Cavern or MineRun.Mountain;
-    internal bool ValidDuration => Choice == MineRun.Cavern
+    internal bool ValidDuration => Choice == HighlandKey.Choice
+        ? Map == Highlands.Field && Minutes is >=90 and <=HighlandKey.Minutes && Minutes%10==0
+        : Choice == MineRun.Cavern
         ? Map == "SkullCave" && Minutes is 240 or 600
         : Minutes is > 0 and <= 120;
 
@@ -20,7 +22,7 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
     // An entry scene on the return journey is a separate appointment.
     internal static bool SameOuting(Trip first, Trip second, int gap)
     {
-        if (first.Map == second.Map) return !second.Entry && gap is >= 0 and <= 10;
+        if (first.Map == second.Map) return !second.Entry && second.Choice != HighlandKey.Choice && gap is >= 0 and <= 10;
         if (Pondwood.Together(first,second,gap)) return true;
         if (Badlands.Together(first,second,gap)) return true;
         if (ApproachMap(second.Map) == first.Map && second.Entry ||
