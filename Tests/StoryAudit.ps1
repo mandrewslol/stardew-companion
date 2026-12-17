@@ -31,6 +31,7 @@ function New-StringSet {
 . "$PSScriptRoot\CinemaEvidence.ps1"
 . "$PSScriptRoot\ReefEvidence.ps1"
 . "$PSScriptRoot\VolcanoEvidence.ps1"
+. "$PSScriptRoot\ScriptEvidence.ps1"
 . "$PSScriptRoot\TrioEvidence.ps1"
 . "$PSScriptRoot\MonsterCropEvidence.ps1"
 . "$PSScriptRoot\MineralEvidence.ps1"
@@ -231,6 +232,7 @@ try {
     Assert-MineralMethods $game
     Assert-CinemaMethods $game
     Assert-VolcanoMethods $game
+    Assert-SendMail $game
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.SpecialOrders.Objectives.DonateObjective')) 'GetDropboxLocationName' @(
         'ldstr Trailer','ldstr pamHouseUpgrade','callvirt StardewValley.Farmer::hasOrWillReceiveMail','ldstr Trailer_Big')
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Game1')) 'warpFarmer' @(
@@ -489,6 +491,7 @@ foreach ($file in Get-ChildItem -LiteralPath (Join-Path $GamePath 'Content\Data\
 Write-Output "Story Base: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) event IDs"
 foreach ($id in $entries) { Assert-Story ((Read-Rule EventPack $id) -eq 'Base') "base event $id" }
 $known = @{}
+$scriptIndex = New-ScriptEvidence $dll $cm
 $expandedHandoffs = New-StringSet
 foreach ($pack in $roots.Keys) {
     $path = Join-Path $mods $roots[$pack]
@@ -579,8 +582,12 @@ foreach ($pack in $roots.Keys) {
                         $orders[$id].Tags = [string]$row.Value['RequiredTags']
                         Add-OrderEvidence $pack $id $orders[$id].Type $orders[$id].Tags $row.Value['Objectives'] $row.Value['RandomizedElements'] $conditional
                     }
-                    '^data/mail$' { Read-Letter $row.Value.ToString() }
+                    '^data/mail$' {
+                        if ($row.Value.ToString().Length -gt 0) { [void]$scriptIndex.Mail.Add("$pack/$id") }
+                        Read-Letter $row.Value.ToString()
+                    }
                     '^data/events/' {
+                        Register-Script $scriptIndex $pack $name $id $row.Value.ToString() $patch['When']
                         Read-Entry $id $row.Value.ToString() $pack $conditional
                     }
                 }
@@ -746,6 +753,7 @@ foreach ($pack in 'SVE','RSV') {
     [void]$modules.Add($pack)
     $asm = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($file.FullName)
     try {
+        Assert-ScriptModule $scriptIndex $pack $asm $file.DirectoryName
         if ($pack -ceq 'SVE') { Assert-ShadowConditions $asm }
         if ($pack -ceq 'RSV') { Assert-ShrineEvidence $asm $known['RSV'] $file.DirectoryName }
         foreach ($type in $asm.MainModule.Types) {
@@ -810,6 +818,7 @@ foreach ($pack in $expectedCounts.Keys) {
 }
 if ($known.Count -eq 3) { Assert-Story ($entries.Count -eq 896) 'all expansion event IDs' }
 if ($modules.Contains('SVE')) { Assert-Story ($missing.Count -eq 7) 'standalone SVE hook count' }
+Assert-ScriptInventory $scriptIndex $eventIndex $known $modules $entries $records $missing
 if ($modules.Count -eq 2) { Assert-Story ($verified.Count -eq 22) 'verified order hook count' }
 
 # One ID per source. Namespace collisions (e.g. a quest and a scene with
@@ -853,7 +862,8 @@ Assert-Story ($null -ne $parent) 'output must be under workspace obj'
 $report = Join-Path $destination.FullName 'story-ids.tsv'
 $choiceFile = Join-Path $destination.FullName 'order-choices.tsv'
 $harvestFile = Join-Path $destination.FullName 'harvest-evidence.tsv'
-foreach ($file in $report,$choiceFile,$harvestFile) {
+$scriptFile = Join-Path $destination.FullName 'story-scripts.tsv'
+foreach ($file in $report,$choiceFile,$harvestFile,$scriptFile) {
     if (!(Test-Path -LiteralPath $file)) { continue }
     $prior = Get-Item -LiteralPath $file -Force
     Assert-Story (!$prior.PSIsContainer -and !$prior.LinkType -and !($prior.Attributes -band [IO.FileAttributes]::ReparsePoint)) 'existing TSV path'
@@ -928,6 +938,7 @@ if ($known.Count -eq 3) {
     Write-Output "Journal phase fingerprint $fingerprint"
 }
 [IO.File]::WriteAllText($report, ($lines -join [char]10) + [char]10, $utf8)
+Write-ScriptEvidence $scriptIndex $scriptFile $utf8
 $saved = [IO.File]::ReadAllLines($report, $utf8)
 Assert-Story ($saved.Length -eq $expectedIds.Count + 1 -and $saved[0] -ceq $lines[0]) 'TSV header and row count'
 for ($i=1; $i -lt $saved.Length; $i++) {

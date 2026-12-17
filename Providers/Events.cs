@@ -53,6 +53,7 @@ internal sealed partial class Scanner
             EventLabel = id => EventName(id, sve, rsv, age).Name
         };
         var routes = new Dictionary<string, List<Route>>(512, StringComparer.Ordinal);
+        var letters=new Dictionary<string,bool>(StringComparer.Ordinal);
         // Two entries for one event can have entirely different prerequisites.
         // Preserve the exact trigger selected by Best, including the NPC names
         // on presence clauses (the displayed person may be someone else).
@@ -102,6 +103,15 @@ internal sealed partial class Scanner
                 var entry = storyCache.Scene(key, split);
                 string id = entry.Id;
                 if (string.IsNullOrEmpty(id) || sve && entry.Placeholder || rsv && entry.Script) return;
+                if (map is "Farm" or "FarmHouse" && StoryLetter.TryGet("event:"+id,out var letter))
+                {
+                    // A letter never occupies the scene slot itself. An earlier
+                    // eligible scene can prevent the mail condition being reached.
+                    bool ready=map==letter.Place && key==letter.Key && !queue.Occupied(time) &&
+                        !Game1.eventsSeenSinceLastLocationChange.Contains(id);
+                    if (!letters.TryAdd(id,ready)) letters[id]=false;
+                    return;
+                }
                 // The base scene checks the exact landing coordinates. Only
                 // replace that clause when the live farm warp reaches them.
                 bool winter = id == TownVisit.Winter && map == "BusStop";
@@ -471,6 +481,9 @@ internal sealed partial class Scanner
                 pack: pack, catalogue: scene?.Script != true);
         }
         int i = 0;
+        var reported=new HashSet<string>(StringComparer.Ordinal);
+        if ((sve || age) && (full || prefs.SecretsEnabled || StoryLetter.All.Any(l=>Tracked("event:"+l.Id))))
+            Try("story letters",()=>StoryLetters(facts,letters,reported));
         foreach (var (id, variants) in routes)
         {
             try { Publish(id, variants); }
@@ -489,7 +502,7 @@ internal sealed partial class Scanner
                 links: ids.Append("908070").Select(x => "event:" + x).ToArray(), source: "SVE", guideOnly: true);
         }
         foreach (string id in p.eventsSeen.ToArray())
-            if (StoryCache.ValidId(id) && id != "-1" && !routes.ContainsKey(id))
+            if (StoryCache.ValidId(id) && id != "-1" && !routes.ContainsKey(id) && !reported.Contains(id))
             {
                 var (label, source) = EventName(id, sve, rsv, age);
                 StorySources.Events.TryGetValue(id, out var archived);

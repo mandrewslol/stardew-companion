@@ -40,6 +40,7 @@ internal sealed class SharedActions
 
     internal static bool Supported(Page p)
     {
+        if (p.Subject==Subject.Events && StoryLetter.Valid(p)) return true;
         if (p.Trip?.Choice is Volcano.Climb or LolaOrder.Hunt) return Volcano.Run(p);
         if (p.Trip is { Choice: FestivalBoard.Choice } review)
             return p.Subject == Subject.Journal && p.History == History.Incomplete && p.Posting &&
@@ -137,6 +138,14 @@ internal sealed class SharedActions
 
     internal static IEnumerable<string> Directions(Page lead, Page[] others)
     {
+        if (StoryLetter.Valid(lead))
+        {
+            yield return lead.Trip!.Entry ? "The same visit can start these letters for tomorrow." :
+                "Read these letters while at the mailbox. Collect the attachments separately.";
+            foreach (var other in others) yield return other.Title;
+            if (!lead.Trip.Entry) yield return "Put items away if you need space before opening the next letter.";
+            yield break;
+        }
         if (Volcano.Run(lead))
         {
             foreach (string line in Volcano.Alongside(others)) yield return line;

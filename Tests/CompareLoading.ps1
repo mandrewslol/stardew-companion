@@ -5,7 +5,8 @@
 param([ValidateRange(1,31)][int]$Rounds = 9,
     [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11','v1.2.12','v1.2.13','v1.2.14','v1.2.15','v1.2.16','v1.2.17','v1.2.18','v1.2.19','v1.2.20','v1.2.21','v1.2.22','v1.2.23','v1.2.24',
         'v1.2.25','v1.2.26','v1.2.27','v1.2.28','v1.2.29','v1.2.30','v1.2.31','v1.2.32','v1.2.33','v1.2.34','v1.2.35','v1.2.36',
-        'v1.2.37','v1.2.38','v1.2.39','v1.2.40','v1.2.41','v1.2.42','v1.2.43','v1.2.44','v1.2.45','v1.2.46','v1.2.47','v1.2.48','v1.2.49')][string]$Baseline = 'v1.2.49',
+        'v1.2.37','v1.2.38','v1.2.39','v1.2.40','v1.2.41','v1.2.42','v1.2.43','v1.2.44','v1.2.45','v1.2.46','v1.2.47','v1.2.48','v1.2.49',
+        'v1.2.50')][string]$Baseline = 'v1.2.50',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -14,6 +15,7 @@ if ($PSBoundParameters.ContainsKey('PriorJournal') -ne $PSBoundParameters.Contai
     throw 'Supply both -PriorJournal and -CurrentJournal or omit both.'
 }
 $journalHashes = @{
+    'v1.2.50' = 'F448AED5490443728668B3D512E98CF1410AD2D3DCB99ADFFD0A9E163CD08CCB'
     'v1.2.49' = 'F448AED5490443728668B3D512E98CF1410AD2D3DCB99ADFFD0A9E163CD08CCB'
     'v1.2.48' = 'F448AED5490443728668B3D512E98CF1410AD2D3DCB99ADFFD0A9E163CD08CCB'
     'v1.2.47' = 'F448AED5490443728668B3D512E98CF1410AD2D3DCB99ADFFD0A9E163CD08CCB'
@@ -61,6 +63,7 @@ $journalHashes = @{
     'v1.2.25' = '49B3F814E94CDD0F9105836D424C06271E9FEA9C5399969E26A0AB76F755423C'
 }
 $reportHashes = @{
+    'v1.2.50' = '328C926BF07948EE64A120755DA956D2FDFD88F83148BE7D6325555278319E17'
     'v1.2.49' = '328C926BF07948EE64A120755DA956D2FDFD88F83148BE7D6325555278319E17'
     'v1.2.48' = 'E297E6DCAE26E455859808BB2DCD755CF9D42473B25D362D901CDA09DFE20676'
     'v1.2.47' = '209AE9D011BCCA15A1E3F5733D5098A19D0300C5734B8251730E2EC1E0B24593'
@@ -226,7 +229,7 @@ function Compare-JournalReports($Before, $After) {
             $changes++
             # The release audit pins the final result. The comparison can also
             # run against an identical report or an intermediate candidate.
-            if ($Baseline -ceq 'v1.2.49') { $lost.Add($change); continue }
+            if ($Baseline -cin 'v1.2.50','v1.2.49') { $lost.Add($change); continue }
             if ($key -ceq 'Event/6951319' -and $from -ceq 'LocalOnly' -and $to -ceq 'Grouped') { continue }
             if ($Baseline -ceq 'v1.2.48') { $lost.Add($change); continue }
             if ($key -cin 'Event/65360195','Event/65360196' -and $from -ceq 'NoDoor' -and $to -ceq 'Grouped') { continue }
@@ -440,6 +443,7 @@ $work = Join-Path $root "obj/load-$([guid]::NewGuid().ToString('N'))"
 $prior = Join-Path $work 'baseline'
 $archive = Join-Path $work 'source.zip'
 $expectedCommit = switch ($Baseline) {
+    'v1.2.50' { '2561142a92ef553d4f6bc324e5592f3914363127' }
     'v1.2.49' { '73b72c60132db5f87eed0bc3586bb23458256944' }
     'v1.2.48' { '2e6f6d1cb6d9dc80ffd3dcc2b0b276403223068c' }
     'v1.2.47' { '968fe444c00d1574a8818a1484003a4671b10078' }

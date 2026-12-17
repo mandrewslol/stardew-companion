@@ -26,6 +26,10 @@ internal static partial class RoutePlanner
             {
                 if (other.Remaining != 1 || !HighlandKey.Counter(other)) continue;
             }
+            else if (lead.Subject==Subject.Events && StoryLetter.Valid(lead))
+            {
+                if (other.Id==lead.Id || other.Trip!=lead.Trip || !StoryLetter.Valid(other)) continue;
+            }
             else if (Volcano.Run(lead))
             {
                 if (!Volcano.Covers(lead,other)) continue;
@@ -193,7 +197,8 @@ internal static partial class RoutePlanner
             if (overfull && Tight(state, page)) due[i]++;
             steps[i] = Advances(page) ? 1 : 0;
             goals[i] = GoalStep(page, linked) ? 1 : 0;
-            if (MineRun.CanShare(page) || page.Id == HighlandKey.Id || Volcano.Run(page))
+            if (MineRun.CanShare(page) || page.Id == HighlandKey.Id || Volcano.Run(page) ||
+                page.Subject==Subject.Events && StoryLetter.Valid(page))
             {
                 var extra = RunBenefit(page, eligible, linked);
                 due[i] += extra.Due * (total + 1);

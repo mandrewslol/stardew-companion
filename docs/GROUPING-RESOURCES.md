@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Story letters for 1.2.51
+
+Stardew Valley 1.6.15's `Preconditions.SendMail` can enqueue tomorrow's letter and immediately record the event before returning false. [The installed audit](../Tests/ScriptEvidence.ps1) verifies this sequence, 24 SVE and eight AGE mail keys, patch conditions, destinations and letter definitions. [The guide](../Core/StoryLetter.cs) checks earlier conditions as data. Queued mail stays out of the route until delivery. Entry and collection have different time allowances. The shared farm visit and shared mailbox stop retain individual markers. Reading a letter can unlock a linked scene.
+
+Ridgeside's `OnDayStarted` calls `forgetRepeatableEvents`. Its list contains eleven IDs. The extra Undreya key 75160182 requires a sentinel mail flag. Both that ID and 75160385 appear in map conditions. The current night visit has its own gate. Seven SVE order hooks in the compiled handler lack both order definitions and corresponding event entries here. Lewis2 and Morris share an end marker, leaving thirteen unique absent IDs. Check the build's `story-scripts.tsv` for individual results.
+
 ## Generated floors for 1.2.50
 
 The [floor reader](../Providers/Volcano.cs) checks the current dungeon level and the center of the exit two tiles above the generated end position. [Installed evidence](../Tests/VolcanoEvidence.ps1) checks gate zero, the next level's relative entry and the final passage to the caldera. The [planner](../Core/VolcanoFloor.cs) evaluates at most six orders for the remaining switches, including the walk to the exit in each cost. The estimate ignores barriers and future floor layouts. A floor is usable only while standing on it.

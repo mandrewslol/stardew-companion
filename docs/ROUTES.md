@@ -23,6 +23,8 @@ With those story settings on, the first theater visit in Stardew Valley Expanded
 
 Lance's story can take you from the Wizard's Tower or the island farm to Fable Reef. If both visits are possible, the automatic walkthrough recommends the optional evening scene first so you can return for the daytime scene. You can still choose either in manual mode. The reef exit leads to the Wizard's basement even when you came from Ginger Island.
 
+With Events and Secrets on, a return to the farm can start several story letters. Check a farmhouse visit separately. Letters queued for tomorrow stay in the guide until delivery. A single mailbox stop can cover several unread letters. If an earlier scene interrupts the visit, let it finish before coming back. Relationship letters follow your F8 people selection.
+
 On Ginger Island the planner checks for an open summit gate. If you need to climb the volcano, it can include your Guild monster tally and Lola's ring search in that trip. Kills, loose rings and donations have independent counters. Use the floor 5 exit only if you're ready to leave the dungeon.
 
 On floors 1 through 9, check the directions for the next passage and any switches still needed at the exit. The suggested order minimizes tile distance to the switches and then to the door. Detour around lava, rocks and enemies. Reaching a higher floor or pressing another switch can bring a stalled climb back into the walkthrough. The guide leaves side gates to you.

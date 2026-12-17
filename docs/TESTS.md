@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.51 check a farm return with two eligible letters. Check the day before and after delivery and read one at a time. Try a full bag, a competing scene, a farmhouse visit and a different farmer. Verify the relationship selection and both visibility toggles. Only the chosen reward should appear.
+
 For 1.2.50 compare the first volcano climb with an open summit gate. Check the entry before and after collecting a requested ring, killing a qualifying target and completing a donation. Verify the suggested switches against the current exit, try a side gate, retrace a floor and check a teammate's progress. Try the fifth-floor exit separately. Verify visibility with Events, Quests, Achievements and Secrets off individually.
 
 For 1.2.48 check both reef approaches after their respective unlocks. With the story filters enabled and Lance selected, compare rain, a dry day, the 6 pm boundary and a pending arrival scene. Try the optional evening visit first and check the daytime opportunity on another day. Verify the guest room and compare the checklist with Secrets off.
@@ -207,6 +209,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.51 Story letters and scripts
+
+[Letter checks](../Tests/LetterChecks.cs) cover all 32 mail triggers, missing and delivered states, conflicting choices, 336 dates for the two year-one notices, focus and spoiler controls, pickup grouping, scene precedence and the separate farmhouse stop. [Installed evidence](../Tests/ScriptEvidence.ps1) checks the game mail handler, the letter keys and definitions, Ridgeside repeat removal, silent and cleanup markers, and unmatched order hooks. The round-tripped `story-scripts.tsv` has 58 data rows. Its classifications do not establish live game behavior.
 
 ## 1.2.50 Generated floors
 

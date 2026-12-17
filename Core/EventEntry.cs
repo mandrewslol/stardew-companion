@@ -410,6 +410,8 @@ internal sealed class EventQueue
 {
     private readonly List<(string Id, Route Route)> prior = new();
 
+    internal bool Occupied(int time) => prior.Any(x=>x.Route.Opens<=time && time<=x.Route.Closes);
+
     public Route Consider(string id, Route route, int time)
     {
         if (route.State is not (State.Now or State.Today)) return route;

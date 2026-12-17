@@ -56,6 +56,7 @@ internal static class RouteFacts
         if (page.Action.Length == 0 || page.GuideOnly || page.Locked != "" || page.Uncertain != "" ||
             page.PriorCompletion || page.History == History.Complete || page.Days > 0) return false;
         if (Volcano.Attempt(page)) return Volcano.Valid(page);
+        if (page.Subject==Subject.Events && StoryLetter.TryGet(page.Id,out _)) return StoryLetter.Valid(page);
         if (Reef.Task(page.Id) || page.Trip?.Map is Reef.Map or Reef.Room) return Reef.Valid(page);
         if (page.Id==Cinema.Id || page.Trip?.Map==Cinema.Map) return Cinema.Valid(page);
         if (MineRun.IsRun(page)) return MineRun.Verified(page);

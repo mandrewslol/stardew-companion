@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.50 (`dist/StardewCompanion-1.2.50-D465D159.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `D465D1596148446EE6E50E51EF6C6B2EF4FE3FE1DC4B96F7732D88FFB20B3DB2` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.51. Audit scripts and unmatched order hooks against actual sources. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.51 (`dist/StardewCompanion-1.2.51-6ACDA9F3.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `6ACDA9F3B50E1883C40734734C1B9A4C8C003D08CE82A3A739E6A53F9EC38D87` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.52. Inspect unverified and dynamic event variants and independent starts. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.51 • Story letters and script inventory
+
+[Letters](../Core/StoryLetter.cs), [scanner](../Providers/StoryLetters.cs), event queue and shared actions separate 32 opt-in triggers from pending and delivered letters. Compatible letters share a visit. [Script evidence](../Tests/ScriptEvidence.ps1) accounts for 51 markers or repeats and seven unmatched hooks in a separate report. The thirteen distinct hook endpoints are absent from this installation's event inventory. The legacy RSV sentinel and other private triggers still need live evidence.
+
+[Checks](TESTS.md#1251-story-letters-and-scripts) passed 91,171 assertions, 287 lifecycle checks including 22 interruptions, 259 event cases, 1,953 portal paths, installed evidence and both previews. No warnings or errors. The unchanged safety rules reviewed 231 roots, 358 bodies or signatures and 50 review points. All 1,116 existing audit rows matched, including 845 paired entrance examples.
+
+Seven synthetic pairs against v1.2.50 matched IDs and order. Median final ms were 77.988 to 78.081 for the panel, 110.515 to 111.760 for the guide and 124.136 to 124.370 for all. No game, real saves, deployment or live timings. Check mail order, multiplayer, overlapping scenes and attachment collection in-game.
 
 ## 1.2.50 • Follow the current volcano floor
 

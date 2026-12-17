@@ -1,4 +1,4 @@
-# Coverage of 1.2.50
+# Coverage of 1.2.51
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -31,6 +31,17 @@ The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example vis
 | **Total** | **832** | **13** | **0** | **0** | **51** |
 
 This tests scheduling for all 845 indexed entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 51 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+
+| Script records | Count | Treatment |
+| --- | ---: | --- |
+| SVE and AGE letter triggers | 32 | Opt-in farm or farmhouse visit, delivery wait, mailbox and received state. Four reward variants depend on one earlier choice. |
+| RSV repeat events | 11 | Travel and family transitions can reset each morning. Excluded from missing totals. |
+| SVE silent markers | 4 | Prison key, two chests and a railway marker. Follow their underlying tasks. |
+| RSV shrine and realm | 2 | Scripted steps with their own guides. |
+| RSV legacy gate | 1 | The old entry requires a sentinel mail flag. The alternate visit has its own checks. A private trigger is unverified. |
+| AGE cleanup | 1 | The pack removes a stuck journal item. No additional errand. |
+
+The [script audit](../Tests/ScriptEvidence.ps1) checks these 51 IDs separately and records the seven unmatched hooks. All 13 distinct scene IDs referenced by those hooks were absent from the inspected event definitions. Other packs and runtime additions can change that result.
 
 The summit example pairs an entrance floor task with a verified open gate. A first climb can include the active Ridgeside ring search and the Guild's Magma Sprite and Magma Sparker goal. The planner checks the island entrance, weapon, pickaxe and ten units of water for the climb. Food is a reminder. The six-hour allowance decreases on floors 1 through 9. Each floor needs a verified exit and consistent gate state. Switch order uses tile distances. Obstacles, time to fight, chest contents and actual floor layouts still need live testing.
 
