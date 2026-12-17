@@ -43,7 +43,8 @@ internal static partial class RoutePlanner
         // A late opening or an explicit reveal can make a side door useful
         // during a visit already in progress. Keep unrelated outings stable.
         if (current.Path.Order.Length < 5 && current.Path.Order[^1].Trip is { } last &&
-            (Pondwood.Local(trip.Map) || trip.Entry && Trip.ApproachMap(trip.Map) == last.Map ||
+            (Pondwood.Local(trip.Map) || trip.Map is Badlands.Post or Badlands.Rail ||
+                trip.Entry && Trip.ApproachMap(trip.Map) == last.Map ||
                 last.Entry && !trip.Entry && Trip.ApproachMap(last.Map) == trip.Map))
         {
             int walk = RouteTravel.Approach(last.Map, trip, state.Access);

@@ -25,6 +25,7 @@ function New-StringSet {
 . "$PSScriptRoot\MineEvidence.ps1"
 . "$PSScriptRoot\ForestEvidence.ps1"
 . "$PSScriptRoot\PondwoodEvidence.ps1"
+. "$PSScriptRoot\BadlandsEvidence.ps1"
 . "$PSScriptRoot\MineralEvidence.ps1"
 . "$PSScriptRoot\CollectionEvidence.ps1"
 . "$PSScriptRoot\PotEvidence.ps1"
@@ -595,6 +596,7 @@ if ($known['SVE']) {
 if ($known['SVE']) { Assert-SwampMaps $known['SVE'] $cm }
 if ($known['SVE']) { Assert-ForestVisits $known['SVE'] $dll }
 if ($known['SVE']) { Assert-Pondwood $known['SVE'] }
+if ($known['SVE']) { Assert-Badlands $known['SVE'] $dll }
 Assert-HuntInventory $known
 Assert-MachineEvidence $cm $baseOrders $baseObjects ($known.ContainsKey('SVE'))
 Assert-CollectionEvidence $cm $baseOrders $known['SVE']

@@ -64,6 +64,19 @@ internal sealed partial class Scanner
         if (entrances.TryGetValue(map, out bool open)) return open;
         try
         {
+            if (map is Badlands.Post or Badlands.Rail or Badlands.Cave)
+            {
+                if (!ExpandedRoutesInstalled() || !UniqueLocation("Backwoods") || !UniqueLocation(Badlands.Grove) ||
+                    !UniqueLocation(Badlands.Post) || map != Badlands.Post && !UniqueLocation(Badlands.Rail) ||
+                    map == Badlands.Cave && (!UniqueLocation(map) || !UniqueLocation(Badlands.Field)))
+                    return entrances[map] = false;
+                var field = map == Badlands.Cave ? firstLocation[Badlands.Field].map : null;
+                var floor = field?.GetLayer("Back");
+                var walls = field?.GetLayer("Buildings");
+                return entrances[map] = Badlands.Entrance(map, id => Utility.HasAnyPlayerSeenEvent(id),
+                    JournalVisited, InteriorTile, ExactPlayerWarp, Armed,
+                    (x,y) => floor?.Tiles[x,y] != null && walls != null && walls.Tiles[x,y] == null);
+            }
             if (Pondwood.Local(map))
                 return entrances[map] = ReadTravelAccess().PondwoodTrain && UniqueLocation(Pondwood.Village) &&
                     UniqueLocation(map) && Pondwood.Entrance(map,InteriorTile,ExactPlayerWarp);

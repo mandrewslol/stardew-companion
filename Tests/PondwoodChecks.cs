@@ -62,7 +62,7 @@ internal static class PondwoodChecks
             for (int min = 360; min < 1560; min += 10)
             {
                 int now = min/60*100+min%60;
-                var entry = Window(route,"Railroad",now,train);
+                var entry = EventEntry.Window(route,"Railroad",now,train);
                 bool fits = min + distance <= close;
                 check((entry.State is State.Now or State.Today) == fits &&
                     (RoutePlanner.Plan(state with { Time = now },[page]) != null) == fits, "departure " + id + "/" + now);

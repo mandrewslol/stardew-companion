@@ -66,21 +66,6 @@ internal static class Pondwood
     internal static int Charge(Trip trip, bool paid) => paid && trip.Cost == Fare && Local(trip.Map) ? 0 : trip.Cost;
     internal static bool Paid(Trip trip) => trip.Cost == Fare && Local(trip.Map);
 
-    // Two sunny house visits are alternatives for the same ID. Discard a
-    // window we cannot reach before Best picks the current one over a later one.
-    internal static Route Window(Route route, string origin, int time, TravelAccess access)
-    {
-        if (!Local(route.Map) || route.State is not (State.Now or State.Today)) return route;
-        var trip = new Trip(route.Map,route.Opens,RouteFacts.SceneDeadline(route.Closes),
-            RouteFacts.SceneMinutes,"event:" + route.Map);
-        int walk = RouteTravel.Approach(origin,trip,access);
-        if (walk >= RouteTravel.Unreachable) return EventEntry.Check(route,"Confirm the train connection.");
-        if (RouteFacts.Fits(trip,time,null,walk) && RouteFacts.StartMinute(trip,time,walk) + trip.Minutes < 26 * 60)
-            return route;
-        const string late = "Allow enough time for the train and walk before the visit ends.";
-        return route with { State = State.Blocked, Locked = late, Days = null, Description = route.Description + "\nNeeded   " + late };
-    }
-
     internal static bool Crosses(string from, string to, bool alreadyThere, int pending, int station, int village)
     {
         if (!Local(to)) return false;

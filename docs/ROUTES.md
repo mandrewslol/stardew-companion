@@ -21,6 +21,8 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 ## What to do together
 
+With Secrets enabled, a late Expanded trip can combine up to three observed pickups with the next entrance. The long combat crossing comes last and requires a melee weapon. Plan to finish by 7:30 pm to leave time for the return. Check your health and bring food and a way out before setting off.
+
 When Expanded's Pondwood train is available, Routes budgets one 1,000g ticket for a continuous visit. A station arrival and a character visit can share that ticket. On arrival the next scan removes the outbound fare. The return train is free. Leaving and going back requires a new plan. The guide checks the time left to reach the door and can suggest the later sunny visit when the earlier one is too far away.
 
 Expanded forest visits can join a task on the way in. Allow about 40 game minutes from Cindersap Forest or 80 from Forest West for the respective side trips. The guide checks the current entrance and the return. It reevaluates later visits after you see the first event. Time estimates exclude changes such as fallen debris.

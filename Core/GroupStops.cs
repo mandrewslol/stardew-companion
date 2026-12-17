@@ -123,7 +123,7 @@ internal static class GroupStops
         : page.State == State.Check && (page.Id is "secret:tunnel" or "quest:2" or "quest:3" or "quest:4" or "quest:5" or
             "quest:128" or "quest:129" or "secret:note:16" or "secret:note:17" or "secret:note:18" or
             "secret:note:19" or "secret:note:20" or "secret:necklace" or "secret:dig:4" or "secret:dig:6" or
-            "secret:dig:10" or "secret:SVE:vendor" || Walnuts.ContainsKey(page.Id)));
+            "secret:dig:10" || Badlands.Pickup(page.Id) || Walnuts.ContainsKey(page.Id)));
 
     internal static Trip? Secret(Page page, bool hoe, bool rod, bool axe, bool bridge)
     {
@@ -178,7 +178,7 @@ internal static class GroupStops
             "secret:RSV:ElvenComb" when hoe => new(ExpansionSecretRules.Hike, Minutes: 20),
             "secret:RSV:OpalHalo" when hoe => new("Custom_Ridgeside_RSVCableCar", Minutes: 20),
             "secret:RSV:cliff" => new(ExpansionSecretRules.Hike, 2300, 2600),
-            "secret:SVE:vendor" => new(ExpansionSecretRules.Outpost),
+            _ when Badlands.Pickup(page.Id) && page.Place == Badlands.Post => new(Badlands.Post),
             "drop:CF_Fish" => new("Farm", Note: "Open the fishing reward letter."),
             "drop:CF_Sewer" => new("Sewer", Cost: 20000, Note: "Check Krobus' stock before spending."),
             "drop:CF_Statue" when page.Needs?.Length == 1 => new("Woods", Note: "Offer a Sweet Gem Berry."),

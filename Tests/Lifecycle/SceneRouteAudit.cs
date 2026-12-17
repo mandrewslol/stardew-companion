@@ -34,12 +34,12 @@ internal static class SceneRouteAudit
             output.Add(string.Join('\t', source.Pack, "event:" + id, source.Map, origin, result));
         }
 #if STARTUP
-        if (results.Count(r => r.Result is "Grouped" or "Linked") != 832)
+        if (results.Count(r => r.Result is "Grouped" or "Linked") != 834)
             throw new InvalidOperationException("Reconcile changed example doors and co-visits before release. " +
                 string.Join(", ", results.Where(r => r.Result is not ("Grouped" or "Linked" or "Script" or "NoDoor" or "LocalOnly"))));
-        if (results.Count != 896 || results.Count(r => r.Result == "Script") != 48)
+        if (results.Count != 896 || results.Count(r => r.Result == "Script") != 50)
 #else
-        if ((results.Count, results.Count(r => r.Result == "Script")) is not ((892, 47) or (896, 48)))
+        if ((results.Count, results.Count(r => r.Result == "Script")) is not ((892, 47) or (896, 48) or (896, 50)))
 #endif
             throw new InvalidOperationException("Reconcile story inventory with the installed definition audit.");
         foreach (var group in results.GroupBy(r => r.Pack).OrderBy(g => g.Key))
@@ -72,6 +72,8 @@ internal static class SceneRouteAudit
         string delivery = map switch
         {
             "Custom_WizardBasement" => "WizardHouse",
+            "Custom_DesertRailway" => "Custom_CastleVillageOutpost",
+            "Custom_TreasureCave" => "Custom_DesertRailway",
             "Custom_JunimoWoods" => "Forest",
             "Custom_SpriteSpring2" => "Custom_ForestWest",
             "Custom_GrampletonSuburbsTrainStation" or "Custom_GrampletonSuburbs" or "Custom_ScarlettHouse" => origin,
@@ -83,12 +85,26 @@ internal static class SceneRouteAudit
             "Custom_Ridgeside_PurpleMansion2ndFloor" => "Custom_Ridgeside_PurpleMansion",
             _ => map
         };
-        bool approach = id is "75160247" or "75160385" or "75160442" ||
+        bool approach = id is "75160247" or "75160385" or "75160442" or "908079" ||
             map is "Custom_JunimoWoods" or "Custom_SpriteSpring2" or
                 "Custom_GrampletonSuburbsTrainStation" or "Custom_GrampletonSuburbs" or "Custom_ScarlettHouse";
         var partner = new Page("quest:partner", Subject.Journal, "A delivery", "", State.Today,
             History.Incomplete, Place: delivery, Action: "Deliver", Trip: Permit(new(delivery, Open: approach ? scene.Open : 600)));
         // Keep the comparison harness compilable against pre-portal tags.
+        if (id == "908079")
+        {
+            const string vendor = "secret:SVE:vendor";
+            var visit = RouteFacts.Access(new(delivery),true,false,true,false,false,true,1,true,vendor);
+            partner = new(vendor,Subject.Secrets,"Schedule","",State.Check,History.Incomplete,Place:delivery,
+                Hidden:true,Action:"Collect",Trip:visit);
+        }
+        if (id == "1925178")
+        {
+            const string rail = "event:908079";
+            var visit = RouteFacts.Access(new(delivery,Minutes:20,Choice:"event:"+delivery),true,false,true,false,false,true,1,true,rail);
+            partner = new(rail,Subject.Events,"Railway","",State.Today,History.Incomplete,Place:delivery,
+                Hidden:true,Action:"Enter",Trip:visit);
+        }
         if (map == "Custom_Ridgeside_RSVSpiritRealm")
         {
             const string guide = "secret:rsv:flames";

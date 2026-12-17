@@ -158,6 +158,7 @@ InteriorChecks.Run(Check);
 RidgeVisitChecks.Run(Check);
 ForestVisitChecks.Run(Check);
 PondwoodChecks.Run(Check);
+BadlandsChecks.Run(Check);
 RidgeErrandChecks.Run(Check);
 CellarChecks.Run(Check);
 SwampChecks.Run(Check);

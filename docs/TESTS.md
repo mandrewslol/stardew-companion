@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.37 compare a locked portal with an open one on a test farm. Enable Secrets, check reward rows with a full backpack, then make space. A collected or locked chest should drop out. Check the railway visit first and the cave last. A missing weapon or a late start should withhold the crossing.
+
 For 1.2.36 check the train on a test copy. Compare a wallet below 1,000g with exactly 1,000g, then check the remaining budget after arrival. A station visit can precede a compatible character meeting. Test the later sunny and rainy windows separately. Check that disabling Secrets or the character hides the corresponding visit.
 
 For 1.2.35 compare an unopened forest path with one already open on a test farm. Check the entrance before and after the first visit. Verify that a follow-up uses another entry, that character visits require focus and that turning off Secrets removes all private directions from the route.
@@ -181,6 +183,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.37 Expanded portal and pickups
+
+[BadlandsChecks](../Tests/BadlandsChecks.cs) covers 128 progress combinations per story path, the alternate date, a blocked tile at each of 296 positions, both directions at each entrance, 240 departures and 32 combinations of pickups and backpack space. Installed map and spawn checks passed, along with 212 event cases. Two entries gained a route and two moved to scripts. Report SHA-256 `08D276AB7C590D8921CF7700EE18FC6690982390F26A8EB1A6D61DE158CFAF7B`.
 
 ## 1.2.36 Pondwood visits
 

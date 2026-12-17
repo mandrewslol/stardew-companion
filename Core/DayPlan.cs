@@ -281,7 +281,7 @@ internal static partial class RoutePlanner
                     best = score;
                     Array.Copy(order, prefix, Math.Min(count + 1, prefix.Length));
                 }
-                if (trip.LastStop) continue;
+                if (trip.LastStop || trip.Map == Badlands.Cave) continue;
                 taken[i]++;
                 Visit(code + stride[i], next, i, count + 1, end, walked, funds - charge, urgent + due[i],
                     progress + steps[i], linkedSteps + goals[i], shared);

@@ -38,20 +38,25 @@ internal sealed partial class Scanner
             Pages.Add(pages);
         yield return 0;
 
-        if (!Mod("FlashShifter.StardewValleyExpandedCP") || !Mod("FlashShifter.SVE-FTM")) yield break;
-        var outpost = locations.FirstOrDefault(l => l.Name == ExpansionSecretRules.Outpost);
-        if (outpost == null || !p.locationsVisited.Contains(ExpansionSecretRules.Outpost)) yield break;
+        if (!ExpandedRoutesInstalled() || helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString() != "1.15.11" ||
+            !UniqueLocation(Badlands.Post) || Game1.currentLocation?.Name != Badlands.Post && !InteriorAccess(Badlands.Post)) yield break;
+        var outpost = firstLocation[Badlands.Post];
+        int slots = p.MaxItems - p.Items.Count(item => item != null);
+        var rewards = new List<Page>(3);
         foreach (var (tile, obj) in outpost.objects.Pairs)
         {
-            if (obj is not Chest chest || !ExpansionSecretRules.IsVendorChest(tile.X, tile.Y, chest.playerChest.Value)
-                || chest.mutex?.IsLocked() == true) continue;
+            if (obj is not Chest chest || chest.playerChest.Value || chest.mutex?.IsLocked() != false ||
+                !ExpansionSecretRules.IsVendorChest(tile.X,tile.Y,false) && !(tile.X is 27 or 29 && tile.Y == 37)) continue;
             foreach (var item in chest.Items)
             {
                 // Avoid ItemId and QualifiedItemId, which can migrate a legacy field.
-                if (ExpansionSecretRules.VendorSchedule(item?.itemId.Value) is not { } schedule) continue;
-                Pages.Add(schedule);
-                yield break;
+                if (item == null) continue;
+                bool known = tile.Y == 37 ? item.GetType() == typeof(StardewValley.Tools.MeleeWeapon) : IsPlainObject(item);
+                if (!known || ExpansionSecretRules.OutpostChest(tile.X,tile.Y,false,item.itemId.Value) is not { } reward) continue;
+                rewards.Add(reward);
+                break;
             }
         }
+        Pages.AddRange(ExpansionSecretRules.OutpostWalk(rewards,slots));
     }
 }

@@ -249,6 +249,40 @@ if ($installed.RSV) {
 }
 if ($installed.SVE) {
     Reset-EventFixture
+    $paths = @($rows | Where-Object Id -ceq '908078')
+    if ($paths.Count -ne 4 -or ($paths.Key | Select-Object -Unique) -cne '908078/t 600 2400' -or
+        $paths[0].When -notmatch '908077' -or $paths[1].When -notmatch '908075' -or
+        $paths[2].When -match '908075|908077' -or $paths[2].When -notmatch 'jojaMember' -or
+        $paths[3].When -notmatch '28' -or $paths[3].When -notmatch '35') { throw 'Review northeast portal gate' }
+    Confirm-Event 908074 $false Blocked '908072'
+    Confirm-Event 908079 $false Blocked
+    Confirm-Event 1925178 $false Blocked
+    $null = $seen.Add('908072')
+    Confirm-Event 908074 $true Now
+    $seen.UnionWith([string[]]@('1337098','908073','908074','908076'))
+    Confirm-EventRow $paths[0] $false Blocked
+    $null = $flags.Add('jojaMember')
+    Confirm-EventRow $paths[2] $true Now
+    $null = $flags.Remove('jojaMember')
+    $seen.UnionWith([string[]]@('908075','908077'))
+    Confirm-EventRow $paths[0] $true Now
+    Confirm-EventRow $paths[1] $true Now
+    $seen.Clear()
+    $null = $seen.Add('908072')
+    $facts.Year = 3
+    $facts.Day = 28
+    Confirm-EventRow $paths[3] $true Now
+    $facts.Year = 36
+    Confirm-EventRow $paths[3] $false Blocked
+    $null = $seen.Add('908078')
+    Confirm-Event 908079 $true Now
+    Confirm-Event 1925178 $true Now
+    Confirm-Event 9514263 $false Now
+    $null = $flags.Add('LegendaryTrioSlayed')
+    Confirm-Event 67363139 $false Now 'LegendaryTrioSlayed'
+    $facts.Time = 1920
+    Confirm-Event 1925178 $false Blocked
+    Reset-EventFixture
     Confirm-Event 3691371 $false Blocked '8185295'
     $null = $seen.Add('8185295')
     Confirm-Event 3691371 $false Blocked

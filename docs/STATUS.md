@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.36 (`dist/StardewCompanion-1.2.36-B638D09D.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `B638D09DEAB37E384301849C08367AE6A5CF9DAD3B2A965DE7F5C4C144733D7A` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.37. Check the remaining Expanded entrances, scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.37 (`dist/StardewCompanion-1.2.37-990AA3E8.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `990AA3E8865AA4A3100556FB4283682E77B48921227C15FD97A51B4CF4E3F5AD` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.38. Check the Highlands and Legendary Trio including events 1337932 and 1337931, remaining entrances, scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.37 • Portal visits and outpost pickups
+
+[Badlands](../Core/Badlands.cs) checks both main story paths, the alternate calendar opening and the return crossing. The railway visit can follow three observed pickups. A weapon and enough time must remain before the last cave leg. Chest spawn markers stay out of the task list.
+
+The [release checks](TESTS.md#1237-expanded-portal-and-pickups) passed 51,986 checks, 1,953 portal paths, 287 lifecycle assertions including 22 interruptions, 212 event cases, preference checks, both HUD previews and T16 with zero warnings or errors. The compiled audit reached 351 bodies or signatures from 223 roots. No game launch, deployment or save access. Live chest contents, travel time, dynamic obstacles and combat need owner tests.
+
+Seven paired synthetic rounds against v1.2.36 matched IDs and order. Median final times in ms were 76.440 to 76.438 for the panel, 106.479 to 106.583 for the guide and 119.673 to 120.543 with all categories. These exclude farm loading. All 1,116 rows, 76 target slots and 66 harvest inputs remain. Grouped or linked event examples increased from 832 to 834. Two other records moved to scripts.
 
 ## 1.2.36 • Shared train fare
 

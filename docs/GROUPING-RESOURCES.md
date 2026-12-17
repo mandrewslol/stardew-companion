@@ -10,6 +10,14 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Expanded northeast portal for 1.2.37
+
+[Badlands](../Core/Badlands.cs) checks personal progress for 908078 separately from shared access. The common gates are 1337098, 908072, 908073, 908074 and 908076. The community branch adds 908075 and 908077. A separate farm entry on day 28 of any season in years 3 through 35 needs 908072 alone. The live asset still needs the matching key.
+
+The [map checks](../Tests/BadlandsEvidence.ps1) cover the Backwoods, grove, outpost, railway, field and cave. The shortest observed floor path from the field landing to one tile before the cave took 295 steps. The estimate reserves 200 game minutes across the field and 390 after the cave visit for returning. Runtime checks follow one known corridor. Obstacles or map edits can invalidate it even when another path exists.
+
+The two short scripts 9514263 and 67363139 suppress future Farm Type Manager chest spawns. Neither certifies a pickup. The actual schedule, shield and weapon must be observed in the respective non-player chests. The [input check](../Tests/ExpansionEvidence.ps1) verifies item definitions, locations and all four seasons.
+
 ## Expanded train visits for 1.2.36
 
 [Pondwood](../Core/Pondwood.cs) uses the network price, both landing points and ticket actions in [the installed maps](../Tests/PondwoodEvidence.ps1). The Town entry after 8185295 and either ceremony unlocks the train for the team. Station arrival 3691373 registers a visit without a cutscene. The two house entries require the previous heart event. The second has two sunny windows and a rainy daytime variant. Both longer relationship paths require their own previous event.

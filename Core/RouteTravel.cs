@@ -47,6 +47,11 @@ internal static class RouteTravel
         Area("Beach", "Beach");
         Door("Farm", "BusStop", "Bus Stop", 20);
         Door("Farm", "Backwoods", "Backwoods", 30);
+        Door("Backwoods", Badlands.Grove, "Enchanted Grove", 30);
+        Door(Badlands.Grove, Badlands.Post, "Castle Village Outpost", 30);
+        Door(Badlands.Post, Badlands.Rail, "Desert Railway", 20);
+        Door(Badlands.Rail, Badlands.Field, "Crimson Badlands", 20);
+        Door(Badlands.Field, Badlands.Cave, "Treasure Cave", Badlands.Crossing);
         Link("BusStop", "Town", 30);
         Link("Backwoods", "Mountain", 30);
         Link("Farm", "Forest", 30);
@@ -419,6 +424,12 @@ internal static class RouteTravel
                 if (last != 0 || pages[i].Id != SpiritRoute.Guide || !pages[i].Hidden) return null;
                 if (trip.Choice == SpiritRoute.Local ? origin != SpiritRoute.Map || n != 1 || pickupMaps.Length != 0 :
                     origin == SpiritRoute.Map) return null;
+                last = 1 << i;
+            }
+            else if (trip.Map == Badlands.Cave)
+            {
+                if (last != 0 || !trip.Entry || pages[i].Id != "event:" + Badlands.Treasure ||
+                    trip.Close > Badlands.ReturnBy) return null;
                 last = 1 << i;
             }
             else if (trip.LastStop)

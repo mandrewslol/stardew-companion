@@ -248,9 +248,9 @@ internal static class StorySources
         Scene("8185291", "Custom_BlueMoonVineyard", "Sophia");
         Scene("8185298", "Custom_BlueMoonVineyard");
         Scene("8185300", "Custom_BlueMoonVineyard", after: "8185299", optional: true);
-        Scene("67363139", "Custom_CastleVillageOutpost");
+        Scene("67363139", "Custom_CastleVillageOutpost", script: true);
         Scene("908079", "Custom_DesertRailway");
-        Scene("9514263", "Custom_DesertRailway");
+        Scene("9514263", "Custom_DesertRailway", script: true);
         Scene("65360195", "Custom_FableReef", "Lance", after: "65360194");
         Scene("65360196", "Custom_FableReef", "Lance", after: "65360194", optional: true);
         Scene("65360193", "Custom_FirstSlashGuestRoom");

@@ -108,6 +108,17 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
+        if (map is Badlands.Post or Badlands.Rail or Badlands.Cave)
+        {
+            if (!expanded || !restrictedAccess && (scene || !atMap)) return null;
+            if (map == Badlands.Post)
+            {
+                if (scene || !Badlands.Pickup(id) || trip.Cost != 0 || !visited && !restrictedAccess) return null;
+            }
+            else if (!scene || trip.Minutes != SceneMinutes || id != "event:" +
+                (map == Badlands.Rail ? Badlands.Arrival : Badlands.Treasure)) return null;
+            if (map == Badlands.Cave) trip = trip with { Close = Math.Min(trip.Close,Badlands.ReturnBy) };
+        }
         if (Pondwood.Local(map) && (!expanded || !restrictedAccess || (scene
             ? trip.Minutes != SceneMinutes || !id.StartsWith("event:", StringComparison.Ordinal) || Pondwood.Place(id[6..]) != map
             : !visited || trip.Cost != 0))) return null;
@@ -246,7 +257,7 @@ internal static class RouteFacts
             _ when RidgeErrand.At(map) is { Search: false } => (600, 2600),
             "SandyHouse" => (900, 2350),
             _ when GroupStops.Island(map) => (600, 2600),
-            "Caldera" or "VolcanoDungeon5" or ExpansionSecretRules.Outpost or
+            "Caldera" or "VolcanoDungeon5" or
                 CellarOrder.Map or "Custom_Ridgeside_AguarCave" when atMap => (600, 2600),
             _ => Interiors.Hours(map)
         };

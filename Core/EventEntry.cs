@@ -41,6 +41,20 @@ internal static class EventEntry
         Description = route.Description + "\nCheck   " + reason
     };
 
+    // Compare departures before Best chooses the current event window over
+    // an alternative later in the day. No future weather is assumed.
+    internal static Route Window(Route route, string origin, int time, TravelAccess access)
+    {
+        if (route.State is not (State.Now or State.Today)) return route;
+        var trip = new Trip(route.Map,route.Opens,RouteFacts.SceneDeadline(route.Closes),
+            RouteFacts.SceneMinutes,"event:" + route.Map);
+        int walk = RouteTravel.Approach(origin,trip,access);
+        if (walk >= RouteTravel.Unreachable) return Check(route,"Confirm the connection from here.");
+        if (RouteFacts.Fits(trip,time,null,walk) && RouteFacts.StartMinute(trip,time,walk) + trip.Minutes < 26 * 60)
+            return route;
+        return Wait(route,"Allow enough travel time before the visit ends.");
+    }
+
     private static Route Wait(Route route, string reason) => route with
     {
         State = State.Blocked, Locked = reason, Days = null,
@@ -126,6 +140,31 @@ internal static class EventEntry
             return f.Mail("hasPickedUpMagicInk") ? r with { Safe = false, HasProgressGate = true }
                 : Wait(r with { Safe = false }, "Collect the ink first.");
         if (!sve) return r;
+        if (id is Badlands.WeaponMarker or Badlands.ScheduleMarker)
+            return r with { Safe = false, HasProgressGate = false };
+        if (id == "908074" && r.Map == "FarmHouse")
+        {
+            var visit = r with { Safe = false, HasProgressGate = true };
+            return (f.AnySeen ?? f.Seen)("908072") ? visit : Wait(visit, "Visit the Backwoods with the Wizard first.");
+        }
+        if (id == Badlands.Unlock && r.Map == "Farm")
+        {
+            var visit = r with { Safe = false, HasProgressGate = true };
+            return Badlands.Ready(f) ? visit : Wait(visit, "Finish the personal grove visits or check day 28 in years 3 through 35 after the Backwoods scene.");
+        }
+        if (id is Badlands.Arrival or Badlands.Treasure)
+        {
+            var visit = r with { Safe = false, HasProgressGate = true };
+            if (!(f.AnySeen ?? f.Seen)(Badlands.Unlock)) return Wait(visit, "Unlock the northeast portal first.");
+            if (id == Badlands.Treasure)
+            {
+                if (f.Time > 1910) return Wait(visit, "Allow time for a return crossing. Try again tomorrow.");
+                return visit with { Closes = Math.Min(1910,visit.Closes), Window = "Enter by 7:10 pm to allow time to return." };
+            }
+            return visit;
+        }
+        if (id is "908090" or "908091" && !f.Mail("jojaMember"))
+            return Wait(r with { Safe = false }, "This connection needs the Joja route.");
         if (id == Pondwood.Unlock && r.Map == "Town")
         {
             var unlock = r with { Safe = false, HasProgressGate = true };

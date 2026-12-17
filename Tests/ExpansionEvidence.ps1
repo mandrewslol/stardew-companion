@@ -37,6 +37,24 @@ if ($age) {
 
 $sve = Read-ExpansionInput 'Stardew Valley Expanded/[FTM] Stardew Valley Expanded/content.json'
 if ($sve) {
+    $weapons = Read-ExpansionInput 'Stardew Valley Expanded/[CP] Stardew Valley Expanded/code/Items/Weapons.json'
+    foreach ($name in 'Monster Splitter','Heavy Shield') {
+        $key = 'FlashShifter.StardewValleyExpandedCP_' + $name.Replace(' ','_')
+        $data = @($weapons.Changes | Where-Object { $_.Target -eq 'Data/Weapons' -and $_.Entries -and $_.Entries[$key].Name -ceq $name })
+        $chest = @($sve.Forage_Spawn_Settings.Areas | Where-Object UniqueAreaID -ceq "$name Chest")
+        $coord = if ($name -eq 'Monster Splitter') { '29,37;29,37' } else { '27,37;27,37' }
+        $cp = $chest[0].ExtraConditions.CPConditions
+        if ($data.Length -ne 1 -or $chest.Length -ne 1 -or $chest[0].MapName -cne 'Custom_CastleVillageOutpost' -or
+            ($chest[0].IncludeCoordinates -join ',') -cne $coord -or $chest[0].ExtraConditions.LimitedNumberOfSpawns -ne 1 -or
+            $cp['HasSeenEvent|contains=67363139'] -cne 'false' -or $cp['HasFlag: anyPlayer|contains=LegendaryTrioSlayed'] -cne 'true') {
+            throw "Review the $name spawn and item ID."
+        }
+        foreach ($season in 'Spring','Summer','Fall','Winter') {
+            $spawn = $chest[0][$season+'ItemIndex'][0]
+            if ($spawn.Category -cne 'Chest' -or $spawn.Contents[0].Category -cne 'Weapon' -or
+                $spawn.Contents[0].Name -cne $name) { throw "Review $season reward $name" }
+        }
+    }
     $entry = $sve.Forage_Spawn_Settings.Areas | Where-Object UniqueAreaID -eq 'Galdoran Vendor Schedule Chest Spawn'
     if ($entry.MapName -ne 'Custom_CastleVillageOutpost' -or ($entry.IncludeCoordinates -join ',') -ne '35,25;35,25' -or
         $entry.ExtraConditions.LimitedNumberOfSpawns -ne 1) {

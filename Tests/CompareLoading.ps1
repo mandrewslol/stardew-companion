@@ -4,7 +4,7 @@
 # From v1.2.7, also check order-choices.tsv. From v1.2.8, check harvest-evidence.tsv.
 param([ValidateRange(1,31)][int]$Rounds = 9,
     [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11','v1.2.12','v1.2.13','v1.2.14','v1.2.15','v1.2.16','v1.2.17','v1.2.18','v1.2.19','v1.2.20','v1.2.21','v1.2.22','v1.2.23','v1.2.24',
-        'v1.2.25','v1.2.26','v1.2.27','v1.2.28','v1.2.29','v1.2.30','v1.2.31','v1.2.32','v1.2.33','v1.2.34','v1.2.35')][string]$Baseline = 'v1.2.35',
+        'v1.2.25','v1.2.26','v1.2.27','v1.2.28','v1.2.29','v1.2.30','v1.2.31','v1.2.32','v1.2.33','v1.2.34','v1.2.35','v1.2.36')][string]$Baseline = 'v1.2.36',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -13,6 +13,7 @@ if ($PSBoundParameters.ContainsKey('PriorJournal') -ne $PSBoundParameters.Contai
     throw 'Supply both -PriorJournal and -CurrentJournal or omit both.'
 }
 $journalHashes = @{
+    'v1.2.36' = 'F448AED5490443728668B3D512E98CF1410AD2D3DCB99ADFFD0A9E163CD08CCB'
     'v1.2.35' = 'F448AED5490443728668B3D512E98CF1410AD2D3DCB99ADFFD0A9E163CD08CCB'
     'v1.2.34' = 'F448AED5490443728668B3D512E98CF1410AD2D3DCB99ADFFD0A9E163CD08CCB'
     'v1.2.33' = 'F448AED5490443728668B3D512E98CF1410AD2D3DCB99ADFFD0A9E163CD08CCB'
@@ -46,6 +47,7 @@ $journalHashes = @{
     'v1.2.25' = '49B3F814E94CDD0F9105836D424C06271E9FEA9C5399969E26A0AB76F755423C'
 }
 $reportHashes = @{
+    'v1.2.36' = 'D150DC63977FF9F99B616F0370AD3B243FB48E98244D0F310834EA96C491E2BD'
     'v1.2.35' = '9700C8CE2B2643BD78B1BE14455E28FD588146C34D8CD11073B0EC47F99DB16C'
     'v1.2.34' = 'DB70809A6025EF95686D61D38EED944D45CED6F4B0411D7F89DE2631E188B4FA'
     'v1.2.33' = '7B29039600B10B48C4AD8379EF63F04A5112842861C51FBD1135AAB04FA2470A'
@@ -80,7 +82,7 @@ if ($PriorJournal -and !$journalHashes.ContainsKey($Baseline)) {
 }
 
 $release = [version]($Baseline.Substring(1))
-$expectedPairs = if ($release -ge [version]'1.2.35') { 826 } elseif ($release -ge [version]'1.2.34') { 820 } elseif ($release -ge [version]'1.2.22') { 817 } elseif ($release -ge [version]'1.2.17') { 815 } elseif ($release -ge [version]'1.2.15') { 814 } else { 806 }
+$expectedPairs = if ($release -ge [version]'1.2.36') { 832 } elseif ($release -ge [version]'1.2.35') { 826 } elseif ($release -ge [version]'1.2.34') { 820 } elseif ($release -ge [version]'1.2.22') { 817 } elseif ($release -ge [version]'1.2.17') { 815 } elseif ($release -ge [version]'1.2.15') { 814 } else { 806 }
 $compareChoices = $release -ge [version]'1.2.7'
 $compareHarvest = $release -ge [version]'1.2.8'
 
@@ -165,13 +167,18 @@ function Compare-JournalReports($Before, $After) {
         $old = $Before[$key]
         $new = $After[$key]
         if (!$new) { $lost.Add("$key missing"); continue }
+        $marker = $false
         if ($reportHashes.ContainsKey($Baseline)) {
             $wine = $Baseline -ceq 'v1.2.13' -and $key -ceq 'Order/Olivia' -and $new[10] -ceq 'FixtureDonate' -and
                 $new[11] -ceq $old[11].Replace('Donate:Other:20:Custom_OliviaCellar:0','Donate:Group.wine_item:20:Custom_OliviaCellar:0')
             $party = $key -ceq 'Event/75160247' -and $old[9] -ceq 'multiple-rows,patch-condition' -and
                 $new[9] -ceq 'multiple-rows,optional,patch-condition'
-            if (($old[0..8] -join [char]9) -cne ($new[0..8] -join [char]9) -or
-                ($old[9] -cne $new[9] -and !$party) -or ($old[11] -cne $new[11] -and !$wine)) {
+            $marker = $key -cin 'Event/9514263','Event/67363139' -and $old[3] -ceq 'Entry' -and $new[3] -ceq 'ScriptOrRepeat' -and
+                $new[9] -ceq ($old[9] + ',script-or-repeat').TrimStart(',') -and $new[10] -ceq 'Script'
+            $fixed = @(0,1,2,4,5,6,7,8)
+            if (($old[$fixed] -join [char]9) -cne ($new[$fixed] -join [char]9) -or
+                ($old[3] -cne $new[3] -and !$marker) -or ($old[9] -cne $new[9] -and !$party -and !$marker) -or
+                ($old[11] -cne $new[11] -and !$wine)) {
                 $lost.Add("$key definition or counter shape changed")
             }
         } elseif ($old[1] -cne $new[1] -or ($old[4] -and $old[4] -cne $new[4])) { $lost.Add("$key pack or map changed") }
@@ -188,6 +195,10 @@ function Compare-JournalReports($Before, $After) {
             $changes++
             # The release audit pins the final result. The comparison can also
             # run against an identical report or an intermediate candidate.
+            if ($key -ceq 'Event/908079' -and $from -ceq 'NoDoor' -and $to -ceq 'Grouped') { continue }
+            if ($key -ceq 'Event/1925178' -and $from -ceq 'NoDoor' -and $to -ceq 'Linked') { continue }
+            if ($marker -and $from -cin 'NoDoor','LocalOnly' -and $to -ceq 'Script') { continue }
+            if ($Baseline -ceq 'v1.2.36') { $lost.Add($change); continue }
             if ($key -cin 'Event/3691373','Event/3691374','Event/3691375','Event/3691376','Event/SVE.Scarlett.10heart.p2','Event/SVE.Scarlett.14heart.p2' -and
                 $from -ceq 'NoDoor' -and $to -ceq 'Grouped') { continue }
             if ($Baseline -ceq 'v1.2.35') { $lost.Add($change); continue }
@@ -384,6 +395,7 @@ $work = Join-Path $root "obj/load-$([guid]::NewGuid().ToString('N'))"
 $prior = Join-Path $work 'baseline'
 $archive = Join-Path $work 'source.zip'
 $expectedCommit = switch ($Baseline) {
+    'v1.2.36' { '4af52eb98d088de06fc7d039c16b79094d459052' }
     'v1.2.35' { '0982c17b38eb12b46606ae9fc86b4cfc5961fe6c' }
     'v1.2.34' { 'd49a1777e03009f3782554907ac7e472accc04c9' }
     'v1.2.33' { '603717ed6a883cca24cd575a256268fec50760b7' }

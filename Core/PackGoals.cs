@@ -142,7 +142,7 @@ internal static class PackGoals
             joja ? "After the Emporium milestone and Backwoods scene, enter town." :
                 "Follow the Junimo story and revisit Junimo Woods after the Backwoods scene.",
             joja ? new[] { "5553214", "908091" } : new[] { "1000037", "908077" });
-        Point("Crimson Badlands", seen("908078"), "Look for Camilla's farm visit between 6 AM and midnight. Check the linked event for the active story route.", "908078");
+        Point("Crimson Badlands", seen("908078"), "Enter the farm from 6 AM to midnight. Confirm your own visits, including Marlon's story. Day 28 in years 3 through 35 also works after your Backwoods scene.", "908078","1337098");
         rows.Insert(0, $"{lit}/7 warp lights confirmed across the farm. Each connection counts once. " +
             "Different farmers may have seen different scenes. Follow the linked scene guides for personal prerequisites.");
         return Guide("SVE", "nexus", "Enchanted Grove • warp network", Grove, rows,

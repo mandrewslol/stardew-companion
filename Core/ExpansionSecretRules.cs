@@ -82,16 +82,44 @@ internal static class ExpansionSecretRules
     // respawn and is not proof the schedule was taken. Require the item itself.
     public static bool IsVendorChest(float x, float y, bool playerChest) => x == 35 && y == 25 && !playerChest;
 
+    internal static Page? OutpostChest(float x,float y,bool playerChest,string? item)
+    {
+        if (playerChest) return null;
+        if (IsVendorChest(x,y,false)) return VendorSchedule(item);
+        if (y != 37) return null;
+        const string prefix = "FlashShifter.StardewValleyExpandedCP_";
+        var reward = (x,item) switch
+        {
+            (29,prefix+"Monster_Splitter") => ("splitter","Monster Splitter"),
+            (27,prefix+"Heavy_Shield") => ("shield","Heavy Shield"),
+            _ => default
+        };
+        if (reward.Item1 == null) return null;
+        return Secret("SVE",reward.Item1,"Outpost reward • " + reward.Item2,"Collect " + reward.Item2,
+            Outpost,State.Check,"Castle Village Outpost",new[] { Badlands.Portal,
+                $"Open the outpost chest at [{x}, 37]. Take {reward.Item2} if it is still inside." });
+    }
+
     public static Page? VendorSchedule(string? itemId)
     {
         if (itemId != Schedule) return null;
         return Secret("SVE", "vendor", "The outpost vendor schedule", "Collect the vendor schedule",
             Outpost, State.Check, "Castle Village Outpost",
             new[] {
-                "Return to Castle Village Outpost with room in your backpack.",
+                Badlands.Portal,
                 "Find the chest at tile [35, 25]. The vendor schedule was still inside at the last check.",
                 "Open the chest and collect the schedule."
             });
+    }
+
+    internal static IEnumerable<Page> OutpostWalk(List<Page> rewards,int slots)
+    {
+        if (rewards.Count == 0) yield break;
+        // Do not spend the same backpack slot on two pickups. An item
+        // seen in a full backpack state can still be reviewed in the guide.
+        foreach (var reward in rewards.OrderBy(r => r.Id == "secret:SVE:vendor" ? 0 : r.Id == "secret:SVE:splitter" ? 1 : 2))
+            yield return slots-- > 0 ? reward : reward with { GuideOnly = true, Action = "", Steps = null,
+                Body = reward.Body + "\nMake room in your backpack first." };
     }
 
     // AGE Data/secretnotes.json patches five ordinary notes. Require the

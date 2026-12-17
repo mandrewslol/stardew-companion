@@ -112,14 +112,20 @@ internal sealed partial class Scanner
                 if (!facts.Seen(id))
                 {
                     route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
+                    if (sve && id is Badlands.Unlock or Badlands.Arrival or Badlands.Treasure or "908074" &&
+                        (!ExpandedRoutesInstalled() || !Badlands.Matches(map,key)))
+                        route = EventEntry.Check(route with { Safe = false }, "Confirm the changed grove visit.");
+                    if (sve && id == Badlands.Treasure && route.State is State.Now or State.Today && !Armed())
+                        route = EventEntry.Check(route, Badlands.Gear);
                     if (sve && (ForestVisits.Parent(map) != null || ForestVisits.Place(id) != null) &&
                         (!ExpandedRoutesInstalled() || !ForestVisits.Matches(map, id, key)))
                         route = EventEntry.Check(route with { Safe = false }, "Confirm the changed forest entrance and event.");
                     if (sve && (Pondwood.Local(map) || Pondwood.Place(id) != null || id == Pondwood.Unlock) &&
                         (!ExpandedRoutesInstalled() || !Pondwood.Matches(map,id,key)))
                         route = EventEntry.Check(route with { Safe = false }, "Confirm the changed train visit.");
-                    else if (sve && Pondwood.Local(map) && route.State is State.Now or State.Today)
-                        route = Pondwood.Window(route, RouteFacts.Origin(Game1.currentLocation?.Name ?? ""), time, ReadTravelAccess());
+                    else if (sve && (Pondwood.Local(map) || ForestVisits.Parent(map) != null ||
+                        map is Badlands.Rail or Badlands.Cave) && route.State is State.Now or State.Today)
+                        route = EventEntry.Window(route, RouteFacts.Origin(Game1.currentLocation?.Name ?? ""), time, ReadTravelAccess());
                     if (rsv && (RidgeVisits.Scene(map) != null || RidgeVisits.Directions(id) != null) &&
                         (!ShrineInstalled() || !RidgeVisits.Matches(map, id, key)))
                         route = EventEntry.Check(route with { Safe = false }, "Confirm the changed Ridgeside event and entrance.");
@@ -220,6 +226,25 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (sve && id is Badlands.Unlock or Badlands.Arrival or Badlands.Treasure && ExpandedRoutesInstalled())
+            {
+                foreach (var step in Badlands.Directions(id, Game1.currentLocation?.Name ?? ""))
+                {
+                    steps.Add(step);
+                    body.Append("\n\n").Append(step);
+                }
+                if (id == Badlands.Unlock)
+                {
+                    foreach (var prior in Badlands.Required(Has("jojaMember")))
+                    {
+                        body.Append(facts.Seen(prior) ? "\nMet   " : "\nNeeded   ").Append(facts.EventLabel?.Invoke(prior) ?? prior);
+                        links = links.Append("event:" + prior).ToArray();
+                    }
+                }
+                else links = links.Append("event:" + Badlands.Unlock).ToArray();
+            }
+            if (sve && id is Badlands.WeaponMarker or Badlands.ScheduleMarker)
+                body.Append("\n\nThis entry controls chest respawns. It does not record whether you took anything.");
             if (sve && (Pondwood.Place(id) == best.Map || id == Pondwood.Unlock) && ExpandedRoutesInstalled())
             {
                 foreach (var direction in Pondwood.Directions(id,Game1.currentLocation?.Name ?? ""))
@@ -344,6 +369,9 @@ internal sealed partial class Scanner
         Pondwood.Station => "Pondwood station",
         Pondwood.Village => "Pondwood",
         Pondwood.House => "Scarlett's house",
+        Badlands.Post => "Castle Village Outpost",
+        Badlands.Rail => "Desert Railway",
+        Badlands.Cave => "Treasure Cave",
         SpiritRoute.Map => "Spirit Realm",
         "Custom_AdventurerSummit" => "Adventurer Summit",
         "Custom_GrandpasShedRuins" => "Grandpa's Shed ruins",
@@ -411,6 +439,13 @@ internal sealed partial class Scanner
             "908070" => "Enchanted Grove introduction",
             "908071" => "Grove visit with the Wizard",
             "908072" => "Grove entrance",
+            "908073" => "Guild connection",
+            "908074" => "Farm connection",
+            "908075" => "Vineyard connection",
+            Badlands.Unlock => "Open the northeast portal",
+            Badlands.Arrival => "Meet the guards",
+            Badlands.Treasure => "Cross the Badlands",
+            Badlands.WeaponMarker or Badlands.ScheduleMarker => "Chest spawn record",
             ForestVisits.FirstWoods => "First visit",
             ForestVisits.FirstSpring => "Record a first visit",
             "908076" or "908077" => "Grove connection",
