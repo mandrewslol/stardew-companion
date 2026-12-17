@@ -22,6 +22,7 @@ internal sealed class GuideProgress
                 }
             var phase = page.Trip?.Choice ?? "gather";
             if (page.Hunt is { } hunt) phase+=":"+hunt.Index;
+            if (page.Seeds is { } seeds) phase+=":"+seeds.Missing;
             // A sighting disappearing can send the same hunt back to the cave.
             // Only the journal counter or an actual report step is progress.
             if (page.Mine?.Combat is { Monster: "Pepper Rex" }) phase = "hunt:rex";

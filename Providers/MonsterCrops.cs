@@ -88,6 +88,8 @@ internal sealed partial class Scanner
 
     private Page PlanMonsterCrops(Page page)
     {
+        if (prefs.SecretsEnabled)
+            seedMask=SeedRun.Want(page,stock,l=>!crops.ContainsKey(l.Product[3..]) && VerifiedCrop(l));
         bool greenhouse=firstLocation.GetValueOrDefault("Farm") is Farm farm && farm.greenhouseUnlocked.Value &&
             UniqueLocation("Greenhouse") && JournalVisited("Greenhouse");
         foreach (var line in MonsterCrops.Lines.Where(l=>page.Needs!.Any(n=>n.Id==l.Product && n.Missing>0))

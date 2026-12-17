@@ -57,6 +57,7 @@ internal static class RouteFacts
             page.PriorCompletion || page.History == History.Complete || page.Days > 0) return false;
         if (MineRun.IsRun(page)) return MineRun.Verified(page);
         if (page.Hunt!=null || page.Trip?.Choice==FieldHunt.Choice) return FieldHunt.Valid(page);
+        if (page.Seeds!=null || page.Id==SeedRun.Id || page.Trip?.Choice==SeedRun.Choice) return SeedRun.Valid(page);
         if (page.Trip?.Choice==MonsterPlanting.Choice) return MonsterPlanting.Valid(page);
         if (page.Id == HighlandKey.Id || page.Trip?.Choice == HighlandKey.Choice) return HighlandKey.Valid(page);
         if (page.Harvest != null || page.Trip?.Choice.StartsWith("harvest:", StringComparison.Ordinal) == true)
@@ -113,6 +114,8 @@ internal static class RouteFacts
         bool scene = trip.Entry;
         if (trip.Choice==MonsterPlanting.Choice && (!expanded || !restrictedAccess ||
             !MonsterPlanting.Visit(trip,id) || map=="IslandWest" && !atMap || map=="Greenhouse" && !visited)) return null;
+        if (trip.Choice==SeedRun.Choice || id==SeedRun.Id)
+            return expanded && visited && restrictedAccess && !festival && SeedRun.Visit(trip,id) ? trip : null;
         if (trip.Choice==FieldHunt.Choice)
         {
             if (!expanded || !visited || !restrictedAccess || !FieldHunt.Visit(trip,id) || festival) return null;

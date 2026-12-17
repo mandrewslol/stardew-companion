@@ -165,6 +165,7 @@ MonsterCropChecks.Run(Check);
 MonsterPlantingChecks.Run(Check);
 TrioChecks.Run(Check);
 FieldHuntChecks.Run(Check);
+SeedChecks.Run(Check);
 RidgeErrandChecks.Run(Check);
 CellarChecks.Run(Check);
 SwampChecks.Run(Check);

@@ -24,6 +24,7 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     public Requirement[]? GatherToday { get; init; }
     internal HarvestSpot? Harvest { get; init; }
     internal FieldHunt? Hunt { get; init; }
+    internal SeedRun? Seeds { get; init; }
     internal MineRun? Mine { get; init; }
     internal GiftVisit? Gift { get; init; }
     // Early Help Wanted previews have no itinerary yet. Acceptance reuses

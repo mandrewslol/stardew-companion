@@ -401,7 +401,14 @@ internal sealed partial class TaskBoard
                     .Select(s => book!.Pages[s.Id]);
                 others = sharedActions.Attach(page, trip.Path.Arrival[i], peers, p => Timed(p) && Consider(p));
             }
-            if (page.Id == HighlandKey.Id && HighlandKey.Valid(page))
+            if (page.Hunt is { Index:1 } && prefs.SecretsEnabled &&
+                VisibleTasks.FirstOrDefault(p=>p.Id==SeedRun.Id && Consider(p) && Timed(p)) is { } seeds &&
+                SeedRun.Alongside(page,seeds,trip.Path.Arrival[i]) is { Length:>0 } extra)
+            {
+                others=new[]{seeds};
+                steps=steps.Append("On this path, allow 30 extra minutes per seed attempt. Keep a slot for the trophy.").Concat(extra);
+            }
+            else if (page.Id == HighlandKey.Id && HighlandKey.Valid(page))
             {
                 // The key trip may offer one kill toward an otherwise much
                 // longer hunt. Keep the other locations and counters intact.

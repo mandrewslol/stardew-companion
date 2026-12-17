@@ -21,6 +21,8 @@ When Monster Crops is active, the guide checks each crop separately. If Lance is
 
 If you have seeds and no ready handoff or harvest, check the route for planting coordinates. You can plant several kinds in one greenhouse visit. Companion looks for watered, empty soil, skips crops you already have or are growing, and checks the outdoor harvest deadline. It also checks island soil when you are on the island farm. Keep watering and give the harvested crops to Lance for credit.
 
+With Secrets enabled, Monster Crops can suggest a single Highlands walk for up to three kinds of seed. The route chooses the most useful sightings that fit your backpack and return time, then looks for the shortest walk. If a Legendary Trio hunt already passes a seed source, the guide can suggest a fight along the way. Keep a slot free for the trophy and skip extra fights if you fall behind.
+
 The guide uses your enabled categories. Turning on the guide leaves the gear, relationship choices and spoiler settings alone. Each morning it starts again with the new date and season. It also checks changes to your location, inventory, money, postings, weather and time as the day progresses. Updates follow game events and periodic scans, so a change can take a moment to appear.
 
 A task disappearing could mean it expired or someone else took it. Companion only reports completion when it has evidence. A scan missing a critical input pauses the guide until it can try again. A missing optional record can show **Partial coverage** while verified steps continue.

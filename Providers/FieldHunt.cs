@@ -8,6 +8,37 @@ namespace StardewCompanion;
 internal sealed partial class Scanner
 {
     private FieldHunt? selectedHunt;
+    private bool FieldSpawns() =>
+        helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString()=="1.15.11" &&
+        helper.ModRegistry.Get("Esca.FarmTypeManager")?.Manifest.Version.ToString()=="1.26.1";
+
+    private Cell Standing()
+    {
+        var player=p.position.Field.Value/Game1.tileSize;
+        return new((int)MathF.Floor(player.X+.5f),(int)MathF.Floor(player.Y+.5f));
+    }
+
+    private static Func<int,int,bool>? DryFloor(GameLocation location,Cell gate,int width,int height)
+    {
+        if (location.map?.GetLayer("Back") is not { } floor || location.map.GetLayer("Buildings") is not { } walls ||
+            floor.LayerWidth!=width || floor.LayerHeight!=height || walls.LayerWidth!=width || walls.LayerHeight!=height)
+            return null;
+        var water=location.waterTiles;
+        if (water!=null && (water.waterTiles==null || water.waterTiles.GetLength(0)!=width ||
+            water.waterTiles.GetLength(1)!=height)) return null;
+        var exits=new HashSet<Cell>();
+        foreach (var door in location.warps)
+            if (door!=null && !door.npcOnly.Value) exits.Add(new(door.X,door.Y));
+        return (x,y)=>
+        {
+            if (walls.Tiles[x,y]!=null || floor.Tiles[x,y] is not { } tile ||
+                water!=null && water[x,y] || exits.Contains(new(x,y)) ||
+                (x!=gate.X || y!=gate.Y) && tile.Properties.ContainsKey("TouchAction")) return false;
+            var cell=new Vector2(x,y);
+            return !location.objects.ContainsKey(cell) && !location.terrainFeatures.ContainsKey(cell);
+        };
+    }
+
     private bool HuntingAccess(int index)
     {
         if (index is <0 or >2 || !Armed() || !JournalVisited(FieldHunt.Regions[index].Map) ||
@@ -44,8 +75,7 @@ internal sealed partial class Scanner
     {
         if (trioOrder==null || Partial || !stock.Complete || JournalFestival || !ExpandedRoutesInstalled() ||
             p.Items.Count(i=>i!=null)>=p.MaxItems || !Armed() ||
-            helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString()!="1.15.11" ||
-            helper.ModRegistry.Get("Esca.FarmTypeManager")?.Manifest.Version.ToString()!="1.26.1" ||
+            !FieldSpawns() ||
             !Utility.HasAnyPlayerSeenEvent(LegendaryTrio.Meeting)) yield break;
         int row=Pages.FindIndex(p=>p.Id==trioOrder);
         if (row<0 || !Pages[row].GuideOnly) yield break;
@@ -65,31 +95,10 @@ internal sealed partial class Scanner
                 RouteFacts.Minutes(FieldHunt.Deadline(map,access))) continue;
             var location=firstLocation[map];
             if (Sighting(location,i) is not { } target || location.map?.GetLayer("Back") is not { } floor ||
-                location.map.GetLayer("Buildings") is not { } walls || floor.LayerWidth!=walls.LayerWidth ||
-                floor.LayerHeight!=walls.LayerHeight) continue;
+                DryFloor(location,region.Gate,floor.LayerWidth,floor.LayerHeight) is not { } Clear) continue;
             bool local=here==map;
-            Cell start=region.Gate;
-            if (local)
-            {
-                if (!ReferenceEquals(location,Game1.currentLocation)) continue;
-                var player=p.position.Field.Value/Game1.tileSize;
-                start=new((int)MathF.Floor(player.X+.5f),(int)MathF.Floor(player.Y+.5f));
-            }
-            var water=location.waterTiles;
-            if (water!=null && (water.waterTiles==null || water.waterTiles.GetLength(0)!=floor.LayerWidth ||
-                water.waterTiles.GetLength(1)!=floor.LayerHeight)) continue;
-            var exits=new HashSet<Cell>();
-            foreach (var door in location.warps)
-                if (door!=null && !door.npcOnly.Value) exits.Add(new(door.X,door.Y));
-            bool Clear(int x,int y)
-            {
-                if (walls.Tiles[x,y]!=null || floor.Tiles[x,y] is not { } tile ||
-                    water!=null && water[x,y] ||
-                    exits.Contains(new(x,y)) ||
-                    (x!=region.Gate.X || y!=region.Gate.Y) && tile.Properties.ContainsKey("TouchAction")) return false;
-                var cell=new Vector2(x,y);
-                return !location.objects.ContainsKey(cell) && !location.terrainFeatures.ContainsKey(cell);
-            }
+            if (local && !ReferenceEquals(location,Game1.currentLocation)) continue;
+            Cell start=local?Standing():region.Gate;
             var outward=new FieldPath();
             foreach (int step in outward.Find(floor.LayerWidth,floor.LayerHeight,start,target,true,Clear)) yield return step;
             if (outward.Path is not { } walk) continue;

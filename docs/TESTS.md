@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.44 check Monster Crops with Secrets off and on. Compare several missing seeds with one and three free slots. Try the route after planting a seed, collecting a crop and handing one over. Check for extra fights on a Legendary Trio walk and confirm they disappear when Secrets is disabled.
+
 For 1.2.43 use an already accepted Legendary Trio order with a missing trophy. Compare the last sighting with the loaded area, then move and check the local path. Verify a full backpack, lack of a weapon, late arrivals, an absent enemy and an acquired trophy remove the hunt. Check return time and the stop before the hunt. Confirm no trophy is credited until given to Marlon.
 
 For 1.2.42 check the invitation, Guild meeting at 11 pm and the follow-up on the farm, including a farmhand who has not yet received a personal invitation. Try different trophies and a near departure. Confirm the path west of the counter is open and only a handed-over trophy retires. Verify the guide with Secrets off and on.
@@ -195,6 +197,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.44 Surface seed walks
+
+[SeedChecks](../Tests/SeedChecks.cs) compares the grouped search against independent all-pairs distances and enumeration of encounter order and fighting positions in 6,144 cases. A further 125 combinations check existing seeds, crops, plots and deliveries. Other checks cover visibility, side attempts, missing time, identity and path limits. [HighlandsEvidence](../Tests/HighlandsEvidence.ps1) checks the file-built planner against independent breadth-first distances on the installed terrain. Three invented sightings needed 390 steps together and 870 on separate return walks. Real sightings and fight times vary.
 
 ## 1.2.43 Legendary hunts
 

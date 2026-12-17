@@ -1,4 +1,4 @@
-# Coverage of 1.2.43
+# Coverage of 1.2.44
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -18,7 +18,7 @@ Fishing checks compare reachable time windows using observed transport. If the e
 
 The Legendary Trio invitation checks team milestones. The Guild meeting checks the player's invitation, entrance and arrival time. The follow-up uses shared completion mail. The active order checks three individual deliveries and can pack them together. A matching live sighting in a visited region can lead to a hunt with a checked floor route and return budget. Spawn timing alone supplies guide text. Unloaded maps, altered monster stats, blocked passages and alternate entrances may withhold a hunt. The owner still needs to verify live fights, drops and travel.
 
-Lance's four Monster Crops deliveries have separate checks for stock, backpack space and harvesting. One reachable handoff can cover several crops. The other crops stay in the guide and cart demand. If nothing can be handed over or picked, the planner checks seeds and watered plots on the farm, in a visited unlocked greenhouse and on the island farm while there. It excludes pots, dry plots and unverified planting rules. Enemy drops remain guidance.
+Lance's four Monster Crops deliveries have separate checks for stock, backpack space and harvesting. One reachable handoff can cover several crops. The other crops stay in the guide and cart demand. If nothing can be handed over or picked, the planner checks seeds and watered plots on the farm, in a visited unlocked greenhouse and on the island farm while there. It excludes pots, dry plots and unverified planting rules. The optional surface walk checks sightings for Fungus, Slime and Stalk Seeds. The cavern branch for Void Seed or Void Root remains guidance.
 
 The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example visit test](../Tests/Lifecycle/SceneRouteAudit.cs). It supplies a matching event trigger, visits, access, transport and a synthetic delivery. A pair must pass the planner and the displayed checklist. The visit is then hidden to check that its title and grouping disappear. Each example uses one destination per ID and a generous time window.
 

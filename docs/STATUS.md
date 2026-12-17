@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.43 (`dist/StardewCompanion-1.2.43-43A1062A.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `43A1062A2EB43EC83D263261D537E1A9531D9496FE8AA6446F529000ACACFFE3` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.44. Check combat for Monster Crops and shared walks, six remaining entrances, scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.44 (`dist/StardewCompanion-1.2.44-E3E13E36.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `E3E13E36D9AAA0BC31F8080386D52C29E92154474EA5AAC1853C9E61F4CBF139` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.45. Check the Void Root and Void Seed branch, six remaining entrances, scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.44 • Surface seed walks
+
+[SeedPath](../Core/SeedPath.cs) compares walks for the three Highlands surface seeds on an active Monster Crops order. [Optional hunts](../Core/SeedRun.cs) require Secrets and a live sighting. The checklist can show extra fights directly along a Legendary Trio path. Independent distances on the installed terrain gave 390 tiles together versus 870 separately for three invented sightings. The cavern, live spawns, movement and drops remain unverified.
+
+The [checks](TESTS.md#1244-surface-seed-walks) passed 80,393 assertions, 287 lifecycle checks including 22 interruptions, 233 event cases, 1,953 portal paths, six installed hunt walks, the three-seed loop, preference checks, both previews and T16 with 224 roots and 352 bodies or signatures. No warnings or errors. No deployment, game launch or save access.
+
+Seven synthetic pairs against v1.2.43 matched task IDs and order. Median final times in ms were 76.360 to 76.625 for the panel, 107.658 to 108.372 for the guide and 121.262 to 120.026 overall. These exclude live farm loading and live combat. All 1,116 report rows matched, including 839 event examples.
 
 ## 1.2.43 • Legendary hunts
 

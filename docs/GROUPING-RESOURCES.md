@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Surface seed walks for 1.2.44
+
+[SeedPath](../Core/SeedPath.cs) searches each reachable Highlands tile together with the set of seed types encountered along the walk. A previously reached tile with at least the same choices dominates a longer walk with fewer options. Reaching a monster does not force a fight. At the dock, compare the number of distinct seed types that fit, then distance. The estimate reserves 30 minutes and a free slot per attempt and time to walk home. The surface scan excludes a type once a seed, crop or planted patch is present.
+
+The planner retains at most eight combinations per tile, checks terrain at most once per discovered tile after the start and dock checks, and yields every 512 queue removals. The route can begin from the estimated player position or from the boat. Optional fights on an existing Legendary Trio walk require time beyond the planned return, a spare slot beyond the trophy and a sighting on or adjacent to the checked path. None of those fights clear an order counter.
+
 ## Legendary hunts for 1.2.43
 
 Farm Type Manager 1.26.1 uses a RockCrab for the maze target and a RockGolem subclass for both the Highlands slime and Badlands scorpion. [FieldHunt](../Core/FieldHunt.cs) checks the region, class, internal name, maximum and current health and damage. It requires one live sighting. Neither the sprite nor a scheduled spawn proves a particular item will drop. A repeat visit can be useful if another player killed the target or took its loot.

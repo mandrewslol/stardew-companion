@@ -110,7 +110,8 @@ internal sealed partial class Scanner
             }
             bool visited = JournalVisited(SwampRoute.Location(hint.Map));
             if (hint.Map == "FarmHouse" && p.homeLocation.Value != "FarmHouse" && !atMap) return null;
-            bool restricted = hint.Choice==FieldHunt.Choice
+            bool restricted = hint.Choice==SeedRun.Choice ? SeedRun.Visit(hint,id) && seedMask!=0 && HuntingAccess(1)
+                : hint.Choice==FieldHunt.Choice
                 ? id==trioOrder && FieldHunt.Visit(hint,id) && HuntingAccess(Array.FindIndex(FieldHunt.Regions,r=>r.Map==hint.Map))
                 : hint.Choice==MonsterPlanting.Choice ? PlantVisit(hint,id)
                 : hint.Choice.StartsWith("errand:", StringComparison.Ordinal)
@@ -174,6 +175,18 @@ internal sealed partial class Scanner
             // Prebuilt cart visits need the same checks as every other stop.
             var hint = page.Trip;
             if (hint != null) page = Pages[i] = page with { Trip = null };
+            if (page.Seeds is { } seedRun)
+            {
+                if (hint!=null && SeedRun.Valid(page with { Trip=hint }) && SeedTargets(seedRun) &&
+                    AccessibleTrip(hint,page.Id)==hint) Pages[i]=page with { Trip=hint };
+                else
+                {
+                    chosenRun=null;
+                    Pages[i]=page with { Seeds=null,State=State.Check,GuideOnly=true,Steps=null,Action="",
+                        Body="Recheck the Highlands for seed sources." };
+                }
+                continue;
+            }
             if (page.Hunt is { } hunt)
             {
                 if (hint!=null && FieldHunt.Valid(page with { Trip=hint }) && StillHunting(hunt) &&

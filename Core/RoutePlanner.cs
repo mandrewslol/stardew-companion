@@ -76,6 +76,8 @@ internal static partial class RoutePlanner
             if (MineRun.IsRun(page) && !MineRun.Verified(page)) return null;
             if ((page.Hunt!=null || trip.Choice==FieldHunt.Choice) &&
                 (state.Partial || !FieldHunt.Valid(page) || trip.Close!=FieldHunt.Deadline(trip.Map,state.Access))) return null;
+            if ((page.Seeds!=null || page.Id==SeedRun.Id || trip.Choice==SeedRun.Choice) &&
+                (state.Partial || !SeedRun.Valid(page) || trip.Close!=FieldHunt.Deadline(trip.Map,state.Access))) return null;
             if (trip.Choice==MonsterPlanting.Choice && !MonsterPlanting.Valid(page)) return null;
             if (page.Id == HighlandKey.Id && (!HighlandKey.Valid(page) || pages.Any(p=>HighlandKey.Competes(page,p)))) return null;
             if ((page.Harvest != null || trip.Choice.StartsWith("harvest:", StringComparison.Ordinal)) &&

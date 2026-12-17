@@ -63,10 +63,14 @@ if ($sve) {
             $ruins[0].MapName -cne 'Custom_Highlands' -or $seeds[0].ExtraConditions.Seasons -cnotcontains $season -or
             $ruins[0].ExtraConditions.Seasons -cnotcontains $season -or
             $seeds[0].MonsterTypes[0].MonsterName -cne 'green slime' -or
+            $seeds[0].MonsterTypes[0].Settings.HP -ne 350 -or $seeds[0].MonsterTypes[0].Settings.Damage -ne 30 -or
             $seeds[0].MonsterTypes[0].Settings.Loot -cnotcontains 'Slime Seed' -or
             $seeds[0].MonsterTypes[1].MonsterName -cne 'Wilderness Golem' -or
+            $seeds[0].MonsterTypes[1].Settings.HP -ne 525 -or $seeds[0].MonsterTypes[1].Settings.Damage -ne 45 -or
             $seeds[0].MonsterTypes[1].Settings.Loot -cnotcontains 'Stalk Seed' -or
             $ruins[0].MonsterTypes[0].MonsterName -cne 'Dust Spirit' -or
+            ($ruins[0].IncludeCoordinates -join ',') -cne '148,85;101,44' -or
+            $ruins[0].MonsterTypes[0].Settings.HP -ne 250 -or $ruins[0].MonsterTypes[0].Settings.Damage -ne 40 -or
             $ruins[0].MonsterTypes[0].Settings.Loot -cnotcontains 'Fungus Seed') {
             throw "Review Highlands seed enemies for $season."
         }
