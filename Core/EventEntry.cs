@@ -99,7 +99,7 @@ internal static class EventEntry
             if (id == RidgeVisits.Date && r.Map == RidgeVisits.Greenhouse)
             {
                 var visit = Focus("Zayne");
-                return f.HostMail(RidgeVisits.Green) ? visit : Wait(visit, "Wait for the community greenhouse opening letter.");
+                return RidgeVisits.GreenOpen(f.HostMail) ? visit : Wait(visit, "Wait for the host to read the community greenhouse opening letter.");
             }
             if (id == RidgeVisits.Night && r.Map == RidgeVisits.House)
             {

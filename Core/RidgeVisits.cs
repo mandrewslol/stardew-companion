@@ -7,7 +7,10 @@ internal static class RidgeVisits
     internal const string House = "Custom_Ridgeside_RSVAbandonedHouse", Hall = "Custom_Ridgeside_LogCabinEventHall",
         Greenhouse = "Custom_Ridgeside_RSVGreenhouse1";
     internal const string Night = "75160385", Party = "75160247", Date = "75160442";
-    internal const string Booked = "RSV.BirthdayBooked", Hotel = "RSV.UnlockHotelExpansion", Green = "GH1letter";
+    internal const string Booked = "RSV.BirthdayBooked", Hotel = "RSV.UnlockHotelExpansion", Green = "GH1Letter";
+    // The letter and event use upper-case L. The CP map condition uses
+    // lower-case l. Still require the actual map entrance after either.
+    internal static bool GreenOpen(Func<string,bool> hostMail)=>hostMail(Green) || hostMail("GH1letter");
 
     internal static string? Scene(string map) => map switch
     {
@@ -63,7 +66,7 @@ internal static class RidgeVisits
         {
             House => host && time >= 2300 && seen("75160181") && !seen("75160182") && !seen(Night) &&
                 tile(Hike, 60, 42, false) == "Warp 6 10 " + House && warp(House, 6, 12, Hike, 60, 43),
-            Greenhouse => hostMail(Green) && tile(Village, 96, 73, false) == "Warp 24 31 " + Greenhouse &&
+            Greenhouse => GreenOpen(hostMail) && tile(Village, 96, 73, false) == "Warp 24 31 " + Greenhouse &&
                 warp(Greenhouse, 24, 33, Village, 96, 74),
             Hall => booked && !seen(Party) && hostMail(Hotel) && visited(Village) &&
                 tile(Village, 114, 21, false) == "Warp 7 16 " + Lobby && warp(Lobby, 7, 18, Village, 114, 22) &&

@@ -5,6 +5,29 @@ namespace StardewCompanion;
 internal sealed partial class Scanner
 {
     private List<(StoryLetter Letter,bool Inbox)>? activeLetters;
+    private List<string>? dayInbox;
+
+    private void DayMail(EventFacts facts,HashSet<string> reported,bool townBalloon)
+    {
+        if (!full && !p.mailbox.Any(key=>key!=null && DayLetter.ByMail.ContainsKey(key))) return;
+        bool expanded=ExpandedRoutesInstalled(),ridge=ShrineInstalled();
+        var definitions=DataLoader.Mail(Game1.content);
+        bool reachable=UniqueLocation("Farm") && JournalVisited("Farm") && !JournalFestival &&
+            RouteFacts.Fits(StoryLetter.Box,time,funds,RouteTravel.Approach(
+                RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),StoryLetter.Box,ReadTravelAccess()));
+        foreach (var item in DayLetter.All)
+        {
+            if (item.Pack=="SVE" && !expanded || item.Pack=="RSV" && !ridge ||
+                item.Mail=="willyBackRoomInvitation" && reported.Contains("3872126")) continue;
+            bool inbox=p.mailbox.Contains(item.Mail);
+            if (!full && !inbox || !definitions.TryGetValue(item.Mail,out var text) || string.IsNullOrWhiteSpace(text)) continue;
+            var page=item.Observe(full,inbox,p.mailForTomorrow.Contains(item.Mail),Has(item.Mail),
+                facts.FreeSlots>0 || !text.Contains("%item",StringComparison.OrdinalIgnoreCase),reachable,townBalloon);
+            if (page==null) continue;
+            if (page.Trip!=null) (dayInbox??=new()).Add(item.Mail);
+            Pages.Add(page);
+        }
+    }
     private void StoryLetters(EventFacts facts,Dictionary<string,bool> keys,HashSet<string> reported)
     {
         bool sve=ExpandedRoutesInstalled();
@@ -36,7 +59,8 @@ internal sealed partial class Scanner
             Pages.Add(page);
         }
     }
-    private bool LetterChanged() => activeLetters!=null && activeLetters.Any(a=>
+    private bool LetterChanged() => dayInbox!=null && dayInbox.Any(id=>!p.mailbox.Contains(id) || p.mailForTomorrow.Contains(id)) ||
+        activeLetters!=null && activeLetters.Any(a=>
         p.eventsSeen.Contains(a.Letter.Id)!=a.Inbox || p.mailbox.Contains(a.Letter.Mail)!=a.Inbox ||
         !a.Inbox && Has(a.Letter.Mail) || p.mailForTomorrow.Contains(a.Letter.Mail));
 }

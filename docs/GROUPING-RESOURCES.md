@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Day changes and mail for 1.2.56
+
+The installed TriggerActions definitions include 31 base, 23 Ridgeside and 11 Expanded actions. They cover 54 mail deliveries, two recipe checks and nine other actions including configuration and cleanup. The [mail reader](../Core/DayLetter.cs) records the eight automatic scene markers separately from reading a letter. The town balloon scene replaces the railroad link when the town branch is present.
+
+Ridgeside's greenhouse mail and visit use `GH1Letter`. The map patch checks `GH1letter`. The later visit also requires evidence of the live entrance. The reception trigger uses `WedReception` while the installed definition uses `WedReceptionMail`. Never substitute one key for the other. The two order recipes depend on receiving the reward letter and a later day change.
+
 ## Farm and beach visits for 1.2.55
 
 Base 1.6.15 checks Abigail's visibility anywhere for event 5. Alex's beach visit and Elliott's departure require presence on the actual map. Use the observed departure limit for those. Both beach visits pause for SquidFest. The tour needs today and the next seven days clear of ordinary festivals. The first day-start letter records 3912126, which is needed for the return. A second condition waits for the conversation topic to expire.

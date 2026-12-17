@@ -176,6 +176,7 @@ MarlonChecks.Run(Check);
 RidgeLandingChecks.Run(Check);
 RidgeCalendarChecks.Run(Check);
 HomeVisitChecks.Run(Check);
+DayLetterChecks.Run(Check);
 RidgeErrandChecks.Run(Check);
 CellarChecks.Run(Check);
 SwampChecks.Run(Check);

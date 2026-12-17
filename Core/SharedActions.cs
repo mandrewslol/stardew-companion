@@ -142,7 +142,11 @@ internal sealed class SharedActions
         {
             yield return lead.Trip!.Entry ? "The same visit can start these letters for tomorrow." :
                 "Read these letters while at the mailbox. Collect the attachments separately.";
-            foreach (var other in others) yield return other.Title;
+            foreach (var other in others)
+            {
+                yield return other.Title;
+                if (DayLetter.Valid(other) && other.Steps is { Length:2 } steps) yield return steps[1];
+            }
             if (!lead.Trip.Entry) yield return "Put items away if you need space before opening the next letter.";
             yield break;
         }

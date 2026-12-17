@@ -32,6 +32,7 @@ function New-StringSet {
 . "$PSScriptRoot\ReefEvidence.ps1"
 . "$PSScriptRoot\VolcanoEvidence.ps1"
 . "$PSScriptRoot\ScriptEvidence.ps1"
+. "$PSScriptRoot\DayMailEvidence.ps1"
 . "$PSScriptRoot\MarlonEvidence.ps1"
 . "$PSScriptRoot\TrioEvidence.ps1"
 . "$PSScriptRoot\MonsterCropEvidence.ps1"
@@ -527,6 +528,7 @@ Write-Output "Story Base: $($quests.Count) quests, $($orders.Count) orders, $($e
 foreach ($id in $entries) { Assert-Story ((Read-Rule EventPack $id) -eq 'Base') "base event $id" }
 $known = @{}
 $scriptIndex = New-ScriptEvidence $dll $cm
+$dayEvidence = New-DayEvidence $cm $dll
 $expandedHandoffs = New-StringSet
 foreach ($pack in $roots.Keys) {
     $path = Join-Path $mods $roots[$pack]
@@ -540,11 +542,15 @@ foreach ($pack in $roots.Keys) {
     foreach ($file in Get-ChildItem -LiteralPath $path -Recurse -File -Filter '*.json') {
         if ($file.FullName -match '[\\/](i18n|Translations)[\\/]' -or $file.Name -eq 'CutContent.json') { continue }
         $raw = [IO.File]::ReadAllText($file.FullName)
-        if ($raw -notmatch 'data/(events/|quests|specialorders|mail)') { continue }
+        if ($raw -notmatch 'data/(events/|quests|specialorders|mail|triggeractions)') { continue }
         $doc = Read-CompanionPackJson $raw $file.Name
         if ($null -eq $doc) { continue }
         foreach ($target in $doc.SelectTokens('$..Target')) {
             $name = $target.ToString()
+            if ($name -ieq 'data/triggeractions') {
+                Read-DayPatch $dayEvidence $pack $target.Parent.Parent
+                continue
+            }
             if ($name -notmatch '^data/(events/.+|quests|specialorders|mail)$') { continue }
             $patch = $target.Parent.Parent
             $conditional = $null -ne $patch['When']
@@ -855,6 +861,7 @@ foreach ($pack in $expectedCounts.Keys) {
 if ($known.Count -eq 3) { Assert-Story ($entries.Count -eq 896) 'all expansion event IDs' }
 if ($modules.Contains('SVE')) { Assert-Story ($missing.Count -eq 7) 'standalone SVE hook count' }
 Assert-ScriptInventory $scriptIndex $eventIndex $known $modules $entries $records $missing
+Assert-DayEvidence $dayEvidence $known $scriptIndex $Output
 if ($modules.Count -eq 2) { Assert-Story ($verified.Count -eq 22) 'verified order hook count' }
 
 # One ID per source. Namespace collisions (e.g. a quest and a scene with

@@ -47,12 +47,13 @@ internal sealed record StoryLetter(string Id,string Mail,string Title,string Bef
     internal static bool TryGet(string page,out StoryLetter letter)=>ByPage.TryGetValue(page,out letter!);
     private static readonly Trip Farm=new("Farm",600,2500,20,"event:Farm",Note:"Return to the farm to start tomorrow's mail.");
     private static readonly Trip Home=new("FarmHouse",600,2500,20,"event:FarmHouse",Note:"Enter your farmhouse to start tomorrow's mail.");
-    private static readonly Trip Box=new("Farm",600,2500,10,"mail:story",Note:"Open the letters at your farm mailbox.");
+    internal static readonly Trip Box=new("Farm",600,2500,10,"mail:story",Note:"Open the letters at your farm mailbox.");
     private Trip Visit => House ? Home : Farm;
     internal static bool Valid(Page p) => p is { Subject:Subject.Events,Hidden:true,History:History.Incomplete,
         Active:true,GuideOnly:false,Catalogue:false,Needs:null,Options:0,Days:null,Remaining:0,PriorCompletion:false,
-        Trip:{ } t,Steps.Length:>0 } && TryGet(p.Id,out var l) && p.Pack==l.Pack && p.Place==t.Map &&
-        (t==Box || t==l.Visit) && (l.Person=="" ? p.Relationships==null : p.Relationships is { Length:1 } && p.Relationships[0]==l.Person);
+        Trip:{ } t,Steps.Length:>0 } && (DayLetter.Valid(p) ||
+        TryGet(p.Id,out var l) && p.Pack==l.Pack && p.Place==t.Map &&
+        (t==Box || t==l.Visit) && (l.Person=="" ? p.Relationships==null : p.Relationships is { Length:1 } && p.Relationships[0]==l.Person));
 
     internal sealed record Status(bool Installed,bool Defined,bool Ready,bool InMailbox,bool Tomorrow,
         bool Overhaul,bool DatingOlivia,bool Conflict,bool Room);

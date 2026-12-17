@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.56 check a pending invitation, two or more delivered letters, a full pack with an attachment and a Ridgeside order reward before and after the next morning. Check greenhouse access after the host gets the letter. Disable the selected person, then Secrets, and confirm each hides the expected steps.
+
 For 1.2.55 check adoption with and without a pet, the training rod before and after reaching level one, the beach during SquidFest, Abigail's morning visit and the two farmhouse returns with a double bed. Confirm that the selected person and Secrets controls still apply.
 
 For 1.2.54 check the host's first dry trip north from the Bus Stop into Ridgeside. Check the second and later visits after the introduction. Compare displayed waits on a farm where Ridgeside was installed later. With Irene selected, check spring and fall at the mansion and confirm the summer and winter exclusions.
@@ -217,6 +219,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.56 Day changes
+
+[Mailbox checks](../Tests/DayLetterChecks.cs) exercise 64 combinations per key, changed trip data, invitations, prerequisites, person selection and spoiler protection. [Shared letters](../Tests/LetterChecks.cs) check one four-goal stop with two reward instructions. [Definition checks](../Tests/DayMailEvidence.ps1) fingerprint the actions, conditions and patch variants in a local report. Verify 65 rows and 56 keys with all three expansions installed.
 
 ## 1.2.55 Vanilla visits
 

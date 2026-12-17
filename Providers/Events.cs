@@ -541,6 +541,7 @@ internal sealed partial class Scanner
         var reported=new HashSet<string>(StringComparer.Ordinal);
         if ((sve || age) && (full || prefs.SecretsEnabled || StoryLetter.All.Any(l=>Tracked("event:"+l.Id))))
             Try("story letters",()=>StoryLetters(facts,letters,reported));
+        if (full || prefs.SecretsEnabled) Try("day letters",()=>DayMail(facts,reported,routes.ContainsKey("528013")));
         foreach (var (id, variants) in routes)
         {
             try { Publish(id, variants); }

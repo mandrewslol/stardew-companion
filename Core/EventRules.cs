@@ -433,6 +433,12 @@ internal static class EventRules
                     {
                         string id = rest[j];
                         string label = facts.EventLabel?.Invoke(id) is string title ? $"{title} ({id})" : $"event {id}";
+                        if (prior && DayLetter.ByMarker.TryGetValue(id,out var notice))
+                        {
+                            label=notice.Title+". "+notice.Advice;
+                            links.Add(notice.Id);
+                            if (notice.Person!="") (relationships ??= new()).Add(notice.Person);
+                        }
                         if (labels == null) line = requirement + label;
                         else labels[j] = label;
                         links.Add("event:" + id);
@@ -460,7 +466,13 @@ internal static class EventRules
                         _ => facts.Mail(arg)
                     };
                     ok = mail == requires;
-                    line = (requires ? "Requires " : "Excludes ") + FlagLabel(arg);
+                    if (requires && !negate && DayLetter.ByMail.TryGetValue(arg,out var letter))
+                    {
+                        line="Requires "+letter.Title+". "+letter.Advice;
+                        links.Add(letter.Id);
+                        if (letter.Person!="") (relationships ??= new()).Add(letter.Person);
+                    }
+                    else line = (requires ? "Requires " : "Excludes ") + FlagLabel(arg);
                     break;
                 case "z":
                 case "NotSeason":

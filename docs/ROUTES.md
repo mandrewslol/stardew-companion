@@ -31,6 +31,8 @@ Lance's story can take you from the Wizard's Tower or the island farm to Fable R
 
 With Events and Secrets on, a return to the farm can start several story letters. Check a farmhouse visit separately. Letters queued for tomorrow stay in the guide until delivery. A single mailbox stop can cover several unread letters. If an earlier scene interrupts the visit, let it finish before coming back. Relationship letters follow your F8 people selection.
 
+Invitations and order rewards can join that same stop. Open the step to see which letters to read and when to check for a recipe. Make room before taking an attachment. Some invitations set a scene flag overnight, so check the linked visit for its own hours and requirements. Routine notices stay out of the checklist.
+
 In Expanded, the host can see progress toward Marlon's board request alongside a compatible hunt. The guide shows your monster total and the highest individual tally if another farmer is ahead. At 1,000 on one farmer, look for the host's town visit. The request still has to appear on the board.
 
 On Ginger Island the planner checks for an open summit gate. If you need to climb the volcano, it can include your Guild monster tally and Lola's ring search in that trip. Kills, loose rings and donations have independent counters. Use the floor 5 exit only if you're ready to leave the dungeon.

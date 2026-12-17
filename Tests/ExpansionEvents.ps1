@@ -453,6 +453,9 @@ if ($installed.RSV) {
     Confirm-Event 75160442 $false Blocked
     [void]$flags.Add('GH1letter')
     Confirm-Event 75160442 $true Now
+    [void]$flags.Remove('GH1letter')
+    [void]$flags.Add('GH1Letter')
+    Confirm-Event 75160442 $true Now
     $points.Zayne = 2499
     Confirm-Event 75160442 $false Blocked
     $points.Zayne = 2500

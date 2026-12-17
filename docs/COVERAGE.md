@@ -1,4 +1,4 @@
-# Coverage of 1.2.55
+# Coverage of 1.2.56
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -31,6 +31,8 @@ The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example vis
 | **Total** | **832** | **13** | **0** | **0** | **51** |
 
 This tests scheduling for all 845 indexed entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 51 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+
+The separate [trigger audit](../Tests/DayMailEvidence.ps1) checks 65 actions and 56 mail keys. Eighteen routine notices stay in the guide. The other 38 keys include one Ridgeside reception mismatch and one possible overlap with Expanded's back room invitation. The scanner requires matching mail and avoids a duplicate stop. These keys add no new scene IDs.
 
 | Script records | Count | Treatment |
 | --- | ---: | --- |

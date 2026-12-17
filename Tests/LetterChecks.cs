@@ -105,6 +105,11 @@ internal static class LetterChecks
             "one visit per letter group, farm entry precedes other stops");
         Show(claim,second);
         check(board.Rows.Length==1 && board.Rows[0].Together==1 && Notes().Contains("mailbox"),"one mailbox "+Notes());
+        Page Reward(string mail)=>DayLetter.ByMail[mail].Observe(true,true,false,false,true,true)!;
+        Show(claim,Reward("OlgaSOLetter"),Reward("AguarSOLetter"),Reward("GH1Letter"));
+        check(board.Rows.Length==1 && board.Rows[0].Together==1 && board.Rows[0].Cue.StartsWith("4 goals / ") &&
+            Notes().Contains("Matcha Latte") &&
+            Notes().Contains("totem") && Notes().Contains(claim.Title),"shared story and order mail "+Notes());
         Show(second);
         check(board.Rows.Length==1 && board.Rows[0].Id==second.Id && board.Rows[0].Together==0 &&
             !Notes().Contains(claim.Title),"separate letter completion");

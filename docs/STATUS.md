@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.55 (`dist/StardewCompanion-1.2.55-3AD5686B.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `3AD5686B19781D02386FE01C0444276AAE28A9C0BB24E0A685F66A6940A2A666` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.56. Check the 31 base trigger actions and installed pack triggers against letters and dependent events. Reconcile 94 raw alternatives without ordinary suggestion gates against dedicated checks, side effects and genuine omissions. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.56 (`dist/StardewCompanion-1.2.56-9C597C83.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `9C597C83518146D4AF30B11143143B83BEC3A01989B09A33D72AC04E2FC31B31` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.57. Reconcile 94 raw alternatives without ordinary suggestion gates against dedicated checks, side effects and genuine omissions. Start with the mine, boat, Walnut Room and farm. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.56 • Invitations and order mail
+
+[Mail](../Core/DayLetter.cs) and the [scanner](../Providers/StoryLetters.cs) connect actual deliveries to shared stops. The [evidence check](../Tests/DayMailEvidence.ps1) verified 65 actions and 56 letter keys. The Ridgeside reception mismatch needs a matching live key. Greenhouse access still requires the entrance.
+
+[Tests](TESTS.md#1256-day-changes) passed 124,197 checks, 287 lifecycle assertions including 22 interruptions, 591 event cases, 1,953 portal paths, installed evidence and both previews. No warnings or errors. Safety reviewed 234 roots, 361 bodies or signatures and 50 review points. All 1,116 audit rows, 58 script and hook rows and 845 structural pairs were retained.
+
+Seven synthetic pairs against v1.2.55 matched IDs and order. Median final ms were 114.966 to 112.820 for the panel, 173.674 to 176.145 for the guide and 200.374 to 201.192 for all. No game, saves, deployment or live timing. Check actual mail and recipe transitions in game.
 
 ## 1.2.55 • Vanilla visits
 
