@@ -60,7 +60,7 @@ internal static class Loading
         var gate = new MaterialGate(rows, _ => new SupplyRoute());
         for (int i = 0; i < rows.Count; i++)
         {
-            if (rows[i].Needs != null) rows[i] = gate.Apply(rows[i], false, null);
+            if (rows[i].Needs != null) rows[i] = gate.Apply(rows[i], false, null, out _);
             if (i % 80 == 79) yield return 0;
         }
         stock.Detach();
@@ -74,13 +74,17 @@ internal static class Loading
         stock.Add(new("(O)24", 8, 0, -75, "Parsnip", "Farm", "Blue chest", false));
         var item = Acquisition.FromStock(stock, "24", "Parsnip", 1);
         var state = new TravelState("Farm", 900, 1, stock, 500);
-        var tracked = new HashSet<string>();
         var jobs = Enumerable.Range(0, 8).Select(i => new Page("job" + i, Subject.Journal,
             "Visit " + i, "", State.Today, History.Incomplete, Action: "Deliver", Days: i < 4 ? 0 : null,
             Trip: new(i < 5 ? "Town" : "Blacksmith"), Needs: new[] { item })).ToArray();
-        RoutePlan Search() => RoutePlanner.Search(state, jobs, tracked, guide: true).Single();
-        RoutePlan plan = Search();
-        for (int i = 0; i < 5; i++) Search();
+#if BASELINE_PICKER
+        var tracked = new HashSet<string>();
+        RoutePlan Search(Page[] rows) => RoutePlanner.Search(state, rows, tracked, guide: true).Single();
+#else
+        RoutePlan Search(Page[] rows) => RoutePlanner.Search(state, rows) ?? throw new InvalidOperationException("Missing route");
+#endif
+        RoutePlan plan = Search(jobs);
+        for (int i = 0; i < 5; i++) Search(jobs);
         const int samples = 15;
         var times = new double[samples];
         var allocations = new long[samples];
@@ -88,7 +92,7 @@ internal static class Loading
         {
             long allocated = GC.GetAllocatedBytesForCurrentThread();
             long start = Stopwatch.GetTimestamp();
-            plan = Search();
+            plan = Search(jobs);
             times[i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             allocations[i] = GC.GetAllocatedBytesForCurrentThread() - allocated;
         }
@@ -98,7 +102,7 @@ internal static class Loading
             throw new InvalidOperationException("Expected one pickup and five deliveries");
         var appointments = jobs.Take(5).Select((p, i) => p with { Needs = null, Days = null,
             Trip = i < 3 ? new("Farm", Minutes: 60) : new("Farm", 1130, 1220, 20) }).ToArray();
-        var schedule = RoutePlanner.Search(state, appointments, tracked, guide: true).Single();
+        var schedule = Search(appointments);
         Console.WriteLine($"{times[samples/2]}|{allocations[samples/2]}|" +
             $"{string.Join(',', plan.Ids)}@{plan.Path.Finish}|{string.Join(',', schedule.Ids)}@{schedule.Path.Finish}");
     }

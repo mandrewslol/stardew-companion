@@ -74,13 +74,14 @@ internal static class RouteFacts
                 page.Subject == Subject.Unlocks && page.Id is "unlock:skull" or "unlock:guild" or "unlock:mines");
     }
 
-    private static bool Valid(int value) => value >= 600 && value <= 2600 && value % 100 < 60;
-    private static int Minutes(int value) => value / 100 * 60 + value % 100;
+    // Visits may end at 26:00. Starts and service durations have tighter limits.
+    internal static bool ValidClock(int value) => value is >= 600 and <= 2600 && value % 100 < 60;
+    internal static int Minutes(int value) => value / 100 * 60 + value % 100;
     internal static int StartMinute(Trip trip, int time, int walk) => Math.Max(Minutes(time) + walk, Minutes(trip.Open));
 
     internal static bool Fits(Trip trip, int time, int? wallet, int walk = 0)
     {
-        return trip.Map.Length > 0 && !trip.Map.Contains('|') && Valid(trip.Open) && Valid(trip.Close) && Valid(time) &&
+        return trip.Map.Length > 0 && !trip.Map.Contains('|') && ValidClock(trip.Open) && ValidClock(trip.Close) && ValidClock(time) &&
             trip.Minutes is > 0 and <= 120 && trip.Cost >= 0 && (trip.Cost == 0 || wallet >= trip.Cost) &&
             walk is >= 0 and <= 1200 && StartMinute(trip, time, walk) + trip.Minutes <= Minutes(trip.Close);
     }
@@ -89,7 +90,7 @@ internal static class RouteFacts
         bool festival, bool shoppingWednesday, int day, bool restrictedAccess, string id = "")
     {
         string map = trip.Map;
-        if (!Valid(trip.Open) || !Valid(trip.Close)) return null;
+        if (!ValidClock(trip.Open) || !ValidClock(trip.Close)) return null;
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         if (atMap && trip.Choice == "event:" + map) atMap = false;

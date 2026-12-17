@@ -51,7 +51,7 @@ internal sealed partial class CompanionConfig
         if (area.Contains(mouse)) Fill(b, area, Glow);
         int x = area.X + 14, w = area.Width - 28;
         int span = Math.Min(152, w / 3);
-        bool finished = entry.Done != null && entry.Total > 0 && entry.Done == entry.Total;
+        bool finished = entry.Total > 0 && entry.Done == entry.Total;
         Text(b, new(x, area.Y + 2, w - span, 29), entry.Title, finished ? Leaf : Ink, 1.02f);
         Text(b, new(x + w - span, area.Y + 2, span, 29), entry.Value + "   >", Leaf, .95f, true);
         Text(b, new(x, area.Y + 29, w, 26), entry.Detail, Bark, .85f);

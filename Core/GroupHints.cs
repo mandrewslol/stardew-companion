@@ -6,13 +6,13 @@ internal static class GroupHints
 {
     internal static int PresenceEnd(int now, int close, bool unavailable, IEnumerable<int>? departures)
     {
-        if (unavailable || now < 600 || now >= 2600 || now % 100 >= 60 || close <= now) return 0;
+        if (unavailable || !RouteFacts.ValidClock(now) || now == 2600 || close <= now) return 0;
         int next = 0;
         if (departures != null)
             foreach (int departure in departures)
             {
                 if (departure < now) continue;
-                if (departure == now || departure > 2600 || departure % 100 >= 60) return 0;
+                if (departure == now || !RouteFacts.ValidClock(departure)) return 0;
                 if (next == 0 || departure < next) next = departure;
             }
         // Farmhands may have no schedule dictionary. Limit an observation

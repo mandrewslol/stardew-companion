@@ -5,7 +5,7 @@ namespace StardewCompanion;
 // Access, door hours, eligibility and reservations are checked by the caller.
 internal static class RouteTravel
 {
-    private sealed record Stop(int Index, string Label, string Region);
+    private sealed record Stop(int Index, string Label);
     private static readonly Dictionary<string, Stop> Stops = new(StringComparer.Ordinal);
     private static readonly int[][] Walking;
     private static readonly int[,] Next;
@@ -22,22 +22,22 @@ internal static class RouteTravel
     static RouteTravel()
     {
         var links = new List<(int A, int B, int Minutes)>();
-        void Area(string map, string label, string region) => Stops.Add(map, new(Stops.Count, label, region));
+        void Area(string map, string label) => Stops.Add(map, new(Stops.Count, label));
         void Link(string a, string b, int minutes) => links.Add((Stops[a].Index, Stops[b].Index, minutes));
         void Door(string parent, string map, string label, int minutes = 10)
         {
-            Area(map, label, Stops[parent].Region);
+            Area(map, label);
             Link(parent, map, minutes);
         }
 
         // Base valley routes shared with the installed SVE outdoor maps. The
         // weights allow roughly one clock tick per short door approach, more
         // for crossing open maps. No minecarts, bus, totems or town shortcuts.
-        Area("Farm", "Farm", "Farm");
-        Area("Town", "Pelican Town", "Town");
-        Area("Forest", "Cindersap Forest", "Forest");
-        Area("Mountain", "Mountain", "Mountain");
-        Area("Beach", "Beach", "Beach");
+        Area("Farm", "Farm");
+        Area("Town", "Pelican Town");
+        Area("Forest", "Cindersap Forest");
+        Area("Mountain", "Mountain");
+        Area("Beach", "Beach");
         Door("Farm", "BusStop", "Bus Stop", 20);
         Door("Farm", "Backwoods", "Backwoods", 30);
         Link("BusStop", "Town", 30);
@@ -107,7 +107,7 @@ internal static class RouteTravel
         // The mine entrance depends on SVE configuration. Attach it once
         // per profile so the old entrance cannot create a false shortcut.
         Door("Mountain", Summit, "Adventurer Summit", 30);
-        Area("Mine", "Mines entrance", "Mountain");
+        Area("Mine", "Mines entrance");
         Door(Summit, "AdventureGuild", "Adventurer's Guild");
         Door("AdventureGuild", "Custom_GE_MonsterResearchWing", "Monster research wing");
         Door("Custom_GE_MonsterResearchWing", "Custom_GE_ZinniaRoom", "Zinnia's room");
@@ -118,12 +118,12 @@ internal static class RouteTravel
         // a separate transfer, so the two sides have no walking edge.
         const string r = Ridge;
         const string village = Village;
-        Area(village, "Ridgeside Village", "Ridgeside");
+        Area(village, "Ridgeside Village");
         Door("BusStop", Station, "Cable car station", 20);
         Door(village, r + "RSVCliff", "Ridgeside cliff", 30);
         Door(village, r + "RSVTheHike", "The Hike", 40);
         Door(r + "RSVTheHike", r + "RSVGreenhouse2", "Hike greenhouse", 20);
-        Area(r + "SummitFarm", "Summit Farm", "Ridgeside");
+        Area(r + "SummitFarm", "Summit Farm");
         Link(r + "RSVCliff", r + "RSVTheHike", 30);
         Door(village, r + "Ridge", "The Ridge", 40);
         Door(r + "Ridge", r + "RidgeFalls", "Ridge Falls", 30);
@@ -143,10 +143,10 @@ internal static class RouteTravel
         Door(r + "LogCabinHotel2ndFloor", r + "LogCabinHotel3rdFloor", "Hotel third floor");
 
         // A route may start in a remote region. Never infer transport to it.
-        Area("Desert", "Calico Desert", "Desert");
+        Area("Desert", "Calico Desert");
         Door("Desert", "SandyHouse", "Oasis", 20);
         Door("Desert", "SkullCave", "Skull Cavern entrance", 30);
-        Area("IslandSouth", "Island landing", "Island");
+        Area("IslandSouth", "Island landing");
         Door("IslandSouth", "IslandWest", "Island farm", 40);
         Door("IslandWest", "IslandFarmHouse", "Island farmhouse", 10);
         Door("IslandWest", "QiNutRoom", "Walnut Room", 30);
@@ -161,7 +161,7 @@ internal static class RouteTravel
         Door("IslandNorth", "VolcanoDungeon0", "Volcano entrance", 30);
         Door("IslandSouth", "IslandSouthEast", "Southeast beach", 20);
         Door("IslandSouthEast", "IslandSouthEastCave", "Pirate Cove", 20);
-        Area("Custom_Countryside_ClaireHouse", "Claire's countryside", "Countryside");
+        Area("Custom_Countryside_ClaireHouse", "Claire's countryside");
         Door("Custom_Countryside_ClaireHouse", "Custom_ClaireHouse", "Claire's house");
 
         // Cache shortest walks once. Never query live tiles or mutate a game's pathfinder.
@@ -203,7 +203,6 @@ internal static class RouteTravel
     }
 
     public static string Label(string map) => Stops.TryGetValue(map, out var stop) ? stop.Label : map;
-    public static string Region(string map) => Stops.TryGetValue(map, out var stop) ? stop.Region : "";
 
     private static Paths For(TravelAccess access)
     {
@@ -298,8 +297,7 @@ internal static class RouteTravel
         return i == goal.Index ? string.Join(" > ", names) : "";
     }
 
-    private static int Minutes(int clock) => clock is >= 600 and <= 2600 && clock % 100 < 60
-        ? clock / 100 * 60 + clock % 100 : -1;
+    private static int Minutes(int clock) => RouteFacts.ValidClock(clock) ? RouteFacts.Minutes(clock) : -1;
     private static int Clock(int minutes) => minutes / 60 * 100 + minutes % 60;
 
     private readonly record struct VisitInfo(int Map, int Open, int Close, int Duration);

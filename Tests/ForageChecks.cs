@@ -37,7 +37,7 @@ internal static class ForageChecks
             Action: "Gather", Needs: new[] { bloom, herb });
         string[] areas = { "Forest", "Mountain" };
         var gate = new MaterialGate(Array.Empty<Page>(), _ => new(ForageMaps: areas));
-        Page Gather(Page page) => gate.Apply(page, false, null);
+        Page Gather(Page page) => gate.Apply(page, false, null, out _);
         var today = Gather(task);
         check(today.GatherToday is { Length: 2 } gather && gather.All(n => n.ForageMaps?.SequenceEqual(areas) == true) &&
             today.Needs!.All(n => n.ForageMaps == null && n.Missing == 2),
@@ -45,9 +45,9 @@ internal static class ForageChecks
         check(Gather(today with { History = History.Complete }).GatherToday == null &&
             Gather(today with { Locked = "Closed" }).GatherToday == null &&
             Gather(today with { Uncertain = "Check" }).GatherToday == null &&
-            gate.Apply(today, true, null).GatherToday == null &&
+            gate.Apply(today, true, null, out _).GatherToday == null &&
             Gather(today with { Needs = new[] { bloom with { Stored = 2 } } }).GatherToday == null &&
-            new MaterialGate(Array.Empty<Page>(), _ => SupplyRoute.Unknown).Apply(today, false, null).GatherToday == null,
+            new MaterialGate(Array.Empty<Page>(), _ => SupplyRoute.Unknown).Apply(today, false, null, out _).GatherToday == null,
             "changed evidence clears yesterday's destination");
         bool NoMap(Page page) => Gather(page).GatherToday?.Any(n => n.ForageMaps != null) != true;
         check(NoMap(task with { Hidden = true }) && NoMap(task with { Subject = Subject.Secrets }) &&
@@ -60,7 +60,7 @@ internal static class ForageChecks
         var soup = bloom with { Id = recipe.Item, Label = recipe.Title, Quantity = 1 };
         var nested = new MaterialGate(new[] { recipe }, n =>
             n.Id == bloom.Id ? new(ForageMaps: areas) : SupplyRoute.Unknown);
-        var result = nested.Apply(task with { Needs = new[] { soup } }, false, null);
+        var result = nested.Apply(task with { Needs = new[] { soup } }, false, null, out _);
         check(result.GatherToday is { Length: 1 } parts && parts[0] == soup && parts[0].ForageMaps == null,
             "a recipe ingredient's map cannot become a destination for the product");
 
@@ -72,7 +72,7 @@ internal static class ForageChecks
         var roots = Gather(task with { Id = "roots", Subject = Subject.Bundles, Title = "Root bundle", Options = 1,
             Needs = new[] { herb with { Fresh = false }, bloom with { Id = "(O)Extra", Label = "Other option" } } });
         var coast = new MaterialGate(Array.Empty<Page>(), _ => new(ForageMaps: new[] { "Beach" }))
-            .Apply(task with { Id = "beach", Needs = new[] { bloom with { Id = "(O)Coast" } } }, false, null);
+            .Apply(task with { Id = "beach", Needs = new[] { bloom with { Id = "(O)Coast" } } }, false, null, out _);
         var review = task with { Id = "posting", Trip = new("Town", Choice: "board:daily"), Needs = null, Days = 0 };
         Observe(flowers, roots, coast, review);
         check(board.CurrentPrep?.Map == "Mountain" && board.Rows.Length == 2 &&

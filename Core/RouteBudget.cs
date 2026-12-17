@@ -21,27 +21,16 @@ internal sealed class RouteBudget
 
     internal static bool Usable(Lot lot, string? origin, string label) =>
         (label.Length == 0 || label == lot.Label) && lot.Quality is 0 or 1 or 2 or 4 &&
-        !string.IsNullOrWhiteSpace(lot.Label) && (lot.Carried ||
+        !string.IsNullOrWhiteSpace(lot.Label) && (lot.Carried || origin != null &&
             !string.IsNullOrWhiteSpace(lot.Location) && !string.IsNullOrWhiteSpace(lot.Container) &&
-            (origin == null || lot.Location == origin || lot.Location is "Farm" or "FarmHouse" or "FarmCave"));
-
-    public static bool TryPlan(IReadOnlyList<Page> pages, Stock stock, int? gold,
-        out string[] packing, out string[] pickupMaps, string? origin = null)
-    {
-        packing = pickupMaps = Array.Empty<string>();
-        var plan = new RouteBudget();
-        if (!plan.Read(pages, stock, gold, origin) || !plan.Select(0, out var used)) return false;
-        plan.AddExtras(ref used);
-        plan.Describe(used, out packing, out pickupMaps);
-        return true;
-    }
+            (lot.Location == origin || lot.Location is "Farm" or "FarmHouse" or "FarmCave"));
 
     // The day planner needs only feasibility. Don't format a packing list for
     // every subset, or let a carried claim spill into an unplanned chest.
     internal static bool FitsBag(IReadOnlyList<Page> pages, Stock stock, int? gold)
     {
         var plan = new RouteBudget();
-        return plan.Read(pages, stock, gold, null, bagOnly: true) && plan.Select(0, out _);
+        return plan.Read(pages, stock, gold, origin: null) && plan.Select(0, out _);
     }
 
     // One allocation can require a long detour while a different set of
@@ -118,7 +107,7 @@ internal sealed class RouteBudget
             RouteTravel.Plan(state.Origin, state.Time, pages, pickups, state.Access, preserveOrder);
     }
 
-    private bool Read(IReadOnlyList<Page> pages, Stock stock, int? gold, string? origin, bool bagOnly = false)
+    private bool Read(IReadOnlyList<Page> pages, Stock stock, int? gold, string? origin)
     {
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var choices = new HashSet<string>(StringComparer.Ordinal);
@@ -152,7 +141,7 @@ internal sealed class RouteBudget
                     if (--work < 0) return false;
                     // A large stack behind a closed door must not displace
                     // an accessible one in the packing list.
-                    if (bagOnly && !lot.Carried || !Usable(lot, origin, need.LotLabel)) continue;
+                    if (!Usable(lot, origin, need.LotLabel)) continue;
                     if (!slots.TryGetValue(lot, out int slot))
                     {
                         if (lots.Count >= 2048) return false;

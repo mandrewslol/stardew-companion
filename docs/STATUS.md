@@ -2,13 +2,24 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Planning only**. P31 is complete. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
+| Mode | **Planning only**. P32 is complete. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
+| Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.1 (`dist/StardewCompanion-1.2.1-3D55C2F3.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `3D55C2F3DB5D11E65D245BFFF92EB78AC2688BBC1E4051AF7599E12FF3A985D3` |
-| Next action | T17 [owner tests](TESTS.md#owner-testing). Check shared pickups, time windows, accepted postings, expansion access, interrupted scans and the interval from selecting the save to seeing the farm. |
+| Release | Stardew Companion 1.2.2 (`dist/StardewCompanion-1.2.2-EA65A5BD.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `EA65A5BD887472B977A435659C77A199FEA704226C36E734260092399C04946C` |
+| Next action | T17 [owner tests](TESTS.md#owner-testing). Confirm manual pins, route order, skips, gathering, F8 navigation and hidden entries on the same backed-up test farm. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.2 • Cleanup
+
+P32 removed the retired route picker and its proposal caches, manual group activation, unused status strings and alternate search paths. [Walkthrough](../Core/Walkthrough.cs) and [route search](../Core/RouteSearch.cs) now handle only the current automatic itinerary. Manual selections stay independent. Consolidated clock conversions, provider and UI state, and moved tests from unused helpers to the paths players use. Preserved the existing preference format, cart destination equality checks and recipe batch evidence used by the independent save audit.
+
+The runtime sources shrank by 230 lines overall. The DLL went from 982,528 to 942,592 bytes. A one-time file-based comparison of both versions with 512 synthetic scenarios produced identical results at 5,120 observations, including manual selections, skips, partial scans, gathering, routes, directions and packing. The [comparison harness](../Tests/CompareLoading.ps1) matched 1.2.1 across three pairs per loading profile and both route examples. Both older benchmark baselines also ran successfully.
+
+The Windows package build passed 2,467 checks, 180 lifecycle assertions, the compiled read and preference checks, all three expansion inputs, 64 event transitions, both HUD comparisons and T16. Two assertions for unused boolean helpers retired with those helpers. No compiler warnings or errors. The game, saves and Vortex were left untouched. Live behavior remains unverified.
+
+[Source tag v1.2.2](https://github.com/mandrewslol/stardew-companion/tree/v1.2.2) · Local `StardewCompanion-1.2.2-EA65A5BD.zip` · SHA-256 `EA65A5BD887472B977A435659C77A199FEA704226C36E734260092399C04946C`
 
 ## 1.2.1 • Route planning, stability and save protection
 

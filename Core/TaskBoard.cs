@@ -86,8 +86,8 @@ internal sealed partial class TaskBoard
     public Suggestion? Expanded { get; private set; }
     public Suggestion[] ActiveRows => Walkthrough ? guided : Active;
     public Suggestion[] Rows => InActive ? ActiveRows : Upcoming;
-    private IEnumerable<string> Selected => automatic ? prefs.TaskIds.Concat(routeIds) : prefs.TaskIds;
-    public bool Contains(string id) => prefs.TaskIds.Contains(id) || automatic && routeIds.Contains(id);
+    private IEnumerable<string> Selected => HasTrip ? prefs.TaskIds.Concat(routeIds) : prefs.TaskIds;
+    public bool Contains(string id) => prefs.TaskIds.Contains(id) || routeIds.Contains(id);
     public int Revision { get; private set; }
     public TaskBoard(Preferences prefs, Action? persist = null)
     {
@@ -374,7 +374,6 @@ internal sealed partial class TaskBoard
         Revision++;
         return true;
     }
-    public bool RemoveExpanded() => Expanded != null && Untrack(Expanded.Id);
     public bool Untrack(string id)
     {
         if (Walkthrough) return SkipStop(id);
@@ -382,10 +381,8 @@ internal sealed partial class TaskBoard
         pending.Remove(id);
         prefs.Snoozed.Remove(id);
         prefs.TaskIds.RemoveAll(key => key == id);
-        routeIds.Remove(id);
         if (Expanded?.Id == id) Expanded = null;
         Sync(book);
-        AdvanceGuide();
         return true;
     }
 }

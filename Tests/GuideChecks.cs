@@ -53,7 +53,7 @@ internal static class GuideChecks
         check(GuideQuestion.Parse("how do i make ") == null, "an empty term cannot select a whole subject");
 
         var neighbors = index.Neighbors("fruit", prefs).Select(p => p.Id).ToHashSet();
-        check(neighbors.SetEquals(new[] { "person1", "journal" }) && !index.Related("fruit", 3).Any(),
+        check(neighbors.SetEquals(new[] { "person1", "journal" }) && index.Pages["fruit"].Links == null,
             "incoming links expose visible uses without creating prerequisite cycles");
         prefs.Dismiss("journal");
         check(index.Neighbors("fruit", prefs).Single().Id == "person1" && !index.Neighbors("rare", prefs).Any(),
@@ -72,10 +72,10 @@ internal static class GuideChecks
         check(refreshed.New.SetEquals(new[] { "task" }), "new availability persists across refreshes");
         var scoped = new Index(current, true, refreshed, Subject.Events, visibilityChange: true);
         check(scoped.Pages.ContainsKey("story") && !scoped.Pages.ContainsKey("item") &&
-            scoped.Related("task").Single().Id == "story", "a scoped reveal restores only matching pages and links");
+            scoped.Neighbors("task", new()).Single().Id == "story", "a scoped reveal restores only matching pages and links");
         check(scoped.New.SetEquals(new[] { "task" }), "revealing a subject preserves genuine alerts without adding new ones");
         var hidden = new Index(current, false, scoped, visibilityChange: true);
-        check(hidden.Pages.Count == 1 && !hidden.Related("task").Any() && hidden.New.Contains("task"),
+        check(hidden.Pages.Count == 1 && !hidden.Neighbors("task", new()).Any() && hidden.New.Contains("task"),
             "hiding again removes sensitive pages and links without clearing active alerts");
         check(new Index(new[] { waiting }, false, hidden).New.Count == 0 &&
             new Index(Array.Empty<Page>(), false, hidden).New.Count == 0, "closed and removed pages lose the new marker");

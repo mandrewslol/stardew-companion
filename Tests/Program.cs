@@ -15,8 +15,6 @@ Check(Beets(2, 5).Action.Contains("Find 3"), "missing");
 Check(Beets(10, 0, 1700).State == State.Blocked, "closed");
 Check(Beets(2, null).State == State.Check, "unknown inventory");
 Check(Beets(10, 0, 1400, null).State == State.Check, "unknown destination");
-Check(Rules.All(new bool?[] { true, null, false }) == false && Rules.Any(new bool?[] { null, true }) == true, "decisive facts");
-Check(Rules.All(new bool?[] { true, null }) == null && Rules.Any(new bool?[] { false, null }) == null, "unresolved");
 var pages = new[] {
     new Page("quest:3", Subject.Journal, "Beets", "Deliver", Links:new[]{"item:(O)284","concealed"}),
     new Page("item:(O)284", Subject.Items,"Beet","Root",Links:new[]{"quest:3"}),
@@ -26,7 +24,8 @@ var pages = new[] {
 var prefs = new Preferences();
 prefs.Pins.Add("concealed");
 var index = new Index(pages, false);
-Check(index.Ordered.Length == 3 && index.Related("quest:3", 10).Count() == 1, "cycle");
+Check(index.Ordered.Length == 3 && index.Neighbors("quest:3", prefs).Single().Id == "item:(O)284",
+    "reciprocal links appear once without disclosing hidden neighbors");
 Check(!index.Filter(prefs, View.All, null, "SENTINEL", "").Any() && !index.Filter(prefs, View.Pinned, null, "", "").Any(), "spoiler");
 Check(index.Pages["quest:3"].History == History.Unknown && !new Index(pages.Skip(1), false, index).Pages.ContainsKey("quest:3"), "absent quest");
 Check(index.Filter(prefs, View.Complete, null, "", "").Single().Active, "repeatable");

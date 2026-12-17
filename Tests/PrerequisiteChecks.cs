@@ -71,46 +71,46 @@ internal static class PrerequisiteChecks
         check(!board.Upcoming.Any() && !board.Hidden.Any(), "opting out removes all task-only reveals");
         board.ResetCategories();
         var strict = new MaterialGate(Array.Empty<Page>(), _ => SupplyRoute.Unknown);
-        Set(strict.Apply(quest, false, null));
+        Set(strict.Apply(quest, false, null, out _));
         check(board.Hidden.Single().Action == ReviewAction.Show && !board.Upcoming.Any(),
             "a missing ingredient with no route is a check");
-        Set(strict.Apply(quest, true, null));
+        Set(strict.Apply(quest, true, null, out _));
         check(board.Upcoming.Single().Id == quest.Id, "a real offer can still be inspected");
         var block = new MaterialGate(Array.Empty<Page>(), _ => new(Locked: "Rod required."));
         var fresh = held with { Fresh = true };
-        Set(block.Apply(quest with { Needs = new[] { fresh } }, false, null));
+        Set(block.Apply(quest with { Needs = new[] { fresh } }, false, null, out _));
         check(!board.Upcoming.Any() && board.Hidden.Single().Action == ReviewAction.Locked, "stock cannot pay a fresh catch");
-        Set(block.Apply(quest with { Needs = new[] { held } }, false, null));
+        Set(block.Apply(quest with { Needs = new[] { held } }, false, null, out _));
         check(board.Upcoming.Any(), "stored delivery does not need fishing gear");
         var bundle = quest with { Subject = Subject.Bundles, Id = "bundle:1", Options = 2, Needs = new[] { missing, held } };
-        Set(block.Apply(bundle, false, null));
+        Set(block.Apply(bundle, false, null, out _));
         check(board.Upcoming.Single().Page.Needs!.SequenceEqual(new[] { held }), "partial donation shows just available options");
         var recipe = new Page("craft:sample", Subject.Crafting, "Thread", "", History: History.Complete,
             Item: missing.Id, Yield: 2, Needs: new[] { held });
         var gate = new MaterialGate(new[] { recipe }, _ => SupplyRoute.Unknown);
-        check(gate.Apply(quest, false, null).Uncertain == "" &&
-            gate.Apply(quest with { Needs = new[] { missing with { Quantity = 3 } } }, false, null).Uncertain != "",
+        check(gate.Apply(quest, false, null, out _).Uncertain == "" &&
+            gate.Apply(quest with { Needs = new[] { missing with { Quantity = 3 } } }, false, null, out _).Uncertain != "",
             "learned recipes still work after first craft and scale nested requirements");
         foreach (var invalid in new[] { recipe with { RecipeAccess = false }, recipe with { GuideOnly = true },
             recipe with { Needs = new[] { missing } }, recipe with { Hidden = true } })
-            check(new MaterialGate(new[] { invalid }, _ => SupplyRoute.Unknown).Apply(quest, false, null).Uncertain != "",
+            check(new MaterialGate(new[] { invalid }, _ => SupplyRoute.Unknown).Apply(quest, false, null, out _).Uncertain != "",
                 "no unlearned, inaccessible or circular recipe shortcut");
         var delayed = new MaterialGate(Array.Empty<Page>(), _ => new(Wait: 2));
-        check(delayed.Apply(quest, false, 2).Uncertain != "" &&
-            delayed.Apply(quest, false, 3) is { State: State.Blocked, Days: 2 }, "dated harvest checked against expiry");
+        check(delayed.Apply(quest, false, 2, out _).Uncertain != "" &&
+            delayed.Apply(quest, false, 3, out _) is { State: State.Blocked, Days: 2 }, "dated harvest checked against expiry");
         var future = new MaterialGate(Array.Empty<Page>(), _ => new(Window: preview));
-        Set(future.Apply(quest, false, 3));
+        Set(future.Apply(quest, false, 3, out _));
         check(board.Upcoming.Single().Cue.StartsWith("Summer"), "in-horizon route has an explicit forecast");
-        Set(future.Apply(quest, false, 2));
+        Set(future.Apply(quest, false, 2, out _));
         check(!board.Upcoming.Any(), "late routes cannot be ranked as ready");
         var planting = new MaterialGate(Array.Empty<Page>(), _ => new(Duration: 4));
-        check(planting.Apply(quest, false, 4).Uncertain != "" &&
-            planting.Apply(quest, false, 5).Uncertain == "", "planting now still requires growth before the deadline");
+        check(planting.Apply(quest, false, 4, out _).Uncertain != "" &&
+            planting.Apply(quest, false, 5, out _).Uncertain == "", "planting now still requires growth before the deadline");
         var quicker = new MaterialGate(new[] { recipe }, _ => new(Duration: 4));
-        check(quicker.Apply(quest, false, 1).Uncertain == "",
+        check(quicker.Apply(quest, false, 1, out _).Uncertain == "",
             "a same-day recipe can beat a seed that will miss the deadline");
         var unverified = new MaterialGate(new[] { recipe with { Uncertain = "Check the kitchen" } }, _ => SupplyRoute.Unknown);
-        check(unverified.Apply(quest, false, null).Uncertain != "",
+        check(unverified.Apply(quest, false, null, out _).Uncertain != "",
             "an uncertain recipe is not evidence that a quest is achievable");
         var alternate = new MaterialGate(new[] { recipe }, _ => new(Window: preview));
         var available = alternate.Apply(quest, false, 1, out bool resolved);

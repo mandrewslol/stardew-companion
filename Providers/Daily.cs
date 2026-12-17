@@ -34,7 +34,6 @@ internal sealed partial class Scanner
             result = (weather.IsRaining, weather.IsGreenRain, weather.Weather);
         return localWeather[map] = result;
     }
-    private bool? Raining(string loc) => LocalWeather(loc).Rain;
     private IEnumerable<int> Calendar()
     {
         string weather = Game1.netWorldState.Value.LocationWeather.TryGetValue("Default", out var w) ? w.Weather : "Unknown";

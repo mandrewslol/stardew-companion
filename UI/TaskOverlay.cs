@@ -19,7 +19,6 @@ internal sealed class TaskOverlay
     private bool picking, drawn, drawnPicking, drawnDragging;
     private int drawnPage, drawnSubjects, drawnRows;
     private int upcomingAnchor, activeAnchor, stepAnchor, subjectPage, revision, pages;
-    private int width, height;
     private readonly List<(string? Number, string Text)> lines = new();
     private readonly Dictionary<(string Value, int Width, float Scale), string> fitted = new();
     private readonly Dictionary<string, Vector2> centerSizes = new(StringComparer.Ordinal);
@@ -41,7 +40,7 @@ internal sealed class TaskOverlay
     }
 
     public void Hide() => drawn = false;
-    public bool Over(Point p) => drawn && width == Game1.uiViewport.Width && height == Game1.uiViewport.Height &&
+    public bool Over(Point p) => drawn && layout.ViewWidth == Game1.uiViewport.Width && layout.ViewHeight == Game1.uiViewport.Height &&
         (layout.Frame.Contains(p.X, p.Y) || drawnPicking && !layout.Folded && layout.Popup.Contains(p.X, p.Y));
     // Keep consuming input over the drawn pixels, but wait for the new
     // frame before dispatching actions to a different row or checklist.
@@ -175,8 +174,7 @@ internal sealed class TaskOverlay
             guideSequence = Board.GuideSequence;
             activeAnchor = stepAnchor = 0;
         }
-        width = Game1.uiViewport.Width;
-        height = Game1.uiViewport.Height;
+        int width = Game1.uiViewport.Width, height = Game1.uiViewport.Height;
         if (!PanelLayout.Fits(width, height))
         {
             session.Drag.Cancel();

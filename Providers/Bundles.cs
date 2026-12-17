@@ -7,7 +7,7 @@ internal sealed partial class Scanner
     private void CommunityTask(CommunityStep step, bool festival)
     {
         if (step == CommunityStep.None) return;
-        var state = CommunityProgress.Timing(step, Game1.IsMasterGame, p.stats.DaysPlayed, time, Raining("Town"), festival);
+        var state = CommunityProgress.Timing(step, Game1.IsMasterGame, p.stats.DaysPlayed, time, LocalWeather("Town").Rain, festival);
         var (action, place, hint, directions, link) = step switch
         {
             CommunityStep.Introduction => ("Meet Lewis in town", "Town", "Bus Stop • 8 am to 1 pm",

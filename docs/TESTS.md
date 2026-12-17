@@ -77,7 +77,7 @@ Use only the latest candidate on a disposable copy with an independent backup. S
 
 Leave an unaccepted posting first in Active long enough to see the guide move on. Check that pausing the clock holds the step. Try **Retry** beside Routes in **F8**, then skip with the minus. Check that the skip survives another Retry, that accepting the posting normally gives the right next step and that a stalled step never gets completion credit. Try a long trip before a shop closes and check the time remaining after pickups. Where the storyline allows, compare first visits in both quest expansions and the Blacksmith’s hours in SVE.
 
-For 1.2.1, put a needed item in two locations, including a nearby chest. Verify the packing list and order before leaving. Check two competing appointments, a late fishing window and a pond whose request changes. After a cutscene or reload, verify that only the current farmer's controls work and that the guide resumes on a fresh observation.
+Put a needed item in two locations, including a nearby chest. Verify the packing list and order before leaving. Check two competing appointments, a late fishing window and a pond whose request changes. After a cutscene or reload, verify that only the current farmer's controls work and that the guide resumes on a fresh observation.
 
 Also check the existing features.
 
@@ -114,6 +114,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.2.2 cleanup checks
+
+[Route tests](../Tests/RoutePlannerChecks.cs) exercise the single active itinerary, switching modes, manual pins, stale controls and shared supplies. [Walkthrough tests](../Tests/WalkthroughChecks.cs) include 72 independently enumerated small schedules. [Budget tests](../Tests/RouteBudgetChecks.cs) use the same planner as the panel. Guide link tests use the same neighbor list as F8.
+
+Run `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Rounds 3` to compare with v1.2.1. The previous search signature is confined to the historical test build. Check task IDs and order across the three loading profiles plus the stops and finish times in both route cases.
+
 ## 1.2.1 route, timing and interruption checks
 
 - [Day plans](../Tests/DayPlanChecks.cs) compare both the planner and displayed list with independent enumeration on 139 invented schedules of five to ten visits. Cases include a full ten-stop day across the valley and three expansions, two overlapping late windows, four transit profiles, money limits and incompatible offers.
@@ -121,7 +127,7 @@ A normal game save changes file contents. Never interpret a hash mismatch after 
 - [Visit checks](../Tests/VisitSafetyChecks.cs) cover fishing windows, transport, replacement maps, inherited weather, re-entry and pond changes. [Progress checks](../Tests/GuideProgressChecks.cs) include skipped postings that become accepted jobs, eligibility loss and gathering before a later appointment.
 - [Lifecycle](../Tests/Lifecycle/Program.cs) and [entry point](../Tests/Lifecycle/Startup.cs) use a simulated host. They cover interrupted publication, replacement farmers, screens, cutscenes, invalidated manual lists and repeated refreshes. The safety checks use installed assembly metadata and isolated preference files.
 
-Run `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Rounds 9` for the comparison with v1.2.0. Both builds use the same on-disk fixture. The eight-candidate route case has four deadlines and a shared chest. Each fresh process warms the planner, then measures 15 searches. The script compares the medians across nine pairs and checks matching stop IDs, order and finish. The additional pair of short appointments tests the scheduling difference separately. The loading profiles use the timing method below.
+Run `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.0 -Rounds 9` for the comparison with v1.2.0. Both builds use the same on-disk fixture. The eight-candidate route case has four deadlines and a shared chest. Each fresh process warms the planner, then measures 15 searches. The script compares the medians across nine pairs and checks matching stop IDs, order and finish. The additional pair of short appointments tests the scheduling difference separately. The loading profiles use the timing method below.
 
 ## 1.2.0 mode and first-frame checks
 
@@ -148,7 +154,7 @@ Use the [file-based build](../Build.ps1). The [preflight](../Tests/FileBuild.ps1
 
 ## 1.0.0 route checks
 
-See [Routes](ROUTES.md#implementation-and-verification). The harness covers route construction and UI at 520×440 and 1280×720, including rejection of a stale preview. Generate the test graphics after an offline build with `pwsh -NoProfile -File Tests/Preview.ps1` and again with `-Routes`. No game assets are in either preview.
+See [Routes](ROUTES.md#implementation-and-verification). The harness covers route construction and UI at 520×440 and 1280×720, including rejection of stale controls. Generate the test graphics after an offline build with `pwsh -NoProfile -File Tests/Preview.ps1` and again with `-Routes`. No game assets are in either preview.
 
 ## 0.9.0 performance and integrity pass
 

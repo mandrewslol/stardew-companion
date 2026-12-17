@@ -37,7 +37,7 @@ internal static class GroupHintChecks
         var need = Acquisition.FromStock(stock, items.Single(), "Blue", 1);
         var scene = new Page("scene", Subject.Events, "Scene", "", State.Now, Trip: visit, Needs: new[] { need });
         var handoff = scene with { Id = "delivery", Subject = Subject.Journal, Trip = new("Town") };
-        check(!RouteBudget.TryPlan(new[] { scene, handoff }, stock, null, out _, out _),
+        check(!RouteBudget.FitsBag(new[] { scene, handoff }, stock, null),
             "a carried scene item cannot also fund a quest hand-in");
 
         check(GroupHints.Festival("TroutDerby", 610) is { Map: "Forest", Open: 610 } &&

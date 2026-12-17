@@ -11,9 +11,8 @@ internal static class ScanScope
         return unchecked(tick - lastScan) >= (dirty ? 24u : 600u);
     }
     // The compact providers already read current quests, bundles, unlocks,
-    // their supply chains and today's travel facts. A manual trip may have
-    // been built from additional categories in the full guide.
-    public static bool Full(TaskBoard board) => !board.Walkthrough && board.HasTrip || TaskBoard.Categories.Any(s =>
+    // their supply chains and today's travel facts.
+    public static bool Full(TaskBoard board) => TaskBoard.Categories.Any(s =>
         s is not (Subject.Journal or Subject.Bundles or Subject.Unlocks) && board.Enabled(s));
 
     internal const int ReadyRows = -1;

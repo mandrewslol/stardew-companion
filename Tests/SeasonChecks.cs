@@ -174,7 +174,7 @@ internal static class SeasonChecks
         again.Sync(index);
         again.Expand("other");
         again.ToggleSnooze("other");
-        check(again.RemoveExpanded() && !again.Pending("other") && !again.Contains("other") &&
+        check(again.Untrack("other") && !again.Pending("other") && !again.Contains("other") &&
             !again.CommitSnoozes(), "removing the task cancels a pending snooze");
 
         var session = new Session(pages);

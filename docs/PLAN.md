@@ -147,3 +147,7 @@ For loading, prioritize the interval from selecting the save to the first visibl
 ### P31 • 1.2.1 maintenance and route optimization
 
 Build on P30. Review route selection, feasibility, timetables, shared stock, deferrals and changed observations in depth. Correct bugs and improve speed, stability and save protection. Follow the [safety boundaries](EVIDENCE.md#read-only-hazards) and [file-based rule](../AGENTS.md). Compare against 1.2.0 using invented inputs, check the [route rules](ROUTES.md) and [test suite](TESTS.md), repeat T16, and leave live testing and deployment with the owner.
+
+### P32 • 1.2.2 cleanup
+
+Remove obsolete implementation paths and redundant code after checking runtime entry points, serialized settings, reflection and tests. Preserve manual tracking, automatic planning and existing player behavior. Run the [regression, safety and package checks](TESTS.md), including both panel previews. Keep [file-based execution](../AGENTS.md) and [read-only boundaries](EVIDENCE.md#read-only-hazards).

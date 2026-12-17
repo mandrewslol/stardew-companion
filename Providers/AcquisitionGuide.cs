@@ -10,7 +10,7 @@ internal sealed partial class Scanner
     // possible drop here must never increase shopUnits or satisfy MaterialGate.
     private readonly Dictionary<string, List<AcquisitionHint>> acquisitionHints = new();
     private readonly Dictionary<string, List<AcquisitionHint>> unlockHints = new();
-    private readonly Dictionary<string, AcquisitionHint> firstSource = new();
+    private readonly Dictionary<string, (string Text, bool Restricted)> firstSource = new();
     private bool rsvForage, sveForage;
 
     private void OriginHint(string? item, string text, bool restricted, params string[] links)

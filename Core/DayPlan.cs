@@ -1,3 +1,5 @@
+using static StardewCompanion.RouteFacts;
+
 namespace StardewCompanion;
 
 internal static partial class RoutePlanner
@@ -46,8 +48,7 @@ internal static partial class RoutePlanner
     // after those stops. Each state fixes the remaining wallet and the set
     // of mutually exclusive choices. A later, longer path to that same state
     // cannot improve a continuation. A later *shorter* path remains useful.
-    private static RoutePlan? DayPlan(TravelState state, Page[] pool, HashSet<string> tracked,
-        HashSet<string>? linked)
+    private static RoutePlan? DayPlan(TravelState state, Page[] pool, HashSet<string>? linked)
     {
         int n = pool.Length;
         if (n is 0 or > DayLimit) return null;
@@ -155,8 +156,6 @@ internal static partial class RoutePlanner
             cursor = Math.Max(arrival, Minutes(stop.Open)) + stop.Minutes;
         }
         if (keep < prefix.Length) Array.Resize(ref prefix, keep);
-        int active = prefix.Count(p => tracked.Contains(p.Id));
-        var plan = Plan(state, prefix, active == prefix.Length, preserveOrder: -best.Count > keep);
-        return plan == null ? null : plan with { Mixed = active > 0 && active < prefix.Length };
+        return Plan(state, prefix, preserveOrder: -best.Count > keep);
     }
 }

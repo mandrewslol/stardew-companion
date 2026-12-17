@@ -216,8 +216,8 @@ internal static class SaveReplay
         {
             var page = pages[i];
             bool offer = page.Title == "Board";
-            var screened = targeted.Apply(page, offer, null);
-            Verify(complete.Apply(page, offer, null) == screened);
+            var screened = targeted.Apply(page, offer, null, out _);
+            Verify(complete.Apply(page, offer, null, out _) == screened);
             if (offer) Verify(screened == page);
             pages[i] = screened;
         }
@@ -337,7 +337,7 @@ internal static class SaveReplay
             pending += choices.Length;
             var held = choices.Where(x => x.Missing == 0).ToArray();
             ready += held.Length;
-            var task = gate.Apply(sample[^1] with { Needs = choices, Options = need - delivered }, false, null);
+            var task = gate.Apply(sample[^1] with { Needs = choices, Options = need - delivered }, false, null, out _);
             Verify(held.Length == 0 ? task.Uncertain != "" :
                 task.Uncertain == "" && task.Needs!.ToHashSet().SetEquals(held));
         }

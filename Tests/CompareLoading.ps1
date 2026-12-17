@@ -1,7 +1,7 @@
 # Run from a local Git checkout with the selected tag available. Separate builds and fresh
 # processes. The framework and fixture are shared. No game or save is opened.
 param([ValidateRange(1,31)][int]$Rounds = 9,
-    [ValidateSet('v1.1.1','v1.2.0')][string]$Baseline = 'v1.2.0')
+    [ValidateSet('v1.1.1','v1.2.0','v1.2.1')][string]$Baseline = 'v1.2.1')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $env:DOTNET_CLI_HOME = Join-Path $root '.tools'
@@ -13,7 +13,11 @@ $work = Join-Path $root "obj/load-$([guid]::NewGuid().ToString('N'))"
 [void][IO.Directory]::CreateDirectory($work)
 $prior = Join-Path $work 'baseline'
 $archive = Join-Path $work 'source.zip'
-$expectedCommit = if ($Baseline -eq 'v1.2.0') { 'c93f5b92f5c0045b20b17a2950693a8ccdb9654d' } else { '2dc68fe1b8634a779a2cd4da743225cd78bd7d91' }
+$expectedCommit = switch ($Baseline) {
+    'v1.1.1' { '2dc68fe1b8634a779a2cd4da743225cd78bd7d91' }
+    'v1.2.0' { 'c93f5b92f5c0045b20b17a2950693a8ccdb9654d' }
+    'v1.2.1' { '486c89cca82a558e651781729c4966ba16d0ae3d' }
+}
 $commit = git -C $root rev-parse "$Baseline^{commit}"
 if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baseline' }
 git -C $root archive --format=zip "--output=$archive" $expectedCommit Core Providers/Session.cs Providers/LiveWorld.cs
@@ -24,8 +28,9 @@ $project = Join-Path $PSScriptRoot 'Lifecycle/Lifecycle.csproj'
 $builds = @{}
 foreach ($name in 'old','new') {
     $source = if ($name -eq 'old') { $prior } else { $root }
+    $symbols = if ($name -eq 'old') { 'BASELINE_PICKER' } else { 'CURRENT' }
     $out = Join-Path $work $name
-    dotnet build $project -c Release --nologo -v:q -p:UseSharedCompilation=false "-p:CompanionSource=$source" --artifacts-path "$out/artifacts" -o "$out/bin"
+    dotnet build $project -c Release --nologo -v:q -p:UseSharedCompilation=false "-p:CompanionSource=$source" "-p:DefineConstants=$symbols" --artifacts-path "$out/artifacts" -o "$out/bin"
     if ($LASTEXITCODE) { throw "Build failed for $name" }
     $builds[$name] = Join-Path $out 'bin/Lifecycle.dll'
 }
@@ -59,7 +64,7 @@ foreach ($mode in 'panel','guide','all') {
     }
 }
 Write-Output "Matched task IDs and order over $Rounds pairs per profile. Measurements at $work"
-if ($Baseline -eq 'v1.2.0') {
+if ($Baseline -ne 'v1.1.1') {
     $samples = @{old=@(); new=@()}
     $expected = $null
     for ($i = 0; $i -lt $Rounds; $i++) {
@@ -69,8 +74,9 @@ if ($Baseline -eq 'v1.2.0') {
             if ($LASTEXITCODE) { throw "Route comparison failed for $name" }
             $cells = $row.Split('|')
             if ($cells.Count -ne 4) { throw "Invalid measurement $row" }
-            if ($null -eq $expected) { $expected = $cells[2] }
+            if ($null -eq $expected) { $expected = $cells[2]; $appointments = $cells[3] }
             if ($expected -cne $cells[2]) { throw "Route results differ for $name" }
+            if ($Baseline -eq 'v1.2.1' -and $appointments -cne $cells[3]) { throw "Appointments differ for $name" }
             $samples[$name] += ,$cells
             Add-Content -LiteralPath (Join-Path $work 'routes.txt') -Value "$name|$row"
         }

@@ -94,7 +94,6 @@ internal sealed partial class Scanner
             else body.AppendJoin('\n', hints);
         }
         bool ready = learned;
-        var steps = new List<string>();
         var needs = new List<Requirement>();
         string ingredients = CatalogRules.RecipeInputs(key, f[0], !cooking && p.professions.Contains(7));
         foreach (var (ingredient, amount, gap) in CatalogRules.Ingredients(ingredients, stock))
@@ -135,26 +134,24 @@ internal sealed partial class Scanner
         body.Append(cooking ? "\n\nGather the ingredients and use a kitchen or cookout kit." :
             "\n\nGather the ingredients and open Crafting.");
         string action = "", hint = "";
+        string[]? steps = null;
         if (broadcast.HasValue)
         {
             action = "Learn " + title;
             hint = "TV • Queen of Sauce";
-            steps.Clear();
-            steps.Add("Turn on the TV on Sunday.");
-            steps.Add("Watch The Queen of Sauce.");
+            steps = new[] { "Turn on the TV on Sunday.", "Watch The Queen of Sauce." };
         }
         else if (learned && count == 0)
         {
             action = (cooking ? "Cook " : "Craft ") + title;
             hint = cooking ? "Kitchen or cookout kit" : "Crafting menu";
-            steps.Add(cooking ? "Use a kitchen or cookout kit." : "Open the Crafting tab.");
-            steps.Add("Select " + title + ".");
+            steps = new[] { cooking ? "Use a kitchen or cookout kit." : "Open the Crafting tab.", "Select " + title + "." };
         }
         Add(pageId, subject, title, body.ToString(),
             count > 0 ? State.Reference : broadcast == 0 || ready && station ? State.Today : learned && gate.Uncertain != "" ? State.Check : State.Blocked,
             count > 0 ? History.Complete : History.Incomplete, hidden: !learned && count == 0, links: links.Distinct().ToArray(),
             item: id, source: Origin(id.StartsWith("(O)") ? id[3..] : id), action: action, hint: hint,
-            days: broadcast, steps: action.Length > 0 ? steps.ToArray() : null,
+            days: broadcast, steps: steps,
             needs: learned ? needs.ToArray() : null, yieldCount: yieldCount,
             guideOnly: !learned && !broadcast.HasValue,
             recipeAccess: station && (!placedCookoutKit || enduring || ready),

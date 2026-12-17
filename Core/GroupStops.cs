@@ -35,9 +35,6 @@ internal static class GroupStops
 
     // One attempt, never a guaranteed catch. Data/Fish lists pairs of
     // inclusive starts and exclusive ends. Never merge separate windows.
-    internal static Trip? Cast(string id, string map, string area, string? hours, int time) =>
-        CastWindows(id, map, area, hours, time).MinBy(t => t.Open);
-
     internal static IReadOnlyList<Trip> CastWindows(string id, string map, string area, string? hours, int time)
     {
         var parts = hours?.Split(' ', StringSplitOptions.RemoveEmptyEntries);

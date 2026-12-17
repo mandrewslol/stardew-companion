@@ -119,18 +119,20 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
             if (page != null && s.Book.Pages.TryGetValue(page.Id, out var newer))
             {
                 page = newer;
-                int index = Array.FindIndex(results, p => p.Id == newer.Id);
-                if (index >= 0 && trail.Count == 0) selected = index;
-                else if (trail.Count == 0)
+                selected = Math.Clamp(selected, 0, Math.Max(0, results.Length - 1));
+                if (trail.Count == 0)
                 {
-                    selected = Math.Clamp(selected, 0, Math.Max(0, results.Length - 1));
-                    page = results.ElementAtOrDefault(selected);
-                    offset = 0;
+                    int index = Array.FindIndex(results, p => p.Id == newer.Id);
+                    if (index >= 0) selected = index;
+                    else
+                    {
+                        page = results.ElementAtOrDefault(selected);
+                        offset = 0;
+                    }
                 }
             }
             else { page = results.FirstOrDefault(); trail.Clear(); selected = first = offset = 0; }
             if (page == null) reading = false;
-            selected = Math.Clamp(selected, 0, Math.Max(0, results.Length - 1));
             first = Math.Clamp(first, 0, Math.Max(0, results.Length - visibleRows));
         }
     }
@@ -322,7 +324,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
             active && !hot ? Color.White : Ink, scale);
         buttons.Add((r, click));
     }
-    private void Drop(int kind) { popup = kind; dropFirst = 0; buttons.Clear(); }
+    private void Drop(int kind) { popup = kind; dropFirst = 0; }
     private void ShowDrop(SpriteBatch b)
     {
         buttons.Clear();
@@ -347,7 +349,6 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     private void ToggleReveal(Subject? only = null)
     {
         confirm = false;
-        buttons.Clear();
         s.Reveal(!s.Revealed, only);
         Filter(true);
     }
@@ -397,7 +398,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         Button(b, new(x + cw + 6, y, cw, 42), filters[view] + "  +", () => Drop(2), view != 0);
         Button(b, new(x + 2 * (cw + 6), y, cw, 42), s.Prefs.Collapsed ? "Show tasks" : "Fold tasks", s.CycleHud);
         Button(b, new(x + 3 * (cw + 6), y, cw, 42), s.Revealed ? "Hide " + (s.Only?.ToString() ?? "secrets") : "Secrets off", () =>
-        { if (s.Revealed) ToggleReveal(); else { confirm = true; buttons.Clear(); } }, s.Revealed);
+        { if (s.Revealed) ToggleReveal(); else confirm = true; }, s.Revealed);
         if (!Narrow || !reading) DrawList(b);
         if (!Narrow || reading) DrawDetail(b);
         int bottom = list.Bottom + 9;
@@ -430,7 +431,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
             else
                 Button(b, new(r.X + 18, r.Y + 106, bw - 36, 43), "Reveal only " + categories[subject],
                     () => ToggleReveal((Subject)(subject - 1)));
-            Button(b, new(r.X + 18, r.Bottom - 65, bw / 2 - 24, 43), "Keep hidden", () => { confirm = false; buttons.Clear(); }, true);
+            Button(b, new(r.X + 18, r.Bottom - 65, bw / 2 - 24, 43), "Keep hidden", () => confirm = false, true);
             Button(b, new(r.X + bw / 2 + 6, r.Bottom - 65, bw / 2 - 24, 43), "Reveal all", () => ToggleReveal());
         }
         drawMouse(b);

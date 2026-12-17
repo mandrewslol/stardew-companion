@@ -48,7 +48,6 @@ internal sealed class GuideProgress
     private readonly Dictionary<string, Watch> visits = new(StringComparer.Ordinal);
     private string? lead;
     private int observedAt;
-    private static int Minutes(int clock) => clock / 100 * 60 + clock % 100;
     public bool HasDeferred => visits.Values.Any(v => v.Left <= 0);
     public bool Deferred(string id) => visits.TryGetValue(id, out var v) && v.Left <= 0;
 
@@ -78,7 +77,7 @@ internal sealed class GuideProgress
             }
             if (id != lead || watch.Left <= 0 || p.Trip == null && p.GatherToday == null ||
                 p.Locked != "" || p.Uncertain != "") continue;
-            int elapsed = Minutes(state.Time) - observedAt;
+            int elapsed = RouteFacts.Minutes(state.Time) - observedAt;
             if (elapsed <= 0) continue;
             watch.Left -= elapsed;
             if (p.Trip != null)
@@ -99,13 +98,13 @@ internal sealed class GuideProgress
         var page = trip?.Path.Order[0] ?? prep?.Order[0];
         if (page == null || state.Partial) { Pause(); return; }
         lead = page.Id;
-        observedAt = Minutes(state.Time);
+        observedAt = RouteFacts.Minutes(state.Time);
         if (visits.ContainsKey(lead)) return;
         int approach = trip == null ? 0 : RouteTravel.TravelMinutes(state.Origin, page.Trip!.Map, state.Access);
         int allowance = 120;
         if (trip != null)
         {
-            int untilArrival = Math.Max(0, Minutes(trip.Path.Arrival[0]) - observedAt);
+            int untilArrival = Math.Max(0, RouteFacts.Minutes(trip.Path.Arrival[0]) - observedAt);
             int grace = page.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal) ? 20 : 50;
             allowance = untilArrival + page.Trip.Minutes + grace;
         }

@@ -29,7 +29,7 @@ internal static class OverlayChecks
             "here and now first, then other ready tasks and forecasts, references excluded");
         check(board.Rows[0].Cue.StartsWith("Today") && board.Rows[1].Title == "Chub" &&
             board.Rows[2].Cue.StartsWith("Tomorrow") && board.Rows[3].Cue.Contains("In 2 days"), "task labels and relative dates");
-        check(!board.Expand(crop.Id) && !board.RemoveExpanded() && !board.Add("done"), "upcoming cannot expand, remove or add absent rows");
+        check(!board.Expand(crop.Id) && !board.Untrack(crop.Id) && !board.Add("done"), "upcoming cannot expand, remove or add absent rows");
         board.SetAll(false);
         check(board.Rows.Length == 0 && prefs.HiddenSubjects.Contains(nameof(Subject.Farm)), "all categories disabled");
         board.ToggleSubject(Subject.Farm);
@@ -55,7 +55,7 @@ internal static class OverlayChecks
             "manual order survives subject switch");
         board.Switch(Tap(layout.Active).Hit == Hit.Active);
         check(board.InActive && board.Rows.Length == 2 && !board.Add(fish.Id) && !board.Expand(fish.Id) &&
-            !board.RemoveExpanded(), "active tab protects unselected tasks");
+            !board.Untrack(fish.Id), "active tab protects unselected tasks");
         var expand = Tap(layout.Row(0));
         check(expand == new Target(Hit.Expand, 0) && board.Expand(board.Rows[expand.Slot].Id) &&
             board.Expanded!.Directions().SequenceEqual(new[] { "Go to the greenhouse.", "Check growth." }), "structured steps");
@@ -65,7 +65,7 @@ internal static class OverlayChecks
             "body fallback trims blank steps");
         check(Tap(layout.Upcoming).Hit == Hit.Upcoming, "upcoming tab remains reachable during expansion");
         board.Switch(false);
-        check(!board.InActive && board.Expanded == null && !board.RemoveExpanded(), "upcoming tab clears expanded task");
+        check(!board.InActive && board.Expanded == null && !board.Untrack(quest.Id), "upcoming tab clears expanded task");
         board.Switch(true);
         board.Expand(crop.Id);
         board.ToggleSubject(Subject.Farm);
@@ -88,8 +88,8 @@ internal static class OverlayChecks
             board.Expanded.Directions().Single() == "Pick it.", "refresh replaces expanded content by stable ID");
         board.Sync(new Index(new[] { ripe with { State = State.Reference, History = History.Complete }, quest }, false));
         check(board.Expanded!.Cue.StartsWith("Done") && board.Upcoming.Length == 0, "completion retained only in active");
-        check(Tap(layout.Dot(0)).Hit == Hit.Untrack && board.RemoveExpanded() && !board.Contains(crop.Id) &&
-            board.Rows.Single().Id == quest.Id && !board.RemoveExpanded(), "remove only the expanded row");
+        check(Tap(layout.Dot(0)).Hit == Hit.Untrack && board.Untrack(board.Expanded!.Id) && !board.Contains(crop.Id) &&
+            board.Rows.Single().Id == quest.Id && !board.Untrack(crop.Id), "remove only the expanded row");
         board.Expand(quest.Id);
         prefs.Dismiss(quest.Id);
         board.Sync(book);
@@ -125,7 +125,7 @@ internal static class OverlayChecks
         board.Sync(new Index(pages, true));
         check(board.Active.Length == 1 && !board.Enabled(Subject.Secrets), "broad guide reveal does not opt the task panel into secrets");
         board.ToggleSubject(Subject.Secrets);
-        check(board.Active.Length == 2 && board.Expand("secret") && board.RemoveExpanded() && !prefs.TaskIds.Contains("secret"),
+        check(board.Active.Length == 2 && board.Expand("secret") && board.Untrack("secret") && !prefs.TaskIds.Contains("secret"),
             "removal clears duplicate persisted IDs");
         var fresh = new TaskBoard(new Preferences());
         fresh.Sync(new Index(pages, false));

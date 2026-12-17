@@ -84,10 +84,10 @@ internal static class TaskAccessChecks
         check(!TaskAccess.Achievement(new[] { "", "", "true", "17" }, _ => false) &&
             TaskAccess.Achievement(new[] { "", "", "true", "17" }, n => n == 17) &&
             !TaskAccess.Achievement(new[] { "", "", "true", "custom" }, _ => true), "prior achievement cannot be bypassed");
-        check(TaskAccess.Friendship(true, false, false, false, false, true) &&
-            !TaskAccess.Friendship(true, false, true, false, true, true) &&
-            !TaskAccess.Friendship(true, false, true, true, false, true) &&
-            TaskAccess.Friendship(true, false, true, true, true, true), "focused social suggestions stop after talk and available gift");
+        check(TaskAccess.FriendshipGoal(true, false, false, false, false) &&
+            !TaskAccess.FriendshipGoal(true, false, true, false, true) &&
+            !TaskAccess.FriendshipGoal(true, false, true, true, false) &&
+            TaskAccess.FriendshipGoal(true, false, true, true, true), "focused social suggestions stop after talk and available gift");
         var ingredients = new[] { new Requirement("(O)1", "Example", 1, 1, 0, "") };
         var dish = new Page("cook:dish", Subject.Cooking, "Dish", "", State.Today, Item: "(O)2", Needs: ingredients, GuideOnly: true);
         var handoff = quest with { Needs = new[] { new Requirement("(O)2", "Dish", 1, 0, 0, "") } };

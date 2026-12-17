@@ -11,7 +11,7 @@ internal static class GroupCoverageChecks
         static Trip? Access(string map, bool visited = true, bool restricted = false, bool current = false) =>
             RouteFacts.Access(new Trip(map), false, false, visited, current, false, false, 1, restricted);
         static bool Plan(Stock stock, params Page[] pages) =>
-            RouteBudget.TryPlan(pages, stock, 1000, out _, out _, "Farm");
+            RoutePlanner.Plan(new("Farm", 600, 1, stock, 1000), pages) != null;
 
         check(GroupStops.RemoteAccess("IslandSouth", "IslandNorth", true) &&
             GroupStops.RemoteAccess("Desert", "SandyHouse", true) &&
@@ -64,12 +64,14 @@ internal static class GroupCoverageChecks
             !Plan(new(), perch with { Trip = Stop(perch) }, trader with { Trip = Stop(trader) }),
             "a second upgrade cannot spend the same observed walnuts again");
 
-        var rod = GroupStops.Cast("(O)123", "Town", " • river", "600 1100 1700 2230", 1040);
+        static Trip? River(string hours, int time) =>
+            GroupStops.CastWindows("(O)123", "Town", " • river", hours, time).FirstOrDefault();
+        var rod = River("600 1100 1700 2230", 1040);
         check(rod is { Open: 1700, Close: 2230, Minutes: 30 } &&
-            GroupStops.Cast("(O)123", "Town", "", "600 1100 1700 2230", 1030)?.Close == 1100 &&
-            GroupStops.Cast("(O)123", "Town", "", "600 1100 1700 2230", 2210) == null &&
-            GroupStops.Cast("(O)123", "Town", "", "600 1100 1700", 600) == null &&
-            GroupStops.Cast("(O)123", "Town", "", "600 1260", 600) == null &&
+            River("600 1100 1700 2230", 1030)?.Close == 1100 &&
+            River("600 1100 1700 2230", 2210) == null &&
+            River("600 1100 1700", 600) == null &&
+            River("600 1260", 600) == null &&
             GroupStops.Pot("ocean", "Town")?.Map == "Beach" &&
             GroupStops.Pot("freshwater", "Mountain")?.Map == "Mountain" &&
             GroupStops.Pot("unknown", "Town") == null,

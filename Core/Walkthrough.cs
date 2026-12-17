@@ -5,15 +5,12 @@ internal sealed record Preparation(Page[] Order, string Reason, string? Map = nu
 internal sealed partial class TaskBoard
 {
     private TravelState? travel;
-    private RoutePlan[]? proposals;
-    private RoutePlan? focused;
-    private Preparation? preparation;
     private readonly List<string> routeIds = new();
     private readonly HashSet<string> skipped = new(StringComparer.Ordinal);
     private readonly HashSet<string> skippedOffers = new(StringComparer.Ordinal);
     private readonly HashSet<string> completed = new(StringComparer.Ordinal);
     private readonly GuideProgress progress = new();
-    private bool automatic, preparing, dayOrder, changedPath;
+    private bool preparing, dayOrder, changedPath;
     public bool Walkthrough => prefs.Walkthrough;
     public bool GuidePaused => Walkthrough && travel?.Partial == true;
     private int retryRevision = -1;
@@ -25,7 +22,8 @@ internal sealed partial class TaskBoard
             if (retryRevision != Revision)
             {
                 retryAvailable = Walkthrough && !GuidePaused && progress.HasDeferred &&
-                    GroupTasks.Any(p => progress.Deferred(p.Id) && !skipped.Contains(p.Id));
+                    VisibleTasks.Any(p => progress.Deferred(p.Id) && !skipped.Contains(p.Id) &&
+                        !routeIds.Contains(p.Id) && Eligible(p) && (Timed(p) || Preparatory(p)));
                 retryRevision = Revision;
             }
             return retryAvailable;
@@ -34,10 +32,7 @@ internal sealed partial class TaskBoard
     public int GuideSequence { get; private set; }
     public RoutePlan? CurrentTrip { get; private set; }
     public Preparation? CurrentPrep { get; private set; }
-    public string TripMessage { get; private set; } = "";
     public bool HasTrip => routeIds.Count != 0;
-    public RoutePlan[] Trips => proposals ??= travel == null ? Array.Empty<RoutePlan>() :
-        RoutePlanner.Search(travel, GroupTasks.Where(Timed), prefs.TaskIds.ToHashSet());
 
     private bool Timed(Page p) => RoutePlanner.Candidate(p, prefs.SecretsEnabled);
     private bool Eligible(Page p) => IsCandidate(p) && Allowed(p) && p.Action.Length > 0 && p.Uncertain == "" &&
@@ -47,8 +42,7 @@ internal sealed partial class TaskBoard
 
     // Resolve through the filtered book. Active contains display-only copies
     // with route instructions, which must never leak into a subsequent group.
-    public IEnumerable<Page> GroupTasks => Active.Concat(Upcoming).Where(s => !routeIds.Contains(s.Id))
-        .Select(s => book!.Pages[s.Id]).Where(p => Eligible(p) && (Timed(p) || Preparatory(p))).DistinctBy(p => p.Id);
+    private IEnumerable<Page> VisibleTasks => Active.Concat(Upcoming).Select(s => book!.Pages[s.Id]);
 
     // A broad goal can filter its own visible links, but the summary can
     // never become a stop or bypass an action's own category or access checks.
@@ -56,34 +50,12 @@ internal sealed partial class TaskBoard
         !p.Hidden && p.History == History.Incomplete && !p.PriorCompletion && p.Links is { Length: > 0 } &&
         p.Locked == "" && p.Uncertain == "" && Allowed(p) && !prefs.Dismissed.Contains(p.Id);
 
-    public IEnumerable<Page> GroupChoices()
-    {
-        var tasks = GroupTasks.ToArray();
-        if (book == null || !(Enabled(Subject.Perfection) || Enabled(Subject.Achievements))) return tasks;
-        var ready = tasks.Where(Timed).Select(p => p.Id).ToHashSet();
-        return tasks.Concat(book.Ordered.Where(p => Goal(p) && p.Links!.Where(ready.Contains).Take(2).Count() == 2));
-    }
-
-    public RoutePlan? FindTrip(string id)
-    {
-        if (travel == null || book == null) return focused = null;
-        var tasks = GroupTasks.Where(Timed);
-        string? required = id;
-        if (book.Pages.TryGetValue(id, out var goal) && Goal(goal))
-        {
-            var related = goal.Links!.ToHashSet(StringComparer.Ordinal);
-            tasks = tasks.Where(p => related.Contains(p.Id));
-            required = null;
-        }
-        return focused = RoutePlanner.Search(travel, tasks, prefs.TaskIds.ToHashSet(), required).FirstOrDefault();
-    }
-
     private static bool Preparatory(Page p) => p.Trip == null && p.History == History.Incomplete &&
         p.GatherToday is { Length: > 0 };
 
     // A shared item or a verified common search area can save a trip. The
     // quantities remain attached to their goals, never credited as inventory.
-    private Preparation? Prepare(IEnumerable<Page> rows, string? anchor = null)
+    private Preparation? Prepare(IEnumerable<Page> rows)
     {
         var groups = new Dictionary<(string Id, string Name, string Map), List<Page>>();
         void Include((string, string, string) key, Page p)
@@ -103,13 +75,11 @@ internal sealed partial class TaskBoard
         }
         int Distance(string map) => map == "" || travel == null ? int.MaxValue :
             RouteTravel.TravelMinutes(travel.Origin, map, travel.Access);
-        var best = groups.Where(g => g.Value.Count >= (anchor == null ? 1 : 2) &&
-                (anchor == null || g.Value.Any(p => p.Id == anchor)))
-            .OrderByDescending(g => g.Value.Any(p => p.Days == 0)).ThenByDescending(g => g.Value.Count)
+        var best = groups.OrderByDescending(g => g.Value.Any(p => p.Days == 0)).ThenByDescending(g => g.Value.Count)
             .ThenByDescending(g => g.Key.Map == "" ? 0 : g.Value.Sum(p => ForageNeeds(p, g.Key.Map).Count()))
             .ThenBy(g => Distance(g.Key.Map)).ThenBy(g => g.Key.Map, StringComparer.Ordinal).FirstOrDefault();
         if (best.Value == null) return null;
-        var pages = best.Value.OrderByDescending(p => p.Id == anchor).ThenByDescending(p => p.Days == 0).Take(5).ToArray();
+        var pages = best.Value.OrderByDescending(p => p.Days == 0).Take(5).ToArray();
         var totals = SharedShortages(pages, best.Key);
         if (best.Key.Map != "")
             return new(pages, "Forage in " + RouteTravel.Label(best.Key.Map), best.Key.Map, totals);
@@ -172,8 +142,6 @@ internal sealed partial class TaskBoard
         };
     }
 
-    public Preparation? FindPrep(string id) => preparation = Prepare(GroupTasks, id);
-
     internal void InterruptGuide(bool newDay)
     {
         progress.Pause();
@@ -191,7 +159,6 @@ internal sealed partial class TaskBoard
             skippedOffers.Clear();
             progress.Reset();
             dayOrder = false;
-            TripMessage = "";
         }
         if (Walkthrough)
         {
@@ -241,7 +208,7 @@ internal sealed partial class TaskBoard
     {
         if (!CanRetry) return;
         progress.Reset();
-        if (automatic) ClearGroup();
+        if (HasTrip) ClearGroup();
         Sync(book!);
         AdvanceGuide();
     }
@@ -252,18 +219,13 @@ internal sealed partial class TaskBoard
         bool Consider(Page p) => Eligible(p) && !skipped.Contains(p.Id) && !progress.Deferred(p.Id);
         // Keep a working trip stable. Reconsider when an urgent new task
         // arrives, a timed step supersedes gathering, or a visit no longer fits.
-        if (HasTrip)
-        {
-            if (!automatic && (CurrentTrip != null || CurrentPrep != null)) return;
-            if (CurrentTrip is { } current && !changedPath && !RoutePlanner.Waiting(current, travel) &&
-                !Active.Concat(Upcoming).Any(s => !routeIds.Contains(s.Id) && Timed(s.Page) &&
-                    Consider(s.Page) && RoutePlanner.Reconsider(travel, current, s.Page))) return;
-        }
-        var pool = Active.Concat(Upcoming).Select(s => book.Pages[s.Id]).Where(Consider).DistinctBy(p => p.Id).ToArray();
+        if (CurrentTrip is { } current && !changedPath && !RoutePlanner.Waiting(current, travel) &&
+            !VisibleTasks.Any(p => !routeIds.Contains(p.Id) && Timed(p) &&
+                Consider(p) && RoutePlanner.Reconsider(travel, current, p))) return;
+        var pool = VisibleTasks.Where(Consider).ToArray();
         var linked = Enabled(Subject.Perfection) || Enabled(Subject.Achievements)
             ? book.Ordered.Where(Goal).SelectMany(p => p.Links!).ToHashSet(StringComparer.Ordinal) : null;
-        var plan = RoutePlanner.Search(travel, pool.Where(Timed), prefs.TaskIds.ToHashSet(),
-            guide: true, linked: linked).FirstOrDefault();
+        var plan = RoutePlanner.Search(travel, pool.Where(Timed), linked);
         bool waiting = plan != null && RoutePlanner.Waiting(plan, travel);
         var prep = plan == null || waiting || plan.Path.Order.All(p => p.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal))
             ? Prepare(pool) : null;
@@ -281,76 +243,30 @@ internal sealed partial class TaskBoard
             Sync(book);
             return;
         }
-        Begin(ids, prep != null, true, plan);
-    }
-
-    public bool StartTrip(RoutePlan chosen)
-    {
-        if (travel == null || !ReferenceEquals(focused, chosen) &&
-            proposals?.Any(x => ReferenceEquals(x, chosen)) != true) return false;
-        var valid = GroupTasks.Where(Timed).ToDictionary(p => p.Id);
-        if (chosen.Ids.Length < 2 || !chosen.Ids.All(valid.ContainsKey) ||
-            RoutePlanner.Plan(travel, chosen.Ids.Select(id => valid[id]).ToArray(), chosen.Existing) == null) return false;
-        Begin(chosen.Ids, false, false);
-        return true;
-    }
-
-    public bool StartPrep(Preparation chosen)
-    {
-        if (!ReferenceEquals(preparation, chosen) || chosen.Order.Length < 2) return false;
-        var ids = chosen.Order.Select(p => p.Id).ToArray();
-        if (ids.Except(GroupTasks.Where(Preparatory).Select(p => p.Id)).Any()) return false;
-        Begin(ids, true, false);
-        return true;
-    }
-
-    private void Begin(string[] ids, bool gather, bool auto, RoutePlan? planned = null)
-    {
-        bool firstGroup = auto && !HasTrip;
+        bool firstGroup = !HasTrip;
         ClearGroup();
-        automatic = auto;
-        preparing = gather;
-        dayOrder = planned?.DayOrder == true;
+        preparing = prep != null;
+        dayOrder = plan?.DayOrder == true;
         routeIds.AddRange(ids);
-        if (!auto)
-        {
-            skipped.ExceptWith(ids);
-            foreach (string id in ids) progress.Forget(id);
-            prefs.TaskIds.AddRange(ids.Except(prefs.TaskIds).ToArray());
-        }
-        if (!Walkthrough) manualActive = true;
         // The automatic search just used this exact filtered book and
         // inventory. No pins changed. Avoid sorting every task again and
         // solving the same packing and travel problem a second time.
         if (firstGroup)
         {
             Upcoming = Upcoming.Where(row => !routeIds.Contains(row.Id)).ToArray();
-            LoadActive(planned);
+            LoadActive(plan);
         }
-        else Sync(book!);
-        if (auto) GuideSequence++;
-        else
-        {
-            if (Walkthrough && travel != null) progress.Follow(travel, CurrentTrip, CurrentPrep);
-            persist?.Invoke();
-        }
+        else Sync(book);
+        GuideSequence++;
     }
 
     private void ClearGroup()
     {
-        automatic = preparing = dayOrder = false;
+        preparing = dayOrder = false;
         routeIds.Clear();
         CurrentTrip = null;
         CurrentPrep = null;
-        TripMessage = "";
         Expanded = null;
-    }
-
-    public void EndTrip()
-    {
-        ClearGroup();
-        if (Walkthrough) SetWalkthrough(false);
-        else if (book != null) Sync(book);
     }
 
     public bool SkipStop(string id)
@@ -368,9 +284,8 @@ internal sealed partial class TaskBoard
             return true;
         }
         if (!routeIds.Remove(id)) return false;
-        if (Walkthrough) Skip();
+        Skip();
         Expanded = null;
-        TripMessage = Walkthrough ? "Skipped for the rest of today." : "Stop skipped. Its task stays in Active.";
         Sync(book!);
         AdvanceGuide();
         return true;
@@ -382,39 +297,25 @@ internal sealed partial class TaskBoard
         // A disappearing offer or quest is not evidence of completion.
         routeIds.RemoveAll(id =>
         {
-            if (!Contains(id)) return true;
-            if (!book!.Pages.TryGetValue(id, out var page))
-                return automatic || id.StartsWith("cart:", StringComparison.Ordinal) || id.StartsWith("board:", StringComparison.Ordinal) ||
-                    id.StartsWith("order:", StringComparison.Ordinal) || id.StartsWith("quest:", StringComparison.Ordinal);
+            if (!book!.Pages.TryGetValue(id, out var page)) return true;
             if (page.History == History.Complete)
             {
-                if (Walkthrough) completed.Add(id);
+                completed.Add(id);
                 return true;
             }
-            if (Walkthrough && progress.Deferred(id)) return true;
-            return automatic && (!Eligible(page) || (preparing ? !Preparatory(page) : !Timed(page)));
+            return progress.Deferred(id) || !Eligible(page) || (preparing ? !Preparatory(page) : !Timed(page));
         });
-        if (!HasTrip) TripMessage = "No remaining tracked stops.";
     }
 
     private void UpdateTrip(RoutePlan? justPlanned)
     {
-        proposals = null;
-        focused = null;
-        preparation = CurrentPrep = null;
-        var previous = CurrentTrip;
+        CurrentPrep = null;
         CurrentTrip = null;
-        if (travel == null || !HasTrip) return;
-        if (TripMessage == "Waiting for a complete scan.") TripMessage = "";
-        if (GuidePaused)
-        {
-            TripMessage = "Waiting for a complete scan.";
-            return;
-        }
+        if (travel == null || !HasTrip || GuidePaused) return;
         if (preparing)
         {
             CurrentPrep = Prepare(Active.Where(s => routeIds.Contains(s.Id) && Eligible(s.Page)).Select(s => s.Page));
-            if (CurrentPrep == null) { TripMessage = "Review the remaining supplies."; return; }
+            if (CurrentPrep == null) return;
             var rows = CurrentPrep.Order.Select((p, i) =>
                 GatherRow(Active.First(x => x.Id == p.Id), CurrentPrep, i)).ToArray();
             Active = rows.Concat(Active.Where(s => !rows.Any(row => row.Id == s.Id))).ToArray();
@@ -425,23 +326,13 @@ internal sealed partial class TaskBoard
         if (remaining.Length > 0)
         {
             if (justPlanned != null && justPlanned.Ids.SequenceEqual(remaining.Select(p => p.Id)))
-                CurrentTrip = justPlanned with { Existing = true, Mixed = false };
-            else if (dayOrder) CurrentTrip = RoutePlanner.Plan(travel, remaining, true, preserveOrder: true);
-            CurrentTrip ??= RoutePlanner.Plan(travel, remaining, true);
+                CurrentTrip = justPlanned;
+            else if (dayOrder) CurrentTrip = RoutePlanner.Plan(travel, remaining, preserveOrder: true);
+            CurrentTrip ??= RoutePlanner.Plan(travel, remaining);
         }
-        if (CurrentTrip == null)
-        {
-            TripMessage = "Paused. Check time, supplies and task filters.";
-            return;
-        }
-        var trip = CurrentTrip;
-        if (remaining.Length < routeIds.Count) TripMessage = "Only currently eligible stops are shown.";
-        else if (previous != null && !previous.Ids.SequenceEqual(trip.Ids))
-            TripMessage = "Updated for current position, time and remaining tasks.";
-        else if (TripMessage.StartsWith("Paused") || TripMessage.StartsWith("Only currently")) TripMessage = "";
+        if (CurrentTrip is not { } trip) return;
         var ordered = new List<Suggestion>();
         int start = 0, end = -1;
-        static int Minutes(int time) => time / 100 * 60 + time % 100;
         for (int i = 0; i < trip.Path.Order.Length; i++)
         {
             var page = trip.Path.Order[i];
@@ -452,7 +343,7 @@ internal sealed partial class TaskBoard
                 // day or a long wait at the same door is a separate visit.
                 while (end + 1 < trip.Path.Order.Length &&
                     trip.Path.Order[end + 1].Trip!.Map == page.Trip!.Map &&
-                    Minutes(trip.Path.Arrival[end + 1]) <= Minutes(trip.Path.Arrival[end]) +
+                    RouteFacts.Minutes(trip.Path.Arrival[end + 1]) <= RouteFacts.Minutes(trip.Path.Arrival[end]) +
                         trip.Path.Order[end].Trip!.Minutes + 10) end++;
             }
             var row = Active.First(t => t.Id == page.Id);

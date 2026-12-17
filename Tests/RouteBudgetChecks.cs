@@ -11,7 +11,8 @@ internal static class RouteBudgetChecks
             new(id, Subject.Journal, id, "", State.Today, Needs: needs, Trip: new("Town"));
         Page Bundle(string id, int slots, params Requirement[] needs) =>
             Stop(id, needs) with { Subject = Subject.Bundles, Options = slots, Trip = new("CommunityCenter") };
-        bool Fits(params Page[] pages) => RouteBudget.TryPlan(pages, stock, null, out _, out _);
+        RoutePlan? Plan(int? gold, params Page[] pages) => RoutePlanner.Plan(new("Farm", 600, 1, stock, gold), pages);
+        bool Fits(params Page[] pages) => Plan(null, pages) != null;
 
         var fish = new Lot("(O)Example.Fish", 1, 2, -4, "Minnow", "", "Backpack", true);
         stock.Add(fish);
@@ -20,16 +21,16 @@ internal static class RouteBudgetChecks
         check(!Fits(exact, anyGold) && !Fits(anyGold, exact) && Fits(exact),
             "an exact delivery and a category cannot both spend one fish, even when the order changes");
         stock.Add(fish with { Quality = 0, Location = "Farm", Container = "Blue chest", Carried = false });
-        check(RouteBudget.TryPlan(new[] { exact, anyGold }, stock, null, out var list, out var pickups) &&
-            pickups.SequenceEqual(new[] { "Farm" }) && list.Length == 2 &&
-            list.Any(l => l.Contains("Blue chest") && l.Contains("1 x Minnow for Deliver")) &&
-            list.Any(l => l.Contains("Backpack") && l.Contains("Minnow (gold) for Gold")),
+        check(Plan(null, exact, anyGold) is { Packing.Length: 2 } fishRun &&
+            fishRun.Path.Pickups.SequenceEqual(new[] { "Farm" }) &&
+            fishRun.Packing.Any(l => l.Contains("Blue chest") && l.Contains("1 x Minnow for Deliver")) &&
+            fishRun.Packing.Any(l => l.Contains("Backpack") && l.Contains("Minnow (gold) for Gold")),
             "reassign a flexible exact claim when the only gold fish was reserved first");
         check(!Fits(anyGold, Stop("Second", Need("Example.Fish", 1, 2))),
             "lower grades cannot cover a shortage at a higher grade");
         stock.Add(fish with { Id = "(O)Other", Label = "Tuna" });
-        check(RouteBudget.TryPlan(new[] { anyGold, exact }, stock, null, out list, out pickups) &&
-            pickups.Length == 0 && list.Any(l => l.Contains("Tuna (gold) for Gold")),
+        check(Plan(null, anyGold, exact) is { Path.Pickups.Length: 0 } carried &&
+            carried.Packing.Any(l => l.Contains("Tuna (gold) for Gold")),
             "use a different carried fish in preference to creating a pickup stop");
 
         stock = new Stock();
@@ -39,8 +40,8 @@ internal static class RouteBudgetChecks
         var spring = Stop("Spring", Need("(O)495"));
         check(!Fits(seeds, wild, spring) && Fits(wild, spring), "category, wild seed alias and exact ID share stack capacity");
         stock.Add(new("(O)OtherSeed", 1, 0, -74, "Garden seeds", "Farm", "Yellow", false));
-        check(RouteBudget.TryPlan(new[] { seeds, wild, spring }, stock, 0, out list, out pickups) &&
-            list.Length == 3 && list.Any(l => l.Contains("Garden seeds for All")) && pickups.SequenceEqual(new[] { "Farm" }),
+        check(Plan(0, seeds, wild, spring) is { Packing.Length: 3 } seedRun &&
+            seedRun.Packing.Any(l => l.Contains("Garden seeds for All")) && seedRun.Path.Pickups.SequenceEqual(new[] { "Farm" }),
             "a broad category can move to another matching item without duplicating pickup maps");
 
         stock = new Stock();
@@ -50,10 +51,10 @@ internal static class RouteBudgetChecks
         stock.Add(wood with { Number = 2, Location = "FarmHouse", Container = "East chest" });
         stock.Detach();
         var build = Stop("Build", Need("Wood", 11));
-        check(RouteBudget.TryPlan(new[] { build }, stock, null, out list, out pickups) &&
-            pickups.ToHashSet().SetEquals(new[] { "Farm", "FarmHouse" }) &&
-            list.Any(l => l.Contains("West chest") && l.Contains("10 x Wood")) &&
-            list.Any(l => l.Contains("East chest") && l.Contains("1 x Wood")) && stock.Count("Wood") == 12 &&
+        check(Plan(null, build) is { } buildRun &&
+            buildRun.Path.Pickups.ToHashSet().SetEquals(new[] { "Farm", "FarmHouse" }) &&
+            buildRun.Packing.Any(l => l.Contains("West chest") && l.Contains("10 x Wood")) &&
+            buildRun.Packing.Any(l => l.Contains("East chest") && l.Contains("1 x Wood")) && stock.Count("Wood") == 12 &&
             Fits(build, Stop("Last", Need("Wood"))) && !Fits(build, Stop("Too much", Need("Wood", 2))),
             "equal-value stacks are distinct, partial quantities and detached observations remain accurate");
         var future = Need("Wood") with { Fresh = true };
@@ -72,26 +73,24 @@ internal static class RouteBudgetChecks
         stock.Add(wood);
         var flexible = Bundle("Flexible", 2, Need("A"), Need("B"), Need("C"), Need("Missing"));
         var strict = Bundle("Strict", 1, Need("A"));
-        check(RouteBudget.TryPlan(new[] { flexible, strict }, stock, 0, out list, out pickups) &&
-            list.Length == 3 && list.Any(l => l.Contains("A for Strict")) && list.Count(l => l.Contains("for Flexible")) == 2,
+        check(Plan(0, flexible, strict)?.Packing is { Length: 3 } list &&
+            list.Any(l => l.Contains("A for Strict")) && list.Count(l => l.Contains("for Flexible")) == 2,
             "a flexible bundle can leave the sole option for a second bundle and still use two full slots");
-        check(RouteBudget.TryPlan(new[] { flexible, strict, Stop("Keep", Need("B")) }, stock, null, out list, out pickups) &&
-            list.Length == 3 && list.Any(l => l.Contains("C for Flexible")) &&
+        check(Plan(null, flexible, strict, Stop("Keep", Need("B")))?.Packing is { Length: 3 } partial &&
+            partial.Any(l => l.Contains("C for Flexible")) &&
             !Fits(flexible, strict, Stop("Keep", Need("B"), Need("C"))),
             "a partially ready bundle needs one complete donation after mandatory claims");
-        check(RouteBudget.TryPlan(new[] { Bundle("Near", 3, Need("Wood"), Need("A"), Need("B", 2)) },
-            stock, null, out list, out pickups) && pickups.Length == 0 && list.Length == 1 && list[0].Contains("A for Near"),
+        check(Plan(null, Bundle("Near", 3, Need("Wood"), Need("A"), Need("B", 2))) is
+            { Path.Pickups.Length: 0, Packing.Length: 1 } near && near.Packing[0].Contains("A for Near"),
             "extra bundle slots do not add an unnecessary detour or recommend half a donation");
 
         var vault = Bundle("Vault", 1) with { Trip = new("CommunityCenter", Cost: 450) };
         var buy = Stop("Shop") with { Trip = new("Forest", Choice: "cart:Example", Cost: 120) };
-        check(RouteBudget.TryPlan(new[] { vault, buy }, stock, 570, out list, out pickups) &&
-            list.Single().Contains("570g") && pickups.Length == 0 &&
-            !RouteBudget.TryPlan(new[] { Stop("Pick up", Need("Wood")), vault, buy }, stock, 569, out list, out pickups) &&
-            list.Length == 0 && pickups.Length == 0 && !Fits(buy) && !Fits(Bundle("Unknown cost", 1)),
+        check(Plan(570, vault, buy) is { Path.Pickups.Length: 0 } paid && paid.Packing.Single().Contains("570g") &&
+            Plan(569, Stop("Pick up", Need("Wood")), vault, buy) == null && !Fits(buy) && !Fits(Bundle("Unknown cost", 1)),
             "cash-only donations and shop stops pool the wallet and unknown or insufficient funds leave no packing plan");
-        check(!RouteBudget.TryPlan(new[] { vault, buy with { Trip = new("Forest", Cost: int.MaxValue) } },
-            stock, int.MaxValue, out _, out _) && !Fits(buy with { Trip = new("Forest", Cost: -1) }),
+        check(Plan(int.MaxValue, vault, buy with { Trip = new("Forest", Cost: int.MaxValue) }) == null &&
+            !Fits(buy with { Trip = new("Forest", Cost: -1) }),
             "invalid or overflowing prices cannot evade the combined budget");
     }
 }

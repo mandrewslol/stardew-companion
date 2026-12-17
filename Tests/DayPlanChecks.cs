@@ -74,7 +74,7 @@ internal static class DayPlanChecks
             Days: s.Due ? 0 : null, Pack: Places[s.Site].Pack,
             Trip: new(Places[s.Site].Map, Clock(Start + s.StartAfter), Clock(Start + s.EndBy), s.Service,
                 s.Choice == 0 ? "" : "offer:" + s.Choice, s.Price))).ToArray();
-        var actual = RoutePlanner.Search(state, pages, new(), guide: true).FirstOrDefault()?.Path;
+        var actual = RoutePlanner.Search(state, pages)?.Path;
         var board = new TaskBoard(new Preferences { Walkthrough = true });
         board.Publish(new Index(pages, false), state);
         var onPanel = board.CurrentTrip?.Path;

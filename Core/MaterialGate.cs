@@ -25,9 +25,9 @@ internal static class ForageEvidence
     internal static bool Reachable(string from, string map, int time, bool festival, bool market)
     {
         if (!Public(map) || festival || market && map == "Beach" ||
-            time is < 600 or >= 2600 || time % 100 >= 60) return false;
+            !RouteFacts.ValidClock(time) || time == 2600) return false;
         // Allow a clock tick to search after walking. Do not assume fast travel.
-        int left = (26 - time / 100) * 60 - time % 100;
+        int left = 26 * 60 - RouteFacts.Minutes(time);
         return RouteTravel.TravelMinutes(from, map) + 10 <= left;
     }
 }
@@ -92,9 +92,6 @@ internal sealed class MaterialGate
         path.Remove(need.Id);
         return best;
     }
-
-    public Page Apply(Page page, bool posted, int? deadline)
-        => Apply(page, posted, deadline, out _);
 
     public Page Apply(Page page, bool posted, int? deadline, out bool resolved)
     {

@@ -261,7 +261,7 @@ internal sealed partial class Scanner
             case CraftingQuest craft:
                 var recipe = DataLoader.CraftingRecipes(Game1.content).FirstOrDefault(pair =>
                     p.craftingRecipes.ContainsKey(pair.Key) && pair.Value.Split('/') is { Length: >= 3 } parts &&
-                    !string.IsNullOrWhiteSpace(parts[2]) && Output(parts, false) == craft.ItemId.Value);
+                    !string.IsNullOrWhiteSpace(parts[2]) && CatalogInput.Output(parts, false) == craft.ItemId.Value);
                 if (recipe.Value == null) uncertain = "A learned recipe for this quest could not be verified.";
                 else
                 {
@@ -378,7 +378,7 @@ internal sealed partial class Scanner
         }
         if (!q.completed.Value && !board)
         {
-            var gate = QuestGate(q, id, place, need, remaining);
+            var gate = QuestGate(q, id, need, remaining);
             if (gate.Locked != "") locked = gate.Locked;
             if (gate.Uncertain != "") uncertain = gate.Uncertain;
             if (locked != "") uncertain = "";
@@ -431,7 +431,7 @@ internal sealed partial class Scanner
             catalogue: !board && !q.dailyQuest.Value && !StoryRules.DailyQuest(id) && id.Length > 0);
     }
 
-    private (string Uncertain, string Locked) QuestGate(Quest quest, string id, string place, Requirement? need, long remaining)
+    private (string Uncertain, string Locked) QuestGate(Quest quest, string id, Requirement? need, long remaining)
     {
         if (quest.dailyQuest.Value && quest.daysLeft.Value <= 0) return ("", "This daily request has expired.");
         if (quest is FishingQuest && remaining > 0 && !hasRod)

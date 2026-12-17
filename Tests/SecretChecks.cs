@@ -74,7 +74,7 @@ internal static class SecretChecks
             check(Eligible() && !Eligible(false) && !Eligible(read: false) && !Eligible(visited: false) && !Eligible(done: true),
                 $"journal scrap {dig.Note} needs tool, clue and accessible map, retires with queued reward");
         }
-        check(!concealed.Pages.ContainsKey("quest:2") && !concealed.Related("item:sample").Any() &&
+        check(!concealed.Pages.ContainsKey("quest:2") && !concealed.Neighbors("item:sample", new()).Any() &&
             !new Index(sample, true, only: Subject.Events).Pages.ContainsKey("quest:2"),
             "Unrelated reveals and item links cannot disclose a secret handoff");
     }

@@ -304,24 +304,6 @@ internal sealed class Index
         foreach (var other in neighbors)
             if (includeDismissed || !prefs.Dismissed.Contains(other.Id)) yield return other;
     }
-
-    // Only walk the already filtered graph. A modded recipe can link back to itself.
-    public IEnumerable<Page> Related(string id, int depth = 1)
-    {
-        var visited = new HashSet<string> { id };
-        var queue = new Queue<(string Key, int Depth)>();
-        queue.Enqueue((id, 0));
-        while (queue.TryDequeue(out var node))
-        {
-            if (node.Depth >= depth || !Pages.TryGetValue(node.Key, out var from) || from.Links == null) continue;
-            foreach (string link in from.Links)
-                if (visited.Add(link) && Pages.TryGetValue(link, out var target))
-                {
-                    yield return target;
-                    queue.Enqueue((link, node.Depth + 1));
-                }
-        }
-    }
 }
 
 internal static class Rules
@@ -334,13 +316,6 @@ internal static class Rules
         "Qi" => qi,
         _ => false
     };
-    public static bool? All(IEnumerable<bool?> values)
-    {
-        bool? result = true;
-        foreach (bool? v in values) { if (v == false) return false; if (v == null) result = null; }
-        return result;
-    }
-    public static bool? Any(IEnumerable<bool?> values) => !All(values.Select(v => !v));
     public static State Window(int time, int open, int close, bool? access = true) =>
         time >= close || access == false ? State.Blocked : access == null ? State.Check :
         time < open ? State.Today : State.Now;

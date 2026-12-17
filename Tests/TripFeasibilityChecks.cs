@@ -16,7 +16,7 @@ internal static class TripFeasibilityChecks
         stock.Add(Box("A", "Farm"));
         var home = new TravelState("FarmHouse", 800, 1, stock, 300);
         var visit = Stop("Early", "Town", Need(stock, "A")) with { Trip = new("Town", Close: 920) };
-        var early = RoutePlanner.Plan(home, new[] { visit }, false);
+        var early = RoutePlanner.Plan(home, new[] { visit });
         check(early?.Path is { Finish: 920, TravelMinutes: 60 } &&
             early.Path.Pickups.SequenceEqual(new[] { "Farm" }) && early.Packing.Single().Contains("Box Farm • 1 x A") &&
             stock.Count("A") == 41 && !RouteBudget.FitsBag(new[] { visit }, stock, 300),
@@ -26,27 +26,27 @@ internal static class TripFeasibilityChecks
         {
             Subject = Subject.Bundles, Options = 2, Trip = new("CommunityCenter", Close: 940)
         };
-        var donation = RoutePlanner.Plan(home, new[] { bundle }, false);
+        var donation = RoutePlanner.Plan(home, new[] { bundle });
         check(donation?.Path is { Finish: 940, TravelMinutes: 80 } &&
             donation.Path.Pickups.SequenceEqual(new[] { "FarmHouse" }) && donation.Packing.Length == 1 &&
             donation.Packing[0].Contains("1 x B"), "pick a reachable bundle option and leave detour-only extras behind");
 
         stock.Add(Box("C", "Farm"));
         var three = Stop("Supply", "Town", Need(stock, "A"), Need(stock, "B"), Need(stock, "C"));
-        var pair = RoutePlanner.Plan(home, new[] { three }, false);
+        var pair = RoutePlanner.Plan(home, new[] { three });
         check(pair?.Path is { Finish: 930, TravelMinutes: 60 } &&
             pair.Path.Pickups.SequenceEqual(new[] { "FarmHouse", "Farm" }) && pair.Packing.Length == 3 &&
             !pair.Packing.Any(s => s.Contains("FarmCave")), "a different stack keeps three supplies inside the two-area limit");
-        check(RoutePlanner.Plan(home, new[] { three with { Needs = new[] { Need(stock, "A", 2), Need(stock, "B"), Need(stock, "C") } } },
-            false) == null, "three unavoidable pickup areas cannot fit a trip");
+        check(RoutePlanner.Plan(home, new[] { three with { Needs = new[] { Need(stock, "A", 2), Need(stock, "B"), Need(stock, "C") } } })
+            == null, "three unavoidable pickup areas cannot fit a trip");
 
         var back = Stop("Home", "FarmHouse", Need(stock, "C"), Need(stock, "B"));
-        var local = RoutePlanner.Plan(home, new[] { back }, false);
+        var local = RoutePlanner.Plan(home, new[] { back });
         check(local?.Path is { Finish: 850, TravelMinutes: 20 } &&
             local.Path.Pickups.SequenceEqual(new[] { "FarmHouse", "Farm" }) && local.Path.Arrival.Single() == 840 &&
             local.Packing[0].Contains("Box FarmHouse •") && local.Packing[1].Contains("Box Farm •"),
             "collect from the current room first even on a tied round trip");
-        var remote = RoutePlanner.Plan(home with { Origin = "IslandSouth" }, new[] { back with { Trip = new("IslandSouth") } }, false);
+        var remote = RoutePlanner.Plan(home with { Origin = "IslandSouth" }, new[] { back with { Trip = new("IslandSouth") } });
         check(remote == null, "a local island stop cannot use valley storage");
         var pickupOrder = new[] { "FarmCave", "Farm" };
         var reverse = RouteTravel.Plan("Town", 800, new[] { Stop("Cave", "FarmCave") }, pickupOrder);
@@ -61,18 +61,18 @@ internal static class TripFeasibilityChecks
         var gold = Stop("Exact", "Farm", Need(stock, "Gold"));
         var category = Stop("Category", "Farm", Need(stock, "-4", 2, 2));
         check(!RouteBudget.FitsBag(new[] { category, gold }, stock, null) &&
-            RoutePlanner.Plan(home, new[] { gold, category }, false) == null,
+            RoutePlanner.Plan(home, new[] { gold, category }) == null,
             "physical stack capacity is shared across exact and category claims");
         stock.Add(carried with { Id = "(O)Other", Label = "Other", Number = 1 });
         check(RouteBudget.FitsBag(new[] { category, gold }, stock, null) &&
-            RoutePlanner.Plan(home, new[] { category, gold }, false)?.Path.Pickups.Length == 0 &&
+            RoutePlanner.Plan(home, new[] { category, gold })?.Path.Pickups.Length == 0 &&
             stock.Count("Gold") == 2, "rematching a carried alias frees the exact stack and needs no detour");
         var buy = Stop("Buy", "Farm") with { Trip = new("Farm", Cost: int.MaxValue) };
         var fee = Stop("Fee", "Farm") with { Trip = new("Farm", Cost: 1) };
-        check(RoutePlanner.Plan(home with { Gold = int.MaxValue }, new[] { buy, fee }, false) == null &&
-            RoutePlanner.Plan(home with { Gold = null }, new[] { fee }, false) == null &&
-            RoutePlanner.Plan(home, new[] { fee, gold }, false)?.Packing.Contains("Budget 1g") == true &&
-            RoutePlanner.Plan(home, new[] { fee with { Trip = new("Farm", Cost: -1) } }, false) == null,
+        check(RoutePlanner.Plan(home with { Gold = int.MaxValue }, new[] { buy, fee }) == null &&
+            RoutePlanner.Plan(home with { Gold = null }, new[] { fee }) == null &&
+            RoutePlanner.Plan(home, new[] { fee, gold })?.Packing.Contains("Budget 1g") == true &&
+            RoutePlanner.Plan(home, new[] { fee with { Trip = new("Farm", Cost: -1) } }) == null,
             "direct purchases and packed trips reject invalid or unpayable pooled costs");
 
         // Independent four-node star, with the farm as the hub. Enumerate
@@ -107,7 +107,7 @@ internal static class TripFeasibilityChecks
                 if (elapsed <= deadline && (elapsed, walking).CompareTo(expected) < 0)
                     expected = (elapsed, walking);
             }
-            var route = RoutePlanner.Plan(new("Town", 800, 1, items, 0), new[] { task }, false);
+            var route = RoutePlanner.Plan(new("Town", 800, 1, items, 0), new[] { task });
             bool valid = route == null ? expected.Finish == int.MaxValue :
                 ((route.Path.Finish / 100 - 8) * 60 + route.Path.Finish % 100, route.Path.TravelMinutes) == expected &&
                 route.Packing.Length == quantityX + quantityY &&

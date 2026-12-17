@@ -22,8 +22,8 @@ internal static class RouteTravelChecks
         check(RouteFacts.FestivalDay(true, 15, 15, 17) && RouteFacts.FestivalDay(true, 17, 15, 17) &&
             !RouteFacts.FestivalDay(true, 14, 15, 17) && !RouteFacts.FestivalDay(true, 18, 15, 17) &&
             !RouteFacts.FestivalDay(false, 16, 15, 17), "festival dates include both endpoints in the matching season only");
-        var ocean = GroupStops.Cast("test", "Beach", "", "600 2600", 900)!;
-        var oasis = GroupStops.Cast("test", "Desert", "", "600 2600", 900)!;
+        var ocean = GroupStops.CastWindows("test", "Beach", "", "600 2600", 900).Single();
+        var oasis = GroupStops.CastWindows("test", "Desert", "", "600 2600", 900).Single();
         check(RouteFacts.FishingSubstituted(ocean, false, true, false) &&
             RouteFacts.FishingSubstituted(GroupStops.Pot("ocean", "Town")!, true, true, false) &&
             RouteFacts.FishingSubstituted(oasis, false, false, true),
@@ -95,13 +95,12 @@ internal static class RouteTravelChecks
         var wing = Stop("wing", "Custom_GE_MonsterResearchWing", 1200);
         check(TripFrom("Mountain", 1200, wing, guild, mine) is { TravelMinutes: 70 } run &&
             run.Order.SequenceEqual(new[] { mine, guild, wing }) &&
-            RouteTravel.Region("Custom_AdventurerSummit") == RouteTravel.Region("AdventureGuild") &&
+            TripFrom("Custom_AdventurerSummit", 1200, guild) != null &&
             RouteTravel.Label(wing.Trip!.Map) == "Monster research wing",
             "SVE summit and AGE wing stay on the mountain route and the final order minimizes walking");
         check(TripFrom("Custom_Ridgeside_Ridge", 1100,
             Stop("a", "Custom_Ridgeside_RSVNinjaHouse"), Stop("b", "Custom_Ridgeside_PaulaClinic")) != null &&
-            RouteTravel.Region("Custom_Ridgeside_PaulaClinic") == "Ridgeside" &&
-            RouteTravel.Region("Custom_Ridgeside_Unknown") == "",
+            TripFrom("Custom_Ridgeside_PaulaClinic", 1100, Stop("c", "Custom_Ridgeside_Unknown")) == null,
             "Known RSV village and trail entrances connect without guessing new pack maps");
         var five = TripFrom("FarmHouse", 600, Stop("east", "ArchaeologyHouse"), Stop("town", "Town"),
             Stop("forge", "Blacksmith"), Stop("out", "Farm"), Stop("road", "BusStop"));

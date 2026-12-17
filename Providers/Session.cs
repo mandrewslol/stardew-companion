@@ -146,7 +146,7 @@ internal sealed class Session : IDisposable
         Revealed = show;
         Only = show ? only : null;
         Book = new Index(pages, show, Book, Only, visibilityChange: true, dayOfMonth: Book.DayOfMonth, here: Book.Here);
-        UpdateHud();
+        Board.Sync(Book);
     }
     public void CycleHud()
     {
@@ -156,7 +156,7 @@ internal sealed class Session : IDisposable
     }
     public void Save()
     {
-        UpdateHud();
+        Board.Sync(Book);
         Persist();
     }
     public void SaveLayout() => Persist(false);
@@ -183,7 +183,6 @@ internal sealed class Session : IDisposable
         catch { readOnly = true; }
         finally { writing = false; }
     }
-    private void UpdateHud() => Board.Sync(Book);
     private void Warn(string section, Exception ex)
     {
         if (warnings.Add(section))

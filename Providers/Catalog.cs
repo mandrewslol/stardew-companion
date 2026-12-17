@@ -25,7 +25,6 @@ internal sealed partial class Scanner
         var counts = totals.GetValueOrDefault(group);
         totals[group] = (counts.done + (done ? 1 : 0), counts.total + 1);
     }
-    private static string? Output(string[] fields, bool cooking) => CatalogInput.Output(fields, cooking);
     private static void Record<T>(Dictionary<string, List<T>> index, string item, T value)
     {
         if (string.IsNullOrWhiteSpace(item) || item.Contains(' ')) return;
@@ -55,7 +54,7 @@ internal sealed partial class Scanner
                 if (!full && !known) continue;
                 if (string.IsNullOrWhiteSpace(value)) { SkippedRecords = true; continue; }
                 var fields = value.Split('/');
-                if (Output(fields, cooking) is not { } result) { SkippedRecords = true; continue; }
+                if (CatalogInput.Output(fields, cooking) is not { } result) { SkippedRecords = true; continue; }
                 recipeRows.Add((key, cooking, result, fields));
                 if (!products.TryGetValue(result, out var ids)) products[result] = ids = new();
                 ids.Add((cooking ? "cook:" : "craft:") + key);
@@ -125,7 +124,6 @@ internal sealed partial class Scanner
             }
             yield return 0;
         }
-        bool? festival = null;
         foreach (var (key, l) in Game1.locationData.ToArray())
         {
             if (l == null) { Partial = true; continue; }
@@ -156,7 +154,7 @@ internal sealed partial class Scanner
                             (spawn.Season == null || (int)spawn.Season.Value is >= 0 and <= 3) &&
                             ForageEvidence.Current(mask, seasonNumber, spawn.Chance,
                                 spawn.RandomItemId is { Count: > 0 }, spawn.IsRecipe) &&
-                            (reachable ??= CanSearch(key, festival ??= JournalFestival)))
+                            (reachable ??= CanSearch(key, JournalFestival)))
                             Record(forageCandidates, id, key);
                     }
                     Record(forage, spawn.ItemId, Place(key) + (spawn.Season is { } sn ? " • " + sn : "") +
@@ -436,7 +434,7 @@ internal sealed partial class Scanner
                 if (full) body += "\n\nFishing" + result.Detail;
             }
         }
-        if (full && acquisition.Count > 0) firstSource[id] = new(acquisition[0], Array.Empty<string>(), hidden);
+        if (full && acquisition.Count > 0) firstSource[id] = (acquisition[0], hidden);
         // The compact panel follows item links, raw acquisition steps and Supply.
         // Preserve tracked rows for reconciliation without rendering every
         // shipping and museum entry in a bundle's ingredient list.

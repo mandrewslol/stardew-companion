@@ -129,13 +129,17 @@ public sealed partial class ModEntry : Mod
                 !Context.CanPlayerMove || Game1.activeClickableMenu != null ||
                 Game1.keyboardDispatcher?.Subscriber?.Selected == true || Game1.chatBox?.isActive() == true || Game1.eventUp) return;
             if (e.IsSuppressed()) return;
-            if (e.Button is SButton.MouseLeft or SButton.MouseRight && CanDrawPanel && s.Prefs.PanelVisible && s.Overlay.Over(UiPoint(e.Cursor)))
+            if (e.Button is SButton.MouseLeft or SButton.MouseRight && CanDrawPanel && s.Prefs.PanelVisible)
             {
-                helper.Input.Suppress(e.Button);
                 var point = UiPoint(e.Cursor);
-                if (e.Button == SButton.MouseLeft && !s.Overlay.Grab(point)) s.Overlay.Click(point);
+                if (s.Overlay.Over(point))
+                {
+                    helper.Input.Suppress(e.Button);
+                    if (e.Button == SButton.MouseLeft && !s.Overlay.Grab(point)) s.Overlay.Click(point);
+                    return;
+                }
             }
-            else if (e.Button == settings.OpenGuide)
+            if (e.Button == settings.OpenGuide)
             {
                 helper.Input.Suppress(e.Button);
                 OpenConfig(s);

@@ -147,7 +147,7 @@ internal static class ExpansionWalkthroughChecks
         var needed = new Requirement("(O)24", "Parsnip", 2, 0, 0, "", Quality: 2);
         var order = Visit("order:sample", "RSV", Village);
         var gate = new MaterialGate(Array.Empty<Page>(), _ => new SupplyRoute());
-        var gather = gate.Apply(order with { State = State.Blocked, Trip = null, Needs = new[] { needed } }, false, 3);
+        var gather = gate.Apply(order with { State = State.Blocked, Trip = null, Needs = new[] { needed } }, false, 3, out _);
         Publish(board, state, gather);
         check(board.CurrentPrep?.Order.Single().Id == order.Id, "RSV order begins as preparation");
         var bag = new Stock();
@@ -183,53 +183,53 @@ internal static class ExpansionWalkthroughChecks
         var exact = Acquisition.FromStock(stock, "24", "Parsnip", 1);
         var category = Acquisition.FromStock(stock, "-75", "Vegetable", 1);
         var impossible = rows.Take(140).Select(p => p with { Needs = new[] { exact, category } });
-        var solo = RoutePlanner.Search(state with { Items = stock }, impossible.Append(ready), new(), guide: true);
-        check(solo.Single().Ids.Single() == ready.Id, "140 conflicts on one physical stack cannot suppress a free local visit");
+        var solo = RoutePlanner.Search(state with { Items = stock }, impossible.Append(ready));
+        check(solo?.Ids.Single() == ready.Id, "140 conflicts on one physical stack cannot suppress a free local visit");
         var carried = ready with { Needs = new[] { exact } };
-        check(RoutePlanner.Search(state with { Items = stock }, impossible.Append(carried), new(), guide: true)
-            .Single().Ids.Single() == carried.Id, "alias conflicts cannot suppress a carried delivery either");
+        check(RoutePlanner.Search(state with { Items = stock }, impossible.Append(carried))
+            ?.Ids.Single() == carried.Id, "alias conflicts cannot suppress a carried delivery either");
 
         stock.Add(new("(O)24", 1, 0, -75, "Parsnip", "Farm", "Green chest", false));
         var shared = Acquisition.FromStock(stock, "24", "Parsnip", 1);
         var drop = Visit("drop", "Base", "Town") with { Needs = new[] { shared } };
         var pair = RoutePlanner.Search(state with { Origin = "Farm", Items = stock },
-            new[] { drop, drop with { Id = "second" } }, new(), guide: true);
-        check(pair.Single().Ids.Length == 2 && pair[0].Path.Pickups.SequenceEqual(new[] { "Farm" }),
+            new[] { drop, drop with { Id = "second" } });
+        check(pair?.Ids.Length == 2 && pair.Path.Pickups.SequenceEqual(new[] { "Farm" }),
             "two tasks individually covered by the backpack share an additional pickup");
 
         var crowd = Enumerable.Range(0, 12).Select(i => Visit("local" + i, "Base", Hub));
         var shortVisit = Visit("appointment", "AGE", Trapdoor) with { Trip = new(Trapdoor, Close: 1020) };
-        var busy = RoutePlanner.Search(state with { Origin = Hub }, crowd.Append(shortVisit), new(), guide: true);
-        check(busy.Single().Ids[0] == shortVisit.Id && busy[0].Ids.Length == 5,
+        var busy = RoutePlanner.Search(state with { Origin = Hub }, crowd.Append(shortVisit));
+        check(busy?.Ids[0] == shortVisit.Id && busy.Ids.Length == 5,
             "a closing branch is not lost behind a full screen of interchangeable errands");
 
         var longJob = Visit("long", "SVE", Bridge) with { Trip = new(Bridge, Minutes: 120) };
         var later = Visit("last-day", "Base", Hub) with { Days = 0, Trip = new(Hub, Open: 1230, Close: 1250) };
-        var urgent = RoutePlanner.Search(state with { Origin = Hub }, new[] { longJob, later }, new(), guide: true);
-        check(urgent.Single().Ids.SequenceEqual(new[] { later.Id, longJob.Id }),
+        var urgent = RoutePlanner.Search(state with { Origin = Hub }, new[] { longJob, later });
+        check(urgent?.Ids.SequenceEqual(new[] { later.Id, longJob.Id }) == true,
             "do not strand a last-day appointment beyond the two-hour departure horizon");
 
         var spending = Enumerable.Range(0, 25).Select(i => Visit("fee:" + i, "Base", Hub) with
             { Trip = new(Hub, Cost: i < 20 ? 100 : 20) }).ToArray();
-        var cheap = RoutePlanner.Search(state with { Origin = Hub }, spending, new(), guide: true).Single();
-        check(cheap.Ids.Length == 5 && cheap.Path.Order.Sum(p => p.Trip!.Cost) == 100,
+        var cheap = RoutePlanner.Search(state with { Origin = Hub }, spending);
+        check(cheap?.Ids.Length == 5 && cheap.Path.Order.Sum(p => p.Trip!.Cost) == 100,
             "a cluster of expensive options cannot hide five short stops within budget");
         var scarce = new Stock();
         scarce.Add(new("(O)24", 5, 0, -75, "Parsnip", "", "Backpack", true));
         var deliveries = spending.Select((p, i) => p with { Trip = new(Hub),
             Needs = new[] { Acquisition.FromStock(scarce, "24", "Parsnip", i < 20 ? 5 : 1) } }).ToArray();
-        var split = RoutePlanner.Search(state with { Origin = Hub, Items = scarce }, deliveries, new(), guide: true).Single();
-        check(split.Ids.Length == 5 && split.Packing.Length == 5 && scarce.Count("24") == 5,
+        var split = RoutePlanner.Search(state with { Origin = Hub, Items = scarce }, deliveries);
+        check(split?.Ids.Length == 5 && split.Packing.Length == 5 && scarce.Count("24") == 5,
             "five deliveries can share one physical stack without consuming it in the scanner");
         spending[0] = spending[0] with { Days = 0 };
-        check(RoutePlanner.Search(state with { Origin = Hub }, spending, new(), guide: true).Single().Ids.Single() ==
+        check(RoutePlanner.Search(state with { Origin = Hub }, spending)?.Ids.Single() ==
             spending[0].Id, "the low-cost search cannot override an actual last-day job");
         var appointments = spending.Take(5).Select((p, i) => p with { Days = null,
             Trip = i < 3 ? new("Farm", Minutes: 60) : new("Farm", 1130, 1230, 20),
             Needs = i == 0 ? new[] { shared with { Quantity = 2 } } : null }).ToArray();
         var together = RoutePlanner.Search(state with { Origin = "Farm", Time = 900, Items = stock },
-            appointments, new(), guide: true).Single();
-        check(together.Ids.Length == 5 && together.Path.Pickups.Single() == "Farm" &&
+            appointments);
+        check(together?.Ids.Length == 5 && together.Path.Pickups.Single() == "Farm" &&
             together.Path.Finish == 1310, "later appointments compete even on an itinerary with a chest pickup");
 
         var large = Enumerable.Range(0, 900).Select(i => Visit("stop:" + i, "Base", Hub))

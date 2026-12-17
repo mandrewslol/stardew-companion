@@ -7,9 +7,6 @@ internal static class TaskAccess
     public static bool Journal(bool offer, string quest) =>
         offer || quest is not ("26" or "1"); // The Community sequence owns both steps.
 
-    public static bool Friendship(bool met, bool capped, bool talked, bool canGive, bool favorite, bool located) =>
-        located && FriendshipGoal(met, capped, talked, canGive, favorite);
-
     public static bool FriendshipGoal(bool met, bool capped, bool talked, bool canGive, bool favorite) =>
         met && !capped && (!talked || canGive && favorite);
 

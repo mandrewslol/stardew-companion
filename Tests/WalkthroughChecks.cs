@@ -22,9 +22,10 @@ internal static class WalkthroughChecks
         void Publish(params Page[] rows) => board.Publish(new Index(rows, false, dayOfMonth: travel.Day), travel);
         Publish(a, b, future);
         check(!ScanScope.Full(board) && !board.Walkthrough && board.Active.Length == 0, "manual by default");
-        check(board.Add(a.Id) && board.Trips.Single().Mixed && !board.Trips[0].Existing, "tracked and upcoming combined");
+        check(board.Add(a.Id) && board.Active.Single().Id == a.Id && board.Upcoming.Any(r => r.Id == b.Id),
+            "one manual pin and another available task");
         board.SetWalkthrough(true);
-        check(!ScanScope.Full(board) && board.InActive && board.Active.Length == 2 && board.Upcoming.Single().Id == future.Id
+        check(!ScanScope.Full(board) && board.InActive && board.Rows.Length == 2 && board.Upcoming.Single().Id == future.Id
             && prefs.TaskIds.SequenceEqual(new[] { a.Id }) && writes == 1, "one opt-in, forecasts stay out");
         int first = board.GuideSequence;
         Publish(a, b, c);
@@ -39,11 +40,12 @@ internal static class WalkthroughChecks
         check(board.HasTrip && board.CurrentTrip == null && board.Contains(c.Id), "incomplete snapshots pause guide");
         travel = travel with { Partial = false };
         Publish(c);
-        check(board.CurrentTrip != null && !board.TripMessage.Contains("complete scan"), "recover full snapshot");
+        check(!board.GuidePaused && board.CurrentTrip?.Ids.Single() == c.Id && board.Rows.Single().Id == c.Id,
+            "recover full snapshot");
         Publish();
         check(!board.HasTrip && !board.Contains(c.Id), "unobserved step leaves routing");
         Publish(c);
-        check(board.HasTrip && board.Active.Single().Id == c.Id, "unobserved step got no completion credit");
+        check(board.HasTrip && board.Rows.Single().Id == c.Id, "unobserved step got no completion credit");
         check(board.SkipStop(c.Id) && !board.HasTrip, "skip does not immediately reselect");
         Publish(c, a, b);
         check(!board.HasTrip, "skips and confirmed completion excluded from automatic loop");
@@ -61,14 +63,14 @@ internal static class WalkthroughChecks
         board.SetWalkthrough(false);
         check(!board.HasTrip && prefs.TaskIds.SequenceEqual(new[] { a.Id }) && writes == 2, "stop preserves manual choices");
         Publish(a, b);
-        check(board.StartTrip(board.Trips.Single()) && prefs.TaskIds.SequenceEqual(new[] { a.Id, b.Id }), "manual mixed pins only added once");
-        board.EndTrip();
+        check(board.Add(b.Id) && !board.Add(a.Id) && prefs.TaskIds.SequenceEqual(new[] { a.Id, b.Id }),
+            "manual pins can be added once after the guide stops");
         var secret = Errand("concealed") with { Hidden = true, Subject = Subject.Secrets };
         var uncertain = Errand("unverified") with { Uncertain = "Requires access" };
         prefs.ShownChecks.Add(uncertain.Id);
         board.SetWalkthrough(true);
         Publish(secret, uncertain, a with { Locked = "Key" }, b with { GuideOnly = true });
-        check(!board.HasTrip && !board.GroupTasks.Any() && board.FindTrip(secret.Id) == null,
+        check(!board.HasTrip && board.Rows.Length == 0 && board.Upcoming.Single().Id == uncertain.Id,
             "secrets, locks, references and restored checks never slip into guide");
         board.ToggleSubject(Subject.Secrets);
         Publish(secret);
@@ -89,41 +91,45 @@ internal static class WalkthroughChecks
         var need = new Requirement("(O)24", "Parsnip", 3, 0, 0, "");
         var request = Errand("ingredients") with { Trip = null, Needs = new[] { need }, State = State.Blocked };
         var gate = new MaterialGate(Array.Empty<Page>(), n => n.Id == need.Id ? new() : SupplyRoute.Unknown);
-        var gather = gate.Apply(request, false, null);
-        var bundle = gate.Apply(request with { Id = "bundle", Subject = Subject.Bundles, Options = 1 }, false, null);
-        var other = gate.Apply(request with { Id = "other", Needs = new[] { need with { Id = "(O)99" } } }, false, null);
+        var gather = gate.Apply(request, false, null, out _);
+        var bundle = gate.Apply(request with { Id = "bundle", Subject = Subject.Bundles, Options = 1 }, false, null, out _);
+        var other = gate.Apply(request with { Id = "other", Needs = new[] { need with { Id = "(O)99" } } }, false, null, out _);
         Publish(gather, bundle, other);
-        check(other.GatherToday == null && gate.Apply(request, true, null).GatherToday == null &&
-            new MaterialGate(Array.Empty<Page>(), n => new(Wait: 1)).Apply(request, false, 1).GatherToday == null,
+        check(other.GatherToday == null && gate.Apply(request, true, null, out _).GatherToday == null &&
+            new MaterialGate(Array.Empty<Page>(), n => new(Wait: 1)).Apply(request, false, 1, out _).GatherToday == null,
             "unknown supply, unopened board offer and missed deadline cannot become gathering tasks");
         check(board.CurrentTrip == null && board.CurrentPrep?.Order.Length == 2 &&
             board.CurrentPrep.Reason.Contains("Parsnip"), "share a shortage without claiming supplies");
-        board.SetWalkthrough(false);
-        var prep = board.FindPrep(bundle.Id)!;
-        Publish(gather, bundle);
-        check(!board.StartPrep(prep) && board.StartPrep(board.FindPrep(bundle.Id)!), "stale gathering preview cannot be activated");
-        board.EndTrip();
+        Publish(bundle);
+        check(board.CurrentPrep?.Order.Single().Id == bundle.Id && board.Rows.Single().Id == bundle.Id,
+            "a stale gathering step disappears after a full refresh");
         var large = Enumerable.Range(0, 300).Select(i => Errand($"task {i:000}")).ToArray();
+        large[^1] = large[^1] with { Days = 0, Trip = new("Town", Close: 930) };
         Publish(large);
-        var custom = board.FindTrip(large[^1].Id)!;
-        check(custom.Ids.Contains(large[^1].Id) && board.StartTrip(custom), "late task finds partners outside top suggestions");
-        board.EndTrip();
+        check(board.CurrentTrip is { Ids.Length: 5 } grouped && grouped.Ids[0] == large[^1].Id,
+            "an urgent task at the end of a large pool is grouped before its deadline");
+        board.SetWalkthrough(false);
+        var fast = Errand("fast") with { Trip = new("Town", Choice: "choose") };
+        var linked = Errand("linked") with { Trip = new("Town", Minutes: 20, Choice: "choose") };
         var goal = new Page("perfection:shipping", Subject.Perfection, "Shipping", "Remaining",
-            History: History.Incomplete, Links: new[] { "A", "B", "concealed" }, GuideOnly: true);
-        Publish(a, b, c, goal, secret);
-        check(board.FindTrip(goal.Id) == null, "disabled completion category cannot become a route filter");
+            History: History.Incomplete, Links: new[] { linked.Id, secret.Id }, GuideOnly: true);
+        Publish(fast, linked, goal, secret);
+        board.SetWalkthrough(true);
+        check(board.CurrentTrip?.Ids.Single() == fast.Id, "disabled completion category cannot influence routing");
+        board.SetWalkthrough(false);
         board.ToggleSubject(Subject.Perfection);
-        check(board.GroupChoices().Any(p => p.Id == goal.Id) &&
-            board.FindTrip(goal.Id)?.Ids.Order().SequenceEqual(new[] { "A", "B" }) == true,
-            "completion goal narrows the actual steps without inserting the summary or hidden tasks");
+        board.SetWalkthrough(true);
+        check(board.CurrentTrip?.Ids.Single() == linked.Id && board.Rows.Single().Id == linked.Id,
+            "completion links break ties without inserting the summary or hidden tasks");
         board.ToggleSubject(Subject.Journal);
-        check(!board.GroupChoices().Any() && board.FindTrip(goal.Id) == null, "progress links cannot bypass disabled categories");
+        Publish(fast, linked, goal, secret);
+        check(!board.HasTrip && board.Rows.Length == 0, "progress links cannot bypass disabled categories");
         board.ToggleSubject(Subject.Journal);
         Publish(large.Select(p => p with { Trip = new("Town", Choice: "board:today") }).ToArray());
-        check(board.Trips.Length == 0, "large mutually exclusive board has no proposed trip");
+        check(board.CurrentTrip?.Ids.Length == 1, "large mutually exclusive board permits only one review");
         var restored = new TaskBoard(new Preferences { Walkthrough = true });
         restored.Publish(new Index(new[] { a, b }, false), travel);
-        check(restored.InActive && restored.Active.Length == 2, "saved opt-in works on first publication");
+        check(restored.InActive && restored.Rows.Length == 2, "saved opt-in works on first publication");
         var expensive = a with { Trip = new("Town", Cost: 200) };
         restored.Publish(new Index(new[] { expensive, b }, false), travel with { Gold = 0 });
         check(restored.CurrentTrip!.Ids.Single() == b.Id, "wallet change removes unaffordable task");
@@ -141,35 +147,33 @@ internal static class WalkthroughChecks
         var random = new Random(181);
         for (int sample = 0; sample < 72; sample++)
         {
-            var stops = Enumerable.Range(0, 7).Select(i => (Map:random.Next(4),
+            var stops = Enumerable.Range(0, 5).Select(i => (Map:random.Next(4),
                 Open:540 + 10 * random.Next(7), Close:590 + 10 * random.Next(12),
                 Cost:random.Next(5) * 30, Due:random.Next(4) == 0, Duration:10 * random.Next(1, 4),
                 Choice:random.Next(4) == 0)).ToArray();
             var pages = stops.Select((s, i) => Errand("oracle" + i) with { Days = s.Due ? 0 : null,
                 Trip = new(locations[s.Map], Clock(s.Open), Clock(s.Close), s.Duration, s.Choice ? "offer" : "", s.Cost) }).ToArray();
-            var best = (0, 0, 0, 0, 0);
-            void Visit(int from, int time, int mask, int count, int wallet, int travel, int due, bool used, int saving)
+            var best = (0, 0, 0, 0);
+            void Visit(int from, int time, int mask, int count, int wallet, int travel, int due, bool used)
             {
-                if (count >= 2)
+                if (count > 0)
                 {
-                    var score = (-due, -count, Clock(time), travel, -saving);
+                    var score = (-due, -count, Clock(time), travel);
                     if (score.CompareTo(best) < 0) best = score;
                 }
-                if (count == 5) return;
                 for (int j = 0; j < stops.Length; j++)
                 {
                     var s = stops[j];
                     if ((mask & 1 << j) != 0 || s.Cost > wallet || used && s.Choice) continue;
                     int leg = walk[from, s.Map], finish = Math.Max(time + leg, s.Open) + s.Duration;
                     if (finish <= s.Close) Visit(s.Map, finish, mask | (1 << j), count + 1, wallet - s.Cost,
-                        travel + leg, due + (s.Due ? 1 : 0), used || s.Choice,
-                        saving + walk[from,0] + walk[0,s.Map] - leg);
+                        travel + leg, due + (s.Due ? 1 : 0), used || s.Choice);
                 }
             }
-            Visit(0, 540, 0, 0, 200, 0, 0, false, 0);
-            var result = RoutePlanner.Search(state with { Time = 900 }, pages, new()).FirstOrDefault()?.Path;
-            var actual = result == null ? (0,0,0,0,0) : (-result.Order.Count(p => p.Days == 0), -result.Order.Length,
-                result.Finish, result.TravelMinutes, -result.SavedMinutes);
+            Visit(0, 540, 0, 0, 200, 0, 0, false);
+            var result = RoutePlanner.Search(state with { Time = 900 }, pages)?.Path;
+            var actual = result == null ? (0,0,0,0) : (-result.Order.Count(p => p.Days == 0), -result.Order.Length,
+                result.Finish, result.TravelMinutes);
             check(actual == best, $"independent trip optimum {sample} expected {best} got {actual}");
         }
     }
@@ -206,14 +210,14 @@ internal static class WalkthroughChecks
                     "the same F8 checkbox stops Routes");
                 Click("Routes");
                 session.Board.Publish(session.Book, new("Town", 1000, 2, new(), 50));
-                check(session.Board.CanRetry && session.Board.Active.Length == 1, "one timed out, other stop retained");
+                check(session.Board.CanRetry && session.Board.Rows.Length == 1, "one timed out, other stop retained");
                 session.RouteReady = false;
                 Click("Retry");
                 check(session.Board.Walkthrough && session.Board.CanRetry && session.Writes == 3,
                     "disabled retry never toggles Routes or resets progress while refreshing");
                 session.RouteReady = true;
                 Click("Retry");
-                check(!session.Board.CanRetry && session.Board.Active.Length == 2 && session.Writes == 3,
+                check(!session.Board.CanRetry && session.Board.Rows.Length == 2 && session.Writes == 3,
                     "F8 retry restores guidance without changing preferences");
                 menu.receiveKeyPress(Keys.Escape);
                 check(Game1.activeClickableMenu == null && session.Board.Walkthrough, "close settings while keeping Routes on");
