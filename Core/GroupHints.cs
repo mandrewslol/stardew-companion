@@ -50,6 +50,11 @@ internal static class GroupHints
                     if (!id.StartsWith("(O)", StringComparison.Ordinal) || id.Length == 3 || carried(id) <= 0) return null;
                     (bring ??= new(StringComparer.Ordinal)).Add(id);
                     break;
+                // Only the matched SVE introduction can reserve the first
+                // stop for the free slot already observed by the scanner.
+                case "c" when route.ScheduleSlot && !clause.Negated &&
+                    clause.Arguments.Length == 1 && clause.Arguments[0] == "1":
+                    break;
                 // A threshold isn't a purchase. The ordinary packing budget
                 // can't yet guarantee a balance, absence or spare slot on arrival.
                 case "M": case "HasMoney": case "c": case "FreeInventorySlots": case "HasFreeInventorySlots":

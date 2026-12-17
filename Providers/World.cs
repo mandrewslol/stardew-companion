@@ -42,8 +42,6 @@ internal sealed partial class Scanner
     private readonly HashSet<long> animalIds = new();
     private readonly HashSet<string> donated = new();
     private readonly HashSet<string> placedTrades = new();
-    private sealed record CropGroup(string Loc, string Label, string Spot, string Advice, State State, string Verb,
-        int? Days, int Count, int? YieldDays);
     private readonly Dictionary<string, List<CropGroup>> crops = new();
     private readonly Dictionary<string, string> cropSeeds = new();
     private IEnumerable<int> World()
@@ -220,7 +218,7 @@ internal sealed partial class Scanner
         void InspectCrop(HoeDirt dirt, Vector2 tile, bool pot = false)
         {
             var c = dirt.crop;
-            if (c==null && !pot && plantingBeds!=null) ObserveBed(l,tile,dirt);
+            if (c==null && plantingBeds!=null) ObserveBed(l,tile,dirt,pot);
             if (watchHarvests && c != null) ObserveCrop(l, tile, dirt, c, pot);
             if (c == null || c.dead.Value || c.forageCrop.Value || string.IsNullOrEmpty(c.indexOfHarvest.Value)) return;
             var data = c.GetData();
@@ -242,7 +240,11 @@ internal sealed partial class Scanner
                 placedTrades.Add("(BC)" + obj.itemId.Value);
             // Object.placementAction converts the carried kit (O)926 to a temporary (BC)278.
             if (obj is Torch && obj.bigCraftable.Value && obj.itemId.Value == "278") placedCookoutKit = true;
-            if (obj is IndoorPot pot && pot.hoeDirt.Value is { } soil) InspectCrop(soil, tile, true);
+            if (obj is IndoorPot pot && pot.hoeDirt.Value is { } soil)
+            {
+                if (EmptyPot(l, pot)) (emptyPots ??= new(ReferenceEqualityComparer.Instance)).Add(l);
+                InspectCrop(soil, tile, true);
+            }
             if (watchHarvests && (obj.isSpawnedObject.Value || obj.readyForHarvest.Value)) ObservePickup(l, tile, obj);
             if (obj is Chest chest && chest.playerChest.Value)
                 Container(chest, loc, $"{label} [{tile.X}, {tile.Y}] " + (chest.fridge.Value ? "mini-fridge" : "chest"));

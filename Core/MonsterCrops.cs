@@ -28,7 +28,7 @@ internal static class MonsterCrops
         int.TryParse(id.AsSpan(Prefix.Length),out _);
 
     internal static string Advice(Line line,int season,int day,string? seed,string? plot,
-        bool protectedSoil,bool reveals,bool friendly,bool betrayed)
+        bool protectedSoil,bool reveals,bool friendly,bool betrayed,string? place=null)
     {
         if (plot!=null) return line.Name+" • "+plot;
         string source;
@@ -40,7 +40,7 @@ internal static class MonsterCrops
         string seasonName = line.Season switch { 0=>"Spring", 1=>"Summer", 2=>"Fall", _=>"Winter" };
         string plan = line.Fits(season,day)
             ? $"Plant outdoors by {seasonName} {line.LastDay}."
-            : protectedSoil ? "Use an empty greenhouse plot if available." : $"Plant outdoors on {seasonName} 1–{line.LastDay}.";
+            : protectedSoil ? $"Use {place ?? "an empty greenhouse plot"} if available." : $"Plant outdoors on {seasonName} 1–{line.LastDay}.";
         return $"{source} {plan} Water daily for {line.Days} days at base speed, then bring one {line.Name} to Lance.";
     }
 

@@ -4,6 +4,15 @@ namespace StardewCompanion;
 
 internal sealed record FieldHunt(int Index,Cell Target,Cell[] Walk,Cell[] Retreat,bool Local)
 {
+    // Center of the unmounted 48x32 farmer bounds, without polling tile or
+    // mount getters. Mounted bounds belong to the horse and are not inferred.
+    internal static Cell? Standing(float x,float y,int height,bool mounted)
+    {
+        if (mounted || height is < 1 or > 128 || !float.IsFinite(x) || !float.IsFinite(y) ||
+            x is < -64 or > 20480 || y is < -128 or > 20480) return null;
+        return new((int)MathF.Floor(((int)x+32)/64f),(int)MathF.Floor(((int)y+height-16)/64f));
+    }
+
     internal const string Choice="hunt:trio";
     internal const string Caution="Last sighting only. Keep time to get back.";
     internal sealed record Region(string Map,Cell Gate,string Name,string Monster,int Health,int Damage,int Fight);

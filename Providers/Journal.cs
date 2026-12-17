@@ -465,6 +465,8 @@ internal sealed partial class Scanner
             var job = Hunt.Quest(key, fields.ElementAtOrDefault(4), hunt.monsterName.Value,
                 hunt.numberToKill.Value, hunt.numberKilled.Value, hunt.target.Value, id);
             descent = ReadHunt(job, out uncertain);
+            if (descent != null && q.daysLeft.Value == 1 && job is { Report.Length: > 0 })
+                descent = LastDayHunt(descent, job.Report, out uncertain);
             if (descent != null) place = descent.Visit.Map;
         }
         string action = board ? "Check the Help Wanted board" : q.completed.Value ? "Check your quest reward" :

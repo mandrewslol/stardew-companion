@@ -8,17 +8,20 @@ internal static class MonsterPlanting
     internal readonly record struct Bed(string Map, int X, int Y);
     internal sealed record Batch(Page Page, Bed[] Beds);
 
+    internal static bool Pot(string map) => map is "FarmHouse" or "IslandFarmHouse";
+    internal static bool Site(string map) => map is "Farm" or "IslandWest" || GrowSite.Greenhouse(map) || Pot(map);
+
     internal static bool Soil(string map, bool outside, bool ignoresSeason, bool ordinary,
         bool unlocked, bool visited, bool local, string? sheet) => map switch
     {
         "Farm" => outside && !ignoresSeason && ordinary,
-        "Greenhouse" => !outside && ignoresSeason && unlocked && visited,
+        _ when GrowSite.Greenhouse(map) => !outside && ignoresSeason && unlocked && visited,
         "IslandWest" => outside && ignoresSeason && visited && local && sheet=="untitled tile sheet2",
         _ => false
     };
 
     internal static bool Visit(Trip trip, string id) =>
-        MonsterCrops.Owns(id) && trip is { Map:"Farm" or "Greenhouse" or "IslandWest", Choice:Choice,
+        MonsterCrops.Owns(id) && Site(trip.Map) && trip is { Choice:Choice,
             Open:600, Close:2600, Cost:0, Minutes:10 or 20 or 30 or 40, Note:"" };
 
     internal static bool Valid(Page page)
@@ -47,7 +50,7 @@ internal static class MonsterPlanting
         foreach (var group in plots.Where(b=>b.X>=0 && b.Y>=0).Distinct().GroupBy(b=>b.Map))
         {
             string map=group.Key;
-            if (map is not ("Farm" or "Greenhouse" or "IslandWest") || map=="IslandWest" && state.Origin!=map) continue;
+            if (!Site(map) || map is "IslandWest" or "IslandFarmHouse" && state.Origin!=map) continue;
             var beds=group.OrderBy(b=>b.Y).ThenBy(b=>b.X).Take(4).ToArray();
             var lines=sources.Where(l=>map!="Farm" || l.Fits(season,state.Day)).ToArray();
             var supplies=lines.Select(l=>Acquisition.FromStock(state.Items,l.Source,l.Seed,1)).ToArray();
@@ -68,7 +71,8 @@ internal static class MonsterPlanting
                 var rank=(-count, plan.Path.Finish, plan.Path.TravelMinutes, -indices.Sum(i=>lines[i].Days), map=="Farm"?0:1);
                 if (rank.CompareTo(score)>=0) continue;
                 score=rank;
-                var steps=new List<string> { $"Use the watered soil at {RouteTravel.Label(map)}." };
+                string soil=Pot(map) ? (count==1 ? "watered Garden Pot" : "watered Garden Pots") : "watered soil";
+                var steps=new List<string> { $"Use the {soil} at {RouteTravel.Label(map)}." };
                 for (int j=0;j<count;j++)
                 {
                     var line=lines[indices[j]];

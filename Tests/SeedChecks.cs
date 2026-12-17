@@ -106,7 +106,19 @@ internal static class SeedChecks
         check(Valid(page) && !RoutePlanner.Candidate(page,false) && RoutePlanner.Candidate(page,true) &&
             run.Plan(state with { Partial=true },Permit)==null && run.Plan(state,_=>null)==null &&
             (run with { Slots=2 }).Plan(state,Permit)==null && !Valid(page with { Hidden=false }) &&
-            page.Steps!.Count(s=>s.Contains(" near "))==3,"secret route and access");
+            page.Steps!.Count(s=>s.StartsWith("Search "))==3 && page.Body.Contains(Note) &&
+            available.All(s=>!page.Body.Contains(s.Tile.ToString())),"area guidance without guessed loot");
+        // A lone ordinary spawn, another one closer to the dock, or a
+        // replacement at the same position must never identify a seed tile.
+        foreach (var group in new Sighting[][] { [available[0]], [new(1,new(128,142)),available[0]],
+            [new(1,available[0].Tile)] })
+        {
+            foreach (int _ in engine.Find(156,156,Dock,Dock,group,1,700,(x,y)=>true)) { }
+            var attempt=(run with { Loop=engine.Best!, Missing=2 }).Plan(state,Permit);
+            check(attempt!=null && attempt.Body.Contains(Note) && attempt.Body.Contains("Slime Seed") &&
+                group.All(s=>!attempt.Body.Contains(s.Tile.ToString())) && !attempt.Body.Contains(" near "),
+                "indistinguishable slime never promoted to confirmed target");
+        }
         var walk=Enumerable.Range(0,25).Select(i=>new Cell(129-i,143)).ToArray();
         var job=new Page("order:LegendaryTrio.42",Subject.Journal,"Trio","",State.Check,History.Incomplete,
             Needs:LegendaryTrio.Drops.Select(d=>Acquisition.FromStock(state.Items,d.Id,d.Name,1)).ToArray(),
@@ -121,7 +133,8 @@ internal static class SeedChecks
         board.Publish(new Index([page,lead],false,dayOfMonth:14,here:state.Origin),state);
         string Notes()=>string.Join(" ",board.Rows.SelectMany(r=>r.Directions()));
         check(board.Rows.Length==1 && board.Rows[0].Id==lead.Id && board.Rows[0].Together==1 &&
-            Notes().Contains("Slime Seed") && Notes().Contains("Stalk Seed") && !Notes().Contains("Fungus Seed"),
+            Notes().Contains("Slime Seed") && Notes().Contains("Stalk Seed") && !Notes().Contains("Fungus Seed") &&
+            Notes().Contains(Note) && !Notes().Contains(available[0].Tile.ToString()),
             "shared hunt in the walkthrough");
         board.ToggleSubject(Subject.Secrets);
         check(!Notes().Contains("Slime Seed") && !Notes().Contains("Stalk Seed") && Notes().Contains("Gold Slime Egg"),

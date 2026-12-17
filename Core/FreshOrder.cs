@@ -8,7 +8,11 @@ internal static class FreshOrder
     internal const string Key = "QiChallenge6", Rule = "QI_COOKING", Tag = "quality_qi", Ship = "fresh:shipment";
     internal const int Goal = 100000;
     internal const string Terms = "Ship 100,000g of food cooked during this challenge. Look for Fresh on the dish. " +
-        "Use the farm shipping bin. Only the journal confirms credit after overnight processing.";
+        "Use a farm shipping bin. Only the journal confirms credit after overnight processing.";
+    internal static string Bin(string origin) => GroupStops.Island(origin) ? "IslandWest" : "Farm";
+    internal static int KitchenDeadline(string kitchen, TravelAccess access) =>
+        26 * 60 - 20 - RouteTravel.TravelMinutes(kitchen, Bin(kitchen), access);
+    private static string BinName(string map) => map == "IslandWest" ? "island shipping bin" : "farm shipping bin";
 
     internal static bool Matches(string? type, string? rule, string? tag, int max, bool value, int current, int days) =>
         type == "Qi" && rule == Rule && tag == Tag && max == Goal && value && current is >= 0 and <= Goal && days > 0;
@@ -44,7 +48,8 @@ internal static class FreshOrder
     internal static IEnumerable<Page?> Shipment(Page order, TravelState state, Func<Trip, Trip?> permit)
     {
         int left = Gap(order, state.Items);
-        if (left == 0 || permit(new("Farm", Choice: Ship, Note: "Use the main shipping bin.")) is not { } trip) yield break;
+        string bin = Bin(state.Origin);
+        if (left == 0 || permit(new(bin, Choice: Ship, Note: $"Use the {BinName(bin)}.")) is not { } trip) yield break;
         var meals = state.Items.Get("-7").Where(l => Food(l) && RouteBudget.Usable(l, state.Origin, ""))
             .OrderByDescending(l => l.FreshValue).ThenBy(l => l.Id, StringComparer.Ordinal).ToArray();
         if (meals.Length == 0) yield break;
@@ -70,7 +75,7 @@ internal static class FreshOrder
                 if (value >= left || needs.Count == 8) break;
             }
             if (value == 0) return;
-            steps.Add("Use the farm shipping bin. Only send Fresh stacks. Recheck the journal after sleeping.");
+            steps.Add($"Use the {BinName(bin)}. Only send Fresh stacks. Recheck the journal after sleeping.");
             var page = order with { State = State.Today, GuideOnly = false, Place = trip.Map, Trip = trip,
                 Needs = needs.ToArray(), Steps = steps.ToArray(), Action = $"Ship {units} fresh dishes",
                 Hint = $"About {value:N0}g", Body = order.Body + "\n\n" + string.Join("\n", steps) };
@@ -112,7 +117,8 @@ internal static class FreshOrder
     internal static IEnumerable<Page?> Cook(Page order, TravelState state, string kitchen, IEnumerable<Meal?> recipes, Func<Trip, Trip?> permit)
     {
         int left = Gap(order, state.Items);
-        if (left == 0 || kitchen is not ("FarmHouse" or "IslandFarmHouse")) yield break;
+        if (left == 0 || kitchen is not ("FarmHouse" or "IslandFarmHouse") ||
+            Bin(kitchen) != Bin(state.Origin) || permit(new(Bin(kitchen), Choice: Ship)) == null) yield break;
         Page? winner = null;
         (int Gap, int Finish, int Repeat, int Batches, long Ingredients, long Excess) best = default;
         bool Ingredient(Lot lot) => !lot.QuestItem && lot.FreshValue == 0 &&
@@ -157,7 +163,7 @@ internal static class FreshOrder
                 var steps = new[] { $"Cook {batches} of {meal.Name} at the kitchen. Keep a free backpack slot.",
                     string.Join(", ", needs.Select(r => $"{r.Label} x{r.Quantity}")),
                     $"Check for the Fresh mark. Estimated value • {total:N0}g before optional seasoning.",
-                    "Ship the fresh food in the farm bin before bed. The counter updates overnight." };
+                    $"Use the {BinName(Bin(kitchen))} before bed. The counter updates overnight." };
                 winner = trial with { Steps = steps, Hint = $"About {total:N0}g",
                     Body = order.Body + "\n\n" + string.Join("\n", steps), Links = new[] { "cook:" + meal.Key } };
             }

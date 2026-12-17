@@ -2,14 +2,32 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
+| Mode | **Planning only**. P34 verification and changes for 1.2.58 are complete. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.57 (`dist/StardewCompanion-1.2.57-2A8AB02C.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `2A8AB02C92C04B12E49EE0C1010AFA19C3E49B1730B61A8515B1547193939694` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.58. Check Expanded order follow-ups, including silent markers and the island introduction. Reconcile 86 remaining raw alternatives without ordinary suggestion gates against dedicated checks, side effects and omissions. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.58 (`dist/StardewCompanion-1.2.58-AB044802.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `AB044802A465B48663EFF2348A1BD28F0BB76C42BDFD1E2C64547114A96F1A38` |
+| Next action | Await owner testing or a new request. Keep the continuous goal stopped. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.58 • Route corrections and year-round crops
+
+The [ten P34 findings](P34-REVIEW.md) have regression checks. Last-day plans protect crafting, pickup and report windows. Fresh shipments keep stock pools separate and use the local island bin. Uncertain seed loot gets area guidance. A doomed outdoor crop can be replaced, a finished collection counter no longer hides a needed machine output, and local hunts use the observed standing tile. Cabin lookups use unique names and Pondwood travel instructions follow the actual legs.
+
+The [six Expanded visits](../Core/ExpandedFollowUp.cs) use eleven installed patch branches. The [panel](../Core/TaskBoard.cs) keeps unselected hidden events out of Upcoming and Hidden when the separate guide reveal is on. The [growth reader](../Providers/Growing.cs) checks year-round sites and planting rules. General advice may require preparing space. Exact planting checks the observed bed. The second review added return access for harvests, posted harvest timing and immediate handoffs inside unconfirmed doors.
+
+`pwsh -NoProfile -File Build.ps1 -Package` completed without compiler warnings or errors. [Checks](TESTS.md#1258-route-corrections-and-growing-spaces) passed 129,196 assertions, 287 lifecycle assertions including 22 interruptions, 641 event cases, 1,953 paths, all three installed packs, isolated preferences and archive content checks. The unchanged [safety audit](SAFETY.md) passed with 235 roots, 362 bodies or signatures and 50 review points. Both `Tests/Preview.ps1 -Verify` modes passed. The three local review harnesses were replayed with invented inputs and the new report prerequisite. All six visits reached route search. The closed-shed, mixed-quality, return, greenhouse and train scenarios no longer reproduced the defects.
+
+`Tests/CompareLoading.ps1 -Baseline v1.2.57 -Rounds 13` with both journal reports retained 1,116 IDs, 76 target slots, 66 harvest inputs and 845 structural pairs. These six visits already had example doors. Their new coverage is the actual suggestion gates. Task IDs, order and first and final update counts matched. Median final milliseconds were 78.718 to 79.165 for the panel, 111.956 to 112.516 for the guide and 124.235 to 123.998 for all categories. The benchmark uses a substitute scanner.
+
+The remaining [conditional risks](P34-REVIEW.md#existing-behavior-and-conditional-risks) include a competing scene opening during travel, conflicting current and pending mail, and friendship keys in older expansion letters. Seven script hooks remain unmatched. No game launch, real save access or Vortex deployment. Live movement, cutscenes, multiplayer, farm load time and other mods' patches remain unverified.
+
+## 2026-12-17 • P34 retrospective
+
+The [review of 1.2.12 through 1.2.57](P34-REVIEW.md) records ten route problems, six Expanded visits that still fail suggestion eligibility, other edge cases and regression scenarios. This was a review only. No runtime files, saves, packages, deployments or published versions changed.
+
+The existing suite passed again with 124,692 checks, 287 lifecycle assertions and 607 event cases. Safety checks and the candidate SHA-256 matched. File-based diagnostic tests used invented inputs in ignored workspace folders. Two comparisons with 1.2.11 matched the benchmark's task IDs and order. Example pairings rose from 806 to 845. Final guide and all-category times rose about 4–7% in the simulated workload. The benchmark substitutes its own scanner. Farm visibility, live provider timings and gameplay remain unverified.
 
 ## 1.2.57 • First visits
 

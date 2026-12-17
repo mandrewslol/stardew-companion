@@ -54,7 +54,8 @@ internal static partial class RoutePlanner
     private static Window VisitWindow(Page p, HashSet<string>? linked)
     {
         var t = p.Trip!;
-        return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice, t.Via ?? p.Harvest?.Building ?? p.Mine?.Key ??
+        return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice,
+            t.BeforeLeaving || ExpandedFollowUp.ReservesSlot(p.Id) ? p.Id : t.Via ?? p.Harvest?.Building ?? p.Mine?.Key ??
             (t.Choice == "mine:descent" ? t.Note : null),
             Due(p), Advances(p), GoalStep(p, linked));
     }
@@ -162,7 +163,7 @@ internal static partial class RoutePlanner
         var due = new int[n];
         var steps = new int[n];
         var goals = new int[n];
-        int materials = 0, entries = 0;
+        int materials = 0, entries = 0, schedule = 0, afterSchedule = 0, terminal = 0;
         int pond = 0, station = 0, village = 0;
         bool local = Pondwood.Local(state.Origin);
         bool storage = false;
@@ -182,6 +183,7 @@ internal static partial class RoutePlanner
             }
             open[i] = Minutes(trip.Open);
             if (trip.Entry) entries |= 1 << i;
+            if (ExpandedFollowUp.ReservesSlot(page.Id)) schedule |= 1 << i;
             if (Pondwood.Local(trip.Map))
             {
                 if (trip.Cost != (local ? 0 : Pondwood.Fare) || !local && (!trip.Entry || !state.Access.PondwoodTrain)) return null;
@@ -190,6 +192,14 @@ internal static partial class RoutePlanner
                 if (trip.Entry && trip.Map == Pondwood.Village) village |= 1 << i;
             }
             close[i] = Minutes(trip.Close);
+            bool cooking = FreshOrder.Cooking(page);
+            if (cooking)
+                close[i] = Math.Min(close[i], FreshOrder.KitchenDeadline(trip.Map, state.Access));
+            // This decision belongs to the stop and is the same in every permutation.
+            if (trip.LastStop || trip.ReturnBox != "" || page.Mine?.NeedsReturn == true || cooking ||
+                Reef.Entry(trip.Map) || trip.Map is Badlands.Cave or Highlands.Prison or Cinema.Map or Volcano.Map ||
+                trip.Choice is Volcano.Climb or LolaOrder.Hunt or HighlandKey.Choice or FieldHunt.Choice or SeedRun.Choice)
+                terminal |= 1 << i;
             // On a saturated day, hundreds of all-day jobs would always
             // beat a round trip for one closing door. Keep actual deadlines
             // above every combination of those short windows.
@@ -214,6 +224,10 @@ internal static partial class RoutePlanner
                     incompatible[i] |= 1 << j;
             }
         }
+        if (schedule != 0)
+            for (int i = 0; i < n; i++)
+                if (batches == null ? RouteTravel.AfterSchedule(pool[i]) : batches[i].All(RouteTravel.AfterSchedule))
+                    afterSchedule |= 1 << i;
         var claims = new List<Page>(n);
         bool Carried(int mask)
         {
@@ -262,6 +276,9 @@ internal static partial class RoutePlanner
             {
                 var trip = pool[i].Trip!;
                 if (taken[i] == capacity[i] || (incompatible[i] & mask) != 0) continue;
+                if (trip.BeforeLeaving && (count != 0 || trip.Map != state.Origin)) continue;
+                if (schedule != 0 && (count > 0 && (schedule & (1 << i)) != 0 ||
+                    (mask & schedule) != 0 && (afterSchedule & (1 << i)) == 0)) continue;
                 if (pool[i].Hunt is { } hunt && (hunt.Local && count!=0 ||
                     !FieldHunt.From(from==n ? state.Origin : pool[from].Trip!.Map,trip.Map))) continue;
                 if (pool[i].Seeds is { } run && (run.Local && count!=0 ||
@@ -300,9 +317,7 @@ internal static partial class RoutePlanner
                     best = score;
                     Array.Copy(order, prefix, Math.Min(count + 1, prefix.Length));
                 }
-                if (trip.LastStop || Reef.Entry(trip.Map) || trip.Map is Badlands.Cave or Highlands.Prison or Cinema.Map ||
-                    trip.Choice is Volcano.Climb or LolaOrder.Hunt || trip.Map==Volcano.Map ||
-                    trip.Choice is HighlandKey.Choice or FieldHunt.Choice or SeedRun.Choice) continue;
+                if ((terminal & (1 << i)) != 0) continue;
                 taken[i]++;
                 Visit(code + stride[i], next, i, count + 1, end, walked, funds - charge, urgent + due[i],
                     progress + steps[i], linkedSteps + goals[i], shared);

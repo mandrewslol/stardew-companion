@@ -7,7 +7,7 @@ internal sealed record SeedRun(SeedPath.Loop Loop,bool Local,int Slots,int Missi
     CavernSource Source=CavernSource.None)
 {
     internal const string Id="secret:SVE:seed-run",Choice="hunt:monster-seeds";
-    internal const string Note="Sightings can move. Drops vary.";
+    internal const string Note="Some monsters look identical but carry no seeds. Individual drops are unknown.";
     internal static readonly Cell Dock=new(129,143);
     private static readonly string[] Targets={"Dust Sprite","green slime","Wilderness Golem"};
 
@@ -64,7 +64,7 @@ internal sealed record SeedRun(SeedPath.Loop Loop,bool Local,int Slots,int Missi
         p.Trip!=null && Visit(p.Trip,p.Id) && p.Trip==s.Trip;
 
     private static string Target(Sighting target) =>
-        $"Look for a {Targets[target.Kind]} near {target.Tile} for {MonsterCrops.Lines[target.Kind].Seed}.";
+        $"Search {(target.Kind==0?"the eastern ruins":"the Highlands")} for a {Targets[target.Kind]} for {MonsterCrops.Lines[target.Kind].Seed}.";
 
     internal Page? Plan(TravelState state,Func<Trip,Trip?> permit)
     {
@@ -78,18 +78,25 @@ internal sealed record SeedRun(SeedPath.Loop Loop,bool Local,int Slots,int Missi
         if (!Local && state.Origin is not (Highlands.Field or Highlands.Post)) steps.Add(Highlands.Sail);
         if (!Local && Cave) steps.Add(Highlands.ToCave);
         steps.Add($"Leave {Loop.Stops.Length} backpack {(Loop.Stops.Length==1?"slot":"slots")} free. Bring a melee weapon and healing food.");
-        int last=0;
-        foreach (var target in Loop.Stops)
+        // FTM can assign different loot to otherwise identical monsters. The
+        // path establishes reachability and a time budget, never their loot.
+        if (Pickup)
         {
-            int index=Array.FindIndex(Loop.Path,last,c=>c.Distance(target.Tile)<=1);
+            var target=Loop.Stops[0];
+            int index=Array.FindIndex(Loop.Path,c=>c.Distance(target.Tile)<=1);
             if (index<0) return null;
-            steps.AddRange(FieldPath.Waypoints(Loop.Path[last..(index+1)]));
-            steps.Add(Pickup ? $"Pick up the Void Root at {target.Tile}." :
-                Cave ? $"Look for the Shadow {Source} near {target.Tile}. A Void Seed can drop." : Target(target));
-            last=index;
+            steps.AddRange(FieldPath.Waypoints(Loop.Path[..(index+1)]));
+            steps.Add($"Pick up the Void Root at {target.Tile}.");
+            steps.Add("Head back to the south exit.");
+            steps.AddRange(FieldPath.Waypoints(Loop.Path[index..]));
         }
-        steps.Add(Cave ? "Head back to the south exit." : "Head back to the boat.");
-        steps.AddRange(FieldPath.Waypoints(Loop.Path[last..]));
+        else
+        {
+            steps.Add(Note);
+            if (Cave) steps.Add($"Search the cavern for a Shadow {Source} for a chance at a Void Seed.");
+            else steps.AddRange(Loop.Stops.Select(Target));
+            steps.Add(Cave ? "Head back to the south exit." : "Head back to the boat.");
+        }
         if (Cave)
         {
             steps.Add($"Leave at [120,149] by {Rules.Time(Deadline)}. Retrace the Highlands to the boat at [129,144].");

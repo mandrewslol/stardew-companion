@@ -43,6 +43,7 @@ internal sealed record EventFacts(int Year, string Season, int Day, int Time, ui
 internal sealed record Route(string Map, State State, string Description, string[] Links, string? Person, bool Safe)
 {
     internal RidgeLanding? Landing { get; init; }
+    internal bool ScheduleSlot { get; init; }
     public int Opens { get; init; } = 600;
     public int Closes { get; init; } = 2600;
     public bool RequiresPresence { get; init; }

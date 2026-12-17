@@ -163,5 +163,47 @@ internal static class MineralChecks
             (page, need) => HarvestRoute.Choose(page, [need], [spot], farm, false, false, Allow));
         check(pickup.Harvest == spot && pickup.Mine == null && RouteFacts.Candidate(pickup),
             "prefer a confirmed Omni Geode output without mine equipment");
+        string? Watched(MineralOrder order) => MineralOrder.WatchReplacement(order.Item, order.Total, order.Given,
+            order.Map, order.Box);
+        Page Replacement(MineralOrder order, TravelState state) =>
+            order.Plan(Journal(order.Id), state, Ordinary, 100, Gear with { Weapon = false }, Allow,
+                (page, need) => HarvestRoute.Choose(page, [need], Watched(order) == spot.Item ? [spot] : [],
+                    state, false, false, Allow));
+        var missing = Job(MineralOrder.Omni, 30, 29, 2);
+        var replacement = Replacement(missing, farm);
+        check(Watched(missing) == spot.Item && replacement.Harvest == spot && replacement.Mine == null &&
+            replacement.Current == 59 && RoutePlanner.Search(farm, [replacement]) != null &&
+            Watched(Job(MineralOrder.Omni, 30, 30, 2)) == null && Watched(Job("(O)535", 30, 29, 2)) == null &&
+            MineralOrder.WatchReplacement(spot.Item, 30, 29, missing.Map, "wrong") == null,
+            "the lab alone watches a replacement after all 30 pickups until donation 30");
+        var expiring = Job(MineralOrder.Omni, 30, 29, 1);
+        var urgent = Replacement(expiring, farm);
+        var lab = Start(MineralOrder.Lab, "");
+        lab.Items.Add(new(MineralOrder.Omni, 1, 0, 0, "Drop", "Farm", "Chest", false) { PlainObject = true });
+        check(Plan(expiring, lab, gear: Gear with { InsideOnly = true }).GuideOnly,
+            "a geode stored outside the lab still requires a return through the door");
+        lab = Start(MineralOrder.Lab, "");
+        var insideOnly = Gear with { InsideOnly = true };
+        var carried = Start(MineralOrder.Lab, MineralOrder.Omni, 1);
+        var direct = Plan(expiring, carried, gear: insideOnly);
+        var other = Journal("quest:other") with { Trip = new(LolaOrder.Village), Place = LolaOrder.Village };
+        check(direct.Trip?.BeforeLeaving == true && RoutePlanner.Plan(carried, [direct]) != null &&
+            RouteTravel.Plan(carried.Origin, carried.Time, [other,direct], [], preserveOrder: true) == null &&
+            RouteTravel.Plan(carried.Origin, carried.Time, [direct], ["Farm"]) == null &&
+            RouteTravel.Plan(LolaOrder.Village, carried.Time, [direct], []) == null,
+            "donate carried geodes before leaving a room with unconfirmed re-entry");
+        check(Replacement(expiring, lab).Harvest == spot &&
+            expiring.Plan(Journal(expiring.Id), lab, Ordinary, 100, insideOnly, Allow,
+                (page, need) => HarvestRoute.Choose(page, [need], [spot], lab, false, false, Allow)).GuideOnly &&
+            Plan(expiring, Start(MineralOrder.Lab, MineralOrder.Omni, 1), gear: insideOnly).Trip?.Map == MineralOrder.Lab,
+            "observing the lab box permits an immediate donation but cannot establish reentry after a pickup");
+        check(urgent.Harvest == spot && urgent.Trip is { ReturnBox: MineralOrder.LabBox, Close: < 2000 } &&
+            RoutePlanner.Plan(farm, [urgent]) != null &&
+            RoutePlanner.Plan(farm, [urgent, Journal("quest:other") with { Trip = new("Farm"), Place = "Farm" }],
+                preserveOrder: true) == null &&
+            Replacement(expiring, farm with { Time = 1930 }).Trip == null &&
+            Replacement(Job(MineralOrder.Omni, 30, 28, 1), farm).Trip == null &&
+            Replacement(Job(MineralOrder.Omni, 30, 28, 1), Start("Farm", MineralOrder.Omni, 1)).Trip == null,
+            "on the last day require enough geodes and protect the return to the lab");
     }
 }

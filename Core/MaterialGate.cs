@@ -3,7 +3,7 @@ namespace StardewCompanion;
 // A route establishes a next action, not a promise of the final yield.
 // A dated route is a forecast. Check and Locked never count as evidence.
 internal readonly record struct SupplyRoute(string Check = "", string Locked = "", int Wait = 0,
-    SeasonWindow? Window = null, int Duration = 0, string[]? ForageMaps = null)
+    SeasonWindow? Window = null, int Duration = 0, string[]? ForageMaps = null, string? Planting = null)
 {
     public bool Proven => string.IsNullOrEmpty(Check) && string.IsNullOrEmpty(Locked);
     public int Finish => Math.Max(Wait, Window?.Finish ?? 0);
@@ -59,7 +59,8 @@ internal sealed class MaterialGate
             else if (result.Proven)
             {
                 int duration = Math.Max(next.Duration, result.Duration);
-                result = (next.Finish > result.Finish ? next : result) with { Duration = duration };
+                result = (next.Finish > result.Finish ? next : result) with
+                    { Duration = duration, Planting = result.Planting ?? next.Planting };
             }
         }
         return result;
@@ -150,8 +151,14 @@ internal sealed class MaterialGate
             Hint = "Estimated harvest", Action = "Plan for " + page.Title };
         if (available.Any(r => r.Route.Finish == 0 && r.Need.Missing > 0) &&
             (!choices || !available.Any(r => r.Need.Missing == 0)))
-            return page with { GatherToday = available.Where(r => r.Route.Finish == 0 && r.Need.Missing > 0)
-                .Select(r => Gathering(page, r.Need, r.Route)).ToArray() };
+        {
+            var today = available.Where(r => r.Route.Finish == 0 && r.Need.Missing > 0).ToArray();
+            var planting = today.Select(r => r.Route.Planting).OfType<string>().Distinct().ToArray();
+            if (planting.Length > 0)
+                page = page with { Steps = planting.Concat(page.Steps ?? Array.Empty<string>()).ToArray(),
+                    Body = string.Join("\n", planting) + "\n\n" + page.Body };
+            return page with { GatherToday = today.Select(r => Gathering(page, r.Need, r.Route)).ToArray() };
+        }
         return page;
     }
 

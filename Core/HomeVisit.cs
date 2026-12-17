@@ -2,6 +2,22 @@ namespace StardewCompanion;
 
 internal sealed record HomeVisit(string Map,string Title,string Advice)
 {
+    // Cabins share a base name. The farmer record stores the exact home key,
+    // including the unique suffix assigned when a cabin is created.
+    internal static bool? PetInHomes(IEnumerable<string> assigned, IEnumerable<(string Key,bool Pet)> loaded)
+    {
+        var houses = new Dictionary<string,bool?>(StringComparer.Ordinal);
+        foreach (var (key,pet) in loaded)
+            if (!string.IsNullOrEmpty(key) && !houses.TryAdd(key,pet)) houses[key]=null;
+        bool missing=false;
+        foreach (var key in assigned)
+        {
+            if (string.IsNullOrEmpty(key) || !houses.TryGetValue(key,out var pet) || !pet.HasValue) missing=true;
+            else if (pet.Value) return true;
+        }
+        return missing ? null : false;
+    }
+
     internal static readonly Dictionary<string,HomeVisit> Visits=new(StringComparer.Ordinal)
     {
         ["5"]=new("Farm","Abigail's morning visit","After the spirit board scene, enter the farm between 6 and 8 am. Abigail can be elsewhere."),

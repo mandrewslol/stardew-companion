@@ -176,5 +176,40 @@ internal static class HuntChecks
         var daily = Hunt.Quest("board:52", null, "Bat", 4, 0, "Test")!;
         check(RouteFacts.Candidate(Route(Job(daily.Id), daily)) && Hunt.Quest("board:52", null, "Other", 4, 0, "Test") == null,
             "use supported accepted Help Wanted targets only");
+        var final = Job(daily.Id) with { Days = 0, Remaining = 4 };
+        var huntRun = MineRun.ForHunt(daily, Normal, 40, false, true, false)!;
+        var meeting = new Trip("Town", Close: 1700, Note: RouteFacts.Moving);
+        var limited = huntRun.BeforeReport(Here, meeting)!;
+        var today = limited.Route(final, true, true, Permit)!;
+        check(limited.NeedsReturn && MineRun.Verified(today) &&
+            RouteFacts.Minutes(today.Trip!.Close) + RouteTravel.TravelMinutes("Mine", "Town") + meeting.Minutes == 17 * 60 &&
+            limited.Route(final with { Days = null }, true, true, Permit) == null &&
+            huntRun.Route(final, true, true, Permit) == null &&
+            !RouteFacts.Candidate(today with { Trip = huntRun.Visit }), "reserve travel and report service only on the last day");
+        var late = Here with { Time = 2350 };
+        check(huntRun.BeforeReport(Here, null) == null &&
+            huntRun.BeforeReport(Here, meeting with { Close = 1000 }) == null &&
+            huntRun.BeforeReport(Here, meeting with { Map = "IslandWest" }) == null &&
+            huntRun.BeforeReport(Here with { Partial = true }, meeting) == null &&
+            huntRun.BeforeReport(late, meeting with { Close = 2600 }) == null &&
+            RoutePlanner.Search(late, [Route(Job(daily.Id), daily)]) != null &&
+            RoutePlanner.Search(late, [Route(Job(green.Id), green) with { Days = 0 }]) != null,
+            "a missing, departed or unreachable recipient blocks only a required final-day report");
+        var floor = Descent(40);
+        var errand = Job("quest:neighbor") with { Place = "Mine", Trip = new("Mine") };
+        check(MineRun.Covers(today, floor) && !MineRun.Covers(floor, today) &&
+            RoutePlanner.Plan(Here, [today, errand], preserveOrder: true) == null &&
+            RoutePlanner.Plan(Here, [errand, today], preserveOrder: true) != null,
+            "only the shorter departure window can lead a shared descent and no stop can displace the report");
+        var cutoff = huntRun.BeforeReport(Here, new Trip("Mine", Close: 1010, Note: RouteFacts.Moving))!
+            .Route(final, true, true, Permit)!;
+        check(RoutePlanner.Plan(Here, [errand, cutoff]) == null && RoutePlanner.Plan(Here, [cutoff]) != null,
+            "a second errand must fit before the descent and handoff");
+        Publish(Here, today, floor);
+        check(board.Rows.Single().Id == today.Id && Notes().Contains("Leave by") && Notes().Contains("Report to Test") &&
+            Notes().Contains("floor 120"), "grouped hunt directions include the departure deadline and report");
+        Publish(late, today, floor);
+        check(!Notes().Contains("Report to Test") && !board.Rows.Any(r => r.Id == today.Id),
+            "the unrestricted descent cannot resurrect a stale report after its window closes");
     }
 }

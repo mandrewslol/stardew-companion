@@ -1,4 +1,4 @@
-# Save safety and mod compatibility for 1.2.57
+# Save safety and mod compatibility for 1.2.58
 
 **Scope** — Windows, Stardew Valley 1.6.15 and SMAPI 4.5.2. See the [current candidate and hash](STATUS.md) for the latest verified build. The review uses compiled code, installed assembly metadata and isolated tests. Live behavior still needs checking in the owner's game.
 
@@ -15,13 +15,19 @@ SMAPI distinguishes JSON files relative to a mod from data attached to a save. C
 
 ## What the checks establish
 
-1. [Verify.ps1](../Tests/Verify.ps1) inspects references and field stores. [ReadPaths.ps1](../Tests/ReadPaths.ps1) follows game calls through three levels, including generic network collections. Twelve controls include buff refresh, multiplayer wallet insertion, shop synchronization, reward caching, weather creation and locks.
+1. [Verify.ps1](../Tests/Verify.ps1) inspects references and field stores. [ReadPaths.ps1](../Tests/ReadPaths.ps1) follows game calls through three levels, including generic network collections. Thirteen controls include buff refresh, multiplayer wallet insertion, shop synchronization, reward caching, weather creation and locks.
 2. The [compiled analyzer](../Tests/Safety/Program.cs) verifies the two JSON readers and the single preferences write. It checks the private field names, types and readers, event subscriptions, game field stores and references to the addresses of game fields. It rejects unreviewed menu methods and direct file, network and save APIs. It follows statically resolved game readers, iterator bodies, the installed hashing implementation and matching game overrides, interface implementations and method references. [Boundary.cs](../Tests/Safety/Boundary.cs) enumerates permitted SMAPI and network calls.
 3. [Reviewed effects](../Tests/Safety/ReviewedEffects.txt) include temporary parser and collection operations, enumerator bookkeeping, manifest reads and localization caches. The manifest initializer merges asset keys into its own cache. Unrecognized effects flagged by the scanner fail the build. Recheck each effect after an assembly update. Menu lifecycle methods receive separate review. Static analysis cannot fully trace collection aliases, dynamically patched code, indirect delegates, other mod callbacks or arbitrary framework methods.
 4. The compiled analyzer checks fourteen unsafe cases including changes through interfaces, network collections, deferred callbacks and forbidden SMAPI methods. NPC position, location and display-name getters can apply pending network state, cache a location or consume game randomness. The money getter can create a farmhand wallet. The shipping percentage helper creates an item and updates a static field. The test inspects these methods without executing them. Companion reads existing positions, map membership, plain labels, balances and shipment records directly.
 5. [PreferenceSafety.ps1](../Tests/PreferenceSafety.ps1) uses the installed SMAPI data helper and serializer in a disposable workspace fixture. It checks 70 numeric paths, 17 serialized fields, missing and damaged inputs, repeated writes, legacy JSON, session-only secrets, schema changes and three rejected path escapes. The tests compare hashes and modification times for two mock saves, a mock config, another farmer's preferences and a second farm's preferences. A malformed input must remain unchanged after a failed read.
 6. [Session lifecycle fixtures](../Tests/Lifecycle/Program.cs) exercise the actual session, live guard and scheduler with stand-ins for the game, providers and SMAPI. They interrupt reads and publication in eleven ways, check that routes require a new scan after suspension, and cover nested preference callbacks and failed reads and writes. The fixtures never open a real save.
 7. The optional replay opens a main save read-only with external XML resolution disabled. A separate earlier before-and-after comparison matched every file inspected in the live Saves directory. This checks the offline audit itself. Only the [owner test](TESTS.md#owner-testing) can evaluate the running game with the deployed mods.
+
+## 1.2.58 Read-only observations
+
+The island bin check reads the restored farmhouse flag and copies the bin position before checking tile bounds. The crop reader uses existing location, building, pot and soil data. It copies planting rule values before inspecting them and leaves unrecognized restrictions unresolved. Neither reader calls an interaction, plants a crop, takes an item or ships food.
+
+Local hunts use the observed position and sprite height. Mounted starts are withheld. Cabin ownership is matched to the unique names of loaded homes. Event checks read existing keys, flags and inventory capacity. No new preference fields, write paths or game hooks were added. The compiled audit initially rejected references to game fields. The readers now use local copies and pass the unchanged audit.
 
 ## 1.2.57 First visits
 

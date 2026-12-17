@@ -51,7 +51,7 @@ internal sealed partial class Scanner
         bool local=here==Highlands.Field;
         if (local && !ReferenceEquals(field,Game1.currentLocation)) yield break;
         var search=new SeedPath();
-        var start=local?Standing():SeedRun.Dock;
+        if ((local?Standing():SeedRun.Dock) is not { } start) yield break;
         foreach (int step in search.Find(156,156,start,SeedRun.Dock,enemies,slots,minutes,clear)) yield return step;
         if (search.Best is not { } loop || !loop.Path.All(c=>clear(c.X,c.Y))) yield break;
         var seedRun=new SeedRun(loop,local,slots,seedMask,deadline);

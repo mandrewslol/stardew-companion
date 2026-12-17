@@ -51,9 +51,14 @@ internal sealed partial class Scanner
         var permit = AccessChecks(here, false);
         bool open = FirstBoxOwner(order, LolaOrder.Box) && LolaAccess(here) &&
             permit(new(LolaOrder.Shed), record.Id) != null;
+        // A storage pickup or another grouped stop may take us outside.
+        // Being inside bypasses both the door and its friendship check.
+        bool insideOnly = open && days == 1 && here == LolaOrder.Shed &&
+            (!LolaAccess(LolaOrder.Village) ||
+             AccessChecks(LolaOrder.Village, false)(new(LolaOrder.Shed), record.Id) == null);
         bool volcano = VolcanoDoor(here) && (climbing!=null || JournalVisited(Volcano.Base) ||
             JournalVisited(Volcano.Map)) && VolcanoGear();
-        var access = new LolaOrder.Access(open, p.MaxItems - p.Items.Count(i => i != null), volcano, known, worn);
+        var access = new LolaOrder.Access(open, p.MaxItems - p.Items.Count(i => i != null), volcano, known, worn, insideOnly);
         return LolaOrder.Plan(record, state, done, access, trip => permit(trip, record.Id));
     }
 }

@@ -55,7 +55,8 @@ internal static class PondwoodChecks
                 RouteFacts.Access(trip,true,false,false,false,false,true,14,unlock,"event:"+requested);
             check(Permit(true,id) != null && Permit(false,id) == null && Permit(true,"other") == null, "first visit access " + id);
             var page = new Page("event:"+id,Subject.Events,id,"",route.State,History.Incomplete,Place:map,
-                Action:"Visit",Trip:Permit(true,id),Hidden:true,Relationships:route.Relationships,Days:route.Days);
+                Action:"Visit",Trip:Permit(true,id),Hidden:true,Relationships:route.Relationships,Days:route.Days,
+                Steps:Directions(id,state.Origin).Append("Enter "+map).ToArray());
             pages.Add(page);
             int distance = map == Station ? 40 : map == Village ? 60 : 80;
             int close = RouteFacts.Minutes(route.Closes);
@@ -107,8 +108,15 @@ internal static class PondwoodChecks
         board.Publish(book,state);
         check(board.Rows.Length == 2 && board.Rows.All(r=>r.Together==1) && board.Rows[0].Id == arrival.Id,
             "train and meeting share outing");
+        check(board.Rows.SelectMany(r=>r.Directions()).Count(s=>s.Contains("[38,40]"))==1 &&
+            board.Rows[1].Directions().All(s=>!s.Contains("Railroad") && !s.Contains("1,000g")) &&
+            board.Rows[1].Directions().Count(s=>s.Contains("[28,0]"))==1 &&
+            board.Rows[1].Directions().Contains("Enter "+Village) &&
+            Suggestion.From(meeting).Directions().Any(s=>s.Contains("[38,40]")),
+            "expanded rows show only one boarding and retain manual, local and event instructions");
         board.Publish(new Index([village,new("person:Scarlett",Subject.People,"Scarlett","")],false,dayOfMonth:14,here:Station),local);
-        check(board.Rows.Length == 1 && board.Rows[0].Id == village.Id && board.CurrentTrip?.Packing.Length == 0,
+        check(board.Rows.Length == 1 && board.Rows[0].Id == village.Id && board.CurrentTrip?.Packing.Length == 0 &&
+            !board.Rows[0].Directions().Any(s=>s.Contains("[38,40]")),
             "arrival drops ticket after boarding");
     }
 }

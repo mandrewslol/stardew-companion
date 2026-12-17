@@ -6,6 +6,7 @@ internal sealed record MineralOrder
 {
     internal const string Aguar = "RSV.SpecialOrder.AguarGeodes", Qi = "QiChallenge4";
     internal const string Lab = "Custom_Ridgeside_AguarLab", Room = "QiNutRoom";
+    internal const string LabBox = "RSVAguarLab";
     internal const string Pool = "PICK_ITEM Geode, Frozen Geode, Magma Geode, Omni Geode";
     internal const string Shard = "(O)74", Omni = "(O)749";
     internal string Id { get; }
@@ -18,7 +19,7 @@ internal sealed record MineralOrder
     internal int Current => Collected + Given;
     internal bool Return => Days == 1 && Given < Total;
     internal string Map => Shards ? Room : Lab;
-    internal string Box => Shards ? "QiChallengeBox" : "RSVAguarLab";
+    internal string Box => Shards ? "QiChallengeBox" : LabBox;
     internal string Name => Item switch
     {
         "(O)535" => "Geode", "(O)536" => "Frozen Geode", "(O)537" => "Magma Geode",
@@ -37,6 +38,17 @@ internal sealed record MineralOrder
 
     private MineralOrder(string id, string item, int collected, int given, int days) =>
         (Id, Item, Collected, Given, Days) = (id, item, collected, given, days);
+
+    // World scans run before journal planning. The lab can still need a
+    // replacement after the fresh collection counter stops requesting it.
+    internal static string? WatchReplacement(string? item, int total, int given, string? map, string? box) =>
+        item == Omni && total == 30 && given is >= 0 and < 30 && map == Lab && box == LabBox ? Omni : null;
+
+    internal static bool ReturnVisit(Page page, Trip trip, TravelAccess access) =>
+        trip.ReturnBox == LabBox && page.Days == 0 && page.Target == 60 &&
+        page.Id.StartsWith("order:" + Aguar + ".", StringComparison.Ordinal) &&
+        page.Harvest is { Kind: HarvestKind.Machine, Item: Omni } && HarvestRoute.Attempt(page) &&
+        trip.BeforeHandoff(new(Lab, 800, 2000, 20), access) == trip;
 
     internal static MineralOrder? Read(string key, int seed, string? item, string? second, int total, int collected,
         int donated, int given, int days, string? map, string? box)
@@ -72,7 +84,7 @@ internal sealed record MineralOrder
         page.Days == (Days == 1 ? 0 : (int?)null) && page.Remaining > 0 && page.Remaining <= Total &&
         page.Remaining >= Total - Collected && page.Remaining <= Total - Math.Min(Collected, Given);
 
-    internal sealed record Access(bool RoomForItem, bool Pick, bool Weapon, bool Visited, bool BoxReady);
+    internal sealed record Access(bool RoomForItem, bool Pick, bool Weapon, bool Visited, bool BoxReady, bool InsideOnly = false);
 
     internal Page Plan(Page order, TravelState state, MineAccess mine, int depth, Access access,
         Func<Trip, Trip?> permit, Func<Page, Requirement, Page?>? machine = null)
@@ -96,20 +108,34 @@ internal sealed record MineralOrder
             if (access.BoxReady)
             {
                 var part = new OrderHandIn(Map, "", Box, Shards ? 2600 : 2000, Destination, new[] { load });
-                if (OrderVisits.Choose(work with { Needs = part.Needs }, new[] { part }, state, permit) is { } stop)
-                    return stop with { Action = $"Donate {load.Quantity} × {Name}", Hint = RouteTravel.Label(Map) };
+                if (OrderVisits.Choose(work with { Needs = part.Needs }, new[] { part }, state, permit,
+                    access.InsideOnly ? 0 : int.MaxValue) is { } stop)
+                    return stop with { Action = $"Donate {load.Quantity} × {Name}", Hint = RouteTravel.Label(Map),
+                        Trip = stop.Trip! with { BeforeLeaving = access.InsideOnly } };
             }
             return Check(Shards ? "Bring the shards to western Ginger Island and confirm access to the room." :
                 "Check access to the lab and leave time for pickups.");
         }
         if (!access.RoomForItem) return Check("Clear space in your backpack before looking for drops.");
-        var box = Return && access.BoxReady ? permit(new(Map)) : null;
+        var box = Return && access.BoxReady && !access.InsideOnly ? permit(new(Map)) : null;
         if (Return && box == null) return Check("The order ends today. No return to the box is confirmed.");
-        if (Item == Omni && machine != null && !Return)
+        if (Item == Omni && machine != null)
         {
             var need = new Requirement(Item, Name, extra, 0, 0, "", Fresh: true);
-            if (machine(work with { Needs = new[] { need } }, need) is { Harvest: not null } found &&
-                HarvestRoute.Attempt(found) && found.Harvest.Item == Item && found.Id == Id) return found;
+            if (machine(work with { Needs = new[] { need } }, need) is { Harvest: { } pickup, Trip: { } trip } found &&
+                HarvestRoute.Attempt(found) && pickup.Item == Item && found.Id == Id)
+            {
+                if (!Return) return found;
+                // Pickup attempts reserve no existing stock. Another stop
+                // may use it, so the output must cover the whole shortfall.
+                if (box is { Map: Lab } && pickup.Units >= extra && pickup.Units >= Total - Given &&
+                    trip.BeforeHandoff(box with { Close = Math.Min(2000, box.Close), Minutes = 20 }, state.Access) is { } stop)
+                {
+                    var delivery = found with { Trip = stop with { ReturnBox = LabBox },
+                        Steps = found.Steps!.Append($"Leave by {Rules.Time(stop.Close)}. Check your backpack. " + Destination).ToArray() };
+                    if (RoutePlanner.Plan(state, new[] { delivery }) != null) return delivery;
+                }
+            }
         }
         if (!access.Pick || !access.Weapon) return Check("Carry a pickaxe and melee weapon before descending.");
         bool desert = GroupStops.Desert(state.Origin);

@@ -293,6 +293,7 @@ internal static class StoryRules
 
     public static string? OrderEnd(string id) => id switch
     {
+        "Olivia" => ExpandedFollowUp.Reception, "Susan" => ExpandedFollowUp.Fertilizer,
         "Clint2" => "8050109", "Robin3" => "2554907", "Apples" => "7775927", "MarlonFay2" => "65360184",
         "MorrisTod2" => "6663408", "MorrisTod3" => "746153084", "Lance" => "65360187",
         "Krobus" => "1090507", "LegendaryTrio" => "1337931", "HenchmanHouseRepaired" => "1337731",

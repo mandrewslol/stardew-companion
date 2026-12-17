@@ -66,7 +66,7 @@ internal sealed partial class Scanner
         var gate=CavernCrop.Entrance;
         if (minutes<CavernCrop.PickupMinutes || DryFloor(cave,gate,156,156) is not { } clear || !clear(120,148)) yield break;
         bool truce=TruceSeen();
-        var start=local ? Standing() : gate;
+        if ((local ? Standing() : gate) is not { } start) yield break;
         var sources=new Dictionary<Cell,CavernSource>();
         // Prefer the delivery item even if a seed is already growing. A
         // blocked pickup needn't prevent a separate, verified seed attempt.

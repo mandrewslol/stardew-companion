@@ -221,7 +221,12 @@ internal sealed partial class Scanner
                         route=EventEntry.Check(route with {Safe=false},"Confirm the changed scene location.");
                     if (StoryEntrance.Visits.TryGetValue(id,out var opening) && !opening.Matches(map,key))
                         route=EventEntry.Check(route with {Safe=false,HasProgressGate=false},"Confirm the changed entrance condition.");
-                    if ((route.Landing!=null || homeVisit!=null || opening!=null || rsv && RidgeCalendar.Visits.ContainsKey(id)) && route.State is State.Now or State.Today)
+                    if (ExpandedFollowUp.Visits.TryGetValue(id, out var followUp) &&
+                        (!sve || !ExpandedRoutesInstalled() || !followUp.Matches(map, key, season)))
+                        route = EventEntry.Check(route with { Safe = false, HasProgressGate = false, ScheduleSlot = false },
+                            "Confirm the installed Expanded visit and season.");
+                    if ((route.Landing!=null || homeVisit!=null || opening!=null || followUp!=null ||
+                        rsv && RidgeCalendar.Visits.ContainsKey(id)) && route.State is State.Now or State.Today)
                         route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
                     if (Game1.eventsSeenSinceLastLocationChange.Contains(id) && route.State is State.Now or State.Today)
                         route = EventEntry.Check(route, "Leave the area before checking this scene again.");
@@ -251,6 +256,7 @@ internal sealed partial class Scanner
             StorySources.Events.TryGetValue(id, out var scene);
             Func<string, bool> access = id == "0" ? map => map == TownVisit.Museum && MuseumEntrance() :
                 StoryEntrance.Visits.ContainsKey(id) ? map=>seen || OpeningDoor(id,map) :
+                sve && ExpandedFollowUp.Visits.ContainsKey(id) ? map => seen || UniqueLocation(map) && Confirmed(map) :
                 rsv && RidgeLanding.For(id) is { } landing ? map=>map==landing.Map && (seen || LandingAccess(landing)) :
                 rsv && RidgeCalendar.Visits.TryGetValue(id,out var calendar) && calendar.Map is RidgeVisits.Village or RidgeVisits.Hike
                     ? map=>map==calendar.Map && (seen || Visited(map) || CableVisit(map)) :
@@ -310,6 +316,14 @@ internal sealed partial class Scanner
             else if (!seen && uncertainRoute)
                 body.Append("\n\nThe entry route needs confirmation before this counts as missing.");
             string[] links = variants.Count == 1 ? variants[0].Links : variants.SelectMany(r => r.Links).Distinct().ToArray();
+            var followUp = sve && ExpandedFollowUp.Visits.TryGetValue(id, out var expandedVisit) &&
+                expandedVisit.Map == best.Map && (seen || best.HasProgressGate) && ExpandedRoutesInstalled()
+                ? expandedVisit : null;
+            if (followUp != null)
+            {
+                body.Append("\n\n").Append(followUp.Advice);
+                links = links.Concat(followUp.Links).Distinct().ToArray();
+            }
             if (sve && id==MarlonSupplies.Scene)
             {
                 body.Append("\n\n").Append(MarlonSupplies.Unlock).Append("\n\n").Append(MarlonSupplies.Donate);
@@ -333,6 +347,11 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (followUp != null)
+            {
+                action = followUp.Title;
+                steps.Add(followUp.Advice);
+            }
             if (StoryEntrance.Visits.TryGetValue(id,out var opening) && opening.Map==best.Map)
             {
                 string path=id!=StoryEntrance.Mines ? "" : ReadTravelAccess().OriginalMine ?
@@ -669,6 +688,7 @@ internal sealed partial class Scanner
                 _ => null
             }, "RSV");
         if (!sve) return (null, null);
+        if (ExpandedFollowUp.Visits.TryGetValue(id, out var visitData)) return (visitData.Title, "SVE");
         if (EventEntry.FollowUps.TryGetValue(id, out var follow)) return (follow.Title, "SVE");
         string? topic = id switch
         {

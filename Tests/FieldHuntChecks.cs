@@ -26,6 +26,19 @@ internal static class FieldHuntChecks
     }
     internal static void Run(Action<bool,string> check)
     {
+        for (int y=0;y<64;y++)
+        for (int x=0;x<64;x++)
+            check(Standing(64+x+.5f,64+y+.5f,32,false)==new Cell(x<32?1:2,y<48?1:2),
+                "standing tile agrees with the unmounted bounding-box center");
+        check(Standing(64,104,32,true)==null && Standing(float.NaN,104,32,false)==null &&
+            Standing(64,104,40,false)==new Cell(1,2),"mounts, invalid coordinates and temporary sprite heights");
+        var startTile=Standing(64,104,32,false)!.Value;
+        var field=new FieldPath();
+        var route=new SeedPath();
+        bool Clear(int x,int y)=>y!=2;
+        foreach (int _ in field.Find(4,3,startTile,new(3,1),true,Clear)) { }
+        foreach (int _ in route.Find(4,3,startTile,new(0,1),[new(0,new(3,1))],1,200,Clear)) { }
+        check(field.Path!=null && route.Best!=null,"adjacent blocked row preserves local field and seed routes");
         var search=new FieldPath();
         for (int mask=0;mask<4096;mask++)
         {

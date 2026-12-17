@@ -15,7 +15,7 @@ internal sealed partial class Scanner
     private readonly Dictionary<string, string[]> forageMaps = new(StringComparer.Ordinal);
     private readonly HashSet<string> soldThisSeason = new();
     private readonly Dictionary<string, bool> ordinaryCalendar = new();
-    private readonly Dictionary<string, List<CropData>> harvests = new();
+    private readonly Dictionary<string, List<(string Seed, CropData Crop)>> harvests = new();
     private readonly Dictionary<CropData, SeasonWindow?> cropWindows = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<string, SeasonWindow?> sourceWindows = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> tagItems = new(StringComparer.OrdinalIgnoreCase);
@@ -182,9 +182,11 @@ internal sealed partial class Scanner
         bool forage = forageSeasons.TryGetValue(id, out var forageMask);
         if (!harvests.TryGetValue(id, out var seeds))
             return forage ? SeasonWindow.FromMask(forageMask, seasonNumber, day) : null;
-        if (!forage && seeds.Count == 1) return CropWindow(seeds[0]);
+        if (seeds.Any(s => stock.Count(s.Seed) > 0 && ProtectedSite(s.Seed, s.Crop, requireTools: true) != null))
+            return null;
+        if (!forage && seeds.Count == 1) return CropWindow(seeds[0].Crop);
         var routes = new List<SeasonWindow?>(seeds.Count + 1);
-        foreach (var crop in seeds) routes.Add(CropWindow(crop));
+        foreach (var (_, crop) in seeds) routes.Add(CropWindow(crop));
         if (forage)
             routes.Add(SeasonWindow.FromMask(forageMask, seasonNumber, day));
         return SeasonWindow.Combine(routes, alternatives: true);
@@ -199,7 +201,8 @@ internal sealed partial class Scanner
         // of the finished item. Preserve explicit and dated forecasts.
         if (materialResolved) return SeasonWindow.Dated(seasonNumber, day, page.Days);
         if (page.Id.StartsWith("seed:", StringComparison.Ordinal) &&
-            Game1.cropData.TryGetValue(page.Id[5..], out var crop)) return CropWindow(crop);
+            Game1.cropData.TryGetValue(page.Id[5..], out var crop))
+            return ProtectedSite(page.Id[5..], crop) != null ? null : CropWindow(crop);
 
         SeasonWindow? window = null;
         if (requests.TryGetValue(page.Id, out var requested))
@@ -240,12 +243,20 @@ internal sealed partial class Scanner
         {
             var when = SeasonWindow.FromMask(mask, seasonNumber, day);
             if (when == null) return new(ForageMaps: forageMaps.GetValueOrDefault(id));
-            if (!cropSeeds.ContainsKey(id)) return new(Window: when);
+            if (!harvests.ContainsKey(id)) return new(Window: when);
         }
-        if (cropSeeds.TryGetValue(id, out var seed) && Game1.cropData.TryGetValue(seed, out var crop) &&
-            crop?.Seasons?.Count > 0 && CatalogInput.GrowthDays(crop.DaysInPhase) is int growth && stock.Count(seed) > 0 &&
-            toolLevels.Keys.Any(k => k.EndsWith("Hoe", StringComparison.Ordinal)))
-            return new(Window: CropWindow(crop), Duration: growth);
+        if (harvests.TryGetValue(id, out var seeds))
+        {
+            SupplyRoute best = SupplyRoute.Unknown;
+            foreach (var (seed, crop) in seeds)
+            {
+                if (stock.Count(seed) <= 0 || CatalogInput.GrowthDays(crop.DaysInPhase) is not int growth) continue;
+                var route = GrowSite.Source(PlantingRule(seed, crop), HoeFound, CropWindow(crop),
+                    ProtectedSite(seed, crop, requireTools: true), Name(seed), growth, crop.NeedsWatering);
+                if (route.Proven && (!best.Proven || route.EarliestYield < best.EarliestYield)) best = route;
+            }
+            return best;
+        }
         // A catalogue listing, a shipment record or a season match alone
         // doesn't prove shop access, a learned recipe or an obtainable item.
         return SupplyRoute.Unknown;
@@ -255,14 +266,14 @@ internal sealed partial class Scanner
     {
         // Quest readers run before the item catalogue. Wait until all providers
         // have supplied their routes and the complete stock snapshot is available.
-        foreach (var crop in Game1.cropData.Values)
+        foreach (var (seed, crop) in Game1.cropData)
         {
             if (string.IsNullOrEmpty(crop?.HarvestItemId) || crop.Seasons is not { Count: > 0 } ||
                 !CatalogInput.GrowthDays(crop.DaysInPhase).HasValue || crop.Seasons.Any(s => (int)s is < 0 or > 3))
             { Partial = true; continue; }
             string id = Rules.ObjectId(crop.HarvestItemId);
             if (!harvests.TryGetValue(id, out var seeds)) harvests[id] = seeds = new();
-            seeds.Add(crop);
+            seeds.Add((seed, crop));
         }
         var gate = new MaterialGate(Pages, Source);
         for (int i = 0; i < Pages.Count; i++)
@@ -294,6 +305,8 @@ internal sealed partial class Scanner
                 }
                 if (!posted && page.Subject == Subject.Journal && orderVisits.TryGetValue(page.Id, out var parts))
                     page = NextOrderVisit(page, parts);
+                if (posted && limits.TryGetValue(page.Id, out int deadline))
+                    page = GrowSite.ReviewPosting(page, deadline, n => harvests.ContainsKey(n.Id) ? Source(n) : SupplyRoute.Unknown);
                 page = Pages[i] = gate.Apply(page, posted, limits.GetValueOrDefault(page.Id), out bool resolved);
                 if (page.GatherToday != null && page.Trip == null &&
                     orderVisits.TryGetValue(page.Id, out var pending) && pending.Catches.Count > 0)

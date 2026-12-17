@@ -15,11 +15,12 @@ internal static class LolaChecks
                     stored ? "Farm" : "", stored ? "Chest" : "Bag", !stored) { PlainRing = true });
         return new(here, 900, 8, stock, 0, Access: new(CableCar: true));
     }
-    private static TravelState Workshop(int mask = 0)
+    private static TravelState Workshop(int mask = 0, bool stored = false)
     {
         var state = Supplies(mask, "Farm");
         foreach (var (id, count) in new[] { (881,50), (390,50), (336,1), (337,5), (768,50), (769,50) })
-            state.Items.Add(new("(O)" + id, count, 0, 0, "Material", "", "Bag", true) { PlainObject = true });
+            state.Items.Add(new("(O)" + id, count, 0, 0, "Material", stored ? "Farm" : "",
+                stored ? "Chest" : "Bag", !stored) { PlainObject = true });
         return state;
     }
     private static Page Plan(TravelState state, int done = 0, LolaOrder.Access? access = null, Page? record = null) =>
@@ -94,6 +95,44 @@ internal static class LolaChecks
         check(Plan(Workshop(12), access: learned).Trip?.Choice == "craft:lola" &&
             Plan(Workshop(12), access: learned, record: Order with { Days = 0 }).Trip?.Map == LolaOrder.Shed,
             "finish crafting before a long trip unless the order expires today");
+        var today = Order with { Days = 0 };
+        var urgent = Plan(bench, 13, learned, today);
+        check(urgent.Trip is { Map: LolaOrder.Shed, Close: 2000, Minutes: 20, Choice: "craft:(O)527" } &&
+            urgent.Current == 3 && urgent.Needs is { Length: 3 } && !urgent.Needs.Any(n => n.Id == "(O)527") &&
+            urgent.Steps![0].Contains("before spending") && RoutePlanner.Search(bench, [urgent]) != null &&
+            Plan(Workshop(12), 0, learned, today) is { Needs.Length: 8, Trip.Minutes: 60 },
+            "visit the box with real ingredients and loose rings, including time to make and donate each missing ring");
+        var inside = bench with { Origin = LolaOrder.Shed, Time = 1940 };
+        var chest = Workshop(stored: true);
+        var incomplete = Workshop();
+        incomplete.Items.Complete = false;
+        check(Plan(chest, 13, learned, today).Trip?.Map == LolaOrder.Shed &&
+            Plan(chest with { Origin = LolaOrder.Shed, Time = 1940 }, 13, learned, today).GuideOnly &&
+            Plan(incomplete, 13, learned, today).GuideOnly,
+            "allow time for ingredient pickups and rule out a spare ring in unverified storage");
+        var fromShed = chest with { Origin = LolaOrder.Shed };
+        var insideOnly = learned with { InsideOnly = true };
+        check(Plan(fromShed, 13, learned, today).Trip?.Map == LolaOrder.Shed &&
+            Plan(fromShed, 13, insideOnly, today).GuideOnly &&
+            Plan(Supplies(2, LolaOrder.Shed, true), 13, insideOnly, today).GuideOnly &&
+            Plan(Supplies(2, LolaOrder.Shed), 13, insideOnly, today).Trip is { Map: LolaOrder.Shed, BeforeLeaving: true },
+            "require a way back for the last-day craft while allowing a carried ring at the box");
+        var detour = other with { Needs = null, Trip = new(LolaOrder.Shed), Place = LolaOrder.Shed };
+        check(Plan(inside, 13, learned, today).Trip != null && Plan(inside with { Time = 1950 }, 13, learned, today).GuideOnly &&
+            RoutePlanner.Plan(inside, [detour, urgent], preserveOrder: true) == null &&
+            Plan(bench, 13, learned with { BoxReady = false }, today).GuideOnly &&
+            LolaOrder.Plan(today, bench, 13, learned, _ => null).GuideOnly &&
+            Plan(bench with { Origin = "IslandWest" }, 13, learned, today).GuideOnly &&
+            Plan(bench, 0, learned, today).GuideOnly,
+            "no expensive last-day craft without a reachable shed, all four rings and enough time after other stops");
+        foreach (int time in new[] { 1930, 2200, 2530 })
+        {
+            var late = bench with { Time = time };
+            var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
+            board.Publish(new Index([Plan(late, 13, learned, today)], false, dayOfMonth: 8, here: "Farm"), late);
+            check(!board.HasTrip && RoutePlanner.Search(late, [urgent]) == null &&
+                Plan(late, 13, learned).Trip?.Map == "Farm", "no last-day ring after closing, earlier days allow home crafting");
+        }
         var island = Supplies(0, "IslandSouth");
         var gear = Ready with { Volcano = true };
         var search = Plan(island, access: gear);

@@ -25,8 +25,9 @@ internal static class CartRules
         data.Category < 0 && data.Category != -999 && data.Type is not ("Quest" or "Minerals" or "Arch") &&
         int.TryParse(data.Key, out var id) && id is >= 2 and <= 789;
 
-    public static bool CanGrow(int day, int days, bool current, bool next) =>
-        current && days > 0 && days <= (next ? 56 : 28) - day;
+    public static bool CanGrow(int day, int days, bool current, bool next, bool protectedArea = false) =>
+        day is >= 1 and <= 28 && days > 0 && (current || protectedArea) &&
+        (protectedArea || days <= 56 - day) && !Conditions.TooLate(day, days, protectedArea, next);
 
     public static CartListing[] Predict(IEnumerable<CartObject> objects, Random rng, bool guarantee, bool rare,
         bool coffee, Func<string, int?> remaining)

@@ -76,6 +76,22 @@ if ($sve) {
         }
     }
     $ordinary=@($areas | Where-Object UniqueAreaID -ceq 'Highlands Cavern Monster Seeds')
+    # Distinct spawn groups share the traits visible to the guide. Verify
+    # both halves of each collision before relying on area-only directions.
+    $ambush=@($areas | Where-Object UniqueAreaID -ceq 'Forest Ambush [SPRING]')
+    $shadow=@($areas | Where-Object UniqueAreaID -ceq 'Highlands Cavern Shadow Monster Spawns')
+    if ($ambush.Count -ne 1 -or $shadow.Count -ne 1 -or $ambush[0].MapName -cne 'Custom_Highlands' -or
+        $shadow[0].MapName -cne 'Custom_HighlandsCavern') { throw 'Check Highlands lookalike areas.' }
+    foreach ($source in @($ambush[0].MonsterTypes)+@($shadow[0].MonsterTypes)) {
+        $name=$source.MonsterName
+        $other=if ($name -clike 'Shadow *') { $ordinary[0] } else { $seeds[0] }
+        $seeded=@($other.MonsterTypes | Where-Object MonsterName -ceq $name)
+        if ($seeded.Count -ne 1 -or $seeded[0].Settings.HP -ne $source.Settings.HP -or
+            $seeded[0].Settings.Damage -ne $source.Settings.Damage -or
+            ($source.Settings.Loot -join ',') -match 'Seed') {
+            throw "Check ambiguous Highlands loot for $name."
+        }
+    }
     $betrayal=@($areas | Where-Object UniqueAreaID -ceq 'Highlands Cavern Monster Seeds - betrayed')
     $roots=@($sve.Forage_Spawn_Settings.Areas | Where-Object UniqueAreaID -ceq 'Highland Caverns Void Root spawns')
     if ($ordinary.Count -ne 1 -or $betrayal.Count -ne 1 -or $roots.Count -ne 1 -or !$sve.ForageSpawnEnabled -or

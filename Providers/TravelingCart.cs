@@ -132,13 +132,15 @@ internal sealed partial class Scanner
             if (!Game1.objectData.TryGetValue(key, out var obj) || obj == null || obj.Type is "Furniture" or "Decor") continue;
             int owned = stock.Count(row.Item);
             string? harvest = null;
+            GrowSite? site = null;
             int days = 0;
             if (Game1.cropData.TryGetValue(key, out var crop) && crop?.Seasons != null &&
                 !string.IsNullOrEmpty(crop.HarvestItemId) && owned == 0)
             {
                 days = CatalogInput.GrowthDays(crop.DaysInPhase) ?? 0;
-                if (CartRules.CanGrow(day, days, crop.Seasons.Contains(Game1.season),
-                    crop.Seasons.Contains((Season)((seasonNumber + 1) % 4))))
+                site = ProtectedSite(key, crop);
+                if (CartRules.CanGrow(day, days, GrowSite.Outdoors(PlantingRule(key, crop)) && crop.Seasons.Contains(Game1.season),
+                    crop.Seasons.Contains((Season)((seasonNumber + 1) % 4)), site != null))
                     harvest = Rules.ObjectId(crop.HarvestItemId);
             }
             void Alert(string reason, Subject subject, string link, int quantity, string? person = null) =>
@@ -149,7 +151,8 @@ internal sealed partial class Scanner
             var match = Match(false) ?? Match(true);
             if (match != null)
             {
-                string reason = (match.Grow ? $"Grow {match.Need.Label} in {days} days for " :
+                string where = site != null ? $" in {site.Place}" : "";
+                string reason = (match.Grow ? $"Grow {match.Need.Label}{where} ({days} days) for " :
                     match.IngredientFor != "" ? $"Make {match.IngredientFor} for " : "") + match.Goal.Title;
                 Alert(reason, match.Goal.Subject, match.Goal.Id, match.Need.Missing);
             }
@@ -160,7 +163,7 @@ internal sealed partial class Scanner
             {
                 string output = key == "347" ? "417" : key == "485" ? "266" : "433";
                 if (!p.basicShipped.ContainsKey(output) && stock.Count(output) == 0 && stock.Queued(output) == 0)
-                    Alert(key switch {
+                    Alert(site != null && harvest == Rules.ObjectId(output) ? $"{Name(output)} • {days} days in {site.Place}" : key switch {
                         "347" => "Sweet Gem Berry • plant by Fall 4 for a normal outdoor harvest",
                         "485" => "Red Cabbage • 9 summer growing days",
                         _ => "Coffee • plant in spring or summer"

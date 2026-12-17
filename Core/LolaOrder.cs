@@ -41,7 +41,7 @@ internal static class LolaOrder
     internal static bool Overlap(string a, string b) =>
         a == Pair && b is "craft:(O)839" or "craft:(O)527" || b == Pair && a is "craft:(O)839" or "craft:(O)527";
 
-    internal sealed record Access(bool BoxReady, int Space, bool Volcano, int Known, int Worn);
+    internal sealed record Access(bool BoxReady, int Space, bool Volcano, int Known, int Worn, bool InsideOnly = false);
 
     internal static Page Plan(Page order, TravelState state, int done, Access access, Func<Trip, Trip?> permit)
     {
@@ -106,6 +106,29 @@ internal static class LolaOrder
             State = State.Check, GuideOnly = true, Action = "", Trip = null };
         if (finished == 4 || state.Partial) return record;
         var work = record with { State = State.Today, GuideOnly = false, Action = "Bring rings to Lola's shed" };
+        static string CraftStep((int Index, Requirement[] Inputs) c) =>
+            "Craft one " + Names[c.Index] + " from " + string.Join(", ", c.Inputs.Select(n => $"{n.Quantity} {n.Label}")) + ".";
+        // On the last day, take the ingredients to the box first. This
+        // prices the whole journey even when other stops precede the shed.
+        // Only the ingredients and already observed rings reserve stock.
+        if (order.Days == 0 && craft.Count > 0)
+        {
+            var inputs = craft.SelectMany(c => c.Inputs).Concat(supplied).ToArray();
+            var hint = new Trip(Shed, 800, 2000, 10 * (craft.Count + 4 - finished),
+                craft.Count == 2 ? Pair : "craft:" + Items[craft[0].Index]);
+            if (access.BoxReady && !access.InsideOnly && state.Items.Complete && craft.Count + supplied.Count == 4 - finished &&
+                access.Space >= craft.Count + inputs.Count(n => n.Collect > 0) && permit(hint) == hint)
+            {
+                var steps = craft.Select(CraftStep)
+                    .Prepend("Confirm the active box in Lola's shed before spending ingredients.")
+                    .Append("Check your backpack. " + Directions);
+                var plan = work with { Place = Shed, Trip = hint, Needs = inputs, Steps = steps.ToArray(),
+                    Action = "Craft and donate at Lola's shed", Hint = "Finish before 8 pm" };
+                if (RoutePlanner.Plan(state, new[] { plan }) != null) return plan;
+            }
+            const string warning = "The order ends today. Confirm all rings, space and time at the box before crafting.";
+            return record with { Body = record.Body + "\n" + warning, Hint = warning };
+        }
         // Prepare both recipes in the same session when the real stock can
         // supply them. Never include the resulting rings in this trip.
         Page? make = null;
@@ -118,20 +141,21 @@ internal static class LolaOrder
             var hint = GroupStops.Craft(state.Origin, Items[set[0].Index], inputs);
             if (set.Length > 1) hint = hint with { Minutes = 20, Choice = Pair, Note = "Craft both rings in the same session." };
             if (permit(hint) is not { } visit) continue;
-            var steps = set.Select(c => "Craft one " + Names[c.Index] + " from " +
-                string.Join(", ", c.Inputs.Select(n => $"{n.Quantity} {n.Label}")) + ".").Append("Check your backpack before visiting the shed.");
+            var steps = set.Select(CraftStep).Append("Check your backpack before visiting the shed.");
             var plan = work with { Place = visit.Map, Trip = visit, Needs = inputs, Steps = steps.ToArray(),
                 Action = set.Length == 2 ? "Craft two rings for Lola" : "Craft " + Names[set[0].Index] + " for Lola", Hint = "Crafting menu" };
             if (RoutePlanner.Plan(state, new[] { plan }) == null) continue;
             make = plan;
             break;
         }
-        if (access.BoxReady && supplied.Count > 0 && (make == null || state.Origin is Village or Shed || order.Days == 0))
+        if (access.BoxReady && supplied.Count > 0 && (make == null || state.Origin is Village or Shed))
         {
             var parts = supplied.Select(n => new OrderHandIn(Shed, "", Box, 2600, Directions, new[] { n })).ToArray();
             var load = work with { Needs = supplied.ToArray() };
-            if (OrderVisits.Choose(load, parts, state, permit, Math.Max(0, access.Space)) is { } delivery)
-                return delivery with { Action = $"Donate {delivery.Needs!.Length} of {4 - finished} rings for Lola", Hint = "Lola's shed" };
+            int slots = access.InsideOnly ? 0 : Math.Max(0, access.Space);
+            if (OrderVisits.Choose(load, parts, state, permit, slots) is { } delivery)
+                return delivery with { Action = $"Donate {delivery.Needs!.Length} of {4 - finished} rings for Lola",
+                    Hint = "Lola's shed", Trip = delivery.Trip! with { BeforeLeaving = access.InsideOnly } };
         }
         if (make != null) return make;
         if (!access.Volcano || access.Space < 1 || search.Count == 0 || order.Days == 0 ||

@@ -146,8 +146,17 @@ internal static class RouteFacts
             trip.Minutes!=SceneMinutes || id!="event:"+Townhouse.Visit)) return null;
         if (id=="event:"+Townhouse.Start && scene && (map!="JojaMart" || !expanded || !restrictedAccess || festival))
             return null;
-        if (trip.Choice==MonsterPlanting.Choice && (!expanded || !restrictedAccess ||
-            !MonsterPlanting.Visit(trip,id) || map=="IslandWest" && !atMap || map=="Greenhouse" && !visited)) return null;
+        if (trip.Choice==MonsterPlanting.Choice)
+        {
+            if (!expanded || !restrictedAccess || !MonsterPlanting.Visit(trip,id) ||
+                map is "IslandWest" or "IslandFarmHouse" && !atMap || GrowSite.Greenhouse(map) && !visited) return null;
+            // The planting reader verified this particular entrance and bed.
+            // Other visits still need their own event and story prerequisites.
+            if (GrowSite.Greenhouse(map)) return festival ? null : trip;
+        }
+        if (HarvestRoute.ExpansionGreenhouse(map) && trip.Choice.StartsWith("harvest:",StringComparison.Ordinal))
+            return visited && restrictedAccess && !festival && (map!=GrowSite.Loft || expanded) &&
+                HarvestRoute.GreenhousePickup(trip,id) ? trip : null;
         if (trip.Choice==SeedRun.Choice || id is SeedRun.Id or CavernCrop.Id)
             return expanded && visited && restrictedAccess && !festival && SeedRun.Visit(trip,id) ? trip : null;
         if (trip.Choice==FieldHunt.Choice)

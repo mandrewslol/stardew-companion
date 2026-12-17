@@ -14,15 +14,8 @@ internal sealed partial class Scanner
     {
         if (!UniqueLocation("Farm")) return null;
         if (firstLocation["Farm"].characters.Any(n=>n is Pet)) return true;
-        bool missing=false;
-        foreach (var farmer in Game1.getAllFarmers())
-        {
-            string home=farmer.homeLocation.Value;
-            if (string.IsNullOrEmpty(home) || !UniqueLocation(home) || firstLocation[home] is not FarmHouse house)
-                missing=true;
-            else if (house.characters.Any(n=>n is Pet)) return true;
-        }
-        return missing ? null : false;
+        return HomeVisit.PetInHomes(Game1.getAllFarmers().Select(f=>f.homeLocation.Value),
+            locations.OfType<FarmHouse>().Select(h=>(h.NameOrUniqueName,h.characters.Any(n=>n is Pet))));
     }
 
     // The two installed spouse-bed keys run in the main farmhouse with

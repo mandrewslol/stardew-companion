@@ -18,6 +18,7 @@ internal sealed record HarvestSpot(string Item, string Map, int X, int Y, Harves
             !Item.StartsWith("(O)", StringComparison.Ordinal) || Item.Length <= 3 || Item[3] == '-' ||
             string.IsNullOrWhiteSpace(Map)) return false;
         if (Map is "Coop" or "Barn" or "Shed" && string.IsNullOrWhiteSpace(Building)) return false;
+        if (HarvestRoute.ExpansionGreenhouse(Map) && Kind is not (HarvestKind.Grab or HarvestKind.Scythe)) return false;
         if (Kind == HarvestKind.Machine)
             return !EggTag && MachinePickup.Matches(this, counter);
         if (Machine != "" || Parent != "" || Units != 1) return false;
@@ -77,7 +78,17 @@ internal static class HarvestRoute
         ready && count > 0 && phase == count - 1 && !string.IsNullOrWhiteSpace(actual) &&
         !string.IsNullOrWhiteSpace(expected) && Rules.ObjectId(actual) == item && Rules.ObjectId(expected) == item;
 
-    internal static bool Interior(string map) => map is "Greenhouse" or "Coop" or "Barn" or "Shed" or "FarmCave";
+    internal static bool ExpansionGreenhouse(string map) => GrowSite.Greenhouse(map) && map != "Greenhouse";
+
+    internal static bool Interior(string map) => GrowSite.Greenhouse(map) || map is "Coop" or "Barn" or "Shed" or "FarmCave";
+
+    private const string PickupNote = "Leave room in your backpack. Check the journal after pickup.";
+
+    internal static bool GreenhousePickup(Trip trip, string id) =>
+        ExpansionGreenhouse(trip.Map) && trip.Choice.StartsWith("harvest:(O)", StringComparison.Ordinal) &&
+        trip.Choice.Length > "harvest:(O)".Length && trip.Choice["harvest:(O)".Length] != '-' &&
+        (id.StartsWith("order:", StringComparison.Ordinal) || id.StartsWith("quest:", StringComparison.Ordinal)) &&
+        trip is { Open: 600, Close: 2600, Minutes: 10, Cost: 0, Note: PickupNote };
 
     // Only the journal reader can isolate a future box warning. If the
     // warning changes, preserve the original check instead of bypassing it.
@@ -123,8 +134,7 @@ internal static class HarvestRoute
             if (spot.Kind == HarvestKind.Scythe && !scythe || spot.Kind == HarvestKind.Ginger && !hoe) continue;
             var need = counters.FirstOrDefault(n => spot.Matches(n) && page.Needs!.Contains(n));
             if (need == null || !ValidCounter(page, spot, need)) continue;
-            var hint = new Trip(spot.Map, Minutes: spot.Minutes, Choice: spot.Choice,
-                Note: "Leave room in your backpack. Check the journal after pickup.");
+            var hint = new Trip(spot.Map, Minutes: spot.Minutes, Choice: spot.Choice, Note: PickupNote);
             var trip = permit(hint);
             if (trip == null || trip.Map != hint.Map || trip.Minutes != hint.Minutes ||
                 trip.Choice != hint.Choice || trip.Cost != 0 || trip.Open < hint.Open || trip.Close > hint.Close) continue;

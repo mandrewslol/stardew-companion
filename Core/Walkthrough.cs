@@ -407,7 +407,8 @@ internal sealed partial class TaskBoard
                 SeedRun.Alongside(page,seeds,trip.Path.Arrival[i]) is { Length:>0 } extra)
             {
                 others=new[]{seeds};
-                steps=steps.Append("On this path, allow 30 extra minutes per seed attempt. Keep a slot for the trophy.").Concat(extra);
+                steps=steps.Append("On this path, allow 30 extra minutes per seed attempt. Keep a slot for the trophy.")
+                    .Append(SeedRun.Note).Concat(extra);
             }
             else if (page.Id == HighlandKey.Id && HighlandKey.Valid(page) ||
                 page.Seeds?.Source==CavernSource.Brute && SeedRun.Valid(page))
@@ -459,6 +460,9 @@ internal sealed partial class TaskBoard
                     steps = steps.Concat(page.Steps);
                 if (others == null) steps = steps.Append("Recheck your progress after fishing.");
             }
+            else if (Pondwood.Local(page.Trip.Map) && page.Id.StartsWith("event:",StringComparison.Ordinal) &&
+                Pondwood.Place(page.Id[6..]) == page.Trip.Map)
+                steps = steps.Concat(Pondwood.ForLeg(page.Id[6..],trip.Departure(i),Suggestion.From(original).Directions()));
             else if (MonsterCrops.Owns(page.Id) && page.Trip.Map is Highlands.Field or Highlands.Post)
             {
                 if (trip.Departure(i) is not (Highlands.Field or Highlands.Post)) steps = steps.Append(Highlands.Sail);

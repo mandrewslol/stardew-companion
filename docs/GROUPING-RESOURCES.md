@@ -10,6 +10,14 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Follow-ups and farming for 1.2.58
+
+The [Expanded visit rules](../Core/ExpandedFollowUp.cs) use eight distinct keys across eleven patches. The schedule requires a free slot at entry. Route search puts it first, excludes pickups and limits the remaining stops to simple conversations and handoffs. A last-day report after a hunt uses the observed recipient's window and subtracts both travel and handoff time. A confirmed donation while inside a room with uncertain re-entry must come before leaving.
+
+The installed greenhouse and Island West have planting permission. The repaired Expanded shed has a greenhouse upstairs with a separate return action. Both Ridgeside greenhouse maps declare IsFarm and IsGreenhouse. Check the live map and entrance before suggesting them. The two vanilla seed restrictions checked in [Growing](../Core/Growing.cs) are the Garden Pot exclusion and the outdoor location exception. Current crop definitions and observed growth determine the forecast.
+
+The installed Farm Type Manager spawn groups include both ordinary and seed-bearing enemies with matching visible traits. Their individual replacement loot cannot be identified from those traits. Region searches retain encounter and travel estimates. Only a visible root gets exact pickup directions.
+
 ## First visits for 1.2.57
 
 Mountain's day update clears the landslide from day five. The main mine uses a different landing from the quarry. Expanded moves the entrance to Adventurer Summit unless its original entrance option is enabled. The [door checks](../Tests/MapDoors.ps1) verify all three layouts. Both mine introductions award a sword and start quest 14. The next recommendation still depends on actual journal or mine progress.

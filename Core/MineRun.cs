@@ -15,7 +15,10 @@ internal sealed record MineRun
     internal string Key { get; }
     internal int Goal { get; }
     internal int Best { get; }
-    internal Trip Visit { get; }
+    internal Trip Visit { get; private init; }
+    private Trip? ReportVisit { get; init; }
+    internal string ReportNote => ReportVisit == null ? "" :
+        $" Leave by {Rules.Time(Visit.Close)}. Check the map before returning to {RouteTravel.Label(ReportVisit.Map)}.";
     internal Hunt? Combat { get; private init; }
     internal ForestHunt? Forest { get; private init; }
     internal MineralOrder? Minerals { get; private init; }
@@ -24,7 +27,7 @@ internal sealed record MineRun
     private int Depth { get; init; }
     internal bool IsOrder => Combat?.IsOrder ?? Key is not ("20" or "30");
     internal bool IsCavern => Visit.Choice == Cavern;
-    internal bool NeedsReturn => Combat?.Wizard is { Days: 1, Delivered: false } ||
+    internal bool NeedsReturn => ReportVisit != null || Combat?.Wizard is { Days: 1, Delivered: false } ||
         Combat?.Drops?.Return == true || Minerals?.Return == true;
 
     private MineRun(string key, int goal, int best, Trip visit) =>
@@ -89,6 +92,20 @@ internal sealed record MineRun
         return new(hunt.Id, hunt.Total, hunt.Killed, visit) { Combat = hunt, Depth = deepest };
     }
 
+    internal MineRun? BeforeReport(TravelState state, Trip? report)
+    {
+        if (state.Partial || Forest != null || ReportVisit != null ||
+            Combat is not { IsOrder: false, Report.Length: > 0 } ||
+            report is not { Note: RouteFacts.Moving, Minutes: 10 } ||
+            Visit.BeforeHandoff(report, state.Access) is not { } stop ||
+            !RouteFacts.Fits(stop, state.Time, state.Gold, RouteTravel.Approach(state.Origin, stop, state.Access)))
+            return null;
+        return this with { Visit = stop, ReportVisit = report };
+    }
+
+    internal bool ReportFits(TravelAccess access) =>
+        ReportVisit == null || Visit.BeforeHandoff(ReportVisit, access) == Visit;
+
     internal static MineRun? ForForest(Hunt hunt, ForestHunt sight, TravelState state, DaiaOrder.Access access,
         Func<Trip,Trip?> permit, Trip? cave) =>
         hunt.Monster == "Pepper Rex" && sight.Visit(state, access, permit, cave) is { } visit
@@ -120,7 +137,7 @@ internal sealed record MineRun
             return new[] { wizard.Counter, Visit.Note, wizard.Advice, wizardJob.Delivered ?
                 "Check the kill counter before leaving." :
                 "Keep a slot free and check your backpack before returning to the Wizard. Drops are random." };
-        if (Combat is { } hunt) return new[] { hunt.Counter, Visit.Note, hunt.Advice,
+        if (Combat is { } hunt) return new[] { hunt.Counter + ReportNote, Visit.Note, hunt.Advice,
             "Bring a weapon and pickaxe. Spawns vary. Recheck each counter before moving on." };
         string record = IsOrder ? $" Best recorded on this order • {Best}." : "";
         string goal = $"Aim for floor {Goal} in {(IsCavern ? "Skull Cavern" : "the dangerous Mines")}.{record}";
@@ -140,6 +157,8 @@ internal sealed record MineRun
             p.Action == "" || p.Days is > 0 || p.Seasonal is { Wait: > 0 } ||
             p.Needs is { Length: > 0 } || p.Options != 0 || p.Harvest != null || p.CartFor != "" ||
             p.DailyOffer || p.Title.StartsWith("Board •", StringComparison.Ordinal)) return false;
+        if ((run.ReportVisit != null) != (p.Days == 0 && run.Combat is { IsOrder: false, Report.Length: > 0 }))
+            return false;
         if (run.Forest != null && run.Combat == null)
             return p.Id == run.Key && p.Subject == Subject.Journal && p.Hidden && p.Remaining == 0 &&
                 p.Current == run.Best && p.Target == run.Goal && p.Steps is { Length: > 0 };

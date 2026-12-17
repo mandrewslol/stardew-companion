@@ -41,11 +41,16 @@ internal sealed partial class Scanner
                 "No current entry route. This scene may require earlier progress, another choice, a location or a pack setting.") +
                 "\n\n" + StoryLocation(scene);
             if (StoryRules.StartHint(id) is { } hint) detail += "\n\n" + hint;
+            if (sve && ExpandedFollowUp.Visits.TryGetValue(id, out var followUp) && ExpandedRoutesInstalled())
+            {
+                detail += "\n\n" + followUp.Guide;
+                links.AddRange(followUp.Links);
+            }
             if (id == "908070") links.Add("sve:grove");
             if (scene.Person != "") links.Add("person:" + scene.Person);
             if (scene.After != "")
             {
-                links.Add("event:" + scene.After);
+                if (!links.Contains("event:" + scene.After)) links.Add("event:" + scene.After);
                 detail += "\nEarlier scene • " + SceneReference(scene.After);
             }
             if (scene.Optional) detail += "\nThis is a conditional path. Some alternatives exclude one another.";
@@ -303,11 +308,17 @@ internal sealed partial class Scanner
                 steps.Add("No standard board assignment has been confirmed. Check the expansion's story journal.");
                 break;
         }
-        if (StoryRules.OrderEnd(key) is { } finish) Scene(finish, "Follow-up scene");
-        foreach (string tag in (tags ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        var conditions = (tags ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        string? finish = StoryRules.OrderEnd(key);
+        if (finish != null) Scene(finish, conditions.Contains("!event_" + finish)
+            ? "Follow-up scene (must be unseen for this offer)" : "Follow-up scene");
+        foreach (string tag in conditions)
         {
             if (tag.StartsWith("event_", StringComparison.Ordinal)) Scene(tag[6..], "Earlier scene");
-            else if (tag.StartsWith("!event_", StringComparison.Ordinal)) Scene(tag[7..], "Before scene");
+            else if (tag.StartsWith("!event_", StringComparison.Ordinal))
+            {
+                if (tag[7..] != finish) Scene(tag[7..], "Before scene");
+            }
             else if (tag.StartsWith("season_", StringComparison.Ordinal)) steps.Add("Season • " + tag[7..] + ".");
             else if (tag.StartsWith("!season_", StringComparison.Ordinal)) steps.Add("Unavailable in " + tag[8..] + ".");
             else if (tag.StartsWith("knows_", StringComparison.Ordinal)) steps.Add("Meet " + tag[6..] + " first.");

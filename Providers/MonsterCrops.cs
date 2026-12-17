@@ -10,6 +10,11 @@ internal sealed partial class Scanner
 {
     private string? monsterOrder;
 
+    private CropGroup? MonsterPlot(MonsterCrops.Line line) =>
+        CropGroup.Existing(crops.GetValueOrDefault(line.Product[3..]));
+
+    private bool NeedsSeed(MonsterCrops.Line line) => MonsterPlot(line)==null && VerifiedCrop(line);
+
     private Page ReadMonsterCrops(Page record,SpecialOrder order,SpecialOrderData? data)
     {
         if (!ExpandedRoutesInstalled() || order.orderType.Value!=MonsterCrops.Type ||
@@ -47,9 +52,8 @@ internal sealed partial class Scanner
             // The ordinary journal survives a reveal toggle. Keep details
             // about enemies and the shadow storyline on a separate page.
             var sources=MonsterCrops.Lines.Where(l=>needs.Any(n=>n.Id==l.Product && n.Missing>0) &&
-                    stock.Count(l.Source)==0 && (!crops.TryGetValue(l.Product[3..],out var plots) ||
-                        !plots.Any(g=>g.YieldDays>=0 || g.Verb=="Harvest")))
-                .Select(l=>MonsterCropGuide(l,false,true)).ToArray();
+                    stock.Count(l.Source)==0 && NeedsSeed(l))
+                .Select(l=>MonsterCropGuide(l,true)).ToArray();
             if (sources.Length>0)
             {
                 const string sourceId="secret:SVE:monster-seeds";
@@ -74,33 +78,31 @@ internal sealed partial class Scanner
         crop.PlantableLocationRules is not { Count:>0 } && Game1.objectData.TryGetValue(line.Source[3..],out var seed) &&
         seed is { Type:"Seeds",Category:-74 } && seed.Name==line.Seed;
 
-    private string MonsterCropGuide(MonsterCrops.Line line,bool greenhouse,bool reveals)
+    private string MonsterCropGuide(MonsterCrops.Line line,bool reveals)
     {
         string? plot=null;
-        if (crops.TryGetValue(line.Product[3..],out var plants) &&
-            plants.Where(g=>g.YieldDays>=0 || g.Verb=="Harvest").MinBy(g=>g.YieldDays ?? 0) is { } growing)
+        if (MonsterPlot(line) is { } growing)
             plot=growing.Spot+". "+growing.Advice;
         if (!VerifiedCrop(line)) return $"Check the installed growing conditions for {line.Name}.";
+        var site=ProtectedSite(line.Source[3..],Game1.cropData[line.Source[3..]]);
         string? summary=stock.Count(line.Source)>0 ? stock.Summary(line.Source) : null;
         bool checkShadows=reveals && line.Season==3 && Mod("FlashShifter.SVECode");
-        return MonsterCrops.Advice(line,seasonNumber,day,summary,plot,greenhouse,reveals,
-            checkShadows && TruceSeen(),checkShadows && ShrineActive());
+        return MonsterCrops.Advice(line,seasonNumber,day,summary,plot,site!=null,reveals,
+            checkShadows && TruceSeen(),checkShadows && ShrineActive(),site?.Place);
     }
 
     private Page PlanMonsterCrops(Page page)
     {
         if (prefs.SecretsEnabled)
         {
-            seedMask=SeedRun.Want(page,stock,l=>!crops.ContainsKey(l.Product[3..]) && VerifiedCrop(l));
+            seedMask=SeedRun.Want(page,stock,NeedsSeed);
             var root=MonsterCrops.Lines[3];
-            bool growing=crops.TryGetValue(root.Product[3..],out var plots);
-            cavernNeeds=CavernCrop.Want(page,stock,growing,plots?.Any(g=>g.Verb=="Harvest")==true,VerifiedCrop(root));
+            var growing=MonsterPlot(root);
+            cavernNeeds=CavernCrop.Want(page,stock,growing!=null,growing?.Verb=="Harvest",VerifiedCrop(root));
         }
-        bool greenhouse=firstLocation.GetValueOrDefault("Farm") is Farm farm && farm.greenhouseUnlocked.Value &&
-            UniqueLocation("Greenhouse") && JournalVisited("Greenhouse");
         foreach (var line in MonsterCrops.Lines.Where(l=>page.Needs!.Any(n=>n.Id==l.Product && n.Missing>0))
             .OrderByDescending(l=>l.Fits(seasonNumber,day)).ThenBy(l=>l.LastDay))
-            page=page with { Body=page.Body+"\n\n"+MonsterCropGuide(line,greenhouse,false) };
+            page=page with { Body=page.Body+"\n\n"+MonsterCropGuide(line,false) };
         string here=RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
         string where=RecipientMap(MonsterCrops.Key);
         if (where is Highlands.Field or Highlands.Post)

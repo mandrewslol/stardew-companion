@@ -62,6 +62,34 @@ internal static class FreshChecks
             Dish with { Id = "(O)Extra", FreshValue = 250, Number = 1, Label = "Extra" });
         check(Load(mixed, Order with { Current = 99000 })?.Needs is [{ Quantity: 2 }, { Quantity: 1 }, { Quantity: 1 }],
             "combine dish types and qualities and stop after estimated goal");
+        foreach (var premium in new[]{ Dish with { Quality=2, FreshValue=300, Number=1 },
+            Dish with { FreshValue=210, Number=1 }, Dish with { Quality=2, FreshValue=300 } })
+        foreach (bool reversed in new[]{false,true})
+        {
+            var batch = reversed ? At(Dish,premium) : At(premium,Dish);
+            var page = Load(batch)!;
+            var tracker = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
+            tracker.Publish(new Index([page],false,dayOfMonth:8,here:batch.Origin),batch);
+            check(page.Needs is {Length:2} && page.Needs.Sum(n=>n.Quantity)==Dish.Number+premium.Number &&
+                tracker.Rows.Length==1 && tracker.Rows[0].Id==page.Id && tracker.CurrentTrip!=null,
+                "route search and visible rows retain independent pools for one dish");
+            var tooMany = page with { Needs=[page.Needs![0] with {Quantity=premium.Number+1}] };
+            check(RoutePlanner.Search(batch,[tooMany])==null,"restricted stock cannot borrow another batch");
+        }
+        var island = At(Input) with { Origin="IslandFarmHouse" };
+        var islandMeal = FreshOrder.Cook(Order,island,"IslandFarmHouse",[Roll],Permit).LastOrDefault();
+        var islandFood = At(Dish) with { Origin="IslandFarmHouse" };
+        var islandLoad = Load(islandFood);
+        check(islandMeal?.Trip?.Map=="IslandFarmHouse" && islandLoad?.Trip?.Map=="IslandWest" &&
+            islandMeal.Steps!.Last().Contains("island shipping bin") && islandLoad.Steps!.Last().Contains("island shipping bin") &&
+            RoutePlanner.Search(island,[islandMeal])!=null && RoutePlanner.Search(islandFood,[islandLoad])!=null &&
+            RouteTravel.TravelMinutes("IslandFarmHouse","Farm",island.Access)>=RouteTravel.Unreachable,
+            "use the local island kitchen and bin without connecting the ocean");
+        check(Cook(island)==null &&
+            FreshOrder.Cook(Order,island,"IslandFarmHouse",[Roll],t=>t.Map=="IslandWest"?null:Permit(t)).LastOrDefault()==null &&
+            FreshOrder.Cook(Order,island with {Time=2530},"IslandFarmHouse",[Roll],Permit).LastOrDefault()==null &&
+            FreshOrder.Shipment(Order,islandFood,_=>null).LastOrDefault()==null,
+            "unverified island access, cross-region cooking and late starts");
         var alias = new object();
         var bin = At(Dish);
         bin.Items.Shipping(new object(), Food, 10);

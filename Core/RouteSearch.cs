@@ -11,8 +11,8 @@ internal static partial class RoutePlanner
     {
         // Multiple ingredients and flexible donations can have different
         // substitutions. Keep them separate even at the same location.
-        string unique = p.Options != 0 || p.Needs is { Length: > 1 } ? p.Id : "";
         var item = p.Needs is { Length: 1 } needs ? needs[0] : null;
+        string unique = p.Options != 0 || p.Needs is { Length: > 1 } || item?.Pool != null ? p.Id : "";
         return new(VisitWindow(p, linked), item?.Id ?? "", item?.Quality ?? 0, item?.Quantity ?? 0,
             item?.LotLabel ?? "", item?.Bag ?? 0, item?.Stored ?? 0, item?.OneStack == true, unique);
     }
@@ -154,12 +154,14 @@ internal static partial class RoutePlanner
         // The scanner knows about more chests than a route can reach. Reject
         // impossible single claims before consuming the limited combination
         // search. Joint feasibility is still checked against physical stacks.
-        var totals = new Dictionary<(string Id, int Quality, string Label), long>();
+        // Two claims for the same item can select different physical stacks
+        // (for example regular and seasoned dishes). Keep those pools separate.
+        var totals = new Dictionary<(string Id, int Quality, string Label, DonationPool? Pool), long>();
         bool Enough(Requirement need)
         {
             if (need.OneStack && need.Quantity > 1)
                 return !need.Fresh && OrderVisits.HasStack(need, state.Items, state.Origin, state.Access);
-            var key = (need.Id, need.Quality, need.LotLabel);
+            var key = (need.Id, need.Quality, need.LotLabel, need.Pool);
             if (!totals.TryGetValue(key, out long total))
             {
                 total = state.Items.Get(need)

@@ -214,33 +214,38 @@ internal sealed partial class Scanner
         foreach (var (seed, crop) in Game1.cropData.ToArray())
         {
             if (++indexed % 20 == 0) yield return 0;
-            if (crop == null || string.IsNullOrWhiteSpace(crop.HarvestItemId) || crop.Seasons == null ||
+            if (crop == null || string.IsNullOrWhiteSpace(crop.HarvestItemId) || crop.Seasons is not { Count: > 0 } ||
+                crop.Seasons.Any(s => (int)s is < 0 or > 3) ||
                 CatalogInput.GrowthDays(crop.DaysInPhase) is not int days) { Partial = true; continue; }
             var harvest = Rules.ObjectId(crop.HarvestItemId);
             if (!full && !requiredItems.Contains(harvest)) continue;
-            cropSeeds[harvest] = seed;
             bool held = stock.Count(seed) > 0;
+            if (held || !cropSeeds.ContainsKey(harvest)) cropSeeds[harvest] = seed;
             if (!held) continue;
             knownItems.Add(harvest);
             if (!full && !Tracked("seed:" + seed)) continue;
             bool next = crop.Seasons.Contains((Season)(((int)Game1.season + 1) % 4));
             bool current = crop.Seasons.Contains(Game1.season);
-            bool valid = current && !Conditions.TooLate(day, days, false, next);
-            int? window = WorldRules.PlantingDays(day, days, current, next,
+            var site = ProtectedSite(seed, crop);
+            bool outdoor = GrowSite.Outdoors(PlantingRule(seed, crop));
+            bool valid = site != null || outdoor && current && CropWindow(crop) == null;
+            int? window = site != null || !outdoor ? null : WorldRules.PlantingDays(day, days, current, next,
                 crop.Seasons.Contains((Season)(((int)Game1.season + 2) % 4)));
-            string when = window == null ? "Farm • in season" : current ? "Last day at base speed" : "First day next season";
+            string when = site != null ? "Year-round planting" : window == null ? "Farm • in season" :
+                current ? "Last day at base speed" : "First day next season";
             var planting = new List<string>();
             if (stock.Bag(seed) == 0) planting.Add("Retrieve " + Name(seed) + " from storage.");
             if (window.HasValue) planting.Add(current ? $"Plant by day {28 - days} at base speed." : "Wait for next season.");
-            planting.Add("Till a patch and plant the seeds.");
+            planting.Add(site == null ? "Till a patch and plant the seeds." : $"Plant in {site.Place}.");
             if (crop.NeedsWatering) planting.Add("Keep the soil watered.");
             Add("seed:" + seed, Subject.Farm, "Plant " + Name(seed),
                 $"Produces {Name(harvest)} in {days} base growing days. Seasons • {string.Join(", ", crop.Seasons)}." +
                 (crop.RegrowDays > 0 ? $" Regrows in {crop.RegrowDays} days." : "") +
-                (!current ? " Outside the standard outdoor growing season." : next ? " Survives the season change." :
+                (site != null ? $" Plant year-round in {site.Place}." : !outdoor ? " Check planting restrictions." :
+                    !current ? " Outside the standard outdoor growing season." : next ? " Survives the season change." :
                     days >= 28 ? " Cannot mature this season at base speed." : $" Last standard planting day this season • {28 - days}.") +
                 (valid ? "" : " Check protected growing space or growth bonuses.") + "\n\n" + stock.Summary(seed),
-                valid ? State.Today : State.Blocked, place: "Farm", links: ItemLinks(harvest).Concat(ItemLinks(seed)).ToArray(),
+                valid ? State.Today : State.Blocked, place: site?.Map ?? "Farm", links: ItemLinks(harvest).Concat(ItemLinks(seed)).ToArray(),
                 action: valid || window.HasValue ? "Plant " + Name(seed) : "", hint: valid || window.HasValue ? when : "",
                 days: window, steps: valid || window.HasValue ? planting.ToArray() : null,
                 needs: new[] { ForTask(seed, 1) }, guideOnly: true);
@@ -387,14 +392,19 @@ internal sealed partial class Scanner
             string buy = offers.TryGetValue(seedId, out var vendors) ? " Check " + vendors[0] + " for seeds." :
                 acquisitionHints.TryGetValue(seedId, out var stores) && AcquisitionGuide.Pick(stores, hidden) is { } shop
                 ? " " + shop : "";
-            acquisition.Add($"Plant {Name(seed)} in {string.Join("/", crop.Seasons)}. Allow {cropDays} days." +
-                (crop.NeedsWatering ? " Keep the soil watered." : "") + buy);
+            var site = ProtectedSite(seed, crop);
+            string plantingAdvice = site != null ? site.Grow(Name(seed), cropDays, crop.NeedsWatering) :
+                !GrowSite.Outdoors(PlantingRule(seed, crop)) ? $"Check planting restrictions for {Name(seed)}." :
+                $"Plant {Name(seed)} in {string.Join("/", crop.Seasons)}. Allow {cropDays} days." +
+                (crop.NeedsWatering ? " Keep the soil watered." : "");
+            acquisition.Add(plantingAdvice + buy);
             links.Add("item:" + Rules.ObjectId(seed));
         }
         if (Game1.cropData.TryGetValue(key, out var fromSeed) && fromSeed?.Seasons != null &&
             !string.IsNullOrEmpty(fromSeed.HarvestItemId) && CatalogInput.GrowthDays(fromSeed.DaysInPhase) is int seedDays)
         {
-            body += $"\n\nGrows {Name(fromSeed.HarvestItemId)} in {seedDays} days. {string.Join(", ", fromSeed.Seasons)}.";
+            body += $"\n\nGrows {Name(fromSeed.HarvestItemId)} in {seedDays} days. {string.Join(", ", fromSeed.Seasons)}." +
+                (ProtectedSite(key, fromSeed) is { } site ? $" Plant year-round in {site.Place}." : "");
             links.Add("item:" + Rules.ObjectId(fromSeed.HarvestItemId));
         }
         bool fishingSupply = false;
@@ -502,10 +512,11 @@ internal sealed partial class Scanner
             }
         bool growable = false;
         if (seed != null && Game1.cropData.TryGetValue(seed, out var planting) &&
-            planting?.Seasons?.Contains(Game1.season) == true && CatalogInput.GrowthDays(planting.DaysInPhase) is int growth)
+            planting?.Seasons is { Count: > 0 } && CatalogInput.GrowthDays(planting.DaysInPhase) is int growth)
         {
-            growable = !Conditions.TooLate(day, growth, false, planting.Seasons.Contains((Season)((seasonNumber + 1) % 4)));
-            if (growing == 0) duration = growth;
+            growable = ProtectedSite(seed, planting) != null ||
+                GrowSite.Outdoors(PlantingRule(seed, planting)) && CropWindow(planting) == null;
+            if (growable && growing == 0) duration = growth;
         }
         var supply = new Supply(ripe, growing, duration, shopUnits.GetValueOrDefault(id),
             fishingSupply,

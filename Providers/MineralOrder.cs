@@ -64,9 +64,14 @@ internal sealed partial class Scanner
         string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
         var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess(), Partial: Partial);
         var permit = AccessChecks(here, false);
+        bool open = MineralBox(order, job, here);
+        // A statue or mine visit requires coming back through the lab door.
+        // Keep direct donations possible if the player is already inside.
+        bool insideOnly = open && job.Return && here == MineralOrder.Lab && job.Map == here &&
+            (!MineralBox(order, job, LolaOrder.Village) ||
+             AccessChecks(LolaOrder.Village, false)(new(MineralOrder.Lab), job.Id) == null);
         var gear = new MineralOrder.Access(p.Items.Count(i => i != null) < p.MaxItems,
-            Carried<Pickaxe>(), Armed(), JournalVisited(GroupStops.Desert(here) ? "SkullCave" : "Mine"),
-            MineralBox(order, job, here));
+            Carried<Pickaxe>(), Armed(), JournalVisited(GroupStops.Desert(here) ? "SkullCave" : "Mine"), open, insideOnly);
         return job.Plan(record with { Links = ItemLinks(job.Item) }, state, ReadMines(), p.deepestMineLevel,
             gear, t => permit(t, job.Id), (task, need) => HarvestVisit(task, new[] { need }, ""));
     }

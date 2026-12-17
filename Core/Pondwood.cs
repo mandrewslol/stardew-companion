@@ -42,6 +42,25 @@ internal static class Pondwood
         (map != House || tile(Village,36,16,false) == "Warp 20 28 Custom_ScarlettHouse" &&
             warp(House,20,29,Village,36,17));
 
+    private const string Ticket = "At the Railroad, use the ticket sign at [38,40] to ride to Pondwood for 1,000g. The return at [35,14] is free.";
+    private const string South = "Walk south to the station at [37,37].";
+    private const string North = "Walk north through [28,0] at the station into the village.";
+
+    private static string? Approach(string id, string from)
+    {
+        if (id == Arrival) return from is Village or House ? South : null;
+        return !Local(from) || from == Station ? North : null;
+    }
+
+    // The itinerary supplies its own ticket instruction. Recompute the local
+    // approach from the preceding leg without changing the manual directions.
+    internal static IEnumerable<string> ForLeg(string id, string from, IEnumerable<string> steps)
+    {
+        if (Approach(id,from) is { } approach) yield return approach;
+        foreach (string line in steps)
+            if (line is not (Ticket or South or North)) yield return line;
+    }
+
     internal static IEnumerable<string> Directions(string id, string from)
     {
         if (id == Unlock)
@@ -49,15 +68,13 @@ internal static class Pondwood
             yield return "Enter Pelican Town after Sophia's eight-heart event and the Community Center or Joja ceremony. This enables the train without a cutscene.";
             yield break;
         }
-        if (!Local(from))
-            yield return "At the Railroad, use the ticket sign at [38,40] to ride to Pondwood for 1,000g. The return at [35,14] is free.";
+        if (!Local(from)) yield return Ticket;
+        if (Approach(id,from) is { } approach) yield return approach;
         if (id == Arrival)
         {
-            if (from == Village || from == House) yield return "Walk south to the station at [37,37].";
             yield return "Enter the station by 10 pm. This records your arrival without a cutscene.";
             yield break;
         }
-        if (!Local(from) || from == Station) yield return "Walk north through [28,0] at the station into the village.";
         if (Place(id) == House) yield return "Use the house door at [36,16] in the village.";
     }
 

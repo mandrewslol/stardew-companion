@@ -45,16 +45,30 @@ internal sealed partial class Scanner
     private bool HasFarmBin() => duplicateLocations?.Contains("Farm") != true &&
         sites.Any(s => s.Loc == "Farm" && s.Building.buildingType.Value == "Shipping Bin" && s.Building.daysOfConstructionLeft.Value <= 0);
 
+    // In 1.6.15 IslandWest.checkAction gates its dedicated bin on farmhouseRestored.
+    // Both bins send items to the same farmer's shipping inventory.
+    private bool HasIslandBin()
+    {
+        if (!UniqueLocation("IslandWest") || !JournalVisited("IslandWest") ||
+            firstLocation["IslandWest"] is not StardewValley.Locations.IslandWest west ||
+            !west.farmhouseRestored.Value || west.map?.GetLayer("Buildings") is not { } layer) return false;
+        var bin = west.shippingBinPosition;
+        return bin.X >= 0 && bin.X < layer.LayerWidth - 1 && bin.Y > 0 && bin.Y < layer.LayerHeight;
+    }
+
     private IEnumerable<int> PrepareFood(int index)
     {
         var order = Pages[index];
         if (FreshOrder.Gap(order, stock) == 0) yield break;
-        if (!HasFarmBin())
+        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        bool island = GroupStops.Island(here);
+        if (island ? !HasIslandBin() : !HasFarmBin())
         {
-            Pages[index] = order with { Body = order.Body + "\nCheck for a shipping bin on the farm. Robin can build one." };
+            Pages[index] = order with { Body = order.Body + (island
+                ? "\nCheck the restored island farmhouse and its shipping bin, or return to the mainland."
+                : "\nCheck for a shipping bin on the farm. Robin can build one.") };
             yield break;
         }
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
         var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess());
         var permit = AccessChecks(here, false);
         Trip? Visit(Trip trip) => permit(trip, order.Id);
@@ -64,8 +78,7 @@ internal sealed partial class Scanner
             Pages[index] = load;
             yield break;
         }
-        string kitchen = GroupStops.Island(here) && JournalVisited("IslandFarmHouse") &&
-            Game1.MasterPlayer.mailReceived.Contains("Island_UpgradeHouse") ? "IslandFarmHouse" :
+        string kitchen = island ? JournalVisited("IslandFarmHouse") ? "IslandFarmHouse" : "" :
             p.homeLocation.Value == "FarmHouse" && p.houseUpgradeLevel.Value > 0 ? "FarmHouse" : "";
         if (kitchen != "" && duplicateLocations?.Contains(kitchen) != true &&
             firstLocation.ContainsKey(kitchen) && p.Items.Count(i => i != null) < p.MaxItems)

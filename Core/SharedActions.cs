@@ -200,7 +200,7 @@ internal sealed class SharedActions
                 string name = page.Title + (RoutePlanner.Due(page) ? " (today)" : "");
                 if (page.Mine?.Combat is { } hunt)
                 {
-                    yield return $"{name} • {hunt.Counter}";
+                    yield return $"{name} • {hunt.Counter}{page.Mine.ReportNote}";
                     if (advised.Add(hunt.Advice)) yield return hunt.Advice;
                 }
                 else if (page.Mine is { } run) yield return $"{name} • {run.Steps()[0]}";

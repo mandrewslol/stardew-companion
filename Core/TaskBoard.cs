@@ -232,7 +232,10 @@ internal sealed partial class TaskBoard
         pending.RemoveWhere(Returned);
         if (prefs.Snoozed.RemoveWhere(Returned) > 0) persist?.Invoke();
         var effort = new TaskEffort(next, prefs);
-        Upcoming = next.Ordered.Where(p => IsCandidate(p) && !selected.Contains(p.Id) &&
+        // A scoped guide reveal can show a deliberately selected visit in
+        // Active. It never opts the player into new hidden suggestions.
+        Upcoming = next.Ordered.Where(p => (!p.Hidden || prefs.SecretsEnabled) &&
+                IsCandidate(p) && !selected.Contains(p.Id) &&
                 !prefs.Dismissed.Contains(p.Id) && Allowed(p) &&
                 (p.Uncertain == "" || prefs.ShownChecks.Contains(p.Id)))
             .OrderBy(p => p.Uncertain != "")
@@ -250,6 +253,7 @@ internal sealed partial class TaskBoard
     {
         foreach (Page p in book!.Ordered)
         {
+            if (p.Hidden && !prefs.SecretsEnabled) continue;
             if (prefs.Dismissed.Contains(p.Id) || prefs.Snoozed.Contains(p.Id))
             {
                 string reason = prefs.Snoozed.Contains(p.Id) ? "Hidden until its season" : "Dismissed in field guide";

@@ -535,6 +535,66 @@ if ($installed.RSV) {
     Confirm-Event 75160110 $true Now
 }
 if ($installed.SVE) {
+    # Each patch has its own outer conditions. Check both alternatives for
+    # the shared keys, and all three seasonal keys at the Railroad.
+    $followUps = $dll.GetType('StardewCompanion.ExpandedFollowUp').GetField('Visits','Static,NonPublic').GetValue($null)
+    $branches = @{
+        '6951321' = '{"HasSeenEvent |contains=6951319":true}'
+        '65360182' = @(
+            '{"Hearts:Lance":"{{Range: 2, 14}}","HasSeenEvent |contains=6951321":true}'
+            '{"HasSeenEvent |contains=6951321":true,"HasFlag |contains=galaxySword":true,"HasFlag":"ccMovieTheater, ccMovieTheaterJoja","HasWalletItem":"SkullKey"}'
+        )
+        '5407916' = @(
+            '{"HasFlag":"OliviaReception","Year":"1"}'
+            '{"HasFlag":"OliviaReception","Year":"2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20"}'
+        )
+        '5407917' = @(
+            '{"Season":"Spring","HasFlag":"SusanQualityFertilizer"}'
+            '{"Season":"Summer","HasFlag":"SusanQualityFertilizer"}'
+            '{"Season":"Fall","HasFlag":"SusanQualityFertilizer"}'
+        )
+        '1090507' = @(
+            '{"HasFlag":"GaveVoidSouls"}'
+            '{"HasFlag":"GaveVoidSouls","Spouse":"Lance","HasSeenEvent|contains=65360198":true}'
+        )
+        '746153084' = '{"HasFlag":"AuroraVineyardDeedOfLand"}'
+    }
+    foreach ($id in $branches.Keys) {
+        $visits = @($rows | Where-Object { $_.Pack -ceq 'SVE' -and $_.Id -ceq $id })
+        if ($visits.Count -eq 0 -or (Compare-Object @($branches[$id]) @($visits.When) -CaseSensitive)) {
+            throw "Check the installed Expanded follow-up conditions for $id"
+        }
+        foreach ($visit in $visits) {
+            Reset-EventFixture
+            $facts.Time = 1000
+            $patch = $visit.When | ConvertFrom-Json
+            if ($patch.Season) { $facts.Season = $patch.Season.ToLowerInvariant() }
+            if ($patch.Year -ceq '1') { $facts.Year = 1 }
+            if ($id -ceq '1090507') { $facts.Time = 2000 }
+            if (!$followUps[$id].Matches($visit.Map,$visit.Key,$facts.Season)) { throw "Check the installed Expanded key $id" }
+            Confirm-EventRow $visit $false Blocked
+            switch ($id) {
+                '6951321' {
+                    [void]$seen.Add('6951319')
+                    $facts.FreeSlots = 0
+                    Confirm-EventRow $visit $false Blocked
+                    $facts.FreeSlots = 1
+                }
+                '65360182' {
+                    [void]$seen.Add('6951321')
+                    if ($patch.'Hearts:Lance') { $points.Lance = 500 }
+                    else { $flags.UnionWith([string[]]@('galaxySword','ccMovieTheater','HasSkullKey')) }
+                }
+                default {
+                    [void]$flags.Add($patch.HasFlag)
+                    if ($patch.Spouse) { $facts.Spouse = 'Lance'; [void]$seen.Add('65360198') }
+                }
+            }
+            Confirm-EventRow $visit $true Now
+            [void]$seen.Add($id)
+            Confirm-EventRow $visit $false Now
+        }
+    }
     foreach ($theater in @($rows | Where-Object Id -eq '015305930')) {
         Reset-EventFixture
         if ($theater.When -match '191393":true') { [void]$seen.Add('191393') }

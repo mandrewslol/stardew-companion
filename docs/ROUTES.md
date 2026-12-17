@@ -41,9 +41,9 @@ On floors 1 through 9, check the directions for the next passage and any switche
 
 When Monster Crops is active, the guide checks each crop separately. If Lance is nearby, it packs as many deliveries as you can make before he moves. Otherwise it looks for a ripe crop you still need. The guide lists planting dates at base speed. The optional seed sources page appears under Secrets.
 
-If you have seeds and no ready handoff or harvest, check the route for planting coordinates. You can plant several kinds in one greenhouse visit. Companion looks for watered, empty soil, skips crops you already have or are growing, and checks the outdoor harvest deadline. It also checks island soil when you are on the island farm. Keep watering and give the harvested crops to Lance for credit.
+If you have seeds and no ready handoff or harvest, check the route for planting coordinates. You can plant several kinds in one greenhouse visit. If an outdoor crop will die at the season change, the route can suggest a replacement in an empty, watered plot. It also checks eligible farmhouse Garden Pots and island soil while you're there. Keep watering and give the harvested crops to Lance for credit.
 
-With Secrets enabled, Monster Crops can suggest a single Highlands walk for up to three kinds of seed. The route chooses the most useful sightings that fit your backpack and return time, then looks for the shortest walk. If a Legendary Trio hunt already passes a seed source, the guide can suggest a fight along the way. Keep a slot free for the trophy and skip extra fights if you fall behind.
+With Secrets enabled, Monster Crops can suggest a single Highlands search for up to three kinds of seed. Routes checks which sightings fit your backpack and return time. Identical-looking enemies can have different loot, so the guide names species and areas. If a Legendary Trio hunt already passes a possible source, the guide can suggest a fight along the way. Keep a slot free for the trophy and skip extra fights if you fall behind.
 
 For the fourth crop, the guide checks the cavern after your first visit. It prefers a reachable pickup. If you still need a seed, it looks for hostile enemies that can drop one. A compatible hunt can share that fight. Check the journal afterward and leave time for the walk back to the boat.
 
@@ -131,7 +131,9 @@ For a delivery to a person, have the whole amount in a single stack. Two stacks 
 
 **Shipping.** Finish any fresh collection requirement first. Routes can pack part of the remaining order from your bag and up to two pickup areas. With Shipping enabled, a load can double as your first shipment of that item. The regular farm bin shows what's pending. If you withdraw an item, the next scan can suggest it again. A manually pinned task stays visible while waiting for overnight credit. Mini shipping bins and custom item classes aren't included in this check.
 
-**Cooking for a shipment.** If an accepted order pays attention to the value of freshly cooked meals, check for the Fresh label. Routes looks for qualifying dishes first. Otherwise it compares batches of recipes you know and can make with your available ingredients. An equally valuable first cook can help your collection too. The kitchen comes last so you have time to take the food to the farm bin. Prices are estimates. Check the journal the next morning for actual credit.
+**Cooking for a shipment.** Look for the Fresh label. Routes counts qualifying stacks by quality and value, then compares recipes you can make if you need more food. An equally valuable first cook can help your collection too. The kitchen comes last so you have time to ship. On Ginger Island the guide checks the restored farmhouse's shipping bin. Prices are estimates. Check the journal the next morning for actual credit.
+
+**Last-day errands.** For a hunt with a mandatory report, check the departure time and the recipient's location before committing to a descent. They can move. For Lola's rings, bring the ingredients to the shed and confirm the box is active before crafting. For Aguar's order, a ready machine output may replace a missing Omni Geode even after the collection counter fills.
 
 **Flexible donations.** Suppose you have two red items, but another errand needs one of them by name. Routes can reserve that one for the errand and use the other for a color donation. Look for the item, quantity, grade and destination in the packing list. In manual mode a selected order shows one possible mix for that order alone. Recheck the list after changing your supplies.
 

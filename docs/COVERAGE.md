@@ -1,4 +1,4 @@
-# Coverage of 1.2.57
+# Coverage of 1.2.58
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -18,7 +18,13 @@ Fishing checks compare reachable time windows using observed transport. If the e
 
 The Legendary Trio invitation checks team milestones. The Guild meeting checks the player's invitation, entrance and arrival time. The follow-up uses shared completion mail. The active order checks three individual deliveries and can pack them together. A matching live sighting in a visited region can lead to a hunt with a checked floor route and return budget. Spawn timing alone supplies guide text. Unloaded maps, altered monster stats, blocked passages and alternate entrances may withhold a hunt. The owner still needs to verify live fights, drops and travel.
 
-Lance's four Monster Crops deliveries have separate checks for stock, backpack space and harvesting. One reachable handoff can cover several crops. The other crops stay in the guide and cart demand. If nothing can be handed over or picked, the planner checks seeds and watered plots on the farm, in a visited unlocked greenhouse and on the island farm while there. It excludes pots, dry plots and unverified planting rules. The optional surface walk checks sightings for Fungus, Slime and Stalk Seeds. The cavern walk checks for a loose Void Root before considering a Void Seed fight. Both require Secrets, equipment, a prior visit and time for the return. Actual drops, character movement and the co-op timing of changes remain unverified.
+Six [Expanded follow-ups](../Core/ExpandedFollowUp.cs) now have suggestion checks for the exact event key and the conditions that install it. They cover Lance's schedule, Marlon's visit, Olivia's reception, Susan's Railroad scene, Krobus's evening visit and the host's vineyard deed. Each needs Secrets and access to the destination. Friendship-based visits also respect selected villagers. A visit that supplies a physical item needs space on arrival.
+
+Lance's four Monster Crops deliveries have separate checks for stock, backpack space and harvesting. One handoff can cover several crops. Other crops stay in the guide and cart demand. If nothing can be handed over or picked, the planner checks seeds and empty watered plots. It can replace an outdoor planting that cannot mature before the season changes. Ripe plants, viable crops and uncertain growth estimates suppress that replacement.
+
+Year-round growing advice checks the unlocked greenhouse, Grandpa's Shed, both Ridgeside greenhouses, the island farm and suitable empty indoor Garden Pots. Ancient Seeds need soil. A planting reminder can suggest preparing space. Exact Monster Crops stops need observed watered soil or a watered pot in a supported farmhouse. Custom maps, ambiguous plant rules and unverified entrances can limit recommendations.
+
+With Secrets on, the guide checks sightings for three kinds of seed on the surface and prefers a loose crop to a seed hunt in the cavern. Both searches require equipment, a prior visit and time to return. Some ordinary monsters look identical to those that can drop seeds. A sighting supports a search in the area. Only a verified floor pickup gets an exact target. Live drops, movement and co-op timing remain unverified.
 
 The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example visit test](../Tests/Lifecycle/SceneRouteAudit.cs). It supplies a matching event trigger, visits, access, transport and a synthetic delivery. A pair must pass the planner and the displayed checklist. The visit is then hidden to check that its title and grouping disappear. Each example uses one destination per ID and a generous time window.
 

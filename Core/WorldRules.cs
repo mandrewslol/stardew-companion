@@ -1,5 +1,15 @@
 namespace StardewCompanion;
 
+internal sealed record CropGroup(string Loc, string Label, string Spot, string Advice, State State, string Verb,
+    int? Days, int Count, int? YieldDays)
+{
+    // Only a known failed forecast warrants replacing an existing planting.
+    // Prefer ripe or growing plots to ones whose growth couldn't be read.
+    internal static CropGroup? Existing(IEnumerable<CropGroup>? groups) => groups?
+        .Where(g => g.State != State.Blocked || g.YieldDays.HasValue || g.Verb == "Harvest")
+        .MinBy(g => g.Verb == "Harvest" ? 0 : g.YieldDays ?? int.MaxValue);
+}
+
 internal static class WorldRules
 {
     // A dry plant needs action today even when its yield is days away.

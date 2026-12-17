@@ -64,6 +64,10 @@ internal sealed partial class Scanner
             if (order.questKey.Value == VegetableOrder.Key && !p.team.completedSpecialOrders.Contains(VegetableOrder.Key) &&
                 VegetableLines(order, out int collected, out int donated) && (collected < 25 || donated < 25))
                 watchVegetables = true;
+            if (order.questKey.Value == MineralOrder.Aguar && !p.team.completedSpecialOrders.Contains(MineralOrder.Aguar) &&
+                order.objectives.Count == 2 && order.objectives[1] is DonateObjective geodes && !geodes.failOnCompletion.Value)
+                Watch(MineralOrder.WatchReplacement(OrderId(OrderTag(geodes)), geodes.maxCount.Value, geodes.currentCount.Value,
+                    geodes.dropBoxGameLocation.Value, geodes.dropBox.Value));
             foreach (var objective in order.objectives)
             {
                 if (objective is not CollectObjective collect || objective.failOnCompletion.Value ||
@@ -232,6 +236,10 @@ internal sealed partial class Scanner
         }
         if (!ReferenceEquals(first, location) || duplicateLocations?.Contains(spot.Map) == true)
             return false;
+        if (HarvestRoute.ExpansionGreenhouse(spot.Map))
+            return spot.Kind is HarvestKind.Grab or HarvestKind.Scythe && observation.Source is Crop &&
+                ProtectedSoil(spot.Map);
+        if (observation.Pot && MonsterPlanting.Pot(spot.Map)) return PotAccess(location);
         if (here) return true;
         if (spot.Map == "Greenhouse")
             return firstLocation.GetValueOrDefault("Farm") is Farm host && host.greenhouseUnlocked.Value &&

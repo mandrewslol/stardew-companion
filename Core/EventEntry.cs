@@ -155,6 +155,18 @@ internal static class EventEntry
             return f.Mail("hasPickedUpMagicInk") ? r with { Safe = false, HasProgressGate = true }
                 : Wait(r with { Safe = false }, "Collect the ink first.");
         if (!sve) return r;
+        if (ExpandedFollowUp.Visits.TryGetValue(id, out var visitData))
+        {
+            if (visitData.Map != r.Map)
+                return Check(r with { Safe = false, HasProgressGate = false }, "Confirm the location of this Expanded visit.");
+            // The introduction can precede the first friendship record.
+            // Only the friendship branch of the boat visit needs Lance focus.
+            if (id == ExpandedFollowUp.Boat && !ExpandedFollowUp.AlternateBoat(f)) r = Focus("Lance");
+            if (id == ExpandedFollowUp.Evening) r = Focus("Krobus");
+            var visit = r with { Safe = false, HasProgressGate = true };
+            if (visitData.Gate(f) is { } reason) return Wait(visit, reason);
+            return id == ExpandedFollowUp.Schedule ? visit with { ScheduleSlot = true } : visit;
+        }
         if (id==MarlonSupplies.Scene)
         {
             var visit=r with {Safe=false,HasProgressGate=true};

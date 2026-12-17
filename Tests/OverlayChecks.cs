@@ -130,6 +130,18 @@ internal static class OverlayChecks
         var fresh = new TaskBoard(new Preferences());
         fresh.Sync(new Index(pages, false));
         check(!fresh.InActive && fresh.Active.Length == 0 && fresh.Upcoming.Length == 0, "new save has no prior active or revealed tasks");
+        var pending = secret with { Id = "pending", Uncertain = "Unknown condition" };
+        var revealed = new Index([secret, pending], true, only: Subject.Events);
+        fresh.ToggleSubject(Subject.Events);
+        fresh.Sync(revealed);
+        check(revealed.Pages.Count == 2 && fresh.Hidden.Length == 0 && fresh.Upcoming.Length == 0,
+            "guide-only reveal cannot populate Hidden or Upcoming");
+        fresh.ToggleSubject(Subject.Secrets);
+        check(fresh.Hidden.Single().Id == pending.Id && fresh.Upcoming.Single().Id == secret.Id,
+            "panel reveal admits separate checks and suggestions");
+        fresh.ToggleSubject(Subject.Secrets);
+        check(fresh.Hidden.Length == 0 && fresh.Upcoming.Length == 0 && !fresh.Add(secret.Id),
+            "guide remains revealed after panel opt-out without exposing task titles");
     }
 
     private static void Layout(Action<bool, string> check)

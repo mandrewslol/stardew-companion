@@ -65,8 +65,10 @@ internal static class CavernChecks
             check((permit==stop)==(set==31),"strict cavern permit "+set);
         }
         var brute=(run with { Source=Brute }).Plan(state,Permit)!;
-        check(brute.Trip?.Minutes==60 && brute.Body.Contains("Shadow Brute") && brute.Body.Contains("Winter 20"),
-            "one fight with growing instructions");
+        check(brute.Trip?.Minutes==60 && brute.Body.Contains("Shadow Brute") && brute.Body.Contains("Winter 20") &&
+            brute.Body.Contains(SeedRun.Note) && !brute.Body.Contains(tile.ToString()) &&
+            page.Body.Contains(tile.ToString()) && !page.Body.Contains(SeedRun.Note),
+            "exact floor pickup, generic shadow search even with closer lookalike");
         const string id="quest:72861007";
         var job=HuntChecks.Route(new(id,Subject.Journal,"Freddie","",State.Today,History.Incomplete,Action:"Track"),
             HuntChecks.Quest(id,8));

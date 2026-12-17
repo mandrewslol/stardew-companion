@@ -68,6 +68,7 @@ internal static class RouteTravel
         Door("BusStop", "Custom_GrandpasShedOutside", "Shed clearing", 20);
         Door("Custom_GrandpasShedOutside", "Custom_GrandpasShedRuins", "Grandpa's Shed ruins");
         Door("Custom_GrandpasShedOutside", "Custom_GrandpasShed", "Grandpa's Shed");
+        Door("Custom_GrandpasShed", GrowSite.Loft, "Grandpa's Shed greenhouse");
         Door("BusStop", "Tunnel", "Tunnel", 20);
 
         Door("Town", "SeedShop", "Pierre's");
@@ -370,6 +371,15 @@ internal static class RouteTravel
 
     private readonly record struct VisitInfo(int Map, int Open, int Close, int Duration, bool Entry, int Via);
 
+    // The morning scene gives an item. Preserve the observed slot through
+    // entry, then allow only conversations and handoffs using carried items.
+    internal static bool AfterSchedule(Page page) =>
+        page.Subject is Subject.People or Subject.Journal &&
+        page.Trip is { Entry:false, Cost:0, ReturnBox:"" } trip &&
+        (trip.Choice=="" || trip.Choice.StartsWith("social:",StringComparison.Ordinal)) &&
+        page.Harvest==null && page.Mine==null && page.Remaining==0 &&
+        (page.Needs==null || page.Needs.All(n=>n.Collect==0 && !n.Fresh && n.Missing==0));
+
     // Dependency masks use input task indices. Without reservation evidence
     // both masks default to all tasks, so all pickups must precede the visits.
     public static Journey? Plan(string origin, int time, IReadOnlyList<Page> pages, string[] pickupMaps,
@@ -397,13 +407,20 @@ internal static class RouteTravel
 
         int n = pages.Count;
         var visits = new VisitInfo[n];
-        int service = 0, entries = 0, last = 0;
+        int service = 0, entries = 0, last = 0, firstStop = -1;
         int pond = 0, station = 0, village = 0;
         bool local = Pondwood.Local(origin);
         for (int i = 0; i < n; i++)
         {
             var trip = pages[i].Trip;
             if (trip == null || !trip.ValidDuration || !Locate(trip.Map, out int map)) return null;
+            if (trip.BeforeLeaving || ExpandedFollowUp.ReservesSlot(pages[i].Id))
+            {
+                if (firstStop >= 0 || pickupMaps.Length != 0) return null;
+                if (trip.BeforeLeaving && (trip.Map != origin || trip.Entry)) return null;
+                if (ExpandedFollowUp.ReservesSlot(pages[i].Id) && (!trip.Entry || trip.Map != "Farm")) return null;
+                firstStop = i;
+            }
             if (Pondwood.Local(trip.Map))
             {
                 if (trip.Cost != (local ? 0 : Pondwood.Fare) || !local && (!trip.Entry || !access.PondwoodTrain))
@@ -424,7 +441,8 @@ internal static class RouteTravel
             }
             if (trip.ReturnBox != "")
             {
-                if (last != 0 || !CollectionOrder.ReturnVisit(pages[i], trip)) return null;
+                if (last != 0 || !CollectionOrder.ReturnVisit(pages[i], trip) &&
+                    !MineralOrder.ReturnVisit(pages[i], trip, access)) return null;
                 last = 1 << i;
             }
             else if (Volcano.Attempt(pages[i]))
@@ -438,9 +456,9 @@ internal static class RouteTravel
                     !pages[i].Id.StartsWith("order:" + LolaOrder.Key + ".", StringComparison.Ordinal)) return null;
                 last = 1 << i;
             }
-            else if (pages[i].Mine?.NeedsReturn == true)
+            else if (pages[i].Mine is { NeedsReturn: true } mine)
             {
-                if (last != 0 || !MineRun.Verified(pages[i])) return null;
+                if (last != 0 || !MineRun.Verified(pages[i]) || !mine.ReportFits(access)) return null;
                 last = 1 << i;
             }
             else if (trip.Choice == FestivalBoard.Choice && trip.Map == "BusStop")
@@ -509,7 +527,7 @@ internal static class RouteTravel
                 // get inside. A rescan can plan the exact load after cooking.
                 if (last != 0 || trip.Map is not ("FarmHouse" or "IslandFarmHouse")) return null;
                 last = 1 << i;
-                close = Math.Min(close, 26 * 60 - 20 - Walk(map, Stops["Farm"].Index));
+                close = Math.Min(close, FreshOrder.KitchenDeadline(trip.Map, access));
             }
             int via=-1;
             if (trip.Via is { } through && (!Locate(through,out via) || via<0)) return null;
@@ -524,6 +542,9 @@ internal static class RouteTravel
                     return null;
         }
 
+        if (firstStop >= 0 && ExpandedFollowUp.ReservesSlot(pages[firstStop].Id))
+            for (int i = 0; i < n; i++)
+                if (i != firstStop && !AfterSchedule(pages[i])) return null;
         string? first = null, second = null;
         foreach (var map in pickupMaps)
         {
@@ -612,6 +633,7 @@ internal static class RouteTravel
             if (blocked == -1 || depth + 1 == n && (beforeFirst < 0 || beforeSecond < 0)) return;
             for (int i = preserveOrder ? depth : 0; i < (preserveOrder ? depth + 1 : n); i++)
             {
+                if (depth == 0 && firstStop >= 0 && i != firstStop) continue;
                 if (((used | blocked) & (1 << i)) != 0 || depth + 1 < n && last == (1 << i)) continue;
                 var stop = visits[i];
                 if (stay && (stop.Map != home || stop.Entry)) continue;

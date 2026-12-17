@@ -5,6 +5,20 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
     string Choice = "", int Cost = 0, string Note = "")
 {
     internal string ReturnBox { get; init; } = "";
+    // Already inside a room that may not allow re-entry.
+    internal bool BeforeLeaving { get; init; }
+    // The observed handoff isn't an independent scheduled visit. Clip the
+    // first stop's finish so every permutation leaves time for both legs.
+    internal Trip? BeforeHandoff(Trip? handoff, TravelAccess access)
+    {
+        if (handoff is not { Choice: "", Cost: 0, Via: null } ||
+            !RouteFacts.Fits(handoff, handoff.Open, 0)) return null;
+        int start = Math.Min(RouteFacts.Minutes(handoff.Close), 25 * 60 + 50) - handoff.Minutes;
+        if (start < RouteFacts.Minutes(handoff.Open)) return null;
+        int end = start - RouteTravel.TravelMinutes(Map, handoff.Map, access);
+        if (end < RouteFacts.Minutes(Open) + Minutes) return null;
+        return this with { Close = Math.Min(Close, end / 60 * 100 + end % 60) };
+    }
     internal bool Entry => Choice.StartsWith("event:", StringComparison.Ordinal) && Choice.AsSpan(6).SequenceEqual(Map) ||
         Choice.StartsWith("errand:", StringComparison.Ordinal) && RidgeErrand.At(Map) is { Search: false } trail && trail.Choice == Choice;
     internal bool FarmApproach => Map == "BusStop" && Choice == "event:BusStop" && Note == TownVisit.Approach;

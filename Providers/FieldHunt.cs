@@ -12,10 +12,12 @@ internal sealed partial class Scanner
         helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString()=="1.15.11" &&
         helper.ModRegistry.Get("Esca.FarmTypeManager")?.Manifest.Version.ToString()=="1.26.1";
 
-    private Cell Standing()
+    private Cell? Standing()
     {
-        var player=p.position.Field.Value/Game1.tileSize;
-        return new((int)MathF.Floor(player.X+.5f),(int)MathF.Floor(player.Y+.5f));
+        var player=p.position.Field.Value;
+        return p.sprite.Value is FarmerSprite sprite
+            ? FieldHunt.Standing(player.X,player.Y,sprite.SpriteHeight,p.netMount.Value!=null || p.isAnimatingMount)
+            : null;
     }
 
     private static Func<int,int,bool>? DryFloor(GameLocation location,Cell gate,int width,int height)
@@ -98,7 +100,7 @@ internal sealed partial class Scanner
                 DryFloor(location,region.Gate,floor.LayerWidth,floor.LayerHeight) is not { } Clear) continue;
             bool local=here==map;
             if (local && !ReferenceEquals(location,Game1.currentLocation)) continue;
-            Cell start=local?Standing():region.Gate;
+            if ((local?Standing():region.Gate) is not { } start) continue;
             var outward=new FieldPath();
             foreach (int step in outward.Find(floor.LayerWidth,floor.LayerHeight,start,target,true,Clear)) yield return step;
             if (outward.Path is not { } walk) continue;

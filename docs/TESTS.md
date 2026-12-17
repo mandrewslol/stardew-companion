@@ -2,6 +2,8 @@
 
 These are planned tests. Results belong in [STATUS.md](STATUS.md). Use invented fixtures for workspace tests, never a bundled personal save. Record the exact command, environment, observed result and limitations. Mark anything that requires play as **pending owner test** until the owner confirms it.
 
+The [P34 review](P34-REVIEW.md) records the original observations behind the [1.2.58 regression cases](#1258-route-corrections-and-growing-spaces). Include the scanner's selection of inputs and the final task board wherever possible. A supplied pickup or open door tests only the steps that follow it.
+
 ## First checks
 
 ### T01
@@ -70,6 +72,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 - Reject absolute or parent-traversing paths. Record filename, version, SHA-256 and the checks performed. Never package the empty reference-check build.
 
 ## Owner testing
+
+For 1.2.58 check a late-season outdoor crop with a replacement seed, with and without an empty watered greenhouse tile. Check the route after the crop ripens. Repeat with a Garden Pot and a seed that cannot use pots. Check the island bin, a last-day handoff and the six Expanded visits with Secrets off and on. For the schedule, compare a full pack to one free slot.
 
 For 1.2.57 check the first main mine visit and the floor-five quest on both Expanded layouts. Try again with a full pack. Verify the back room before and after reading the invitation, the island door at the displayed count of 100 and the four host visits on an eligible date. Check the actual transition into each scene.
 
@@ -221,6 +225,14 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.58 Route corrections and growing spaces
+
+- [Lola](../Tests/LolaChecks.cs), [hunts](../Tests/HuntChecks.cs) and [geodes](../Tests/MineralChecks.cs) check closing times, actual ingredients, room to carry them, access after leaving, expired trips, shared descents and required handoffs. Test a completed collection with a missing donation and a ready machine.
+- [Fresh food](../Tests/FreshChecks.cs) covers different counts, grades, prices, reversed stacks, shortfalls and both kitchens through route search. [Pondwood](../Tests/PondwoodChecks.cs) counts purchases across the final displayed steps.
+- [Field origins](../Tests/FieldHuntChecks.cs) cover every pixel offset in one tile. [Surface](../Tests/SeedChecks.cs) and [cavern](../Tests/CavernChecks.cs) searches distinguish ambiguous enemies from confirmed pickups. [Installed evidence](../Tests/ExpansionEvidence.ps1) checks matching stats and different loot. [Homes](../Tests/HomeVisitChecks.cs) exercise unique cabin keys and unavailable locations.
+- [Growing](../Tests/MonsterPlantingChecks.cs) covers blocked, uncertain, viable and ripe plantings, all 112 dates, the protected sites, plant restrictions, exact stops, deadline warnings and harvest access. Keep outdoor windows on ordinary soil.
+- [Expanded visits](../Tests/ExpandedFollowUpChecks.cs) test the checklist, opt-in, NPC focus, prior progress, alternate gates, capacity, travel and wrong keys. [Installed definitions](../Tests/ExpansionEvents.ps1) check 11 patches for six IDs. Multiple installed variants can share the same event key. [Panel checks](../Tests/OverlayChecks.cs) keep unselected visits out of Upcoming and Hidden while the guide is revealed and the panel's Secrets switch is off.
 
 ## 1.2.57 First visits
 

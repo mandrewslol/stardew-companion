@@ -4,6 +4,15 @@ internal static class HomeVisitChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        string[] homes=["FarmHouse","Cabin_A","Cabin_B"];
+        (string,bool)[] empty=[("FarmHouse",false),("Cabin_A",false),("Cabin_B",false)];
+        check(HomeVisit.PetInHomes(homes,empty)==false &&
+            HomeVisit.PetInHomes(homes,empty[..2].Append(("Cabin_B",true)))==true &&
+            HomeVisit.PetInHomes(homes,empty[..2])==null &&
+            HomeVisit.PetInHomes(homes,empty.Append(("Cabin_A",false)))==null &&
+            HomeVisit.PetInHomes(homes,[("Cabin_B",true)])==true &&
+            HomeVisit.PetInHomes(["FarmHouse","Cabin"],empty)==null,
+            "assigned homes, including offline farmhands, use exact unique keys");
         EventFacts facts=new(2,"spring",3,700,115,1000,0,true,"Elliott",
             k=>k is "3" or "739330" or "3912126" or "4325434",_=>false,_=>3500,_=>0,k=>k,_=>0,_=>false,false)
         {

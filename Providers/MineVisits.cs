@@ -42,6 +42,23 @@ internal sealed partial class Scanner
         return null;
     }
 
+    private MineRun? LastDayHunt(MineRun run, string person, out string check)
+    {
+        check = $"Confirm time to reach {person} after the hunt today.";
+        string map = RecipientMap(person);
+        int until = PersonWindow(person, map);
+        if (until <= time || duplicateLocations?.Contains(map) == true || npcs[person].controller != null) return null;
+        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess(), Partial: Partial);
+        if (AccessChecks(here, false)(run.Visit, run.Key) != run.Visit) return null;
+        // Being inside the recipient's building now doesn't establish
+        // permission to enter it on the return journey.
+        var report = AccessChecks(run.Visit.Map, false)(new(map, Close: until, Note: RouteFacts.Moving), run.Key);
+        if (run.BeforeReport(state, report) is not { } reserved) return null;
+        check = "";
+        return reserved;
+    }
+
     private Hunt? OrderHunt(SpecialOrder order, SpecialOrderData? data, SlayObjective slay, int days,
         Func<string?, string?> resolve)
     {
