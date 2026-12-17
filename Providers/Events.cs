@@ -38,6 +38,12 @@ internal sealed partial class Scanner
             Joja = Utility.hasFinishedJojaRoute(),
             Male=p.netGender.Value==Gender.Male,
             TroutDerby=Game1.netWorldState.Value.activePassiveFestivals.Contains("TroutDerby"),
+            SquidFest=Game1.netWorldState.Value.activePassiveFestivals.Contains("SquidFest"),
+            BaseFishing=p.fishingLevel.Value,
+            PetChoice=p.whichPetType,
+            HasPet=FarmPet,
+            DoubleBed=HomeBed,
+            Visible=name=>npcs.TryGetValue(name,out var npc) && npcMaps.ContainsKey(name) ? !npc.IsInvisible : null,
             MostKills=sve ? MarlonSupplies.Highest(Game1.getAllFarmers().Select(f=>f.stats.Get(MarlonSupplies.Stat))) : null,
             Festival = festivalDates.ContainsKey(season + day),
             FestivalOn = (s, d) => festivalDates.ContainsKey(s + d),
@@ -211,7 +217,9 @@ internal sealed partial class Scanner
                     if (rsv && (RidgeVisits.Scene(map) != null || RidgeVisits.Directions(id) != null) &&
                         (!ShrineInstalled() || !RidgeVisits.Matches(map, id, key)))
                         route = EventEntry.Check(route with { Safe = false }, "Confirm the changed Ridgeside event and entrance.");
-                    if ((route.Landing!=null || rsv && RidgeCalendar.Visits.ContainsKey(id)) && route.State is State.Now or State.Today)
+                    if (HomeVisit.Visits.TryGetValue(id,out var homeVisit) && homeVisit.Map!=map)
+                        route=EventEntry.Check(route with {Safe=false},"Confirm the changed scene location.");
+                    if ((route.Landing!=null || homeVisit!=null || rsv && RidgeCalendar.Visits.ContainsKey(id)) && route.State is State.Now or State.Today)
                         route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
                     if (Game1.eventsSeenSinceLastLocationChange.Contains(id) && route.State is State.Now or State.Today)
                         route = EventEntry.Check(route, "Leave the area before checking this scene again.");
@@ -322,6 +330,11 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (HomeVisit.Visits.TryGetValue(id,out var homeVisit) && homeVisit.Map==best.Map)
+            {
+                steps.Add(homeVisit.Advice);
+                body.Append("\n\n").Append(homeVisit.Advice);
+            }
             if (rsv && RidgeCalendar.Visits.ContainsKey(id))
             {
                 if (id==RidgeCalendar.Irene) steps.Add(RidgeCalendar.Calendar);
@@ -611,6 +624,7 @@ internal sealed partial class Scanner
 
     private static (string? Name, string? Pack) EventName(string id, bool sve, bool rsv, bool age)
     {
+        if (HomeVisit.Visits.TryGetValue(id,out var home)) return (home.Title,"Base");
         if (age && (id.StartsWith("92800") || id.StartsWith("82800")))
             return (id switch
             {

@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.55 check adoption with and without a pet, the training rod before and after reaching level one, the beach during SquidFest, Abigail's morning visit and the two farmhouse returns with a double bed. Confirm that the selected person and Secrets controls still apply.
+
 For 1.2.54 check the host's first dry trip north from the Bus Stop into Ridgeside. Check the second and later visits after the introduction. Compare displayed waits on a farm where Ridgeside was installed later. With Irene selected, check spring and fall at the mansion and confirm the summer and winter exclusions.
 
 For 1.2.53 enable Secrets, Events and the individual relationship. On a sunny day compare a generic village arrival with leaving Bert's, Faye's or Ezekiel's house. Check the clock before exiting. For Sean compare coming north from the Bus Stop with riding in from the cliff. Recheck after seeing the scene.
@@ -215,6 +217,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.55 Vanilla visits
+
+[Visit checks](../Tests/HomeVisitChecks.cs) test all 12,544 combinations of today's date and one festival date, 448 adoption combinations, actor visibility, the level threshold, furniture data, missing evidence and a handoff after each visit. [Installed keys](../Tests/ExpansionEvents.ps1) have positive and negative cases. [Metadata checks](../Tests/StoryAudit.ps1) verify the fields, relevant preconditions, furniture types and first tour letter.
 
 ## 1.2.54 Ridgeside dates
 

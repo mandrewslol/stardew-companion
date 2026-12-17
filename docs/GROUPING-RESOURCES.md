@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Farm and beach visits for 1.2.55
+
+Base 1.6.15 checks Abigail's visibility anywhere for event 5. Alex's beach visit and Elliott's departure require presence on the actual map. Use the observed departure limit for those. Both beach visits pause for SquidFest. The tour needs today and the next seven days clear of ordinary festivals. The first day-start letter records 3912126, which is needed for the return. A second condition waits for the conversation topic to expire.
+
+The [home reader](../Providers/HomeVisits.cs) checks the farm and farmer homes for existing pets. The adoption key uses total earnings and the pet choice. The training rod visit ends at base Fishing level one. The related handoff can follow entry on the same trip.
+
 ## Ridgeside calendar for 1.2.54
 
 Ridgeside 2.5.17 uses offsets of 20, 30, 40 and 111 days. The anchor can be zero or the host's recorded installation day. The game compares days played strictly above the substituted threshold. The [calendar](../Core/RidgeCalendar.cs) reads the result, retains the original host, weather, prior event and exclusion conditions and checks the two active seasons for Irene. Only the 12:10 pm version of her event is enabled. See [save safety](SAFETY.md#1254-ridgeside-dates) before touching token logic.

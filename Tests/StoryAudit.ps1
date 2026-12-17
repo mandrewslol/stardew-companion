@@ -239,6 +239,27 @@ try {
     Assert-MethodEvidence $preconditions 'DaysPlayed' @('call StardewValley.Game1::get_stats','callvirt StardewValley.Stats::get_DaysPlayed')
     $dayOps=($preconditions.Methods | Where-Object Name -ceq 'DaysPlayed').Body.Instructions
     Assert-Story (($dayOps -join ' ') -match '::get_DaysPlayed.{0,110}: cgt IL_....: ret') 'strict day threshold'
+    Assert-MethodEvidence $preconditions 'NpcVisible' @('call StardewValley.Game1::getCharacterFromName','call StardewValley.NPC::get_IsInvisible')
+    Assert-MethodEvidence $preconditions 'MissingPet' @('callvirt StardewValley.Farmer::hasPet','ldfld StardewValley.Farmer::whichPetType',
+        'call StardewValley.Extensions.StringExtensions::EqualsIgnoreCase')
+    Assert-MethodEvidence $preconditions 'SpouseBed' @('callvirt StardewValley.Locations.FarmHouse::GetSpouseBed')
+    Assert-MethodEvidence $preconditions 'NotUpcomingFestival' @('call StardewValley.Preconditions::UpcomingFestival')
+    Assert-MethodEvidence $preconditions 'UpcomingFestival' @('ldsfld StardewValley.Game1::dayOfMonth','call StardewValley.Utility::isFestivalDay')
+    Assert-MethodEvidence $preconditions 'Skill' @('callvirt StardewValley.Farmer::GetUnmodifiedSkillLevel')
+    $farmerType=$game.MainModule.GetType('StardewValley.Farmer')
+    Assert-MethodEvidence $farmerType 'GetUnmodifiedSkillLevel' @('ldfld StardewValley.Farmer::fishingLevel')
+    Assert-MethodEvidence $farmerType 'hasPet' @('call StardewValley.Game1::getFarm','call StardewValley.Game1::getAllFarmers',
+        'call StardewValley.Utility::getHomeOfFarmer','ldfld StardewValley.GameLocation::characters')
+    $houseType=$game.MainModule.GetType('StardewValley.Locations.FarmHouse')
+    Assert-MethodEvidence $houseType 'GetSpouseBed' @('ldstr Krobus','callvirt StardewValley.Farmer::hasCurrentOrPendingRoommate',
+        'call StardewValley.Locations.FarmHouse::GetBed')
+    Assert-MethodEvidence $houseType 'GetBed' @('ldfld StardewValley.GameLocation::furniture','callvirt StardewValley.Objects.BedFurniture::get_bedType')
+    $bedType=$game.MainModule.GetType('StardewValley.Objects.BedFurniture')
+    Assert-MethodEvidence $bedType 'get_bedType' @('ldstr double','ldstr child','call StardewValley.Objects.Furniture::getData')
+    Assert-MethodEvidence $bedType 'initNetFields' @('ldfld StardewValley.Objects.BedFurniture::_bedType','ldstr _bedType')
+    $enum=$game.MainModule.GetType('StardewValley.Objects.BedFurniture/BedType')
+    Assert-Story (($enum.Fields | Where-Object Name -ceq 'Double').Constant -eq 1 -and
+        ($enum.Fields | Where-Object Name -ceq 'Any').Constant -eq -1) 'bed values'
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Preconditions')) 'Tile' @(
         'ldsfld StardewValley.Game1::xLocationAfterWarp','ldsfld StardewValley.Game1::yLocationAfterWarp')
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.SpecialOrders.Objectives.DonateObjective')) 'GetDropboxLocationName' @(
@@ -428,6 +449,12 @@ foreach ($recipient in 'Kent','Gus','Sandy','George','Wizard','Willy') {
 }
 Assert-Story ($baseObjects['870'].Type -ceq 'Quest') 'last trade'
 $townScenes = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Events/Town')
+$beds=$cm.Load[Collections.Generic.Dictionary[string,string]]('Data/Furniture')
+Assert-Story (($beds.Values -cmatch '/bed double/').Count -gt 0 -and ($beds.Values -cmatch '/bed child/').Count -gt 0) 'furniture definitions'
+$tour=$cm.Load[Collections.Generic.List[StardewValley.GameData.TriggerActionData]]('Data/TriggerActions') |
+    Where-Object Id -ceq 'Mail_Elliott_Tour1'
+Assert-Story ($tour.Trigger -ceq 'DayStarted' -and $tour.Condition -ceq 'PLAYER_HAS_SEEN_EVENT Current 3912125, !PLAYER_HAS_CONVERSATION_TOPIC Current ElliottGone1' -and
+    $tour.Actions -ccontains 'MarkEventSeen Current 3912126') 'first tour letter marks the farmhouse prerequisite'
 $winterStart = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Events/BusStop')
 $museumStart = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Events/ArchaeologyHouse')
 Assert-Story ($winterStart['520702/a 11 23 11 24/t 600 1600/z spring/z fall/z summer'].Split('/') -ccontains 'addQuest 31' -and

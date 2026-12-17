@@ -215,6 +215,46 @@ function Confirm-EventRow($row, [bool] $expected, [string] $state) {
     }
     $script:assertions++
 }
+# Check the installed base-game keys through the same parser as the packs.
+$homeVisits=$dll.GetType('StardewCompanion.HomeVisit').GetField('Visits','Static,NonPublic').GetValue($null)
+$cm=[Microsoft.Xna.Framework.Content.ContentManager]::new([Microsoft.Xna.Framework.GameServiceContainer]::new(),(Join-Path $GamePath 'Content'))
+try {
+    foreach ($id in $homeVisits.Keys) {
+        $area=$homeVisits[$id].Map
+        $scene=$cm.Load[Collections.Generic.Dictionary[string,string]]("Data/Events/$area")
+        $keys=@($scene.Keys | Where-Object { $_.StartsWith("$id/") })
+        if ($keys.Count -ne 1) { throw "Recheck base scene $id" }
+        Reset-EventFixture
+        $facts.Day=3
+        $facts.Time=700
+        $facts.SquidFest=$false
+        $facts.BaseFishing=0
+        $facts.PetChoice=if ($id -eq '1590166') {'Cat'} else {'Dog'}
+        $facts.HasPet=[Func[Nullable[bool]]]{ $false }
+        $facts.DoubleBed=[Func[Nullable[bool]]]{ $true }
+        $facts.Visible=[Func[string,Nullable[bool]]]{param($npc) $true}
+        $facts.Present=[Func[string,string,Nullable[bool]]]{param($place,$npc) $true}
+        $facts.Spouse=if ($id -eq '4324303') {'Penny'} else {'Elliott'}
+        $points.Alex=2000
+        $points.Elliott=3500
+        $seen.UnionWith([string[]]@('3','3912126','739330','4325434'))
+        $visit=[pscustomobject]@{Id=$id;Key=$keys[0];Map=$area}
+        Confirm-EventRow $visit $true Now
+        switch ($id) {
+            '288847' { $facts.SquidFest=$true }
+            '43' { $facts.SquidFest=$true }
+            '5' { $facts.Visible=[Func[string,Nullable[bool]]]{param($npc) $false} }
+            '1590166' { $facts.HasPet=[Func[Nullable[bool]]]{ $true } }
+            '897405' { $facts.PetChoice='cat' }
+            '3912125' { $facts.FestivalOn=[Func[string,int,bool]]{param($s,$d) $d -eq 10} }
+            '980559' { $facts.BaseFishing=1 }
+            '3912132' { [void]$topics.Add('elliottGone') }
+            '4324303' { $facts.DoubleBed=[Func[Nullable[bool]]]{ $false } }
+            default { throw "Supply a negative case for $id" }
+        }
+        Confirm-EventRow $visit $false Blocked
+    }
+} finally { $cm.Dispose() }
 if ($installed.AGE) {
     Reset-EventFixture
     $null = $seen.Add('9280019')

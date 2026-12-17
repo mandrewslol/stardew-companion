@@ -1,4 +1,4 @@
-# Coverage of 1.2.54
+# Coverage of 1.2.55
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -46,6 +46,8 @@ The [script audit](../Tests/ScriptEvidence.ps1) checks these 51 IDs separately a
 The [event checks](../Tests/ExpansionEvents.ps1) exercise Marlon's town board prerequisite, two variants after the Wizard's letter and the Trout Derby restrictions on Penny's forest visit. They also test selected dialogue branches, topics and note combinations. The raw expansion check includes five Ridgeside arrival variants, nine substituted keys and three theater alternatives. It uses invented dates, entrances and admission. The distinct theater branches share a trigger. This check does not establish that every patch is active or every scene can be suggested.
 
 The [Ridgeside calendar](../Core/RidgeCalendar.cs) recognizes the village introduction and eight day thresholds, plus Irene's current spring and fall windows. The older 7 am Irene variant is commented out in the installed version. The legacy rainy Hike branch still requires the older introduction. It is optional and mutually exclusive with the other rain scene.
+
+[Vanilla visits](../Core/HomeVisit.cs) cover two beach scenes, two pet alternatives, the training rod, Abigail's morning visit, Elliott's tour and return and Penny's finished room. The raw check of 1,074 base and expansion keys included 62 rows for scripts or repeats. Of the other 1,012 alternatives, 94 lacked a normal progress gate and did not suggest a visit in the example state. These include separate quest checks, altered keys, dormant hooks and possible omissions. They still need individual review. Parsing a condition cannot establish eligibility on a real farm.
 
 The summit example pairs an entrance floor task with a verified open gate. A first climb can include the active Ridgeside ring search and the Guild's Magma Sprite and Magma Sparker goal. The planner checks the island entrance, weapon, pickaxe and ten units of water for the climb. Food is a reminder. The six-hour allowance decreases on floors 1 through 9. Each floor needs a verified exit and consistent gate state. Switch order uses tile distances. Obstacles, time to fight, chest contents and actual floor layouts still need live testing.
 

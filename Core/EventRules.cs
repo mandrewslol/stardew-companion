@@ -15,6 +15,12 @@ internal sealed record EventFacts(int Year, string Season, int Day, int Time, ui
     public int? MostKills { get; init; }
     public bool? Male { get; init; }
     public bool? TroutDerby { get; init; }
+    public bool? SquidFest { get; init; }
+    public int? BaseFishing { get; init; }
+    public string? PetChoice { get; init; }
+    public Func<bool?>? HasPet { get; init; }
+    public Func<bool?>? DoubleBed { get; init; }
+    public Func<string,bool?>? Visible { get; init; }
     internal Cinema? Admission { get; init; }
     internal bool? IslandSun { get; init; }
     internal bool AtReef { get; init; }
@@ -304,7 +310,7 @@ internal static class EventRules
                     line="Farmer variant • "+arg+".";
                     break;
                 case "G": case "GameStateQuery": case "gameStateQuery":
-                    // Never call the query registry. Only the two installed
+                    // Never call the query registry. Only these installed
                     // expressions below have reviewed, side-effect-free reads.
                     if (rest.SequenceEqual(MarlonSupplies.Query))
                     {
@@ -313,6 +319,13 @@ internal static class EventRules
                             (facts.MostKills?.ToString() ?? "?")+".";
                         if (!negate) progressGate=true;
                     }
+                    else if (rest.Length==2 && arg=="!IS_PASSIVE_FESTIVAL_TODAY" && rest[1]=="SquidFest")
+                    {
+                        ok=!facts.SquidFest;
+                        line="Visit the beach outside SquidFest.";
+                        if (ok==false) waitingForDate=true;
+                        future=0;
+                    }
                     else if (rest.SequenceEqual(DerbyQuery))
                     {
                         ok=facts.Season=="summer" && facts.Day is >=17 and <=19 ? false : !facts.TroutDerby;
@@ -320,6 +333,40 @@ internal static class EventRules
                         if (ok==false) waitingForDate=true;
                         future=0;
                     }
+                    break;
+                case "h": case "MissingPet":
+                    if (rest.Length!=1 || arg is not ("cat" or "dog")) break;
+                    if (facts.PetChoice is {Length:>0} choice)
+                        ok=choice.Equals(arg,StringComparison.OrdinalIgnoreCase) ? !facts.HasPet?.Invoke() : false;
+                    line=$"Choose a {arg} at the start and have no pet on the farm or in any farmhouse.";
+                    future=0;
+                    break;
+                case "B": case "SpouseBed":
+                    if (rest.Length!=0) break;
+                    if (facts.Spouse is "Penny" or "Elliott") ok=facts.DoubleBed?.Invoke();
+                    line="Place a double bed in your farmhouse.";
+                    future=0;
+                    break;
+                case "v": case "NpcVisible":
+                    if (rest.Length!=1 || arg!="Abigail") break;
+                    if (!negate) (relationships ??= new()).Add(arg);
+                    links.Add("person:"+arg);
+                    ok=facts.Visible?.Invoke(arg);
+                    line="Abigail must be visible somewhere in the valley.";
+                    future=0;
+                    break;
+                case "U": case "NotUpcomingFestival":
+                    if (rest.Length!=1 || arg!="8") break;
+                    ok=HomeVisit.ClearWeek(facts);
+                    line="No festival today or in the next seven days.";
+                    future=0;
+                    break;
+                case "Skill":
+                    if (rest.Length!=2 || arg!="Fishing" || rest[1]!="1") break;
+                    ok=facts.BaseFishing is int fishing && fishing>=0 ? (fishing>=1)!=negate : null;
+                    line=negate ? "Only available before Fishing level 1." : "Base Fishing level 1 or higher.";
+                    negate=false;
+                    future=0;
                     break;
                 case "f":
                 case "Friendship":

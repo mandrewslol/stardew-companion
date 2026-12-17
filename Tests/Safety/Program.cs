@@ -83,6 +83,20 @@ static bool ReadAddress(FieldReference field, Instruction op)
 static bool PreferencePath(Instruction? op) => op?.OpCode.Code == Code.Ldfld &&
     op.Previous?.OpCode.Code == Code.Ldarg_0 &&
     op.Operand is FieldReference { Name: "path", DeclaringType.FullName: "StardewCompanion.Session" };
+// Only the farmhouse bed check enumerates the existing collection. Require
+// both getters to remain plain reads of their respective backing fields.
+static bool BedFields(MethodDefinition caller,Instruction op,MethodReference call)
+{
+    if (caller.DeclaringType.FullName!="StardewCompanion.Scanner" || caller.Name!="HomeBed" ||
+        call.DeclaringType.FullName!="Netcode.NetFields" || call.Name!="GetFields" ||
+        op.Previous?.Operand is not MethodReference {Name:"get_NetFields",DeclaringType.FullName:"StardewValley.Item"} item) return false;
+    static bool Direct(MethodDefinition method,string field) =>
+        (!method.IsVirtual || method.IsFinal) && !method.HasParameters && method.HasBody && method.Body.Instructions.Count==3 &&
+        method.Body.Instructions[0].OpCode.Code==Code.Ldarg_0 && method.Body.Instructions[1].OpCode.Code==Code.Ldfld &&
+        method.Body.Instructions[1].Operand is FieldReference f && f.Name==field &&
+        method.Body.Instructions[2].OpCode.Code==Code.Ret;
+    return Direct(item.Resolve(),"<NetFields>k__BackingField") && Direct(call.Resolve(),"fields");
+}
 foreach (var (caller, instruction) in ops)
 {
     var owner = caller.DeclaringType.Name + "." + caller.Name;
@@ -120,7 +134,7 @@ foreach (var (caller, instruction) in ops)
         violations.Add("Unreviewed xTile call " + call.FullName);
     if (Boundary.Smapi(host) && !Boundary.ApprovedApi(call, events))
         violations.Add("Unreviewed SMAPI call " + call.FullName);
-    if (Netcode(host) && !Boundary.NetReader(call))
+    if (Netcode(host) && !Boundary.NetReader(call) && !BedFields(caller,instruction,call))
         violations.Add("Unreviewed Netcode call " + call.FullName);
     if (CollectionWrite(call) || DirectGameCollection(instruction, call))
         violations.Add("Unreviewed collection mutation " + call.FullName);
@@ -341,6 +355,7 @@ Detect("Character", "get_currentLocation", "NetLocationRef.");
 Detect("Character", "get_displayName", "game RNG");
 Detect("Farmer", "get_Money", "GetMoney ->");
 Detect("Farmer", "get_FarmingLevel", "write StardewValley.Buffs.BuffManager.Dirty");
+Detect("Objects.BedFurniture", "get_bedType", "set_Value");
 Detect("Utility", "getFarmerItemsShippedPercent", "recentlyDiscoveredMissingBasicShippedItem");
 Detect("Item", "get_DisplayName", "write StardewValley.Object.displayName");
 Detect("IKeyboardSubscriber", "set_Selected", "write StardewValley.Menus.TextBox._selected");

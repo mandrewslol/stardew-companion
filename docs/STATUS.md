@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.54 (`dist/StardewCompanion-1.2.54-FB9E75AA.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `FB9E75AA976DB5C2D37E3B51BCCE6BDCA019C7843493385A243FC38A6AC07BCE` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.55. Audit nine vanilla keys with unparsed conditions, then distinguish suppressed time-only visits from quest-owned steps and patch gates. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.55 (`dist/StardewCompanion-1.2.55-3AD5686B.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `3AD5686B19781D02386FE01C0444276AAE28A9C0BB24E0A685F66A6940A2A666` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.56. Check the 31 base trigger actions and installed pack triggers against letters and dependent events. Reconcile 94 raw alternatives without ordinary suggestion gates against dedicated checks, side effects and genuine omissions. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.55 • Vanilla visits
+
+[Home and beach visits](../Core/HomeVisit.cs) cover nine more keys. The [scanner](../Providers/HomeVisits.cs) reads the existing pet and bed evidence, the [parser](../Core/EventRules.cs) checks fishing, visibility and festivals, and the [safety test](../Tests/Safety/Program.cs) rejects the game's mutating bed getter.
+
+[Tests](TESTS.md#1255-vanilla-visits) passed 118,164 assertions, 287 lifecycle checks including 22 interruptions, 590 event cases, 1,953 portal paths, installed evidence and both previews. No warnings or errors. Safety reviewed 234 roots, 361 bodies or signatures and 50 review points. The 1,116 audit rows, 58 script and hook rows and all 845 structural pairs were retained.
+
+Seven synthetic pairs against v1.2.54 matched IDs and order. Median final ms were 76.996 to 76.955 for the panel, 109.538 to 109.744 for the guide and 122.498 to 122.010 for all. No game, saves, deployment or live timing. Check older furniture, farmhand homes, altered schedules and actual map entries in game.
 
 ## 1.2.54 • First visit and Ridgeside dates
 
