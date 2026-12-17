@@ -1,4 +1,4 @@
-# Coverage of 1.2.25
+# Coverage of 1.2.26
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -35,7 +35,7 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
 | 130 quests | 54 destination or story examples and 73 action examples | 3 inactive |
-| 83 orders | 65 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 4 inactive |
+| 83 orders | 66 counter examples, 9 partial pickup cases and 4 later handoffs with earlier requirements assumed complete | 4 inactive |
 | Posting for those same 83 orders | 57 board reviews | 22 script starts and 4 inactive |
 
 All 127 quest and 79 order definitions classified as active have a paired example for at least one phase. Many exercise a shared action type. They cannot establish that every quest, phase, unlock or schedule works in a running save. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
@@ -71,6 +71,8 @@ The [pot examples](../Tests/PotOrderChecks.cs) pair each of five ordinary trash 
 The [mine checks](../Tests/MineRunChecks.cs) cover two accepted journal quests and four accepted orders. A pairing proves that the planner can place another errand before the attempt. Separate cases check simultaneous floor goals under compatible rules. The tests supply invented progress, travel and equipment. They do not establish that a particular combination will be offered in play.
 
 The [festival checks](../Tests/FestivalChecks.cs) cover three hunt targets, a descent and two collection targets. The game selects two postings. The guide can recommend a single review for the available alternatives. A valley trip requires an observed driver or permission to drive and an affordable fare. The actual ride, map replacement, dialogue and multiplayer timing need live tests. Other ways to reach the desert can reveal the review on arrival.
+
+The [Wizard checks](../Tests/WizardChecks.cs) add the missing hunt before one delivery and a drop search before the other. The guide can combine each attempt with a compatible ordinary mine descent. Kill, item and delivery evidence are independent. Neither the presence of the target nor a successful drop is guaranteed. Only observed qualifying stacks can supply a delivery. Another player's inventory, custom drop rules and the Wizard's actual schedule remain live checks.
 
 The [harvest audit](../Tests/HarvestAudit.cs) keeps 42 earlier target combinations across three quests and five orders. It now pairs each of the three Ridgeside greenhouse targets separately. The [forage evidence](../Tests/RidgeForageEvidence.ps1) checks the flower definition and available spawn lists. Locations, products, ripe tiles and equipment in route tests are invented. The guide can suggest a tagged egg for collection, but only ordinary chicken eggs enter its donation budget. Auto-Grabber contents, inventory and queued shipments cannot establish a fresh pickup.
 

@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Wizard requests for 1.2.26
+
+The [installed definitions and method checks](../Tests/HuntEvidence.ps1) distinguish a single delivery from a kill followed by delivery. The ghost branch above floor 50 checks the active order and the host's existing or pending pickup flag. A slime can turn prismatic during mine population and the drop checks for the order key. A registered kill can precede collection. A missing drop after that kill can justify another search.
+
+The [planner](../Core/WizardOrder.cs) keeps the delivery item separate from the kill counter. Before reaching the frozen search floors it can recommend the next ordinary elevator checkpoint. The slime hunt uses ordinary early, frozen or lava segments with a fallback to an unlocked early segment. On the final day the planner reserves the estimated walk back and time to hand over the item. Recheck the Wizard's location after finding it.
+
 ## Desert Festival for 1.2.25
 
 The installed festival runs on Spring 15 to 17 and starts at 10 am. Both the base map and the SVE replacement put the counter at (19, 7). The [metadata audit](../Tests/StoryAudit.ps1) checks the opening conversation, board callback, slot indices, daily refresh, team acceptance and cleanup. Driving requires permission for today or Pam at (21, 10). A mounted player may need to dismount first.

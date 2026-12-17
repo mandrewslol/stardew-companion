@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.26 try each accepted Wizard request with an ordinary mine descent. Check the guide before and after the kill, pickup, storage, withdrawal and handoff. Compare with a teammate holding the drop, no room in the backpack, a dangerous mine and a final-day return. Confirm that the journal receives credit independently.
+
 For 1.2.25 compare the Desert Festival postings from the farm, the bus and beside Marlon. Check the first conversation, return visit, fare and actual target names. Compare both slots with the single review in Routes. Skip a review then accept an order and check that both alternatives clear while the accepted work can appear. Repeat with a team member accepting.
 
 For 1.2.24 check the accepted shipment value order with ordinary and Fresh dishes of the same kind, a known recipe and a free backpack slot. Confirm the estimate after placing and withdrawing marked food. On a disposable test farm check credit the following day. Compare with seasoning, a reduced profit margin and a separate-wallet farmhand.
@@ -159,6 +161,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.26 Wizard requests
+
+Compare seven paired rounds against v1.2.25. Only Wizard and Wizard2 change to `FixtureDrop`. The phase fingerprint is `050A9DC06A2A9E1008FF047D7000F096F5CA04F244831BEC7AF165C87AC4D823`. The report SHA-256 is `CBC201798731B103ED10CE3501DF08916911EBEAC1BE8CCAE3F3A1F96A2DF573`.
+
+The [Wizard cases](../Tests/WizardChecks.cs) check two hunts against all 120 ordinary starting depths, pickup and delivery evidence, mismatched stock, stalled searches, independent counters and the last day's travel. The comparison initially rejected one intended change due to PowerShell operator precedence. Each reviewed transition now has its own exact condition.
 
 ## 1.2.25 Desert Festival
 

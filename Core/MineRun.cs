@@ -85,6 +85,10 @@ internal sealed record MineRun
 
     internal string[] Steps()
     {
+        if (Combat is { Wizard: { } job } wizard)
+            return new[] { wizard.Counter, Visit.Note, wizard.Advice, job.Delivered ?
+                "Check the kill counter before leaving." :
+                "Keep a slot free and check your backpack before returning to the Wizard. Drops are random." };
         if (Combat is { } hunt) return new[] { hunt.Counter, Visit.Note, hunt.Advice,
             "Bring a weapon and pickaxe. Spawns vary. Recheck each counter before moving on." };
         string record = IsOrder ? $" Best recorded on this order • {Best}." : "";
@@ -132,6 +136,7 @@ internal sealed record MineRun
         if (lead.Id == other.Id || other.Mine is not { } b || lead.Trip is not { } trip ||
             trip.Map != b.Visit.Map || trip.Choice != b.Visit.Choice ||
             trip.Minutes < b.Visit.Minutes || !Verified(other)) return false;
+        if (b.Combat?.Wizard != null && trip.Close > b.Visit.Close) return false;
         if (trip.Note != b.Visit.Note)
         {
             // Two hunts can use different default elevators. Only the

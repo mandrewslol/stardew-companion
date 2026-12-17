@@ -384,6 +384,7 @@ Assert-Story ($cake -ccontains 'removeQuest 127' -and $cake -ccontains 'removeIt
 $baseOrders = $cm.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.SpecialOrders.SpecialOrderData]]('Data/SpecialOrders')
 Assert-MineEvidence $baseQuests $baseOrders
 Assert-HuntOrders $baseOrders
+Assert-WizardOrders $baseOrders $baseObjects
 $festivalDays = $cm.Load[Collections.Generic.Dictionary[string,StardewValley.GameData.PassiveFestivalData]]('Data/PassiveFestivals')
 $day = $festivalDays['DesertFestival']
 Assert-Story ($day.Season.ToString() -ceq 'Spring' -and $day.StartDay -eq 15 -and $day.EndDay -eq 17 -and
@@ -861,7 +862,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq '49B3F814E94CDD0F9105836D424C06271E9FEA9C5399969E26A0AB76F755423C') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq '050A9DC06A2A9E1008FF047D7000F096F5CA04F244831BEC7AF165C87AC4D823') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

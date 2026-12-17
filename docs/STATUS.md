@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.25 (`dist/StardewCompanion-1.2.25-85B245FB.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `85B245FB61D90238371AE719B843C2ECAE0F1155A6C8DDCF611C1287E73443FF` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.26. Check Wizard2's earlier combat and drop phases, then remaining partial phases, missing entrances and script triggers. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.26 (`dist/StardewCompanion-1.2.26-55CA0F64.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `55CA0F64A057A204F560C06024B080A7BF9A44BE1B6E0AB2A1AAE6FA56D40F8A` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.27. Check Ridgeside's LolaRings donation terms and access, then earlier collection phases, missing entrances and script triggers. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.26 • Wizard hunts and delivery
+
+The [reader](../Providers/WizardOrder.cs) checks the two order shapes, remaining counters, backpack space, host pickup flag and recipient availability. The [planner](../Core/WizardOrder.cs) distinguishes mine access, a chance to find a drop, a recorded kill and a verified item for delivery. It reserves return time on the last day.
+
+The [release checks](TESTS.md#1226-wizard-requests) passed 10,376 checks, 1,953 portal paths, 287 lifecycle assertions including 22 interruptions, 139 event cases, preference and compiled safety checks, both HUD previews and T16 with zero warnings or errors. The compiled audit reached 350 method bodies or signatures from 222 roots. No game launch, deployment or save access. Actual encounters, team pickups, changes to mine generation and handoffs need owner tests.
+
+Seven synthetic pairs per profile against v1.2.25 matched task IDs and order. Median final times in ms were 76.412 to 76.319 for the panel, 106.543 to 105.790 for the guide and 118.243 to 117.846 with all categories. These exclude farm loading. Only the two Wizard orders changed among 1,116 IDs. The audit retains the 57 board reviews, 76 target slots, 42 harvest inputs and 817 event examples. See [coverage limits](COVERAGE.md#journal-pairings).
 
 ## 1.2.25 • Desert Festival board
 

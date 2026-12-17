@@ -51,6 +51,8 @@ If automation empties a pot before you arrive, wait for the next scan. The guide
 
 **Desert Festival.** When Marlon has two eligible offers, Upcoming shows both and Routes gives you one stop to compare them. Choose one in the game. If he introduces himself, speak to him again. From the valley, the bus ride ends the current group. The checklist updates when you arrive. If you skip a posting and later take the job, the accepted work can still appear.
 
+**Wizard requests.** Check the counter and your backpack before leaving the Mines. A recorded kill can still leave you looking for a drop. On the final day the guide checks for time to return to the Wizard. If a teammate has already picked up the team's Ectoplasm, check with them before spending more time hunting.
+
 Routes reserves about four game hours for a shorter attempt or ten for a deep run. Errands come first. The planner works backwards from 2 am, so leave time to get home. It assumes a fresh start even if a mod adds a cavern elevator. The estimates do not account for your supplies, luck, combat pace or skill. At the entrance the normal two-hour allowance plus travel and grace still applies before the guide moves on.
 
 For a dangerous Mines order, compare the next checkpoint with the elevator at the entrance. The order can reset the elevator. If the team’s order counter and elevator disagree on the current checkpoint, the guide waits for a consistent reading.

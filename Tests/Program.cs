@@ -175,6 +175,7 @@ PendingChecks.Run(Check);
 HarvestChecks.Run(Check);
 MineRunChecks.Run(Check);
 HuntChecks.Run(Check);
+WizardChecks.Run(Check);
 PotWalkChecks.Run(Check);
 PotOrderChecks.Run(Check);
 MachineChecks.Run(Check);

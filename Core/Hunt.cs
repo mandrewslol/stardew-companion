@@ -14,6 +14,9 @@ internal sealed record Hunt
     internal string Report { get; }
     internal bool IsOrder => Id.StartsWith("order:", StringComparison.Ordinal);
     internal bool NeedsBomb => Monster == "Mummy";
+    internal WizardOrder? Wizard { get; private init; }
+    internal bool Preparing { get; private init; }
+    private int Until { get; init; } = 2600;
 
     private Hunt(string id, string monster, int total, int killed, string report) =>
         (Id, Monster, Total, Killed, Report) = (id, monster, total, killed, report);
@@ -63,15 +66,26 @@ internal sealed record Hunt
         return known ? new("order:" + key + "." + seed, target, total, killed, "") : null;
     }
 
+    internal static Hunt? ForWizard(WizardOrder job, int depth, int until)
+    {
+        if (job.Current >= job.Total || depth < 0 || !RouteFacts.ValidClock(until)) return null;
+        bool prep = !job.Jelly && depth < 50;
+        return new(job.Id, job.Jelly ? WizardOrder.Rainbow : "Ghost", prep ? 50 - depth : 1, 0, "")
+            { Wizard = job, Preparing = prep, Until = until };
+    }
+
     internal bool Matches(Page p) =>
         p.Id == Id && p.Subject == Subject.Journal && p.Remaining == Total - Killed &&
-        (IsOrder ? p.Current == 0 && p.Target == 1 : p.Current == null && p.Target == null) &&
+        (Wizard != null ? p.Current == Wizard.Current && p.Target == Wizard.Total &&
+            p.Days == (Wizard.Days == 1 ? 0 : (int?)null) && p.Trip?.Close == Until :
+            IsOrder ? p.Current == 0 && p.Target == 1 : p.Current == null && p.Target == null) &&
         (!Id.StartsWith("order:" + Festival + ".", StringComparison.Ordinal) || p.Days == 0);
 
-    internal string Counter => $"{Total - Killed} left • {Monster}" +
+    internal string Counter => Preparing ? "Reach floor 50 to open the ghost search." : Wizard?.Counter ?? $"{Total - Killed} left • {Monster}" +
         (Report == "" ? "." : $". Report to {Report} once the journal confirms the count.");
 
-    internal string Advice => Monster switch
+    internal string Advice => Preparing ? "Follow ladders down. Save your next elevator checkpoint every five floors." :
+        Wizard?.Hint ?? Monster switch
     {
         "Haunted Skull" => "Cross the repaired bridge east of the lake and enter the Quarry Mine. Watch for flying skulls.",
         "Pepper Rex" => "Look for prehistoric floors in Skull Cavern. Move to the side when a Pepper Rex breathes fire.",
@@ -96,6 +110,8 @@ internal sealed record Hunt
         "Dust Spirit" or "Frost Jelly" => (40, 65),
         "Skeleton" => (70, 75),
         "Shadow Brute" or "Sludge" => (80, 115),
+        "Ghost" => Preparing ? (0, 45) : (50, 75),
+        WizardOrder.Rainbow => (0, 115),
         _ => (-1, -1)
     };
 
@@ -104,11 +120,14 @@ internal sealed record Hunt
         var (first, last) = Floors;
         if (first < 0 || deepest < first) return -1;
         int lift = deepest / 5 * 5;
+        if (Wizard?.Jelly == true && !Overlaps(lift, deepest)) return deepest >= 5 ? 5 : 0;
         return lift > last ? first : lift;
     }
 
     internal bool Overlaps(int checkpoint, int deepest) =>
-        checkpoint >= 0 && checkpoint <= deepest && checkpoint >= Floors.First && checkpoint <= Floors.Last;
+        checkpoint >= 0 && checkpoint <= deepest && checkpoint >= Floors.First && checkpoint <= Floors.Last &&
+        (!Preparing || checkpoint == deepest / 5 * 5) &&
+        (Wizard?.Jelly != true || checkpoint is < 30 or >= 40 and < 70 or >= 80);
 
     // Keep the active elevator segment if it offers this target. Otherwise
     // use a known unlocked checkpoint in its habitat for a dedicated hunt.
@@ -120,6 +139,7 @@ internal sealed record Hunt
         if (Monster is "Pepper Rex" or "Serpent" or "Mummy" || Monster == "Sludge" && IsOrder)
             return access.CavernOpen && access.CavernDifficulty == 0 ? MineRun.CavernVisit(access, 240) : null;
         if (access.OrderElevator >= 0 || access.MineDifficulty != 0) return null;
-        return GroupStops.Descent(120, Checkpoint(deepest), true, true);
+        var trip = GroupStops.Descent(120, Checkpoint(deepest), true, true);
+        return trip != null && Until < 2600 ? trip with { Close = Until } : trip;
     }
 }

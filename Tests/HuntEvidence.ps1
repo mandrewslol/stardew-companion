@@ -67,14 +67,55 @@ function Assert-HuntMethods($game) {
         'ldfld StardewValley.SpecialOrders.Objectives.SlayObjective::targetNames','callvirt System.String::Contains',
         'ldstr Farm','callvirt StardewValley.SpecialOrders.Objectives.OrderObjective::IncrementCount')
     $shaft = $module.GetType('StardewValley.Locations.MineShaft')
-    $constructors = foreach ($kind in 'Bat','GreenSlime','Grub','Skeleton','DustSpirit','ShadowBrute','DinoMonster','Mummy','Serpent') {
+    $constructors = foreach ($kind in 'Bat','GreenSlime','Grub','Skeleton','DustSpirit','ShadowBrute','DinoMonster','Mummy','Serpent','Ghost') {
         "newobj StardewValley.Monsters.${kind}::.ctor"
     }
     Assert-MethodEvidence $shaft getMonsterForThisLevel ($constructors + 'call StardewValley.Locations.MineShaft::get_isDinoArea')
     Assert-MethodEvidence $shaft resetLocalState @('ldstr VisitedQuarryMine')
+    Assert-MethodEvidence $shaft populateLevel @('ldstr Wizard2','callvirt StardewValley.FarmerTeam::SpecialOrderActive',
+        'callvirt StardewValley.Monsters.GreenSlime::makePrismatic')
+    $ghost = $module.GetType('StardewValley.Monsters.Ghost')
+    Assert-MethodEvidence $ghost getExtraDropItems @('ldstr Wizard','ldstr (O)875','ldstr ectoplasmDrop',
+        'callvirt StardewValley.FarmerTeam::SpecialOrderActive','callvirt StardewValley.Farmer::hasOrWillReceiveMail',
+        'ldfld StardewValley.Object::questItem')
+    $slime = $module.GetType('StardewValley.Monsters.GreenSlime')
+    Assert-MethodEvidence $slime makePrismatic @('ldstr Prismatic Slime','call StardewValley.Character::set_Name')
+    Assert-MethodEvidence $slime getExtraDropItems @('ldstr (O)876','ldfld StardewValley.Monsters.GreenSlime::prismatic',
+        'ldfld StardewValley.Object::questItem','ldftn StardewValley.Monsters.GreenSlime/<>c::<getExtraDropItems>b__47_0')
+    Assert-MethodEvidence ($module.GetType('StardewValley.Monsters.GreenSlime/<>c')) '<getExtraDropItems>b__47_0' @(
+        'ldstr Wizard2','ldfld StardewValley.SpecialOrders.SpecialOrder::questKey')
+    Assert-MethodEvidence ($module.GetType('StardewValley.Farmer')) OnItemReceived @(
+        'ldstr (O)875','ldstr (O)876','ldstr Wizard','ldstr Wizard2','ldstr ectoplasmDrop','ldstr prismaticJellyDrop')
+    Assert-MethodEvidence ($module.GetType('StardewValley.SpecialOrders.Objectives.DeliverObjective')) OnItemDelivered @(
+        'ldfld StardewValley.SpecialOrders.Objectives.DeliverObjective::targetName','callvirt StardewValley.Item::GetContextTags',
+        'callvirt StardewValley.SpecialOrders.Objectives.OrderObjective::IncrementCount')
+    $floors = ($shaft.Methods | Where-Object Name -CEQ 'getMonsterForThisLevel').Body.Instructions
+    $ghostGate = $floors | Where-Object { $_.OpCode.Name -ceq 'ldfld' -and $_.Operand.Name -ceq 'ghostAdded' }
+    Assert-Story ($ghostGate.Next.Next.Next.Operand.Name -ceq 'get_mineLevel' -and
+        $ghostGate.Next.Next.Next.Next.Operand -eq 50 -and $ghostGate.Next.Next.Next.Next.Next.OpCode.Name -clike 'ble*') 'ghost floor bound'
     Assert-MethodEvidence ($module.GetType('StardewValley.Monsters.Bat')) '.ctor' @('ldstr Haunted Skull')
     Assert-MethodEvidence ($module.GetType('StardewValley.Monsters.GreenSlime')) '.ctor' @(
         'ldstr Green Slime','ldstr Frost Jelly','ldstr Sludge')
     Assert-MethodEvidence ($module.GetType('StardewValley.Monsters.Mummy')) takeDamage @(
         'ldfld StardewValley.Monsters.Mummy::reviveTimer','call StardewValley.Monsters.Monster::set_Health')
+}
+
+function Assert-WizardOrders($definitions, $objects) {
+    foreach ($key in 'Wizard','Wizard2') {
+        $o = $definitions[$key]
+        $jelly = $key -ceq 'Wizard2'
+        $id,$tag,$mail = if ($jelly) { '876','item_prismatic_jelly','prismaticJellyDrop' }
+            else { '875','item_ectoplasm','ectoplasmDrop' }
+        $last = $o.Objectives[$o.Objectives.Count - 1]
+        Assert-Story ($o.Requester -ceq 'Wizard' -and $o.Duration.ToString() -ceq 'Week' -and
+            !$o.Repeatable -and !$o.OrderType -and !$o.SpecialRule -and !$o.RequiredTags -and !$o.Condition -and
+            $o.ItemToRemoveOnEnd -ceq $id -and $o.MailToRemoveOnEnd -ceq $mail -and $objects[$id].Type -ceq 'Quest' -and
+            $o.Objectives.Count -eq (1 + [int]$jelly) -and $last.Type -ceq 'Deliver' -and $last.RequiredCount -ceq '1' -and
+            $last.Data.Count -eq 3 -and $last.Data['TargetName'] -ceq 'Wizard' -and $last.Data['AcceptedContextTags'] -ceq $tag) "wizard request $key"
+        if ($jelly) {
+            $kill = $o.Objectives[0]
+            Assert-Story ($kill.Type -ceq 'Slay' -and $kill.RequiredCount -ceq '1' -and
+                $kill.Data.Count -eq 1 -and $kill.Data['TargetName'] -ceq 'Prismatic Slime') 'slime kill term'
+        }
+    }
 }

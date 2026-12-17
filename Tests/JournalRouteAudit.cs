@@ -213,6 +213,15 @@ internal static partial class JournalRouteAudit
                 Action: "Enter", Place: map, Trip: Permit(new(map, Minutes: 20, Choice: "event:" + map), state, "event:1337729"))
             : null;
         if (result == null || !Pair(result, state, onWay)) return "OpenPair";
+        if (page.Id is "order:Wizard.1" or "order:Wizard2.1")
+        {
+            bool jelly = page.Id == "order:Wizard2.1";
+            if (lines[^1] is not { Kind: "Deliver", Count: 1, Form: "Exact" } ||
+                lines.Length != (jelly ? 2 : 1) || jelly && lines[0] is not { Kind: "Slay", Count: 1 })
+                throw new InvalidDataException("wizard counter shape " + page.Id);
+            WizardChecks.Audit(jelly);
+            return "FixtureDrop";
+        }
         return page.Id == "order:Linus.1" ? "PartialPot" : prefix + parts[0].Kind;
     }
 }
