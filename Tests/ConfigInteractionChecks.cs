@@ -127,6 +127,21 @@ namespace StardewCompanion
                 check(frame.Calls.Count == 0 && session.Writes == 0, "minimizing F8 rejects old buttons before a resize notification");
                 Game1.uiViewport = (1280, 720);
                 Render();
+                void MoreRows()
+                {
+                    var at = frame.Labels.Where(l => l.Text == "+").OrderBy(l => l.At.Y).First().At;
+                    menu.receiveLeftClick((int)at.X + 2, (int)at.Y + 3);
+                    Render();
+                }
+                MoreRows();
+                MoreRows();
+                MoreRows();
+                check(session.Prefs.PanelRows == 7 && session.Prefs.ForecastDays == 7 && session.Writes == 3,
+                    "F8 allows more than six rows without changing forecast days");
+                for (int i = 7; i < PanelLayout.MaxRows(720); i++) MoreRows();
+                int maxWrites = session.Writes;
+                MoreRows();
+                check(session.Prefs.PanelRows == 11 && session.Writes == maxWrites, "F8 stops at the current screen limit");
                 Press("None");
                 check(!TaskBoard.Categories.Any(session.Board.Enabled), "F8 can disable all categories");
                 Press("Defaults");

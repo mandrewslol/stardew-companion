@@ -7,25 +7,30 @@ internal readonly record struct Box(int X, int Y, int Width, int Height)
     public bool Contains(int x, int y) => x >= X && x < Right && y >= Y && y < Bottom;
 }
 
-internal enum Hit { Outside, Surface, Grip, Fold, Upcoming, Active, Add, Untrack, Expand, Eye, Previous, Next, Gear, Subject, All, None, Remove, Routes }
+internal enum Hit { Outside, Surface, Grip, Resize, Fold, Upcoming, Active, Add, Untrack, Expand, Eye, Previous, Next, Gear, Subject, All, None, Remove, Routes }
 internal readonly record struct Target(Hit Hit, int Slot = -1);
 
 // Drawing and input use the very same rectangles, in UI pixels.
-internal readonly record struct PanelLayout(Box Frame, int Capacity, bool Folded)
+internal readonly record struct PanelLayout(Box Frame, int Capacity, bool Folded, int ViewWidth, int ViewHeight)
 {
     public const int RowHeight = 55;
+    public const int MinRows = 2;
+    public const int MaxSavedRows = 256;
+    private const int Chrome = 104, BottomMargin = 6;
+    public static int MaxRows(int height, int top = 4) =>
+        (int)Math.Clamp(((long)height - top - Chrome - BottomMargin) / RowHeight, MinRows, MaxSavedRows);
     // Resizing and minimizing can briefly report a zero-sized viewport.
     public static bool Fits(int width, int height) => width >= 240 && height >= 224;
     public static PanelLayout At(int width, int height, int x, int y, bool folded, int rows = 4, bool settings = false)
     {
-        int capacity = Math.Clamp(rows, 2, Math.Clamp((height - 200) / RowHeight, 2, 6));
-        if (settings) capacity = Math.Min(capacity, Math.Max(2, (height - 248) / RowHeight));
+        // The category picker needs room for at least one row above the header.
+        int capacity = Math.Clamp(rows, MinRows, MaxRows(height, settings ? 92 : 4));
         int w = Math.Min(folded ? 130 : 340, Math.Max(1, width - 12));
-        int h = folded || settings && height < 314 ? 54 : 98 + capacity * RowHeight;
+        int h = folded || settings && height < 314 ? 54 : Chrome + capacity * RowHeight;
         x = Math.Clamp(x, 4, Math.Max(4, width - w - 6));
         if (settings && !folded) y = Math.Max(y, 64 + 9 * 32);
-        y = Math.Clamp(y, 4, Math.Max(4, height - h - 14));
-        return new(new(x, y, w, h), capacity, folded);
+        y = Math.Clamp(y, 4, Math.Max(4, height - h - BottomMargin));
+        return new(new(x, y, w, h), capacity, folded, width, height);
     }
 
     public Box Top => new(Frame.X + 8, Frame.Y + 8, Frame.Width - 16, 38);
@@ -39,6 +44,8 @@ internal readonly record struct PanelLayout(Box Frame, int Capacity, bool Folded
     public Box Dot(int i) => new(List.Right - 46, Row(i).Y, 46, RowHeight);
     public Box Eye(int i) => new(Dot(i).X - 40, Row(i).Y + (RowHeight - 40) / 2, 40, 40);
     public Box Footer => new(List.X, List.Bottom + 2, List.Width, 40);
+    public Box ResizeEdge => Folded || Frame.Height <= 54 ? default :
+        new(Frame.X, Footer.Bottom, Frame.Width, Frame.Bottom - Footer.Bottom);
     public Box Next => new(Footer.Right - 40, Footer.Y, 40, 40);
     public Box Previous => new(Next.X - 111, Footer.Y, 40, 40);
     public Box Caption => new(Footer.X, Footer.Y, Previous.X - Footer.X - 2, 40);
@@ -70,6 +77,7 @@ internal readonly record struct PanelLayout(Box Frame, int Capacity, bool Folded
         if (Upcoming.Contains(x, y)) return new(Hit.Upcoming);
         if (Active.Contains(x, y)) return new(Hit.Active);
         if (selecting) return new(Hit.Gear);
+        if (ResizeEdge.Contains(x, y)) return new(Hit.Resize);
         if (Previous.Contains(x, y)) return new(Hit.Previous);
         if (Next.Contains(x, y)) return new(Hit.Next);
         if (Caption.Contains(x, y)) return new(expanded ? Hit.Remove : Hit.Routes);

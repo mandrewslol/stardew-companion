@@ -59,7 +59,7 @@ try {
     Write-PreviewLabel 'Use the eye for out-of-season tasks' 436 101 17 $pine
     Write-PreviewLabel 'Click again to undo before folding' 436 474 17 $pine
     Write-PreviewLabel 'Choose categories for both tabs' 824 101 17 $pine
-    Write-PreviewLabel 'Drag the six dots to move the panel. Click a filled dot to stop tracking a task.' 436 57 16 $olive
+    Write-PreviewLabel 'Drag the six dots to move the panel. Drag the bottom edge to change the number of rows.' 436 57 16 $olive
     Show-PreviewFrame $frames[0] 48 130
     Show-PreviewFrame $frames[1] 48 503
     Show-PreviewFrame $frames[2] 436 130

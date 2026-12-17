@@ -2,13 +2,21 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Planning only.** P22–P25 end at 1.0.4. Only reference gathering for future grouping work remains authorized. No further development. The owner controls Vortex and T17. Future releases use patch increments. |
+| Mode | **Planning only.** P26 ends at 1.0.5. The owner controls Vortex and T17. Further development requires a new request. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.0.4 (`dist/StardewCompanion-1.0.4-A2653973.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `A265397314876127AF89E12C90AE47834DB07856D12672D06998AF0837FEBAC3` |
+| Release | Stardew Companion 1.0.5 (`dist/StardewCompanion-1.0.5-86F89B34.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `86F89B3420A9C2B12805C3082BE0033D84787CE63432D6309BEC59DABE469052` |
 | Next action | See the [owner tests](TESTS.md#owner-testing) and [coverage](COMPLETION.md). Keep installation and game testing owner-controlled. |
 
-**Test 1.0.4 only** with a disposable copy and independent backup. Earlier candidates are historical. The owner reported slower loading in an older version. Capture a comparable live timing before attributing a change to these optimizations. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+**Test 1.0.5 only** with a disposable copy and independent backup. Earlier candidates are historical. The owner reported slower loading in an older version. Capture a comparable live timing before attributing a change to these optimizations. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.0.5 • Persistent, resizable task panel
+
+P26 separates [HUD visibility](../Providers/LiveWorld.cs) from the movement checks used for input in [ModEntry](../ModEntry.cs). The installed tool-use code temporarily disables movement while SMAPI continues to raise RenderedHud. [TaskOverlay](../UI/TaskOverlay.cs) and the [field guide](../UI/JournalMenu.cs) now use drawn arrows. The [bottom edge](../Core/PanelLayout.cs) and [drag handling](../Core/PanelDrag.cs) adjust the existing row preference. The [settings menu](../UI/CompanionConfig.cs) uses the viewport limit. Upcoming, Active and expanded directions retain independent positions across size changes.
+
+`pwsh -NoProfile -File .\Build.ps1 -Package` passed 1,428 checks, 102 lifecycle assertions, the compiled reader and preference audits, all three expansion checks and 64 event transitions. The clean Release build had zero warnings or errors. T16 verified both ZIP entries. [Resize checks](../Tests/PanelResizeChecks.cs) cover later pages, step lines, changed hit areas, the compact gear and stale clicks. [Drag checks](../Tests/DragChecks.cs) cover UI heights 224 through 2,400. [The preview](Panel-preview.png) uses invented tasks and a substitute font. Actual input suppression, action animations, other overlays and scale changes require T17 in the owner's game.
+
+[Source tag v1.0.5](https://github.com/mandrewslol/stardew-companion/tree/v1.0.5) · Local `StardewCompanion-1.0.5-86F89B34.zip` · SHA-256 `86F89B3420A9C2B12805C3082BE0033D84787CE63432D6309BEC59DABE469052`
 
 ## P21 • Repository
 

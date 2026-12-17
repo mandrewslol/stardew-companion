@@ -318,7 +318,8 @@ internal sealed partial class CompanionConfig : IClickableMenu
                 });
                 break;
             case 2:
-                Number(b, r, "Rows per page", prefs.PanelRows, 2, 6, n => prefs.PanelRows = n);
+                int maxRows = PanelLayout.MaxRows(Game1.uiViewport.Height);
+                Number(b, r, "Rows per page", Math.Min(prefs.PanelRows, maxRows), PanelLayout.MinRows, maxRows, n => prefs.PanelRows = n);
                 break;
             case 3:
                 Number(b, r, Compact ? "Days ahead" : "Days to look ahead", prefs.ForecastDays, 1, 7, n => prefs.ForecastDays = n);

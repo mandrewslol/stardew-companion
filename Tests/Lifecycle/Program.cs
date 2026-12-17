@@ -19,6 +19,8 @@ IModHelper Reset()
     Game1.uniqueIDForThisGame = 123;
     Game1.showingEndOfNightStuff = false;
     Context.IsWorldReady = true;
+    Context.CanPlayerMove = Game1.displayHUD = true;
+    Game1.eventUp = Game1.dialogueUp = false;
     Context.ScreenId = 0;
     Scanner.Reset();
     return new();
@@ -126,7 +128,7 @@ foreach (var damage in new Action<IModHelper>[] {
     var store = Reset();
     store.Value = new() { PanelRows = int.MaxValue, ForecastDays = int.MinValue, TaskIds = new() { "x", "x", "y" } };
     using var session = new Session(store, new());
-    Check(session.Prefs.PanelRows == 6 && session.Prefs.ForecastDays == 1 &&
+    Check(session.Prefs.PanelRows == PanelLayout.MaxSavedRows && session.Prefs.ForecastDays == 1 &&
         session.Prefs.TaskIds.SequenceEqual(new[] { "x", "y" }) && store.Writes == 0, "clamp settings without startup write");
 }
 foreach (bool duringSetup in new[] { false, true })
@@ -160,6 +162,33 @@ foreach (bool duringSetup in new[] { false, true })
     for (uint i = 35; i < 60; i++) session.Tick(i);
     Check(!session.Partial && Scanner.Releases == 1 && store.Writes == 0, "resume after disposal failure");
 }
+{
+    var store = Reset();
+    store.Value = new() { PanelRows = 12 };
+    using var session = new Session(store, new());
+    Check(session.Prefs.PanelRows == 12 && session.Drag.Layout(1920, 1080, 24, 180, false).Capacity == 12,
+        "tall list survives a fresh session");
+    for (int tick = 0; tick < 120; tick++)
+    {
+        Context.CanPlayerMove = tick % 30 < 5;
+        if (!ModEntry.CanDrawPanel || ModEntry.CanUsePanel != Context.CanPlayerMove)
+            throw new Exception("HUD must stay drawn across tool windup, action and recovery");
+    }
+    Check(store.Writes == 0 && !session.Prefs.Collapsed, "movement locks leave the visible panel unchanged");
+    Context.CanPlayerMove = true;
+    foreach (var toggle in new Action<bool>[] {
+        flag => Game1.game1.IsSaving = flag, flag => Game1.dialogueUp = flag, flag => Game1.eventUp = flag,
+        flag => Game1.activeClickableMenu = flag ? new JournalMenu() : null,
+        flag => Game1.game1.takingMapScreenshot = flag, flag => Game1.displayHUD = !flag,
+        flag => Game1.keyboardDispatcher.Selected = flag, flag => Game1.chatBox.Selected = flag,
+        flag => Game1.showingEndOfNightStuff = flag, flag => Context.IsWorldReady = !flag })
+    {
+        toggle(true);
+        Check(!ModEntry.CanDrawPanel && !ModEntry.CanUsePanel, "temporarily restricted HUD and input");
+        toggle(false);
+        Check(ModEntry.CanDrawPanel && ModEntry.CanUsePanel, "automatic return to gameplay");
+    }
+}
 Console.WriteLine($"Session lifecycle passed {assertions} assertions including {transitions.Length * 2} interrupted scans.");
 
 namespace StardewModdingAPI
@@ -168,6 +197,7 @@ namespace StardewModdingAPI
     {
         public static int ScreenId;
         public static bool IsWorldReady;
+        public static bool CanPlayerMove;
         public static bool IsMultiplayer => false;
     }
     internal enum LogLevel { Trace, Warn }
@@ -208,6 +238,15 @@ namespace StardewValley
         public static int gameMode;
         public static Game1 game1 = new();
         public bool IsSaving;
+        public bool takingMapScreenshot;
+        public static bool displayHUD, eventUp, dialogueUp;
+        public static readonly Focus keyboardDispatcher = new(), chatBox = new();
+        internal sealed class Focus
+        {
+            public Focus Subscriber => this;
+            public bool Selected;
+            public bool isActive() => Selected;
+        }
         public static Farmer player = new();
         public static ulong uniqueIDForThisGame;
         public static bool showingEndOfNightStuff;

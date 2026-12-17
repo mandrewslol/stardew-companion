@@ -34,6 +34,8 @@ internal static class JournalInteractionChecks
             menu.receiveLeftClick((int)point.X + 1, (int)point.Y + 4);
         }
         Draw();
+        check(!frame.Shows("<") && !frame.Shows(">") && frame.Rectangles.Count(r => r.Width == 3 && r.Height == 20) >= 2,
+            "guide draws page arrows with pixels instead of special font symbols");
         check(frame.Shows("First step") && !frame.Shows("Concealed"), "journal starts with a visible, spoiler-safe page");
         Game1.uiViewport = (720, 410);
         Click("Pin");

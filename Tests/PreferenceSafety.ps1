@@ -149,7 +149,7 @@ try {
         WheelPaging = $false
         PanelX = 144
         PanelY = 310
-        PanelRows = 6
+        PanelRows = 12
         ForecastDays = 2
         Collapsed = $true
     }
@@ -166,7 +166,7 @@ try {
     Assert-PreferenceJson $serialized $expected
     # Positive controls stay in memory. A future field or a duplicate must
     # be caught even if SMAPI would silently ignore it on the next load.
-    foreach ($extra in '"SecretsEnabled":true', '"PanelRows":6', '"Route":["sample:task"]') {
+    foreach ($extra in '"SecretsEnabled":true', '"PanelRows":12', '"Route":["sample:task"]') {
         $changed = $serialized.Insert($serialized.IndexOf('{') + 1, $extra + ',')
         $detected = $false
         try { Assert-PreferenceJson $changed $expected }

@@ -59,5 +59,55 @@ internal static class DragChecks
         drag.Reset();
         check(prefs.PanelX == null && prefs.PanelY == null && Draw() == initial && prefs.TaskIds.Single() == "one",
             "reset returns to the configured position and keeps the tracked list");
+        int edge = initial.Frame.Bottom - 1;
+        check(initial.ResizeEdge.Y == initial.Footer.Bottom && initial.ResizeEdge.Height >= 10 &&
+            initial.Locate(initial.Frame.X, edge, false, false, false).Hit == Hit.Resize &&
+            initial.Locate(initial.Frame.Right - 1, edge, true, true, false).Hit == Hit.Resize &&
+            initial.Locate(initial.Frame.X, edge, false, false, true).Hit != Hit.Resize &&
+            !drag.Start(folded, folded.Frame.X, folded.Frame.Bottom - 1), "resize occupies only the open bottom edge");
+        check(drag.Start(initial, initial.Frame.X, edge) && drag.Resizing &&
+            !drag.Update(400, edge + 27, 1280, 720, true, true) && Draw().Capacity == 4 &&
+            !drag.End(400, edge + 27, 1280, 720) && prefs.PanelX == null && prefs.PanelY == null,
+            "less than half a row leaves size and position alone");
+        drag.Start(initial, x, edge);
+        drag.Move(2000, 900);
+        check(Draw().Capacity == 7 && Draw().Frame is { X: 24, Y: 180, Bottom: <= 720 } && prefs.PanelRows == 4,
+            "live sizing can grow beyond six while keeping the header fixed");
+        drag.Cancel();
+        check(Draw() == initial && !drag.Resizing && !drag.End(x, 900, 1280, 720),
+            "cancelled resize restores the starting frame");
+        drag.Start(initial, x, edge);
+        check(!drag.Update(x, edge + 165, 1280, 720, false, true) && drag.Resizing &&
+            drag.Update(x, edge + 165, 1280, 720, false, false) && prefs.PanelRows == 7 &&
+            !drag.Update(x, 0, 1280, 720, false, false) && prefs.PanelX == null && prefs.PanelY == null,
+            "resizing commits once on physical release without changing configured position");
+        var resized = Draw();
+        check(new PanelDrag(JsonSerializer.Deserialize<Preferences>(JsonSerializer.Serialize(prefs))!)
+            .Layout(1280, 720, 24, 180, false) == resized, "row count survives a preference round trip");
+        drag.Start(resized, x, resized.Frame.Bottom - 1);
+        check(!drag.Update(x, 0, 960, 540, false, false) && Draw() == resized && !drag.Dragging,
+            "a window resize during capture cancels the gesture");
+        check(drag.Layout(480, 320, 24, 180, false).Capacity == 3 && Draw() == resized,
+            "a temporary short screen never truncates stored rows");
+        drag.Start(resized, x, resized.Frame.Bottom - 1);
+        check(drag.End(-100, -500, 1280, 720) && prefs.PanelRows == 2 && Draw().Frame.Y == 180,
+            "release outside the frame snaps to the two-row minimum");
+        prefs.PanelRows = 10;
+        var clamped = bars.Layout(1280, 720, 24, 180, false);
+        bars.Start(clamped, clamped.Frame.X + 2, clamped.Frame.Bottom - 1);
+        bool changed = bars.End(0, 0, 1280, 720);
+        var fixedTop = bars.Layout(1280, 720, 24, 180, false).Frame;
+        check(changed && fixedTop.X == clamped.Frame.X && fixedTop.Y == clamped.Frame.Y,
+            "automatic Experience Bars avoidance cannot shift the header on release");
+        bool Fits(int h)
+        {
+            var tall = PanelLayout.At(360, h, 24, 180, false, int.MaxValue);
+            var gear = PanelLayout.At(360, h, 24, 180, false, int.MaxValue, true);
+            return tall.Frame.Bottom + 5 <= h && tall.Frame.Y >= 4 && gear.Popup.Y >= 0 &&
+                gear.Frame.Bottom + 5 <= h && tall.ResizeEdge.Bottom == tall.Frame.Bottom &&
+                tall.Frame.Bottom + PanelLayout.RowHeight + 6 > h;
+        }
+        check(Enumerable.Range(224, 2400 - 224 + 1).All(Fits),
+            "every UI height from 224 through 2400 fits the maximum panel and popup");
     }
 }

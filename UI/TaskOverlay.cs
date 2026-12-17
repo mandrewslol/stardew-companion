@@ -16,9 +16,9 @@ internal sealed class TaskOverlay
     private long guardUntil;
     private TaskBoard Board => session.Board;
     private PanelLayout layout;
-    private bool picking, drawn, drawnPicking;
-    private int drawnPage, drawnSubjects;
-    private int upcomingPage, activePage, stepsPage, subjectPage, revision, pages;
+    private bool picking, drawn, drawnPicking, drawnDragging;
+    private int drawnPage, drawnSubjects, drawnRows;
+    private int upcomingAnchor, activeAnchor, stepAnchor, subjectPage, revision, pages;
     private int width, height;
     private readonly List<(string? Number, string Text)> lines = new();
     private readonly Dictionary<(string Value, int Width, float Scale), string> fitted = new();
@@ -27,7 +27,10 @@ internal sealed class TaskOverlay
     private int activeCount = -1, stops = -1, displayedPage = -1, displayedPages = -1;
     private string activeLabel = "", foldedLabel = "", routeLabel = "", pageLabel = "";
     private int LinesPerPage => Math.Max(1, (layout.List.Height - PanelLayout.RowHeight - 6) / 24);
-    private int Page => Board.Expanded != null ? stepsPage : Board.InActive ? activePage : upcomingPage;
+    // Store the row or line the player navigated to. Rounding a page number on
+    // every drag frame would gradually lose that position as the capacity changes.
+    private int Page => Board.Expanded != null ? stepAnchor / LinesPerPage :
+        (Board.InActive ? activeAnchor : upcomingAnchor) / layout.Capacity;
     private int SubjectPages => (TaskBoard.Categories.Length + layout.SubjectRows * 2 - 1) / (layout.SubjectRows * 2);
 
     public TaskOverlay(Session session) : this(session, () => Environment.TickCount64) { }
@@ -42,33 +45,35 @@ internal sealed class TaskOverlay
         (layout.Frame.Contains(p.X, p.Y) || drawnPicking && !layout.Folded && layout.Popup.Contains(p.X, p.Y));
     // Keep consuming input over the drawn pixels, but wait for the new
     // frame before dispatching actions to a different row or checklist.
-    private bool CurrentFrame => revision == Board.Revision && layout.Folded == session.Prefs.Collapsed &&
-        picking == drawnPicking && drawnPage == Page && (!picking || drawnSubjects == subjectPage);
-    public bool Grab(Point p) => Over(p) && CurrentFrame && !picking && layout.Grip.Contains(p.X, p.Y) && session.Drag.Start(layout, p.X, p.Y);
+    private bool CurrentLayout => !drawnDragging && !session.Drag.Dragging && drawnRows == session.Prefs.PanelRows &&
+        revision == Board.Revision && layout.Folded == session.Prefs.Collapsed && picking == drawnPicking;
+    private bool CurrentFrame => CurrentLayout &&
+        drawnPage == Page && (!picking || drawnSubjects == subjectPage);
+    public bool Grab(Point p) => Over(p) && CurrentFrame && !picking && session.Drag.Start(layout, p.X, p.Y);
 
     private void Go(int number)
     {
-        number = Math.Clamp(number, 0, Math.Max(0, pages - 1));
-        if (Board.Expanded != null) stepsPage = number;
-        else if (Board.InActive) activePage = number;
-        else upcomingPage = number;
+        if (number < 0 || number >= pages) return;
+        if (Board.Expanded != null) stepAnchor = number * LinesPerPage;
+        else if (Board.InActive) activeAnchor = number * layout.Capacity;
+        else upcomingAnchor = number * layout.Capacity;
     }
     public void Scroll(int direction)
     {
-        if (layout.Folded || !drawn || picking != drawnPicking || revision != Board.Revision || direction == 0) return;
+        if (layout.Folded || !drawn || !CurrentLayout || direction == 0) return;
         int step = direction < 0 ? 1 : -1;
         if (picking) subjectPage = Math.Clamp(subjectPage + step, 0, SubjectPages - 1);
         else Go(Page + step);
     }
     // An expanded task always occupies the top row, even on later pages of its steps.
-    private Suggestion? ActiveRow(int slot) => Board.Expanded ?? Board.Active.ElementAtOrDefault(activePage * layout.Capacity + slot);
+    private Suggestion? ActiveRow(int slot) => Board.Expanded ?? Board.Active.ElementAtOrDefault(Page * layout.Capacity + slot);
     private bool HasEye(int slot) => ActiveRow(slot) is { } row && Board.CanSnooze(row.Id);
     public bool RoutesAt(Point point) => Over(point) && CurrentFrame && !picking && !layout.Folded &&
         Board.Expanded == null && layout.Caption.Contains(point.X, point.Y);
     public void StartRoute()
     {
         picking = false;
-        activePage = stepsPage = 0;
+        activeAnchor = stepAnchor = 0;
         movedDot = default;
     }
 
@@ -88,7 +93,7 @@ internal sealed class TaskOverlay
             movedDot = layout.Dot(target.Slot);
             guardUntil = now + 500;
             if (target.Hit == Hit.Add)
-                activePage = Math.Max(0, Array.FindIndex(Board.Active, task => task.Id == id)) / layout.Capacity;
+                activeAnchor = Math.Max(0, Array.FindIndex(Board.Active, task => task.Id == id));
             session.Persist();
             return;
         }
@@ -103,14 +108,14 @@ internal sealed class TaskOverlay
             case Hit.Gear: subjectPage = 0; picking = !picking; break;
             case Hit.All: case Hit.None:
                 Board.SetAll(target.Hit == Hit.All);
-                upcomingPage = activePage = 0;
+                upcomingAnchor = activeAnchor = 0;
                 session.Persist();
                 break;
             case Hit.Subject:
                 int choice = subjectPage * layout.SubjectRows * 2 + target.Slot;
                 if (choice >= TaskBoard.Categories.Length) break;
                 Board.ToggleSubject(TaskBoard.Categories[choice]);
-                upcomingPage = activePage = 0;
+                upcomingAnchor = activeAnchor = 0;
                 session.Persist();
                 break;
             case Hit.Previous: Scroll(1); break;
@@ -120,7 +125,12 @@ internal sealed class TaskOverlay
                 break;
             case Hit.Expand:
                 var row = ActiveRow(target.Slot);
-                if (row != null) { Board.Expand(row.Id); stepsPage = 0; }
+                if (row != null)
+                {
+                    if (Board.Expanded == null) activeAnchor = i;
+                    Board.Expand(row.Id);
+                    stepAnchor = 0;
+                }
                 break;
             case Hit.Remove:
                 if (Board.Expanded is { } expanded && Board.Untrack(expanded.Id)) session.Persist();
@@ -181,9 +191,13 @@ internal sealed class TaskOverlay
         int count = Board.Expanded != null ? lines.Count : Board.Rows.Length;
         int size = Board.Expanded != null ? LinesPerPage : layout.Capacity;
         pages = Math.Max(1, (count + size - 1) / size);
-        Go(Page);
+        upcomingAnchor = Math.Min(upcomingAnchor, Math.Max(0, Board.Upcoming.Length - 1));
+        activeAnchor = Math.Min(activeAnchor, Math.Max(0, Board.Active.Length - 1));
+        stepAnchor = Math.Min(stepAnchor, Math.Max(0, lines.Count - 1));
         drawnPage = Page;
         drawnPicking = picking;
+        drawnDragging = session.Drag.Dragging;
+        drawnRows = session.Prefs.PanelRows;
         if (picking) drawnSubjects = subjectPage = Math.Clamp(subjectPage, 0, SubjectPages - 1);
         var f = layout.Frame;
         CutBox(b, new(f.X + 3, f.Y + 5, f.Width, f.Height), Color.Black * .34f);
@@ -250,8 +264,8 @@ internal sealed class TaskOverlay
             Board.CurrentTrip != null ? routeLabel :
             Board.HasTrip ? "Route paused" : "Routes";
         Key(b, layout.Caption, caption, Board.Expanded == null && Board.HasTrip, Hot(layout.Caption));
-        Key(b, layout.Previous, "<", false, Hot(layout.Previous) && Page > 0, Page == 0);
-        Key(b, layout.Next, ">", false, Hot(layout.Next) && Page + 1 < pages, Page + 1 >= pages);
+        PageKey(b, layout.Previous, true, Hot(layout.Previous), Page == 0);
+        PageKey(b, layout.Next, false, Hot(layout.Next), Page + 1 >= pages);
         if (displayedPage != Page || displayedPages != pages)
         {
             displayedPage = Page;
@@ -260,6 +274,15 @@ internal sealed class TaskOverlay
         }
         Center(b, new(layout.Previous.Right, layout.Footer.Y, 71, 40), pageLabel, Ink, .79f);
         if (picking) DrawSettings(b, mouse, settings);
+        else
+        {
+            var edge = layout.ResizeEdge;
+            bool sizing = session.Drag.Resizing || Hot(edge);
+            if (sizing) Fill(b, Inset(edge, 3), Light);
+            int x = edge.X + edge.Width / 2;
+            Strip(b, x - 21, edge.Y + 4, 42, 2, sizing ? Ink : Sub);
+            Strip(b, x - 16, edge.Y + 8, 32, 2, sizing ? Ink : Sub);
+        }
     }
     private static void Cog(SpriteBatch b, Box r, Color c)
     {
@@ -301,8 +324,8 @@ internal sealed class TaskOverlay
         Key(b, layout.None, "None", false, Hot(layout.None));
         if (SubjectPages > 1)
         {
-            Key(b, layout.PrevGroup, "<", false, Hot(layout.PrevGroup), subjectPage == 0);
-            Key(b, layout.NextGroup, ">", false, Hot(layout.NextGroup), subjectPage + 1 == SubjectPages);
+            PageKey(b, layout.PrevGroup, true, Hot(layout.PrevGroup), subjectPage == 0);
+            PageKey(b, layout.NextGroup, false, Hot(layout.NextGroup), subjectPage + 1 == SubjectPages);
         }
         else
         {
@@ -386,12 +409,17 @@ internal sealed class TaskOverlay
         Strip(b, r.X, r.Y + 5, r.Width, r.Height - 10, c);
         Fill(b, Inset(r, 2), c);
     }
-    private void Key(SpriteBatch b, Box r, string title, bool active, bool hot, bool disabled = false)
+    private void PageKey(SpriteBatch b, Box r, bool left, bool hot, bool disabled)
+    {
+        Key(b, r, "", false, hot && !disabled);
+        JournalMenu.PageArrow(b, new(r.X, r.Y, r.Width, r.Height), left, disabled ? new Color(174, 111, 59) : Ink);
+    }
+    private void Key(SpriteBatch b, Box r, string title, bool active, bool hot)
     {
         Fill(b, r, Edge);
         Fill(b, Inset(r, 2), active ? Leaf : hot ? Cream : Light);
         Strip(b, r.X + 3, r.Y + 2, r.Width - 6, 2, active ? Mint : Paper);
-        Center(b, r, title, active ? Cream : disabled ? new Color(174, 111, 59) : Ink, .87f);
+        if (title.Length != 0) Center(b, r, title, active ? Cream : Ink, .87f);
     }
     private void Center(SpriteBatch b, Box r, string text, Color c, float scale)
     {

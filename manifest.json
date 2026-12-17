@@ -1,7 +1,7 @@
 {
   "Name": "Stardew Companion",
   "Author": "Stardew Companion",
-  "Version": "1.0.4",
+  "Version": "1.0.5",
   "Description": "Offline task panel with grouped routes, Traveling Cart alerts, completion checklists and a searchable field guide.",
   "UniqueID": "Local.StardewCompanion",
   "EntryDll": "StardewCompanion.dll",

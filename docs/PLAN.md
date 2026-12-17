@@ -118,4 +118,8 @@ Use patch increments starting at 1.0.1. Keep the changes separate and repeat the
 3. P24 reviews the save boundary and indirect effects. Exercise positive controls and isolated preference fixtures.
 4. P25 hardens stability. Stress invalid data and transitions. Report live checks separately.
 
-Once 1.0.4 is complete, gather resources for future grouping work only. No further feature or code work is authorized.
+After 1.0.4, the maintenance scope ended with [research for future grouping](GROUPING-RESOURCES.md). P26 has separate approval.
+
+### P26 • Persistent, resizable task panel
+
+The owner authorized 1.0.5 after the maintenance series. Keep the panel visible through ordinary actions without taking input away from the game. Draw reliable page arrows and let the player change the expanded row count by dragging the bottom edge. Recalculate paging as the list changes. Exercise the production panel, input guards and preference persistence in the offline checks. Repeat T16 and leave T17 with the owner.

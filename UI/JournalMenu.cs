@@ -233,6 +233,16 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         else ScrollList(delta * 2);
     }
     private static void Fill(SpriteBatch b, Rectangle r, Color c) => b.Draw(Game1.staminaRect, r, c);
+    // Stardew fonts can substitute a heart for the less-than character.
+    internal static void PageArrow(SpriteBatch b, Rectangle r, bool left, Color color)
+    {
+        int x = r.Center.X, y = r.Center.Y;
+        for (int i = 0; i < 5; i++)
+        {
+            int offset = 6 - i * 3;
+            Fill(b, new(x + (left ? -offset : offset) - 1, y - 2 - i * 2, 3, 4 + i * 4), color);
+        }
+    }
     private static void Panel(SpriteBatch b, Rectangle r, Color c)
     {
         Fill(b, r, Edge);
@@ -394,8 +404,12 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         if (Narrow && reading || trail.Count > 0) Button(b, new(x, bottom, 80, 36), "Back", Back);
         else
         {
-            Button(b, new(x, bottom, 44, 36), "<", () => ScrollList(-visibleRows));
-            Button(b, new(x + 48, bottom, 44, 36), ">", () => ScrollList(visibleRows));
+            var previous = new Rectangle(x, bottom, 44, 36);
+            var next = new Rectangle(x + 48, bottom, 44, 36);
+            Button(b, previous, "", () => ScrollList(-visibleRows));
+            Button(b, next, "", () => ScrollList(visibleRows));
+            PageArrow(b, previous, true, Ink);
+            PageArrow(b, next, false, Ink);
         }
         int right = x + w;
         Button(b, new(right - 150, bottom, 150, 36), selection == null ? "Settings" : "Completion", OpenConfig);

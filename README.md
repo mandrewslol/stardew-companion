@@ -2,7 +2,7 @@
 
 An offline task panel and searchable field guide for existing Stardew Valley farms. You choose what to work on.
 
-**[Build the 1.0.4 Vortex ZIP](#rebuild-and-verify)** · [Verification record and hash](docs/STATUS.md) · [Coverage limits](docs/COVERAGE.md)
+**[Build the 1.0.5 Vortex ZIP](#rebuild-and-verify)** · [Verification record and hash](docs/STATUS.md) · [Coverage limits](docs/COVERAGE.md)
 
 Companion reads the loaded farm and keeps its own preferences beside the mod. It does not accept quests, move items or save the game. See the [save and compatibility audit](docs/SAFETY.md) before testing.
 
@@ -18,7 +18,7 @@ Companion reads the loaded farm and keeps its own preferences beside the mod. It
 8. Click **Routes → Preview → Add to Active** to track a compatible group of two to five tasks. Use **F8 → Routes** if the panel is folded. Review supplies, timing and stops before leaving. [Follow, skip or change a route](docs/ROUTES.md).
 9. Try the [owner checklist](docs/TESTS.md#owner-testing). The preview uses the panel's drawing code with invented tasks and a substitute font. Actual SMAPI rendering and input still need live testing.
 
-The panel waits until you can move. With the default categories, opening F8 or enabling another category starts the full guide scan. Allow a moment for the roster and guide to populate. [See the prerequisite and loading review](docs/PREREQUISITES.md).
+The panel first appears when you gain control. It stays visible during ordinary clicks, tool swings and harvesting. Menus, dialogue, chat, cutscenes, saving and hiding the game's HUD temporarily hide the panel. With the default categories, opening F8 or enabling another category starts the full guide scan. Allow a moment for the roster and guide to populate. [See the prerequisite and loading review](docs/PREREQUISITES.md).
 
 **Quests, Community and Unlocks** are the only starting categories. Use **F8 → Task categories → Defaults** to restore that selection. An older file with any unchecked categories keeps its filters. Older files with everything enabled adopt the new defaults because those versions recorded no distinction between the original settings and a deliberate All. Selected task IDs remain stored.
 
@@ -30,7 +30,8 @@ The panel waits until you can move. With the default categories, opening F8 or e
 | F8 → Traveling Cart alerts | On by default. See [useful purchases](docs/COMPLETION.md#traveling-cart) near the top of Upcoming. A forecast uses local shop rules. Check the label before making the trip. |
 | Gear | Open the category checklist upward. It filters both tabs. Unchecking a category hides selected tasks without deleting them. **Secrets** starts unchecked on every load. Check it explicitly to see eligible secret tasks on both tabs. For concealed scenes or fish also enable Events or Fishing. **All** leaves it off if unchecked. |
 | Six-dot grip | Drag with the left mouse button. The position is saved per farmer and farm on release. F8 → Reset position returns to the configured default. |
-| F8 | Open Companion settings. Show or hide the panel, select two to six rows, choose a one-to-seven-day forecast, change categories or explicitly reveal hidden content. The default is four rows and seven days. The panel fits fewer rows on short screens. |
+| F8 | Open Companion settings. Show or hide the panel, set rows per page, choose a one-to-seven-day forecast, change categories or explicitly reveal hidden content. The defaults are four rows and seven days. |
+| Drag the bottom edge | With the panel open and the gear closed, drag the bottom edge up or down. Two lines mark the grip in the middle. The list snaps to whole rows, with a minimum of two. Page counts update immediately for tasks and expanded steps. Release to remember the height. For more room, move the panel higher with the six dots. |
 | F8 → Choose people | Check individual people you have met. Checking a name enables Relationships. Enable all selects everyone currently listed. Disable all clears the selection. Birthdays also require Calendar and heart scenes require Events. |
 | F9 or minus | Fold the task panel. Click the small header or press F9 again to restore it. |
 | Mouse wheel or arrows on panel | Page through the current list or expanded steps. Disable wheel scrolling in F8 if another mod uses it. The arrows stay available. |
@@ -100,7 +101,7 @@ Active is the player's own task list. Guide pins are independent bookmarks. Dism
 
 ## Rebuild and verify
 
-Git tags `v0.7.0` through `v1.0.4` contain the source for each milestone. Keep the Vortex packages in the local `dist/` folder. To generate an installable ZIP from a checkout, run the following from the project root in PowerShell 7.
+Git tags `v0.7.0` through `v1.0.5` contain the source for each milestone. Keep the Vortex packages in the local `dist/` folder. To generate an installable ZIP from a checkout, run the following from the project root in PowerShell 7.
 
 ```powershell
 pwsh -NoProfile -File .\Build.ps1 -Package

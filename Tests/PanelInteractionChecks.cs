@@ -385,6 +385,7 @@ namespace StardewCompanion
                 check(draggable.Over(shifted) && !draggable.Over(grip), "the released position survives a redraw");
             }
             SeasonalEyes(check, settings, panel);
+            PanelResizeChecks.Run(check, settings);
         }
 
         private static void SeasonalEyes(Action<bool, string> check, Settings settings, PanelLayout panel)

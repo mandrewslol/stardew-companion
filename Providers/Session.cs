@@ -68,7 +68,7 @@ internal sealed class Session : IDisposable
             }
         }
         catch { readOnly = true; }
-        Prefs.PanelRows = Math.Clamp(Prefs.PanelRows, 2, 6);
+        Prefs.PanelRows = Math.Clamp(Prefs.PanelRows, PanelLayout.MinRows, PanelLayout.MaxSavedRows);
         Prefs.ForecastDays = Math.Clamp(Prefs.ForecastDays, 1, 7);
         Drag = new PanelDrag(Prefs, helper.ModRegistry.IsLoaded("spacechase0.ExperienceBars"));
         Board = new TaskBoard(Prefs, Persist);

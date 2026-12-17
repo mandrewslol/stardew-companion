@@ -16,10 +16,6 @@ public sealed partial class ModEntry : Mod
         catch { Monitor.Log("Using default keys. Could not read config.json.", LogLevel.Warn); }
 
         var events = helper.Events;
-        bool ShowPanel() => Live && Context.CanPlayerMove && Game1.displayHUD &&
-            Game1.activeClickableMenu == null && !Game1.eventUp && !Game1.showingEndOfNightStuff &&
-            !Game1.game1.IsSaving && !Game1.game1.takingMapScreenshot &&
-            Game1.keyboardDispatcher?.Subscriber?.Selected != true && Game1.chatBox?.isActive() != true;
         static Microsoft.Xna.Framework.Point UiPoint(ICursorPosition cursor) =>
             Utility.ModifyCoordinatesForUIScale(cursor.ScreenPixels).ToPoint();
         void Reset()
@@ -57,7 +53,7 @@ public sealed partial class ModEntry : Mod
             if (!session.Current) return;
             if (session.Drag.Dragging)
             {
-                if (!ShowPanel() || !session.Prefs.PanelVisible) { session.Drag.Cancel(); return; }
+                if (!CanUsePanel || !session.Prefs.PanelVisible) { session.Drag.Cancel(); return; }
                 var point = UiPoint(helper.Input.GetCursorPosition());
                 if (session.Drag.Update(point.X, point.Y, Game1.uiViewport.Width, Game1.uiViewport.Height,
                     helper.Input.IsDown(SButton.MouseLeft), helper.Input.IsSuppressed(SButton.MouseLeft)))
@@ -76,7 +72,7 @@ public sealed partial class ModEntry : Mod
                 !Context.CanPlayerMove || Game1.activeClickableMenu != null ||
                 Game1.keyboardDispatcher?.Subscriber?.Selected == true || Game1.chatBox?.isActive() == true || Game1.eventUp) return;
             if (e.IsSuppressed()) return;
-            if (e.Button is SButton.MouseLeft or SButton.MouseRight && ShowPanel() && s.Prefs.PanelVisible && s.Overlay.Over(UiPoint(e.Cursor)))
+            if (e.Button is SButton.MouseLeft or SButton.MouseRight && CanDrawPanel && s.Prefs.PanelVisible && s.Overlay.Over(UiPoint(e.Cursor)))
             {
                 helper.Input.Suppress(e.Button);
                 var point = UiPoint(e.Cursor);
@@ -96,7 +92,7 @@ public sealed partial class ModEntry : Mod
         };
         events.Input.MouseWheelScrolled += (_, e) =>
         {
-            if (ShowPanel() && sessions.Value is { Current: true } s && s.Prefs.WheelPaging &&
+            if (CanUsePanel && sessions.Value is { Current: true } s && s.Prefs.WheelPaging &&
                 s.Prefs.PanelVisible && !s.Prefs.Collapsed && s.Overlay.Over(UiPoint(e.Position)))
             {
                 helper.Input.SuppressScrollWheel();
@@ -106,7 +102,7 @@ public sealed partial class ModEntry : Mod
         events.Display.RenderedHud += (_, e) =>
         {
             if (!Live || sessions.Value is not { Current: true } s) return;
-            if (ShowPanel() && s.Prefs.PanelVisible) s.Overlay.Draw(e.SpriteBatch, settings, UiPoint(helper.Input.GetCursorPosition()));
+            if (CanDrawPanel && s.Prefs.PanelVisible) s.Overlay.Draw(e.SpriteBatch, settings, UiPoint(helper.Input.GetCursorPosition()));
             else s.Overlay.Hide();
         };
     }
