@@ -263,6 +263,7 @@ internal static class RouteTravel
         }
 
         Both(access.OriginalMine ? "Mountain" : Summit, "Mine", 10, "");
+        if (access.DirectSwamp) Both(SwampRoute.Cave, SwampRoute.Swamp, 10, "step on the portal");
         if (access.SummitShortcut) Both("Railroad", Summit, 20, "summit ladder");
         if (access.CableCar) Both(Station, Ridge + "RSVCliff", 20, "ride cable car");
         // Allow two ticks to reach a cart and walk from its landing. The

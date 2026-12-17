@@ -57,11 +57,14 @@ internal static class SwampRoute
 
     internal static bool Access(string map, bool cleared, bool armed, bool railKnown,
         Func<string, int, int, string, int, int, bool> warp, Func<string, int, int, bool, string?> tile,
-        Func<bool> started, Func<bool> repaired)
+        Func<bool> started, Func<bool> repaired, bool expanded = true)
     {
-        if (!cleared || !armed || !railKnown || !warp("Railroad", 54, 33, Cave, 4, 9) ||
-            !warp(Cave, 4, 10, "Railroad", 54, 34) ||
-            tile(Cave, 4, 5, true) != "MagicWarp " + Maze + " 39 147" ||
+        if (!cleared || !railKnown || !warp("Railroad", 54, 33, Cave, 4, 9) ||
+            !warp(Cave, 4, 10, "Railroad", 54, 34)) return false;
+        if (!expanded)
+            return map == Swamp && tile(Cave, 4, 5, true) == "MagicWarp " + Swamp + " 20 42" &&
+                tile(Swamp, 20, 42, true) == "MagicWarp " + Cave + " 4 5";
+        if (!armed || tile(Cave, 4, 5, true) != "MagicWarp " + Maze + " 39 147" ||
             tile(Maze, 39, 147, true) != "MagicWarp " + Cave + " 4 5") return false;
         return map switch
         {

@@ -2,10 +2,12 @@ namespace StardewCompanion;
 
 // Only active journal entries are resolved. The corresponding event key must
 // still be present in the patched asset. No dialogue or script is evaluated.
-internal sealed record QuestScene(string Map, string Key, string? Bring = null)
+internal sealed record QuestScene(string Map, string Key, params string[] Items)
 {
     public string Event => Key.Split('/')[0];
     public bool Village => Event.StartsWith("7516", StringComparison.Ordinal);
+    public bool Base => Event is "2120303" or "6184644";
+    public bool Puzzle => Event is "2120303" or "9280020";
 }
 
 internal static class JournalRoutes
@@ -18,13 +20,16 @@ internal static class JournalRoutes
     // location becomes available. RSV's QuestController completes these on host.
     public static QuestScene? Next(string quest, Func<string, bool> seen, Func<string, bool> mail) => quest switch
     {
+        "29" => new("Woods", "2120303/S 23/i 724/t 600 1900", "724"),
+        "127" => new("Town", "6184644/e 8675611/O Haley/A haleyCakewalk2/t 600 1500/w sunny/i 220", "220"),
         "9280002" => !seen("9280002") ? new("Farm", "9280002") : new("AdventureGuild", "9280004/e 9280002"),
         "9280003" => new(Wing, "9280005/e 9280004"),
         "9280005" => new(Wing, "9280006/i supert_SlimeGem", "supert_SlimeGem"),
         "9280006" => new(Wing, "9280008/e 9280006/i supert_SlimeSoul", "supert_SlimeSoul"),
         "92800091" => new("Farm", "9280018"),
         "928000101" => new(Wing, "9280019/e 9280018"),
-        // The cryptic puzzle stays a journal hint. Never publish its solution.
+        "928000111" => new("Sewer", "9280020/e 9280019/i supert_TrueSlimeEnergy/i 421/i 269/i 557",
+            "supert_TrueSlimeEnergy", "421", "269", "557"),
         "928000151" => new("Sewer", "9280021/e 9280020"),
         "92800072" => mail("sillyHere") ? new("WizardHouse", "9280012/n sillyExists/n sillyHere/l understandSilly")
             : new("WizardHouse", "9280011/n sillyExists/l sillyHere/l understandSilly"),
@@ -45,6 +50,7 @@ internal static class JournalRoutes
 
     public static bool Duplicates(string id, Func<string, bool> active) => id switch
     {
+        "2120303" => active("29"), "6184644" => active("127"), "9280020" => active("928000111"),
         "9280002" or "9280004" => active("9280002"),
         "9280005" => active("9280003"), "9280006" => active("9280005"), "9280008" => active("9280006"),
         "9280018" => active("92800091"), "9280019" => active("928000101"), "9280021" => active("928000151"),
@@ -63,7 +69,10 @@ internal static class JournalRoutes
         if (!loaded || facts.Seen(scene.Event)) return null;
         // Inventory requirements are handled by the same stock and acquisition
         // checks as other tasks. A missing ingredient can itself be the next step.
-        var terms = scene.Key.Split('/').Skip(1).Where(t => t != "i " + scene.Bring).ToList();
+        var terms = scene.Key.Split('/').Skip(1).ToList();
+        foreach (string item in scene.Items)
+            if (!terms.Remove("i " + item)) return null;
+        if (terms.Any(t => t.StartsWith("i ", StringComparison.Ordinal))) return null;
         if (scene.Map == House && !facts.HostMail("RSV.HauntedGHFix"))
         {
             if (!facts.Seen("75160266")) return null;
@@ -71,7 +80,7 @@ internal static class JournalRoutes
         }
         var route = EventRules.Read(facts, scene.Map, terms.ToArray(), rain);
         if (route == null) return null;
-        route = EventEntry.Apply(facts, scene.Event, route, green, expanded, scene.Village, !scene.Village);
+        route = EventEntry.Apply(facts, scene.Event, route, green, expanded, scene.Village, !scene.Village && !scene.Base);
         if (route.Locked != "") return route;
         if (scene.Village && !facts.Host) return route with { Locked = "The host must complete this visit." };
         if (route.State == State.Blocked)

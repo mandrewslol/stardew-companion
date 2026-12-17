@@ -52,5 +52,17 @@ try {
     Assert-PlayerWarps BathHouse_WomensLocker '13 28 BathHouse_Entry 2 4','2 28 BathHouse_Pool 6 0'
     Assert-PlayerWarps BathHouse_MensLocker '3 28 BathHouse_Entry 7 4','15 28 BathHouse_Pool 21 0'
     Assert-PlayerWarps BathHouse_Pool '6 -1 BathHouse_WomensLocker 2 27','21 -1 BathHouse_MensLocker 15 27'
-    Write-Output 'Verified vanilla door actions and player warps for the sunroom, Sebastian, Harvey and both spa routes.'
+    Assert-TileAction Town 34 95 'EnterSewer'
+    Assert-TileAction Town 35 95 'EnterSewer'
+    Assert-PlayerWarps Forest '-1 6 Woods 59 15','-1 7 Woods 59 15'
+    Assert-PlayerWarps Woods '60 15 Forest 0 7','60 16 Forest 0 7'
+    Assert-PlayerWarps Railroad '54 33 WitchWarpCave 4 9'
+    Assert-PlayerWarps WitchWarpCave '4 10 Railroad 54 34'
+    $cave = $content.Load[xTile.Map]('Maps/WitchWarpCave')
+    $swamp = $content.Load[xTile.Map]('Maps/WitchSwamp')
+    if ([string]$cave.GetLayer('Back').Tiles[4,5].Properties['TouchAction'] -cne 'MagicWarp WitchSwamp 20 42' -or
+        [string]$swamp.GetLayer('Back').Tiles[20,42].Properties['TouchAction'] -cne 'MagicWarp WitchWarpCave 4 5') {
+        throw 'Review the two vanilla swamp portals.'
+    }
+    Write-Output 'Verified vanilla entrances for the sewer, woods, swamp, sunroom, Sebastian, Harvey and both spa routes.'
 } finally { $content.Dispose() }

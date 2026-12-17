@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.16 check the first sewer conversation, the stationary swamp guard, and a forest delivery with Secrets off and on. For the Guild Expanded puzzle leave one ingredient in a reachable chest, then move it out of reach. Check the packing list and a second sewer errand. Confirm only the quest's own encounter retires the corresponding handoff. For the town cake delivery check relationship focus, a rainy day and an expired entry window.
+
 For 1.2.15 try a journey to the Expanded maze during the repair story. Check a trip without a weapon, the first entrance scene, an approach from each portal and a partially stocked delivery. Confirm the guide clears each donated counter and does not promise any forage. After the repair, verify that the box disappears, the new entrance works, and the farm follow-up retires. Check the time estimate against the actual walk. Verify spoiler and relationship settings separately.
 
 For 1.2.14 try an accepted SVE cellar donation. Split wine between the backpack and a farm chest, mix different flavors and grades, and leave one cheese counter a unit short. Check the packing list, stairs, a visit in the house and the remaining counters after each donation. Try again late, after an inventory transfer and after completion. Verify that the posting alone never sends you to the box.
@@ -139,6 +141,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.16 story handoffs
+
+Run `pwsh -NoProfile -File Build.ps1 -Package` and both HUD previews. Compare with `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.15 -Rounds 7 -PriorJournal <prior> -CurrentJournal <current>`. Only quests 27, 28, 29, 127 and 928000111 change. The phase fingerprint is `A23B215D43D246BD396C93C4097695C8749A459937492DC83B5F3773CBF17685`. The report SHA-256 is `0E521034A27D3E180B600AA357F5D0F9BC534328B54AA49118E6716BA478B903`.
+
+The [passage checks](../Tests/PassageChecks.cs) cover 16 inventory subsets, an actual pair of sewer objectives with synthetic character locations, both swamp paths, first conversations, changed actors, the note, spouse, dialogue and weather gates. The [quest audit](../Tests/QuestRouteAudit.cs) checks retirement and visibility. The [installed data checks](../Tests/StoryAudit.ps1) verify NPC handlers, base and Expanded script keys and the Guild Expanded item removals.
 
 ## 1.2.15 maze visits
 

@@ -213,6 +213,14 @@ try {
     Assert-MachineMethods $game
     Assert-HuntMethods $game
     Assert-WineMethod $game
+    $person = $game.MainModule.GetType('StardewValley.NPC')
+    Assert-MethodEvidence $person 'checkAction' @('ldstr Krobus','ldstr 28','ldstr krobusUnseal',
+        'callvirt StardewValley.Farmer::hasQuest','callvirt StardewValley.Farmer::removeQuest',
+        'ldstr Henchman','ldstr 27','callvirt StardewValley.Farmer::addQuest')
+    Assert-MethodEvidence $person 'tryToReceiveActiveObject' @('ldstr Henchman','ldstr WitchSwamp','ldstr (O)308',
+        'ldfld StardewValley.Character::controller','ldfld StardewValley.NPC::removeHenchmanEvent')
+    Assert-MethodEvidence $person 'performRemoveHenchman' @('ldstr 27','ldstr henchmanGone',
+        'callvirt StardewValley.Farmer::removeQuest','callvirt StardewValley.Network.NetWorldState::set_IsGoblinRemoved')
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Locations.Railroad')) 'MakeMapModifications' @(
         'ldfld StardewValley.Locations.Railroad::witchStatueGone','ldstr witchStatueGone',
         'ldfld StardewValley.Farmer::mailReceived','call StardewValley.GameLocation::removeTile')
@@ -223,6 +231,15 @@ try {
     }
 } finally { $game.Dispose() }
 $baseQuests = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Quests')
+foreach ($id in '27','28','29','127') {
+    Assert-Story ($baseQuests[$id].StartsWith('Basic/')) "passage or story quest class $id"
+}
+$townScenes = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Events/Town')
+$woodsScenes = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Events/Woods')
+$cake = $townScenes['6184644/e 8675611/O Haley/A haleyCakewalk2/t 600 1500/w sunny/i 220'].Split('/')
+$syrup = $woodsScenes['2120303/S 23/i 724/t 600 1900'].Split('/')
+Assert-Story ($cake -ccontains 'removeQuest 127' -and $cake -ccontains 'removeItem 220' -and
+    $syrup -ccontains 'removeQuest 29' -and $syrup -ccontains 'removeItem 724') 'base story handoffs'
 $baseOrders = $cm.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.SpecialOrders.SpecialOrderData]]('Data/SpecialOrders')
 Assert-MineEvidence $baseQuests $baseOrders
 Assert-HuntOrders $baseOrders
@@ -244,6 +261,7 @@ foreach ($file in Get-ChildItem -LiteralPath (Join-Path $GamePath 'Content\Data\
 Write-Output "Story Base: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) event IDs"
 foreach ($id in $entries) { Assert-Story ((Read-Rule EventPack $id) -eq 'Base') "base event $id" }
 $known = @{}
+$expandedHandoffs = New-StringSet
 foreach ($pack in $roots.Keys) {
     $path = Join-Path $mods $roots[$pack]
     if (!(Test-Path -LiteralPath $path -PathType Container)) { Write-Warning "Skipping unavailable $pack"; continue }
@@ -278,6 +296,25 @@ foreach ($pack in $roots.Keys) {
             if ($patch['Entries'] -isnot [Newtonsoft.Json.Linq.JObject]) { continue }
             foreach ($row in $patch['Entries'].Properties()) {
                 $id = $row.Name
+                if ($pack -ceq 'SVE' -and $name -match '^data/events/' -and $id -match '^(6184644|2120303)/') {
+                    $eventsForMap = if ($name -eq 'Data/Events/Town') { $townScenes } else { $woodsScenes }
+                    $expandedActions = $row.Value.ToString().Split('/')
+                    Assert-Story ($eventsForMap.ContainsKey($id)) "Expanded entry key $id"
+                    foreach ($command in $eventsForMap[$id].Split('/')) {
+                        if ($command -match '^remove(Item|Quest) ') {
+                            Assert-Story ($expandedActions -ccontains $command) "Expanded handoff $command"
+                        }
+                    }
+                    [void]$expandedHandoffs.Add($id)
+                }
+                if ($pack -ceq 'AGE' -and $name -eq 'Data/Events/Sewer' -and $id.StartsWith('9280020/')) {
+                    $sewerActions = $row.Value.ToString().Split('/')
+                    Assert-Story ([string]$patch['When']['sewerChanges'] -eq 'true' -and
+                        $sewerActions -ccontains 'removeQuest 928000111' -and $sewerActions -ccontains 'addQuest 928000121') 'guild sewer progression'
+                    foreach ($item in 'supert_TrueSlimeEnergy','421','269','557') {
+                        Assert-Story ($sewerActions -ccontains "removeItem $item") "guild sewer item $item"
+                    }
+                }
                 if ($row.Value.Type -eq 'Null') {
                     $stats.Removed++
                     if ($name -match '^data/events/') { [void]$deletions.Add('Event/' + $id.Split('/')[0]) }
@@ -319,7 +356,10 @@ $baseFish = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data
 Assert-PotEvidence $baseOrders $baseObjects $baseFish ($known.ContainsKey('RSV'))
 Assert-RidgeForageEvidence $known['RSV'] $baseObjects
 if ($known['RSV']) { Assert-RidgeWalks $known['RSV'] }
-if ($known['SVE']) { Assert-CellarMaps $known['SVE'] $baseObjects $GamePath }
+if ($known['SVE']) {
+    Assert-Story ($expandedHandoffs.Count -eq 2) 'Expanded forest and town event replacements'
+    Assert-CellarMaps $known['SVE'] $baseObjects $GamePath
+}
 if ($known['SVE']) { Assert-SwampMaps $known['SVE'] $cm }
 Assert-HuntInventory $known
 Assert-MachineEvidence $cm $baseOrders $baseObjects ($known.ContainsKey('SVE'))
@@ -642,7 +682,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq '78F1BF2279C89282BC3643DA066BAFC55B6D36883A20834AB1996090236AFCA3') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq 'A23B215D43D246BD396C93C4097695C8749A459937492DC83B5F3773CBF17685') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

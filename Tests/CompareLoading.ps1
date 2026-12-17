@@ -3,7 +3,7 @@
 # Optionally supply the two local story-ids.tsv files produced by Build.ps1.
 # From v1.2.7, also check order-choices.tsv. From v1.2.8, check harvest-evidence.tsv.
 param([ValidateRange(1,31)][int]$Rounds = 9,
-    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11','v1.2.12','v1.2.13','v1.2.14')][string]$Baseline = 'v1.2.14',
+    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11','v1.2.12','v1.2.13','v1.2.14','v1.2.15')][string]$Baseline = 'v1.2.15',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -22,6 +22,7 @@ $journalHashes = @{
     'v1.2.12' = 'F5D4789C080B9DEEE508DC2613DA9BD2C9773A641470B2B85EF5ACF85E257EEE'
     'v1.2.13' = 'B6398D9123051BD60FA3AB2F9FF0DD9E73A89FB568FDE623032F31127D47A393'
     'v1.2.14' = '6CB7FB85888B24E2A317ABEAE9F5C4F05FE85AC6DC2E4A0B43A88C0B2838AEA8'
+    'v1.2.15' = '78F1BF2279C89282BC3643DA066BAFC55B6D36883A20834AB1996090236AFCA3'
 }
 $reportHashes = @{
     'v1.2.8' = '4D9B3B4E008AB7154D271B27CB02F1335CB2675A28F28C66288781D3709312AF'
@@ -31,6 +32,7 @@ $reportHashes = @{
     'v1.2.12' = '9CF7FB5092D2DF26D693B415333B61FBADCCED351B4342C8D58F5F757333E74A'
     'v1.2.13' = '32CF17AD7AD6B3EA7506EBC7289BA20C9533E018B0889FA5FC10321045F353D4'
     'v1.2.14' = '63B9A2F3E0D15B502A664948F073D0A6079C49991882AF801EC56279D6162CE3'
+    'v1.2.15' = 'D99FC8A18998B27DA95C88884F2911E1467465F89191AF25244659E53FD2DBD0'
 }
 if ($PriorJournal -and !$journalHashes.ContainsKey($Baseline)) {
     throw "No journal phase fingerprint for $Baseline. Omit both journal paths for this baseline."
@@ -139,6 +141,13 @@ function Compare-JournalReports($Before, $After) {
             $changes++
             # The release audit pins the final result. The comparison can also
             # run against an identical report or an intermediate candidate.
+            if ($Baseline -eq 'v1.2.15') {
+                if ($from -ceq 'Manual' -and $to -ceq 'VisitPassage' -and $key -cin 'Quest/27','Quest/28') { continue }
+                if ($from -ceq 'OpenStory' -and $to -ceq 'VisitJournal' -and $key -cin 'Quest/29','Quest/127') { continue }
+                if ($from -ceq 'ManualPuzzle' -and $to -ceq 'VisitJournal' -and $key -ceq 'Quest/928000111') { continue }
+                $lost.Add($change)
+                continue
+            }
             if ($Baseline -eq 'v1.2.14') {
                 if ($from -ceq 'OpenDoor' -and $to -ceq 'FixtureDonate' -and $key -ceq 'Order/HenchmanHouseRepaired') { continue }
                 if ($from -ceq 'NoDoor' -and $to -ceq 'Grouped' -and $key -cin 'Event/SVE.Henchman.2heart','Event/SVE.Henchman.10heart') { continue }
@@ -254,6 +263,7 @@ $expectedCommit = switch ($Baseline) {
     'v1.2.12' { 'c1a1dbb07b18445c7d0e1d7e92a10d337ed41e08' }
     'v1.2.13' { 'b4cb82959b422262ef545aefba8448cf8e106359' }
     'v1.2.14' { '199e56878ba9b7d7739de2a24c507a8781099530' }
+    'v1.2.15' { '52a37261ed863d0b4f4937798bb14f367bf483b4' }
 }
 $commit = git -C $root rev-parse "$Baseline^{commit}"
 if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baseline' }

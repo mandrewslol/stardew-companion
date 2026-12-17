@@ -50,6 +50,8 @@ internal sealed partial class Scanner
     }
 
     private bool Carried<T>() where T : Tool => p.Items.OfType<T>().Any(t => ExistingId(t) is { } id && stock.Bag(id) > 0);
+    private bool WoodsAxe() => p.Items.OfType<Axe>().Any(a =>
+        a.UpgradeLevel >= 2 && ExistingId(a) is { } item && stock.Bag(item) > 0);
 
     private Func<Trip, string, Trip?> AccessChecks(string here, bool axe)
     {
@@ -64,14 +66,15 @@ internal sealed partial class Scanner
         {
             _ when Interiors.Known(map) => InteriorAccess(map),
             _ when GroupStops.RemoteAccess(here, map, visited) => true,
-            "Woods" => here == "Woods" || axe && p.Items.OfType<Axe>().Any(a =>
-                a.UpgradeLevel >= 2 && ExistingId(a) is { } item && stock.Bag(item) > 0),
+            "Woods" when id == "quest:29" => WoodsEntrance(),
+            "Woods" => here == "Woods" || axe && WoodsAxe(),
             "Custom_Ridgeside_SummitFarm" => host.mailReceived.Contains("RSV.FixedMinecart"),
             "CommunityCenter" => Game1.MasterPlayer.mailReceived.Contains("ccDoorUnlock") &&
                 !Game1.MasterPlayer.mailReceived.Contains("JojaMember"),
             "AbandonedJojaMart" => id.StartsWith("bundle:", StringComparison.Ordinal) || id == "community:Store",
             "BoatTunnel" => Has("willyBackRoomInvitation") || Game1.MasterPlayer.mailReceived.Contains("willyBoatFixed"),
             "WizardHouse" => Has("wizardJunimoNote") || Has("canReadJunimoText") || visited || id == "community:next",
+            "Sewer" when id is "quest:28" or "quest:928000111" or "quest:928000151" => SewerEntrance(),
             "Sewer" => p.hasRustyKey,
             "AdventureGuild" => Has("guildMember") || id == "quest:16" && Has("guildQuest"),
             "Custom_GE_MonsterResearchWing" or "Custom_GE_ZinniaRoom" =>

@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Quest conversations and scene handoffs for 1.2.16
+
+The [journal reader](../Providers/JournalVisits.cs) checks existing NPC observations, the live event key, player flags and the actual supplies. The [passage rules](../Core/PassageVisit.cs) distinguish the stationary guard from the later Expanded villager. The two vanilla portal actions permit a direct cave crossing. Expanded takes the longer route through the maze. A first meeting with Krobus can consume one interaction before the talisman conversation.
+
+The [quest rules](../Core/JournalRoutes.cs) separate the inventory tests from the other scene gates. A delivery requires all named items in the packing list. An unrelated errand must have separate stock. The sewer conversation can follow the Guild Expanded entrance event on the same visit. Another scene or a moving character can still intervene.
+
 ## Maze visits for 1.2.15
 
 The [installed map checks](../Tests/SwampEvidence.ps1) count four-direction steps around water and solid tiles with the active repair overlay. The southern approach to the box takes 284 steps, the eastern approach 93, and crossing between portals 335. The [planner](../Core/RouteTravel.cs) allows 110, 50 and 130 game minutes respectively. These are estimates. Monsters, speed, the player's starting tile and a later shortcut can all change the walk.

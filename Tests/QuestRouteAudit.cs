@@ -65,6 +65,16 @@ internal static class QuestRouteAudit
             Require(page, hint?.Map == step.Place, "secret stage destination");
             return Visit(clue, hint!, stock, "VisitSecret");
         }
+        if (type == "Basic" && id is "27" or "28")
+        {
+            bool guard = id == "27";
+            var visit = PassageVisit.Find(id, guard ? "Henchman" : "Krobus", guard ? SwampRoute.Swamp : "Sewer",
+                true, false, 2600, false, true, "Farm")!;
+            var stock = new Stock();
+            return Visit(page with { Subject = guard ? Subject.Secrets : Subject.Journal, Hidden = guard,
+                Steps = visit.Steps, Needs = guard ? Supply(stock, ("308", 1)) : null },
+                visit.Trip, stock, "VisitPassage");
+        }
         if (type == "Basic" && JournalRoutes.Next(id, _ => false, _ => false) != null)
             return Journal(page, id);
         if (type == "ItemDelivery")
@@ -154,7 +164,6 @@ internal static class QuestRouteAudit
             HuntChecks.PairQuest(page);
             return "FixtureHunt";
         }
-        if (type == "Basic" && id == "928000111") return "ManualPuzzle";
         if (type == "Basic" && StoryRules.QuestEnd(id) is { } end)
             return StoryRules.ScriptGuide(end) != null ? "ManualScript" : "OpenStory";
         return type == "Basic" ? "Manual" : "OpenClass";
@@ -180,12 +189,13 @@ internal static class QuestRouteAudit
                 JournalRoutes.Duplicates(expected, key => key == id) && !JournalRoutes.Duplicates(expected, _ => false),
                 "wrong scene, destination or duplicate policy");
             int now = scene.Map == "Custom_GE_MonsterResearchWing" ? 1300 : 800;
-            string? spouse = id switch { "8280007" => "Zinnia", "8280018" => "Gabriel", _ => null };
+            string? spouse = id switch { "8280007" => "Zinnia", "8280018" => "Gabriel", "127" => "Haley", _ => null };
             var stock = new Stock();
-            var needs = Supply(stock, scene.Bring == null ? null : (scene.Bring, 1));
+            var needs = scene.Items.Length == 0 ? null : scene.Items.Select(item => Supply(stock, (item, 1))!.Single()).ToArray();
             var facts = new EventFacts(2, "summer", 8, now, 150, 0, 100, true, spouse, seen.Contains, mail.Contains,
                 _ => 4000, item => stock.Bag(item), item => item, _ => 0, mail.Contains, false)
-                { ActiveQuest = key => key == id, Present = (map, _) => map == scene.Map };
+                { ActiveQuest = key => key == id, Present = (map, _) => map == scene.Map,
+                    Note = number => number == 23, Dialogue = _ => false };
             Route? Read(EventFacts f, bool loaded = true, bool access = true) =>
                 JournalRoutes.Evaluate(scene, f, loaded, access, false, false, true);
             Require(page, Read(facts, loaded: false) == null && Read(facts, access: false) is { State: State.Check },
@@ -203,7 +213,8 @@ internal static class QuestRouteAudit
             if (scene.Map == "Custom_Ridgeside_RSVGreenhouse2")
                 Require(page, RouteFacts.GreenhouseEntrance(page.Id, hint, false, seen.Contains("75160266")),
                     "early greenhouse entrance");
-            string result = Visit(page with { Needs = needs, Relationships = route.Relationships, State = route.State },
+            string result = Visit(page with { Needs = needs, Relationships = route.Relationships, State = route.State,
+                Subject = scene.Puzzle ? Subject.Secrets : Subject.Journal, Hidden = scene.Puzzle },
                 hint, stock, "VisitJournal", now);
             Require(page, result == "VisitJournal", "journal scene " + result);
             seen.Add(expected);

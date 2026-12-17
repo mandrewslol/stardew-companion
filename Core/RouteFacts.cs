@@ -108,7 +108,8 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
-        if (SwampRoute.Region(map) && (scene || !atMap) && (!expanded || !restrictedAccess)) return null;
+        bool direct = !expanded && map == SwampRoute.Swamp && id == "quest:27" && !scene && visited;
+        if (SwampRoute.Region(map) && (scene || !atMap) && (!expanded && !direct || !restrictedAccess)) return null;
         if (map == SwampRoute.Clearing && (!SwampRoute.Repair(id) || !restrictedAccess || scene)) return null;
         var side = RidgeErrand.At(map);
         if (side is { Search: false } || trip.Choice.StartsWith("errand:", StringComparison.Ordinal))
@@ -128,7 +129,11 @@ internal static class RouteFacts
             if (!restrictedAccess) return null;
             if (!visited && (trip.Choice != "event:" + map || !FirstVisit(id, map))) return null;
         }
-        if (!atMap && (GroupStops.Island(map) || GroupStops.Desert(map) || map is "Woods" or "Custom_GE_ZinniaRoom" or
+        if (map == "Woods" && trip.Choice == "event:Woods" && id == "quest:29")
+        {
+            if (!restrictedAccess) return null;
+        }
+        else if (!atMap && (GroupStops.Island(map) || GroupStops.Desert(map) || map is "Woods" or "Custom_GE_ZinniaRoom" or
             "Custom_Ridgeside_SummitFarm") && (!visited || !restrictedAccess)) return null;
         if (map is "Railroad" or "Mine" or "SkullCave" or "MasteryCave" or "QiNutRoom" or "Desert" ||
             map.StartsWith("Custom_", StringComparison.Ordinal))

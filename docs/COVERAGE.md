@@ -1,4 +1,4 @@
-# Coverage of 1.2.15
+# Coverage of 1.2.16
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -34,11 +34,13 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
-| 130 quests | 47 destination or story examples and 70 action examples | 2 unresolved, 8 manual and 3 inactive |
+| 130 quests | 52 destination or story examples and 70 action examples | 5 manual and 3 inactive |
 | 83 orders | 61 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 4 unresolved and 4 inactive |
 | Posting for those same 83 orders | 54 board reviews | 22 script starts, 3 unresolved festival postings and 4 inactive |
 
-The two unresolved quest examples are story steps. The four open orders include one scripted collection and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+The five manual examples are the museum introduction, first gift, winter mystery, island trading sequence and a Ridgeside shrine puzzle. The four open orders include one scripted collection and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+
+The [passage checks](../Tests/PassageChecks.cs) exercise two NPC interactions, the forest and town deliveries, and a four-item Guild Expanded encounter. Two accepted quests can share the sewer when the visit triggers the scene and the other character is present. Different versions of the swamp use separate paths. The quest comparison counts the interaction that removes the quest. Follow-up exploration after a journal entry disappears needs separate coverage.
 
 The [maze tests](../Tests/SwampChecks.cs) pair a specific entrance scene with a five-line repair order. The planner allows extra time to reach the box. The installed forage tables support seasonal advice for the walk. They cannot predict which items actually spawned. The new event examples still need live checks for competing scenes, player settings, map edits and individual friendship conditions.
 
@@ -112,7 +114,7 @@ The gear controls both tabs. Disabling a category preserves selections. Field gu
 
 - **SVE** uses the saved bundle structure and effective data. Selected event and unlock conditions have dedicated handling. Pack-wide story coverage is partial.
 - **RSV** has distinct board checks and live event, character, item and location data. Both special order boards have separate access checks. A separate daily offer stored privately by Ridgeside is visible only if it becomes a readable journal task.
-- **AGE** has 15 mapped story quests, typed quest checks, recipe dependencies and selected secret objectives. One cryptic puzzle remains a manual Check.
+- **AGE** has 16 mapped story quests, typed quest checks, recipe dependencies and selected secret objectives. The four-item puzzle requires Secrets and the corresponding sewer event in the loaded assets.
 - **Automate, Bigger Backpack, Bigger Fridges and Auto-Grab Truffles** are addressed through live inventory scans. Items may move between scan steps. **Friends Forever** and **Part of the Community** are handled by reading actual values instead of calculating decay. **Skull Cavern Elevator** is detected without claiming individual floor access.
 - **NPC Map Locations** is detected for map reminders only. Observed maps and rough proximity come from loaded character lists and existing coordinates. **Experience Bars** adjusts the default panel placement. F8 can disable wheel paging when another mod also listens for scroll events.
 - **QuickSave** loading mode pauses scans and panel input. QuickSave, split-screen, cross-mod interactions, alternate wallets and HUD coexistence have no live verification. There is no blanket compatibility guarantee for other installed mods. Automatic content-patch and reload handling relies on the signals exposed by SMAPI.

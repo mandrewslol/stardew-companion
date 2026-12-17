@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.15 (`dist/StardewCompanion-1.2.15-9C3C0673.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `9C3C06734819111D0C9F425915A0612A8E1BD4AC1E370D78560D6F760D25930F` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.16. Trace the base story errands connected to the railroad, sewer and swamp. Check the actual completion triggers and compare base and Expanded access. Keep the remaining orders, event variants and earlier collection phases open. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.16 (`dist/StardewCompanion-1.2.16-636AAEF5.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `636AAEF5791D7EFF91C1B06393F74447900CFB7B774125EF67CE4D73FD6D2F8E` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.17. Trace the gap after the sewer conversation, the talisman chest, statue, first guard contact and ink handoff. Then check the five manual quests and remaining orders, postings and event variants. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.16 • Story handoffs
+
+The [journal reader](../Providers/JournalVisits.cs) and [quest rules](../Core/JournalRoutes.cs) verify two NPC interactions and three entry scenes. The guide checks direct and Expanded swamp routes separately. The Guild Expanded entrance encounter can precede a conversation in the sewer. The packing list requires all four puzzle items. The three puzzle solutions use the Secrets setting and the town delivery respects relationship focus.
+
+The [release checks](TESTS.md#1216-story-handoffs) passed 6,513 checks, 287 lifecycle assertions including 22 interrupted scans, 110 event eligibility cases, compiled safety and preference guards, all three expansion inputs, both HUD previews and T16. Zero build warnings or errors. No game launch, save access or deployment. Live NPC visibility, alternate map edits, item consumption and event order remain owner checks.
+
+Seven synthetic pairs per profile against v1.2.15 preserved task IDs and order. Median final times in ms were 76.171 to 75.727 for the panel, 104.680 to 104.461 for the guide and 118.240 to 117.751 with all categories. These timings exclude farm loading. Five quest results changed across 1,116 IDs. Paired examples now cover 122 of 130 quests, 75 of 83 orders and 814 of 896 events. All postings, 76 item and fishing targets and 42 harvest inputs were retained. See the [coverage limits](COVERAGE.md#journal-pairings).
 
 ## 1.2.15 • Expanded maze and repair order
 

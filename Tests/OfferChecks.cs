@@ -160,10 +160,10 @@ internal static class OfferChecks
         seen.Add("75160266");
         check(Read(Next("72860001")) is { Opens: 2400, State: State.Today }, "midnight is a map gate outside the event key");
         mail.Add("sillyHere");
-        check(Next("92800072").Event == "9280012" && Next("9280006").Bring == "supert_SlimeSoul" &&
-            Next("8280018").Bring == "458", "wizard branch and hand-in materials use the active quest");
-        check(JournalRoutes.Next("928000111", seen.Contains, mail.Contains) == null &&
+        check(Next("92800072").Event == "9280012" && Next("9280006").Items.Single() == "supert_SlimeSoul" &&
+            Next("8280018").Items.Single() == "458", "wizard branch and hand-in materials use the active quest");
+        check(Next("928000111") is { Puzzle: true, Items.Length: 4 } &&
             JournalRoutes.Next("72860003", seen.Contains, mail.Contains) == null,
-            "cryptic puzzle and script-only portal have no speculative visit");
+            "the four-item puzzle requires reveal and the script-only portal has no speculative visit");
     }
 }

@@ -8,7 +8,8 @@ internal readonly record struct TravelAccess(
     bool SummitShortcut = false,
     bool OriginalMine = false,
     bool SummitFarmCarts = false,
-    bool MineCarts = false);
+    bool MineCarts = false,
+    bool DirectSwamp = false);
 
 // Only exact, free destinations with understood requirements may affect
 // travel estimates. Unknown or modified conditions are never executed.

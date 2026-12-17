@@ -184,6 +184,12 @@ internal sealed partial class Scanner
         string F(int n, string? fallback) => Clean(fields.ElementAtOrDefault(n) is { Length: > 0 } v ? v : fallback);
         string title = F(1, q._questTitle), detail = F(3, q._currentObjective);
         string desc = F(2, q._questDescription);
+        if (!board && !q.completed.Value && !q.dailyQuest.Value && q.GetType() == typeof(Quest) &&
+            fields.FirstOrDefault() == "Basic" && id is "27" or "28")
+        {
+            ReadPassage(id, title, detail, desc);
+            return;
+        }
         if (!board && !q.completed.Value && fields.FirstOrDefault() == "Basic" &&
             JournalRoutes.Next(id, p.eventsSeen.Contains, Has) is { } scene)
         {

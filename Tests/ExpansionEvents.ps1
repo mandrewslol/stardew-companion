@@ -156,6 +156,17 @@ function Confirm-EventRow($row, [bool] $expected, [string] $state) {
 }
 if ($installed.AGE) {
     Reset-EventFixture
+    $null = $seen.Add('9280019')
+    $bag.UnionWith([string[]]@('supert_TrueSlimeEnergy','421','269','557'))
+    Confirm-Event 9280020 $true Now 'sewerChanges'
+    foreach ($item in 'supert_TrueSlimeEnergy','421','269','557') {
+        $null = $bag.Remove($item)
+        Confirm-Event 9280020 $false Blocked
+        $null = $bag.Add($item)
+    }
+    $null = $seen.Add('9280020')
+    Confirm-Event 9280020 $false Now
+    Reset-EventFixture
     $null = $bag.Add('supert_SlimeGem')
     Confirm-Event 9280006 $false Blocked 'HasActiveQuest.*9280005'
     $null = $quests.Add('9280005')
@@ -337,7 +348,7 @@ foreach ($pack in $roots.Keys) {
                 $type = $entry.Data.ToString().Split('/')[0]
                 if ($type -in 'LostItem','Location','Monster','ItemDelivery') { $typed++; continue }
                 if ($type -ne 'Basic') { throw "Review new $pack quest class $type" }
-                if ($entry.Id -in '928000111','72860003') { $deferred++; continue }
+                if ($entry.Id -eq '72860003') { $deferred++; continue }
                 foreach ($branch in @($closed, $open)) {
                     $scene = $nextScene.Invoke($null, @($entry.Id,$branch,$branch))
                     if (!$scene) { throw "Unmapped $pack Basic quest $($entry.Id)" }
@@ -372,7 +383,7 @@ foreach ($pack in $roots.Keys) {
         }
     }
     $notes = @($list | Where-Object Kind -eq 'SecretNotes' | Select-Object -ExpandProperty Id -Unique)
-    if ($pack -eq 'AGE' -and ($visits -ne 15 -or $deferred -ne 1 -or $notes.Count -ne 5) -or
+    if ($pack -eq 'AGE' -and ($visits -ne 16 -or $deferred -ne 0 -or $notes.Count -ne 5) -or
         $pack -eq 'RSV' -and ($visits -ne 6 -or $deferred -ne 1 -or $notes.Count -ne 3) -or
         $pack -eq 'SVE' -and (!$bundles -or !$typed)) { throw "Re-audit changed $pack definitions" }
     Write-Output "$pack definitions. Typed quests $typed, story visits $visits ($($testedKeys.Count) map/key pairs), manual checks $deferred, board orders $public, scripted orders $scripted, bundle variants $bundles, distinct notes $($notes.Count)."

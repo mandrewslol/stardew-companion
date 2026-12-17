@@ -65,13 +65,13 @@ internal sealed partial class Scanner
         {
             if (SwampRoute.Region(map))
             {
-                return entrances[map] = Mod("FlashShifter.StardewValleyExpandedCP") &&
-                    !Mod("Aimon111.WitchSwampOverhaulCP") && firstLocation.ContainsKey(SwampRoute.Location(map)) &&
+                bool expanded = Mod("FlashShifter.StardewValleyExpandedCP");
+                return entrances[map] = !Mod("Aimon111.WitchSwampOverhaulCP") && firstLocation.ContainsKey(SwampRoute.Location(map)) &&
                     firstLocation.GetValueOrDefault("Railroad") is StardewValley.Locations.Railroad rail &&
                     SwampRoute.Access(map, rail.witchStatueGone.Value || Game1.MasterPlayer.mailReceived.Contains("witchStatueGone"),
-                        Armed(), JournalVisited("Railroad"), ExactPlayerWarp, InteriorTile,
+                        expanded && Armed(), JournalVisited("Railroad"), ExactPlayerWarp, InteriorTile,
                         () => Utility.HasAnyPlayerSeenEvent("418172"),
-                        () => Game1.getAllFarmers().Any(f => f.mailReceived.Contains("HenchmanHouseFixed")));
+                        () => Game1.getAllFarmers().Any(f => f.mailReceived.Contains("HenchmanHouseFixed")), expanded);
             }
             bool repaired = map is "Custom_GrandpasShed" or "Custom_GrandpasShedRuins" &&
                 (Game1.MasterPlayer.eventsSeen.Contains("2554906") || p.eventsSeen.Contains("2554906"));
