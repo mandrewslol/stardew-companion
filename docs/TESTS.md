@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.45 compare a cavern visit with a pickup against a visit with hostile shadows. Check a farmhand's hunt when another farmer has reached peace. Check that Secrets hides the pickup and fight directions, that the route changes when the target disappears and that a kill only advances the displayed count after the game records it.
+
 For 1.2.44 check Monster Crops with Secrets off and on. Compare several missing seeds with one and three free slots. Try the route after planting a seed, collecting a crop and handing one over. Check for extra fights on a Legendary Trio walk and confirm they disappear when Secrets is disabled.
 
 For 1.2.43 use an already accepted Legendary Trio order with a missing trophy. Compare the last sighting with the loaded area, then move and check the local path. Verify a full backpack, lack of a weapon, late arrivals, an absent enemy and an acquired trophy remove the hunt. Check return time and the stop before the hunt. Confirm no trophy is credited until given to Marlon.
@@ -197,6 +199,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.45 Cavern pickups
+
+[CavernChecks](../Tests/CavernChecks.cs) exercises three shadow types, four truce and shrine combinations, 64 inventory and planting states, 32 access combinations, stale sightings, return time, spoiler toggles and Freddie's independent counter. [HighlandsChecks](../Tests/HighlandsChecks.cs) blocks each of 456 tiles and checks the two destinations independently. [HighlandsEvidence](../Tests/HighlandsEvidence.ps1) compares the file-built search with distances to the neighbors of two invented occupied tiles in the installed cavern. The 44-step return trip fits the 40-minute pickup estimate and fails ten minutes earlier. The same check inspects the installed expansion's shadow conditions as metadata. The tests cannot establish live drop rates or the timing of an individual fight.
 
 ## 1.2.44 Surface seed walks
 

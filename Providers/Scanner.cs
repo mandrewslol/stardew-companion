@@ -174,8 +174,8 @@ internal sealed partial class Scanner
         }
         var providers = full
             ? new Func<IEnumerable<int>>[] { World, Journal, Calendar, People, Bundles, Buildings, Collections, Recipes,
-                Events, Progress, ExpansionSecrets, Secrets, StoryCatalogue, PackGoals, Walnuts, WorldGoals, Perfection, TravelingCart, ApplySeasons, FieldVisits, SeedVisits, Routes }
-            : new Func<IEnumerable<int>>[] { World, Journal, Bundles, PanelUnlocks, Collections, Recipes, TravelingCart, ApplySeasons, FieldVisits, SeedVisits, PanelRoutes };
+                Events, Progress, ExpansionSecrets, Secrets, StoryCatalogue, PackGoals, Walnuts, WorldGoals, Perfection, TravelingCart, ApplySeasons, FieldVisits, SeedVisits, CavernVisits, Routes }
+            : new Func<IEnumerable<int>>[] { World, Journal, Bundles, PanelUnlocks, Collections, Recipes, TravelingCart, ApplySeasons, FieldVisits, SeedVisits, CavernVisits, PanelRoutes };
         foreach (var provider in providers)
         {
             IEnumerator<int> work;

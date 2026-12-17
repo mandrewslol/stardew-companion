@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Cavern pickups and shadow hunts for 1.2.45
+
+[CavernCrop](../Providers/CavernCrop.cs) checks the loaded cave after a visit. Expanded 1.15.11 checks every farmer for event 1090508 and tests the world ID SVE_BetrayalShrineActivated. Its monster pack uses separate spawn conditions. The recommendations require compatible status plus actual monster type, name, health and damage. A truce also suspends mine advice for Freddie's hunt. A hostile brute on a seed walk can count toward that request. Only journal evidence advances either counter.
+
+The cavern uses the same shortest walk search with one interchangeable target. A reachable spawned crop takes precedence over the hunt, even with a seed in storage. An existing crop or ripe plant removes the extra trip. The arrival tile is [120,147] and both the path and the southern return must fit. Allow ten minutes for a pickup or thirty for a fight, plus travel. Two invented pickups on the installed map gave a 44-step return walk. Local observations can change before arrival.
+
 ## Surface seed walks for 1.2.44
 
 [SeedPath](../Core/SeedPath.cs) searches each reachable Highlands tile together with the set of seed types encountered along the walk. A previously reached tile with at least the same choices dominates a longer walk with fewer options. Reaching a monster does not force a fight. At the dock, compare the number of distinct seed types that fit, then distance. The estimate reserves 30 minutes and a free slot per attempt and time to walk home. The surface scan excludes a type once a seed, crop or planted patch is present.

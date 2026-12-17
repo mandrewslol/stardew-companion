@@ -430,7 +430,7 @@ internal static class RouteTravel
                     origin == SpiritRoute.Map) return null;
                 last = 1 << i;
             }
-            else if (trip.Choice==SeedRun.Choice || pages[i].Seeds!=null || pages[i].Id==SeedRun.Id)
+            else if (trip.Choice==SeedRun.Choice || pages[i].Seeds!=null || pages[i].Id is SeedRun.Id or CavernCrop.Id)
             {
                 if (last!=0 || !SeedRun.Valid(pages[i]) || pages[i].Seeds!.Local!=(origin==trip.Map) ||
                     trip.Close!=FieldHunt.Deadline(trip.Map,access) ||

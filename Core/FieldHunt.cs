@@ -59,6 +59,7 @@ internal sealed record FieldHunt(int Index,Cell Target,Cell[] Walk,Cell[] Retrea
     internal static bool From(string origin,string target) => target switch
     {
         Highlands.Field => origin is not (Highlands.Cave or Highlands.Post or Highlands.Prison),
+        Highlands.Cave => origin != Highlands.Prison,
         SwampRoute.Maze => origin is not (SwampRoute.Clearing or SwampRoute.House or SwampRoute.Swamp or InkTrail.Hut),
         Badlands.Field => origin!=Badlands.Cave,
         _ => false

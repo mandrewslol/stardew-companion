@@ -27,6 +27,7 @@ internal sealed partial class Scanner
 
     private bool SeedTargets(SeedRun run)
     {
+        if (run.Source!=CavernSource.None) return CavernTarget(run);
         if (!prefs.SecretsEnabled || !HuntingAccess(1)) return false;
         var current=SeedMonsters(firstLocation[Highlands.Field]);
         return run.Loop.Stops.All(t=>current.Any(m=>m.Kind==t.Kind && m.Tile.Distance(t.Tile)<=4));

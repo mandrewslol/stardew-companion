@@ -408,11 +408,13 @@ internal sealed partial class TaskBoard
                 others=new[]{seeds};
                 steps=steps.Append("On this path, allow 30 extra minutes per seed attempt. Keep a slot for the trophy.").Concat(extra);
             }
-            else if (page.Id == HighlandKey.Id && HighlandKey.Valid(page))
+            else if (page.Id == HighlandKey.Id && HighlandKey.Valid(page) ||
+                page.Seeds?.Source==CavernSource.Brute && SeedRun.Valid(page))
             {
-                // The key trip may offer one kill toward an otherwise much
-                // longer hunt. Keep the other locations and counters intact.
-                var counters = VisibleTasks.Where(p => HighlandKey.Counter(p) && Consider(p) && Timed(p) &&
+                // One encounter can also advance a longer hunt. Keep the
+                // other location and the player's actual counter intact.
+                var counters = VisibleTasks.Where(p => (page.Id==HighlandKey.Id ? HighlandKey.Counter(p) :
+                    CavernCrop.Counter(p)) && Consider(p) && Timed(p) &&
                     !trip.Ids.Contains(p.Id)).ToArray();
                 if (counters.Length > 0)
                 {

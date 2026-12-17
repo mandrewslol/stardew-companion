@@ -22,13 +22,19 @@ internal static class HighlandsChecks
             Entrance(m,seen.Contains,p=>visit && p==Summit,(p,x,y,t)=>t?null:tiles.GetValueOrDefault((p,x,y)),
                 (p,x,y,q,u,v)=>warps.Contains((p,x,y,q,u,v)),()=>gear,
                 (p,x,y)=>{path.Add((p,x,y)); return block!=(p,x,y);});
-        check(Enter(Field) && Enter(Prison) && !Enter(Cave) && path.Count==456 &&
+        check(Enter(Field) && Enter(Cave) && Enter(Prison) && path.Count==456 &&
             path.Contains((Cave,120,147)) && path.Contains((Field,50,37)), "Highlands round trip " + path.Count);
-        foreach (var blocked in path.ToArray()) check(!Enter(Prison,block:blocked),"blocked Highlands tile " + blocked);
+        foreach (var blocked in path.ToArray())
+        {
+            check(!Enter(Prison,block:blocked),"blocked Highlands tile " + blocked);
+            check(Enter(Cave,block:blocked)==(blocked.Item1==Prison || blocked.Item1==Cave &&
+                blocked is not (Cave,120,147 or 148)),"independent cavern entrance "+blocked);
+        }
         foreach (var edge in warps.ToArray())
         {
             warps.Remove(edge);
-            check(Enter(Prison)==(edge.Item1==Post) && Enter(Field)==(edge.Item1!=Post),"changed warp " + edge);
+            check(Enter(Prison)==(edge.Item1==Post) && Enter(Field)==(edge.Item1!=Post) &&
+                Enter(Cave)==(edge.Item1 is Post or Prison || edge.Item4==Prison),"changed warp " + edge);
             warps.Add(edge);
         }
         foreach (var (tile,value) in tiles.ToArray())
@@ -37,7 +43,7 @@ internal static class HighlandsChecks
             check(!Enter(Field) && Enter(Prison)==(tile.Item3==112),"changed boat or outpost " + tile);
             tiles[tile] = value;
         }
-        foreach (var map in new[]{ Field,Prison })
+        foreach (var map in new[]{ Field,Cave,Prison })
         {
             check(!Enter(map,false) && !Enter(map,visit:false),"gear and summit " + map);
             seen.Remove(Boat);

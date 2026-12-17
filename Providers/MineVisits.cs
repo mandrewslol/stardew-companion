@@ -19,6 +19,11 @@ internal sealed partial class Scanner
     {
         check = "Confirm the monster, location and active counter in your journal.";
         if (hunt == null) return null;
+        if (hunt.Monster=="Shadow Brute" && FriendlyShadows())
+        {
+            check="This hunt is unavailable in the mines under the farm's current conditions.";
+            return null;
+        }
         bool weapon = Armed();
         bool bomb = stock.Bag("(O)286") > 0 || stock.Bag("(O)287") > 0 || stock.Bag("(O)288") > 0;
         bool quarry = Game1.MasterPlayer.mailReceived.Contains("ccCraftsRoom") && Has("VisitedQuarryMine");

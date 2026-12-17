@@ -736,6 +736,7 @@ foreach ($pack in 'SVE','RSV') {
     [void]$modules.Add($pack)
     $asm = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($file.FullName)
     try {
+        if ($pack -ceq 'SVE') { Assert-ShadowConditions $asm }
         if ($pack -ceq 'RSV') { Assert-ShrineEvidence $asm $known['RSV'] $file.DirectoryName }
         foreach ($type in $asm.MainModule.Types) {
             foreach ($method in $type.Methods) {

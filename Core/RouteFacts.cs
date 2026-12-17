@@ -57,7 +57,7 @@ internal static class RouteFacts
             page.PriorCompletion || page.History == History.Complete || page.Days > 0) return false;
         if (MineRun.IsRun(page)) return MineRun.Verified(page);
         if (page.Hunt!=null || page.Trip?.Choice==FieldHunt.Choice) return FieldHunt.Valid(page);
-        if (page.Seeds!=null || page.Id==SeedRun.Id || page.Trip?.Choice==SeedRun.Choice) return SeedRun.Valid(page);
+        if (page.Seeds!=null || page.Id is SeedRun.Id or CavernCrop.Id || page.Trip?.Choice==SeedRun.Choice) return SeedRun.Valid(page);
         if (page.Trip?.Choice==MonsterPlanting.Choice) return MonsterPlanting.Valid(page);
         if (page.Id == HighlandKey.Id || page.Trip?.Choice == HighlandKey.Choice) return HighlandKey.Valid(page);
         if (page.Harvest != null || page.Trip?.Choice.StartsWith("harvest:", StringComparison.Ordinal) == true)
@@ -114,7 +114,7 @@ internal static class RouteFacts
         bool scene = trip.Entry;
         if (trip.Choice==MonsterPlanting.Choice && (!expanded || !restrictedAccess ||
             !MonsterPlanting.Visit(trip,id) || map=="IslandWest" && !atMap || map=="Greenhouse" && !visited)) return null;
-        if (trip.Choice==SeedRun.Choice || id==SeedRun.Id)
+        if (trip.Choice==SeedRun.Choice || id is SeedRun.Id or CavernCrop.Id)
             return expanded && visited && restrictedAccess && !festival && SeedRun.Visit(trip,id) ? trip : null;
         if (trip.Choice==FieldHunt.Choice)
         {
@@ -127,7 +127,7 @@ internal static class RouteFacts
                 trip.Cost != 0 || trip.Minutes is <10 or >40 || trip.Minutes%10!=0) return null;
             trip = trip with { Close=Math.Min(trip.Close,2200) };
         }
-        else if (map == Highlands.Post) return null;
+        else if (map is Highlands.Post or Highlands.Cave) return null;
         else if (trip.Choice == HighlandKey.Choice || id == HighlandKey.Id)
         {
             if (!expanded || !visited || !restrictedAccess || id != HighlandKey.Id ||

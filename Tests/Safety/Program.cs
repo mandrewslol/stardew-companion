@@ -301,6 +301,14 @@ void Walk(IEnumerable<MethodDefinition> entries, int limit = int.MaxValue)
     }
 }
 Walk(roots);
+// The SVE shrine condition must remain a direct test of set membership.
+var flagRead = roots.Single(m=>m.DeclaringType.FullName=="StardewValley.Network.NetWorldState" && m.Name=="hasWorldStateID");
+var flagCode = flagRead.Body.Instructions;
+if (!flagCode.Select(i=>i.OpCode.Code).SequenceEqual(new[] {
+        Code.Ldarg_0,Code.Ldfld,Code.Ldarg_1,Code.Callvirt,Code.Ret }) ||
+    flagCode[1].Operand is not FieldReference { Name:"worldStateIDs", FieldType.FullName:"Netcode.NetStringHashSet" } ||
+    flagCode[3].Operand is not MethodReference { Name:"Contains", ReturnType.FullName:"System.Boolean" })
+    throw new Exception("Review the world state membership check before use.");
 // This game's rectangular array indexer uses Address. Require the exact
 // boolean field read and return, with no other use of the element address.
 var waterRead = roots.Single(m=>m.DeclaringType.FullName=="StardewValley.WaterTiles" && m.Name=="get_Item");

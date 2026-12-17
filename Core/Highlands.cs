@@ -10,6 +10,7 @@ internal static class Highlands
     internal const int BoatMinutes = 20, FieldMinutes = 130, CaveMinutes = 190, ReturnBy = 1720;
     internal const string Gear = "Pack a melee weapon, healing food and a way home before boarding.";
     internal const string Sail = "Use Marlon's boat on the east side of Adventurer Summit at [53,30].";
+    internal const string ToCave = "Go west from [129,123] to [55,118], then north past [53,72] to the cavern at [50,36].";
 
     internal static string? Place(string id) => id switch
     {
@@ -29,18 +30,20 @@ internal static class Highlands
         Func<string,int,int,bool,string?> tile, Func<string,int,int,string,int,int,bool> warp,
         Func<bool> armed, Func<string,int,int,bool> clear)
     {
-        if (map is not (Field or Prison) || !seen(Boat) || !visited(Summit) || !armed() ||
+        if (map is not (Field or Cave or Prison) || !seen(Boat) || !visited(Summit) || !armed() ||
             tile(Summit,53,30,false) != "Warp 129 143 Custom_Highlands" ||
             tile(Field,129,144,false) != "Warp 52 30 Custom_AdventurerSummit" ||
             !clear(Field,129,143)) return false;
         if (map == Field) return tile(Field,129,112,false) == "Warp 7 9 Custom_HighlandsOutpost" &&
             warp(Post,7,10,Field,129,113);
         if (!warp(Field,50,36,Cave,120,147) || !warp(Cave,120,149,Field,50,37) ||
-            !warp(Cave,135,0,Prison,19,24) || !warp(Prison,19,25,Cave,135,1) ||
+            !Walk(Field,50,37,Outside)) return false;
+        if (map==Cave) return clear(Cave,120,147) && clear(Cave,120,148);
+        if (!warp(Cave,135,0,Prison,19,24) || !warp(Prison,19,25,Cave,135,1) ||
             !clear(Prison,19,24)) return false;
         // Check the exact dry paths in reverse from both return landings.
         // A different layout gets a manual check, never a guessed shortcut.
-        return Walk(Field,50,37,Outside) && Walk(Cave,135,1,Inside);
+        return Walk(Cave,135,1,Inside);
 
         bool Walk(string area, int x, int y, (int,int)[] turns)
         {
@@ -101,7 +104,7 @@ internal static class Highlands
         if (here == Prison) yield return "Leave at [19,25] and step north again to reenter.";
         else
         {
-            if (here != Cave) yield return "Go west from [129,123] to [55,118], then north past [53,72] to the cavern at [50,36].";
+            if (here != Cave) yield return ToCave;
             yield return "In the cavern go north via [131,90] and [119,43], northwest to [86,13], then east to [135,16]. Enter the prison at [135,0].";
         }
         yield return "Leave by 5:20 pm. Retrace the cavern to [120,149], then head southeast to the return boat at [129,144].";

@@ -110,7 +110,8 @@ internal sealed partial class Scanner
             }
             bool visited = JournalVisited(SwampRoute.Location(hint.Map));
             if (hint.Map == "FarmHouse" && p.homeLocation.Value != "FarmHouse" && !atMap) return null;
-            bool restricted = hint.Choice==SeedRun.Choice ? SeedRun.Visit(hint,id) && seedMask!=0 && HuntingAccess(1)
+            bool restricted = hint.Choice==SeedRun.Choice ? SeedRun.Visit(hint,id) &&
+                (id==CavernCrop.Id ? CavernAccess() : seedMask!=0 && HuntingAccess(1))
                 : hint.Choice==FieldHunt.Choice
                 ? id==trioOrder && FieldHunt.Visit(hint,id) && HuntingAccess(Array.FindIndex(FieldHunt.Regions,r=>r.Map==hint.Map))
                 : hint.Choice==MonsterPlanting.Choice ? PlantVisit(hint,id)
@@ -181,7 +182,8 @@ internal sealed partial class Scanner
                     AccessibleTrip(hint,page.Id)==hint) Pages[i]=page with { Trip=hint };
                 else
                 {
-                    chosenRun=null;
+                    if (page.Id==CavernCrop.Id) cavernRun=null;
+                    else chosenRun=null;
                     Pages[i]=page with { Seeds=null,State=State.Check,GuideOnly=true,Steps=null,Action="",
                         Body="Recheck the Highlands for seed sources." };
                 }

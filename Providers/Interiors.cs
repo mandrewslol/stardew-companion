@@ -65,11 +65,11 @@ internal sealed partial class Scanner
         try
         {
             if (map == Highlands.Post) return entrances[map] = InteriorAccess(Highlands.Field);
-            if (map is Highlands.Field or Highlands.Prison)
+            if (map is Highlands.Field or Highlands.Cave or Highlands.Prison)
             {
                 if (!ExpandedRoutesInstalled() || !UniqueLocation(Highlands.Summit) || !UniqueLocation(Highlands.Field) ||
                     map == Highlands.Field && !UniqueLocation(Highlands.Post) ||
-                    map == Highlands.Prison && (!UniqueLocation(map) || !UniqueLocation(Highlands.Cave)))
+                    map != Highlands.Field && (!UniqueLocation(map) || !UniqueLocation(Highlands.Cave)))
                     return entrances[map] = false;
                 string? previous = null;
                 xTile.Layers.Layer? ground = null, obstacles = null;

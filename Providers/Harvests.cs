@@ -323,6 +323,7 @@ internal sealed partial class Scanner
     // player moving the item between slices. Keep references in this scan only.
     internal bool HarvestChanged() => selectedHunt!=null && !StillHunting(selectedHunt) ||
         chosenRun!=null && !SeedTargets(chosenRun) ||
+        cavernRun!=null && !SeedTargets(cavernRun) ||
         chosenBeds!=null && !chosenBeds.All(BedPresent) ||
         chosenSpots.Any(spot => !StillPresent(spot) ||
         spot.Kind == HarvestKind.Scythe && !ScytheCarried() || spot.Kind == HarvestKind.Ginger && !Carried<Hoe>());

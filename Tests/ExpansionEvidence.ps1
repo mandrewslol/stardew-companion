@@ -79,18 +79,29 @@ if ($sve) {
     $betrayal=@($areas | Where-Object UniqueAreaID -ceq 'Highlands Cavern Monster Seeds - betrayed')
     $roots=@($sve.Forage_Spawn_Settings.Areas | Where-Object UniqueAreaID -ceq 'Highland Caverns Void Root spawns')
     if ($ordinary.Count -ne 1 -or $betrayal.Count -ne 1 -or $roots.Count -ne 1 -or !$sve.ForageSpawnEnabled -or
+        $roots[0].IncludeCoordinates.Count -ne 1 -or $roots[0].IncludeCoordinates[0] -cne '132,124;37,32' -or
+        $roots[0].MinimumSpawnsPerDay -ne 5 -or $roots[0].MaximumSpawnsPerDay -ne 11 -or
+        $roots[0].ExtraConditions.CPConditions.Count -ne 1 -or $roots[0].ExtraConditions.Seasons.Count -ne 0 -or
         $roots[0].MapName -cne 'Custom_HighlandsCavern' -or $roots[0].ExtraConditions.CPConditions.HasSeenEvent -cne '1090508' -or
         $ordinary[0].ExtraConditions.CPConditions['HasSeenEvent |contains=1090508'] -cne 'false' -or
         $betrayal[0].ExtraConditions.CPConditions['HasSeenEvent |contains=1090508'] -cne 'true' -or
         $betrayal[0].ExtraConditions.CPConditions['HasFlag |contains=SVE_BetrayalShrineActivated'] -cne 'true') {
         throw 'Review the alternate cavern sources.'
     }
+    foreach ($season in 'Spring','Summer','Fall','Winter') {
+        if (($roots[0][$season+'ItemIndex'] -join ',') -cne 'Void Root') { throw "Review $season cavern crop." }
+    }
     foreach ($area in $ordinary+$betrayal) {
         if ($area.MapName -cne 'Custom_HighlandsCavern' -or $area.MonsterTypes.Count -ne 3) { throw 'Cavern source changed.' }
+        $extra=if ($area.UniqueAreaID -clike '*betrayed') { 20 } else { 0 }
+        $damage=@{'Shadow Brute'=60; 'Shadow Sniper'=45; 'Shadow Shaman'=50}
         foreach ($enemy in $area.MonsterTypes) {
-            if ($enemy.MonsterName -cnotlike 'Shadow *' -or $enemy.Settings.Loot -cnotcontains 'Void Seed') {
+            $hp=if ($enemy.MonsterName -ceq 'Shadow Brute') { 400 } else { 300 }
+            if ($damage.Keys -cnotcontains $enemy.MonsterName -or $enemy.Settings.Loot -cnotcontains 'Void Seed' -or
+                $enemy.Settings.HP -ne $hp -or $enemy.Settings.Damage -ne ($damage[$enemy.MonsterName]+$extra)) {
                 throw 'Check shadow monster seed drops.'
             }
+            $damage.Remove($enemy.MonsterName)
         }
     }
     $boss = @($sve.Monster_Spawn_Settings.Areas | Where-Object UniqueAreaID -ceq 'Highlands Boss')

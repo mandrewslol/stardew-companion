@@ -34,7 +34,7 @@ internal static class MonsterCrops
         string source;
         if (seed!=null) source = $"{line.Seed} • {seed}";
         else if (!reveals) source = $"Find a {line.Seed} for {line.Name}.";
-        else if (line.Season==3 && friendly && !betrayed)
+        else if (line.Season==3 && CavernCrop.Friendly(friendly,betrayed))
             return "Void Root • Check the Highlands Cavern floor for a root. With friendly shadows, the regular Void Seed hunt is unavailable.";
         else source = $"Look for {line.Seed} from {line.Enemy}. Drops can vary.";
         string seasonName = line.Season switch { 0=>"Spring", 1=>"Summer", 2=>"Fall", _=>"Winter" };

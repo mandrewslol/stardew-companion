@@ -82,14 +82,20 @@ internal sealed partial class Scanner
             plot=growing.Spot+". "+growing.Advice;
         if (!VerifiedCrop(line)) return $"Check the installed growing conditions for {line.Name}.";
         string? summary=stock.Count(line.Source)>0 ? stock.Summary(line.Source) : null;
+        bool checkShadows=reveals && line.Season==3 && Mod("FlashShifter.SVECode");
         return MonsterCrops.Advice(line,seasonNumber,day,summary,plot,greenhouse,reveals,
-            p.eventsSeen.Contains("1090508"),Has("SVE_BetrayalShrineActivated"));
+            checkShadows && TruceSeen(),checkShadows && ShrineActive());
     }
 
     private Page PlanMonsterCrops(Page page)
     {
         if (prefs.SecretsEnabled)
+        {
             seedMask=SeedRun.Want(page,stock,l=>!crops.ContainsKey(l.Product[3..]) && VerifiedCrop(l));
+            var root=MonsterCrops.Lines[3];
+            bool growing=crops.TryGetValue(root.Product[3..],out var plots);
+            cavernNeeds=CavernCrop.Want(page,stock,growing,plots?.Any(g=>g.Verb=="Harvest")==true,VerifiedCrop(root));
+        }
         bool greenhouse=firstLocation.GetValueOrDefault("Farm") is Farm farm && farm.greenhouseUnlocked.Value &&
             UniqueLocation("Greenhouse") && JournalVisited("Greenhouse");
         foreach (var line in MonsterCrops.Lines.Where(l=>page.Needs!.Any(n=>n.Id==l.Product && n.Missing>0))
