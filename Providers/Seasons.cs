@@ -111,7 +111,7 @@ internal sealed partial class Scanner
         bool fresh = objective is FishObjective or CollectObjective;
         int remaining = objective.maxCount.Value - objective.currentCount.Value;
         return fresh ? new Requirement(Rules.ObjectId(id), Name(id), remaining, 0, 0, "", Fresh: true)
-            : ForTask(id, remaining);
+            : ForTask(id, remaining) with { OneStack = objective is DeliverObjective && remaining > 1 };
     }
 
     private SeasonWindow? CropWindow(CropData crop)
@@ -239,7 +239,12 @@ internal sealed partial class Scanner
             try
             {
                 bool posted = offerIds.Contains(page.Id);
+                if (!posted && page.Subject == Subject.Journal && orderVisits.TryGetValue(page.Id, out var parts))
+                    page = NextOrderVisit(page, parts);
                 page = Pages[i] = gate.Apply(page, posted, limits.GetValueOrDefault(page.Id), out bool resolved);
+                if (page.GatherToday != null && page.Trip == null &&
+                    orderVisits.TryGetValue(page.Id, out var pending) && pending.Catches.Count > 0)
+                    page = Pages[i] = GroupStops.CastPage(page, null);
                 if (FindWindow(page, resolved) is { Wait: > 0 } window)
                 {
                     // A posted offer is actionable at the board now, even if

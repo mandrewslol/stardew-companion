@@ -5,7 +5,7 @@ namespace StardewCompanion;
 internal static partial class RoutePlanner
 {
     private readonly record struct TrialKey(Window Window, string Item, int Quality, int Quantity,
-        string Variant, int Bag, int Stored, string Unique);
+        string Variant, int Bag, int Stored, bool OneStack, string Unique);
 
     private static TrialKey Trial(Page p, HashSet<string>? linked)
     {
@@ -14,7 +14,7 @@ internal static partial class RoutePlanner
         string unique = p.Options != 0 || p.Needs is { Length: > 1 } ? p.Id : "";
         var item = p.Needs is { Length: 1 } needs ? needs[0] : null;
         return new(VisitWindow(p, linked), item?.Id ?? "", item?.Quality ?? 0, item?.Quantity ?? 0,
-            item?.LotLabel ?? "", item?.Bag ?? 0, item?.Stored ?? 0, unique);
+            item?.LotLabel ?? "", item?.Bag ?? 0, item?.Stored ?? 0, item?.OneStack == true, unique);
     }
     internal static int IdleBefore(RoutePlan plan, TravelState state, int index)
     {
@@ -131,6 +131,8 @@ internal static partial class RoutePlanner
         var totals = new Dictionary<(string Id, int Quality, string Label), long>();
         bool Enough(Requirement need)
         {
+            if (need.OneStack && need.Quantity > 1)
+                return !need.Fresh && OrderVisits.HasStack(need, state.Items, state.Origin, state.Access);
             var key = (need.Id, need.Quality, need.LotLabel);
             if (!totals.TryGetValue(key, out long total))
             {

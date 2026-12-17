@@ -1,0 +1,147 @@
+namespace StardewCompanion;
+
+// Inputs are the local ID inventory and compact counter shapes only.
+// A pairing here proves the planner can combine that example with a peer.
+// It cannot prove that a save rolled those terms, tags, spawns or schedules.
+internal static class JournalRouteAudit
+{
+    private static readonly TravelAccess Access = new(CableCar: true, RidgeCarts: true, MineCarts: true);
+    private sealed record Line(string Kind, string Form, int Count, string Map, string Item);
+
+    internal static void Run(string file)
+    {
+        foreach (string row in File.ReadLines(file).Skip(1))
+        {
+            string[] f = row.Split('\t');
+            if (f.Length != 13) throw new InvalidDataException("Unexpected local inventory format");
+            if (f[0] is not ("Quest" or "Order")) continue;
+            string id = f[2], type = f[3], pack = f[1], posting = "", result;
+            if (f[0] == "Quest") result = QuestRouteAudit.Exercise(id, type, pack, f[4]);
+            else
+            {
+                if (type == "Town") type = "";
+                if (StoryRules.OrderPack(id, type) != pack) throw new InvalidDataException(id + " order pack");
+                bool dormant = f[9].Split(',').Contains("dormant");
+                var page = new Page("order:" + id + ".1", Subject.Journal, "Request", "", State.Today,
+                    History.Incomplete, Action: "Check journal", Pack: pack);
+                posting = dormant ? "Inactive" : Posting(page, type, id);
+                var variants = f[11].Split("Variant", StringSplitOptions.RemoveEmptyEntries)
+                    .Select(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Parse).ToArray()).ToArray();
+                if (variants.Length == 0) throw new InvalidDataException(id + " missing variants");
+                result = dormant ? "Inactive" : string.Join(',', variants.Select(v => Fulfill(page, v)));
+            }
+            Console.WriteLine($"{f[0]}\t{id}\t{result}\t{posting}");
+        }
+    }
+
+    private static Line Parse(string token)
+    {
+        string[] parts = token.Split(':');
+        if (parts.Length != 5) throw new InvalidDataException("Counter shape");
+        return new(parts[0], parts[1], int.Parse(parts[2]), parts[3], "(O)sample" + parts[4]);
+    }
+
+    private static string Posting(Page page, string type, string key)
+    {
+        if (OrderVisits.Board(type) is not { } hint)
+            return StoryRules.OrderStart(key) != null ? "Script" : "OpenPosting";
+        bool Offer(int slot, bool accepted = false, bool done = false) =>
+            Orders.Offer(type, slot, accepted, done, 58, 101, _ => true);
+        if (!Orders.BoardReached(type, map => map == hint.Map) || !Offer(0) || !Offer(1) ||
+            Offer(2) || Offer(0, true) || Offer(1, true) || Offer(0, done: true) ||
+            Orders.Offer(type, 0, false, false, 1, 0, _ => false))
+            throw new InvalidOperationException(key + " posting gates");
+        var state = StateFor(hint.Map);
+        var offer = page with { Title = "Board • Request", Place = hint.Map, Trip = Permit(hint, state, page.Id),
+            Needs = new[] { new Requirement("(O)absent", "Missing", 1, 0, 0, "") } };
+        return Pair(offer, state) ? "Review" : "OpenBoard";
+    }
+
+    private static TravelState StateFor(string map) =>
+        new(GroupStops.Island(map) || map == "QiNutRoom" ? "IslandWest" : "Farm",
+            800, 8, new(), 0, Summit: true, Access: Access);
+
+    private static Trip? Permit(Trip trip, TravelState state, string id) =>
+        RouteFacts.Access(trip, true, false, true, state.Origin == trip.Map, false, false, 8, true, id);
+
+    internal static bool Pair(Page page, TravelState state)
+    {
+        if (page.Trip is not { } trip) return false;
+        // Align the example's opening with the visit. Otherwise a flexible
+        // morning errand may legitimately precede a late-night appointment.
+        var companion = new Page("quest:neighbor", Subject.Journal, "Nearby", "", State.Today,
+            History.Incomplete, Action: "Visit", Place: trip.Map,
+            Trip: Permit(new(trip.Map, Open: trip.Open), state, "quest:neighbor"));
+        if (companion.Trip == null) return false;
+        var prefs = new Preferences { Walkthrough = true, SecretsEnabled = page.Hidden, CategoriesConfigured = true };
+        var people = page.Relationships ?? Array.Empty<string>();
+        prefs.FocusedPeople.UnionWith(people);
+        var board = new TaskBoard(prefs);
+        void Publish(Page task) => board.Publish(new Index(people.Distinct().Select(name =>
+            new Page("person:" + name, Subject.People, name, "")).Append(task).Append(companion),
+            false, dayOfMonth: 8, here: state.Origin), state);
+        Publish(page);
+        bool together = board.CurrentTrip is { Ids.Length: 2 } route && route.Ids.Contains(page.Id) &&
+            route.Ids.Contains(companion.Id) && board.Rows.Length == 2 && board.Rows.All(r => r.Together == 1);
+        Publish(page with { History = History.Complete });
+        if (board.Rows.Any(r => r.Id == page.Id || r.Together != 0))
+            throw new InvalidOperationException(page.Id + " completed row still grouped");
+        return together;
+    }
+
+    private static string Fulfill(Page page, Line[] lines)
+    {
+        if (lines.Length == 0) return "OpenEmpty";
+        if (lines.Any(l => l.Kind == "Failure")) return "OpenFailure";
+        // Exercise later hand-ins only after earlier counters have cleared.
+        // Leave the missing collection, combat or variable prerequisite explicit.
+        var parts = lines.Where(l => l.Kind is "Donate" or "Deliver" or "Fish" or "Ship" &&
+            l.Form is "Exact" or "Dairy" && l.Count > 0).ToArray();
+        if (parts.Length == 0)
+            return lines.Any(l => l.Form == "Variable") ? "OpenVariable" : lines[0].Kind switch
+            {
+                "Slay" => "OpenCombat", "ReachMineFloor" => "OpenMine", "Collect" => "OpenCollection",
+                "Donate" or "Deliver" => "OpenTag", _ => "OpenOther"
+            };
+        string prefix = parts.Length == lines.Length ? "Fixture" : "Partial";
+        string map = parts[0].Kind switch
+        {
+            "Deliver" => "Town", "Fish" => "Beach", "Ship" => "Farm", _ => parts[0].Map
+        };
+        if (map == "None" || parts.Any(l => l.Kind != parts[0].Kind || l.Map != parts[0].Map) ||
+            parts[0].Kind == "Deliver" && parts[0].Map != "Person") return "OpenTerms";
+        var state = StateFor(map);
+        Trip? Allow(Trip t) => Permit(t, state, page.Id);
+        if (Allow(new(map)) == null) return "OpenDoor";
+        if (RouteTravel.TravelMinutes(state.Origin, map, state.Access) >= RouteTravel.Unreachable) return "OpenWalk";
+        var needs = parts.Select(l =>
+        {
+            bool fish = l.Kind == "Fish";
+            if (!fish) state.Items.Add(new(l.Item, l.Count, 0, 0, "Sample", "", "Bag", true));
+            return new Requirement(l.Item, "Sample", l.Count, fish ? 0 : l.Count, 0, "", Fresh: fish)
+                { OneStack = l.Kind == "Deliver" && l.Count > 1 };
+        }).ToArray();
+        page = page with { Needs = needs, Current = lines.Length - parts.Length, Target = lines.Length };
+        Page? result;
+        if (parts[0].Kind == "Fish")
+        {
+            result = OrderVisits.Fishing(page, needs, n => Allow(new(map, 800, 1500, 30, "cast:" + n.Id)), state);
+            if (OrderVisits.Fishing(page, needs, _ => null, state) != null) throw new InvalidOperationException(page.Id);
+        }
+        else if (parts[0].Kind == "Ship" && needs.Length == 1)
+            result = page with { Place = map, Trip = Allow(new(map, Choice: "ship:" + needs[0].Id)) };
+        else if (parts[0].Kind is "Donate" or "Deliver")
+        {
+            bool box = parts[0].Kind == "Donate";
+            var stops = needs.Select(n => new OrderHandIn(map, box ? "" : "Person", box ? "Box" : "",
+                2100, "Drop box", new[] { n })).ToArray();
+            result = OrderVisits.Choose(page, stops, state, Allow);
+            if (OrderVisits.Choose(page, stops, state, _ => null) != null ||
+                OrderVisits.Choose(page, stops, state with { Items = new() }, Allow) != null)
+                throw new InvalidOperationException(page.Id + " closed or empty handoff");
+            if (result?.Needs?.Length != needs.Length) return "OpenCounters";
+        }
+        else return "OpenTerms";
+        return result != null && Pair(result, state) ? prefix + parts[0].Kind : "OpenPair";
+    }
+}

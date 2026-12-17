@@ -406,6 +406,8 @@ internal sealed partial class TaskBoard
                 steps = steps.Append("Read the posting. Choose it only if you want to take the job.");
             else if (page.Trip.Choice.StartsWith("cast:", StringComparison.Ordinal))
             {
+                if (page.Subject == Subject.Journal && page.Steps is { Length: > 0 } && page.Id.StartsWith("order:", StringComparison.Ordinal))
+                    steps = steps.Concat(page.Steps);
                 if (others == null) steps = steps.Append("Recheck your progress after fishing.");
             }
             else if (page.Subject == Subject.Bundles && page.Options > 0 && page.Needs?.Length > 0)

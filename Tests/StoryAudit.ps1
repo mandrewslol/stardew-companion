@@ -29,6 +29,7 @@ function Add-StoryDefinition([string]$source, [string]$pack, [string]$id, [bool]
         Assert-Story ($id -cmatch '\A[A-Za-z0-9_][A-Za-z0-9_.:-]{0,511}\z') "unsafe $source identifier"
         $records[$key] = [pscustomobject]@{
             Source=$source; Pack=$pack; Id=$id; Map=''; After=''; ExampleRoute='Untested'
+            Shape=[Collections.Generic.List[string]]::new()
             Class=[Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
             Starts=[Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
             Ends=[Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
@@ -48,6 +49,14 @@ function Add-QuestEvidence([string]$pack, [string]$id, [string]$body, [bool]$con
     if ($parts[0] -cmatch '\A[A-Za-z][A-Za-z0-9_.:-]{0,127}\z') {
         [void]$record.Class.Add($parts[0])
     } else { [void]$record.Flags.Add('unresolved-class') }
+    if ($parts[0] -cin 'LostItem','Location') {
+        $argsList = ([string]$parts[4]).Trim() -split '\s+'
+        $map = if ($parts[0] -ceq 'LostItem' -and $argsList.Count -eq 5) { $argsList[2] }
+            elseif ($parts[0] -ceq 'Location' -and $argsList.Count -eq 1) { $argsList[0] }
+        if ($map -cnotmatch '\A[A-Za-z_][A-Za-z0-9_.:-]*\z' -or
+            ($record.Map -and $record.Map -cne $map)) { [void]$record.Flags.Add('ambiguous-map') }
+        $record.Map = if ($record.Flags.Contains('ambiguous-map')) { '' } else { $map }
+    }
     foreach ($next in $rules.GetMethod('Next').Invoke($null, [object[]]@([string]$parts[5]))) {
         [void]$record.Next.Add($next.Item1)
         if ($next.Item2) { [void]$record.Flags.Add('host-successor') }
@@ -61,11 +70,40 @@ function Add-OrderEvidence([string]$pack, [string]$id, [string]$type, [string]$t
     if ($tags) { [void]$record.Flags.Add('required-tags') }
     if ($type -eq '') { $type = 'Town' }
     [void]$record.Class.Add($type)
+    # A separate shape per patch variant. Preserve equivalent input tags
+    # within a variant without exporting names, queries or descriptions.
+    $record.Shape.Add('Variant')
+    $inputs = [Collections.Generic.Dictionary[string,int]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($objective in $objectives) {
-        $kind = if ($objective -is [Newtonsoft.Json.Linq.JObject]) { [string]$objective['Type'] } else { [string]$objective.Type }
+        if ($objective -is [Newtonsoft.Json.Linq.JObject]) {
+            $kind = [string]$objective['Type']
+            $data = $objective['Data']
+            $qty = [string]$objective['RequiredCount']
+            $fail = [string]$objective['FailOnCompletion']
+        } else {
+            $kind = [string]$objective.Type
+            $data = $objective.Data
+            $qty = [string]$objective.RequiredCount
+            $fail = [string]$objective.FailOnCompletion
+        }
         if ($kind -cmatch '\A[A-Za-z][A-Za-z0-9_.:-]{0,127}\z') {
             [void]$record.Flags.Add("objective-$kind")
-        } else { [void]$record.Flags.Add('unresolved-objective') }
+        } else { [void]$record.Flags.Add('unresolved-objective'); $kind = 'Unknown' }
+        if ($qty -cnotmatch '\A[1-9][0-9]{0,6}\z') { $qty = '0' }
+        $tag = $map = ''
+        if ($null -ne $data) {
+            $tag = ([string]$data['AcceptedContextTags']).Trim()
+            if ($kind -ceq 'Donate' -and [string]$data['DropBox']) { $map = [string]$data['DropBoxGameLocation'] }
+            if ($kind -ceq 'Deliver' -and [string]$data['TargetName']) { $map = 'Person' }
+            if ($kind -ceq 'Ship' -and [string]$data['UseShipmentValue'] -eq 'true') { $kind = 'Value' }
+        }
+        if ($map -cnotmatch '\A[A-Za-z_][A-Za-z0-9_.]*\z') { $map = 'None' }
+        if ($fail -eq 'true') { $kind = 'Failure' }
+        $form = if ($tag -match '\A(?:item_|id_o_|id_\(o\))[a-z0-9_.-]+\z') { 'Exact' }
+            elseif ($kind -ceq 'Donate' -and $tag -cin 'egg_item','milk_item') { 'Dairy' }
+            elseif ($tag.Contains('{')) { 'Variable' } else { 'Other' }
+        if (!$inputs.ContainsKey($tag)) { $inputs.Add($tag, $inputs.Count) }
+        $record.Shape.Add(($kind,$form,$qty,$map,$inputs[$tag] -join ':'))
     }
 }
 $mods = Join-Path $GamePath 'Mods'
@@ -396,11 +434,11 @@ Assert-Story ($expectedIds.SetEquals($records.Keys)) 'evidence keys must match t
 $keys = [string[]]@($records.Keys)
 [Array]::Sort($keys, [StringComparer]::Ordinal)
 $lines = [Collections.Generic.List[string]]::new()
-$lines.Add(('Source','Pack','Id','Class','Map','After','Starts','Ends','Next','Flags','ExampleRoute' -join [char]9))
+$lines.Add(('Source','Pack','Id','Class','Map','After','Starts','Ends','Next','Flags','ExampleRoute','Shape','BoardRoute' -join [char]9))
 foreach ($key in $keys) {
     $r = $records[$key]
     $fields = @($r.Source,$r.Pack,$r.Id,($r.Class -join ','),$r.Map,$r.After,
-        ($r.Starts -join ','),($r.Ends -join ','),($r.Next -join ','),($r.Flags -join ','),$r.ExampleRoute)
+        ($r.Starts -join ','),($r.Ends -join ','),($r.Next -join ','),($r.Flags -join ','),$r.ExampleRoute,($r.Shape -join ','),'')
     foreach ($cell in $fields) { Assert-Story (Test-StoryCell $cell) "unsafe field for $key" }
     $lines.Add(($fields -join [char]9))
 }
@@ -421,14 +459,47 @@ if (Test-Path -LiteralPath $report) {
     Assert-Story (!$prior.PSIsContainer -and !$prior.LinkType -and !($prior.Attributes -band [IO.FileAttributes]::ReparsePoint)) 'existing TSV path'
 }
 $utf8 = [Text.UTF8Encoding]::new($false,$true)
+$inputFile = Join-Path $destination.FullName ("journal-" + [guid]::NewGuid().ToString('N') + '.tsv')
+$stream = [IO.File]::Open($inputFile,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write)
+try {
+    $bytes = $utf8.GetBytes(($lines -join [char]10) + [char]10)
+    $stream.Write($bytes,0,$bytes.Length)
+} finally { $stream.Dispose() }
+$results = @(dotnet (Join-Path $PSScriptRoot 'bin/Release/net10.0/Checks.dll') --journal-routes $inputFile)
+Assert-Story ($LASTEXITCODE -eq 0 -and $results.Count -eq $quests.Count + $orders.Count) 'journal route fixtures'
+$index = 0
+$counts = @{}
+for ($i=1; $i -lt $lines.Count; $i++) {
+    $fields = $lines[$i].Split([char]9)
+    if ($fields[0] -cnotin 'Quest','Order') { continue }
+    $answer = $results[$index++].Split([char]9)
+    Assert-Story ($answer.Length -eq 4 -and $answer[0] -ceq $fields[0] -and $answer[1] -ceq $fields[2] -and
+        $answer[2] -and (Test-StoryCell $answer[2]) -and (Test-StoryCell $answer[3])) "fixture row $i"
+    $fields[10] = $answer[2]
+    $fields[12] = $answer[3]
+    $lines[$i] = $fields -join [char]9
+    $counts[$fields[0] + '.' + $answer[2]]++
+    if ($answer[3]) { $counts['Posting.' + $answer[3]]++ }
+}
+foreach ($name in $counts.Keys | Sort-Object) { Write-Output "$name $($counts[$name])" }
+if ($known.Count -eq 3) {
+    # The response rows use ordinal source/ID order. A new pairing for one
+    # task cannot hide a lost group, changed phase or board on a different ID.
+    $fingerprint = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
+        $utf8.GetBytes(($results -join [char]10) + [char]10)))
+    Write-Output "Journal phase fingerprint $fingerprint"
+}
 [IO.File]::WriteAllText($report, ($lines -join [char]10) + [char]10, $utf8)
 $saved = [IO.File]::ReadAllLines($report, $utf8)
 Assert-Story ($saved.Length -eq $expectedIds.Count + 1 -and $saved[0] -ceq $lines[0]) 'TSV header and row count'
 for ($i=1; $i -lt $saved.Length; $i++) {
     $fields = $saved[$i].Split([char]9)
-    Assert-Story ($fields.Length -eq 11 -and [StringComparer]::Ordinal.Equals($saved[$i],$lines[$i])) "TSV round trip at row $i"
+    Assert-Story ($fields.Length -eq 13 -and [StringComparer]::Ordinal.Equals($saved[$i],$lines[$i])) "TSV round trip at row $i"
     Assert-Story ($expectedIds.Remove($fields[0] + '/' + $fields[2])) "unexpected or duplicate ID at row $i"
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
+if ($known.Count -eq 3) {
+    Assert-Story ($fingerprint -ceq 'F14A8B729D7006E6ABF0703A93C7C21936FC6BBCB332BE6D17F353C660A50C7D') "changed journal IDs or phases, compare $report with the previous report"
+}
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

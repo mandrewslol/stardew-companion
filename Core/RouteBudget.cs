@@ -248,7 +248,7 @@ internal sealed class RouteBudget
                     if (--work < 0) return false;
                     // A large stack behind a closed door must not displace
                     // an accessible one in the packing list.
-                    if (!Usable(lot, origin, need.LotLabel)) continue;
+                    if (!Usable(lot, origin, need.LotLabel) || need.OneStack && lot.Number < need.Quantity) continue;
                     if (!slots.TryGetValue(lot, out int slot))
                     {
                         if (lots.Count >= 2048) return false;
@@ -368,7 +368,7 @@ internal sealed class RouteBudget
                 for (int other = 0; other < claims.Count; other++)
                 {
                     if (--work < 0) return 0;
-                    if (allocations[other, slot] == 0) continue;
+                    if (allocations[other, slot] == 0 || Whole(other)) continue;
                     int moved = Move(other, Math.Min(count, allocations[other, slot]), bagOnly);
                     if (moved == 0) continue;
                     allocations[other, slot] -= moved;
@@ -378,19 +378,61 @@ internal sealed class RouteBudget
             }
             return 0;
         }
-        for (int i = 0; i < claims.Count; i++)
+        bool Whole(int row) => claims[row].Need is { OneStack: true, Quantity: > 1 };
+        bool Fill()
         {
-            int left = claims[i].Need.Quantity;
-            while (left > 0)
+            for (int i = 0; i < claims.Count; i++)
             {
-                visit++;
-                int moved = Move(i, left, true);
-                if (moved == 0) { visit++; moved = Move(i, left, false); }
-                if (moved == 0) return false;
-                left -= moved;
+                if (Whole(i)) continue;
+                int left = claims[i].Need.Quantity;
+                while (left > 0)
+                {
+                    visit++;
+                    int moved = Move(i, left, true);
+                    if (moved == 0) { visit++; moved = Move(i, left, false); }
+                    if (moved == 0) return false;
+                    left -= moved;
+                }
             }
+            return true;
         }
-        return true;
+        // Commit unsplittable offers first. If a normal claim cannot fit,
+        // return its entire flow before trying a different physical stack.
+        // Use the same work ceiling and timing constraints for every retry.
+        bool ReserveStacks(int row)
+        {
+            while (row < claims.Count && !Whole(row)) row++;
+            if (row == claims.Count)
+            {
+                if (Fill()) return true;
+                if (work <= 0) return false;
+                for (int i = 0; i < claims.Count; i++)
+                {
+                    if (Whole(i)) continue;
+                    foreach (int slot in claims[i].Slots)
+                    {
+                        if (--work < 0) return false;
+                        free[slot] += allocations[i, slot];
+                        allocations[i, slot] = 0;
+                    }
+                }
+                return false;
+            }
+            var claim = claims[row];
+            int quantity = claim.Need.Quantity;
+            foreach (int slot in claim.Slots)
+            {
+                if (--work < 0) return false;
+                if (free[slot] < quantity || timing.Blocked(claim, lots[slot])) continue;
+                free[slot] -= quantity;
+                allocations[row, slot] = quantity;
+                if (ReserveStacks(row + 1)) return true;
+                free[slot] += quantity;
+                allocations[row, slot] = 0;
+            }
+            return false;
+        }
+        return claims.Exists(c => c.Need is { OneStack: true, Quantity: > 1 }) ? ReserveStacks(0) : Fill();
     }
 
     private void Describe(int[,] used, string[] itinerary, out string[] packing, out int[] pickupLines)

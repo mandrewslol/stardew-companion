@@ -1,4 +1,4 @@
-# Coverage of 1.2.4
+# Coverage of 1.2.5
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -26,7 +26,21 @@ The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example vis
 | Adventurer’s Guild Expanded | 42 | 0 | 0 | 0 | 9 |
 | **Total** | **797** | **9** | **34** | **8** | **48** |
 
-This tests scheduling for 806 of 848 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 42 unresolved or local examples remain open. The 48 script or repeat records stay separate. The same report identifies 130 quest definitions and 83 order definitions as untested by this particular pairing fixture. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+This tests scheduling for 806 of 848 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 42 unresolved or local examples remain open. The 48 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+
+### Journal pairings
+
+The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a second errand on the same map with a matching opening. The planner must display both in a group and remove the first after completion. The [quest cases](../Tests/QuestRouteAudit.cs) use the recorded map or rule where available. Other cases use a synthetic example of that type of action. No test here supplies real player progress.
+
+| Installed definitions | Paired example | Further work |
+| --- | --- | --- |
+| 130 quests | 41 destination or story examples and 57 action examples | 19 unresolved, 10 manual and 3 inactive |
+| 83 orders | 30 counter examples and 9 later handoffs with earlier requirements assumed complete | 40 unresolved and 4 inactive |
+| Posting for those same 83 orders | 54 board reviews | 22 script starts, 3 unresolved festival postings and 4 inactive |
+
+The 19 open quests include ten combat counters, four destinations, three harvests and two story steps. The 40 open orders include eleven tag groups, nine variable conditions, eight collection cases, four mine objectives, three combat objectives, two destinations and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+
+These are examples of scheduling a step. Board reviews give no credit toward fulfillment. Invented inventory, NPC locations, item matches, transport, access, fish spawns and time windows cannot establish that the matching action exists on a particular farm. A single cast can stand for one of multiple fishing counters. Alternative triggers, remaining phases and non-journal content still need separate checks.
 
 ## How to read a page
 

@@ -1,7 +1,7 @@
 # Run from a local Git checkout with the selected tag available. Separate builds and fresh
 # processes. The framework and fixture are shared. No game or save is opened.
 param([ValidateRange(1,31)][int]$Rounds = 9,
-    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3')][string]$Baseline = 'v1.2.3')
+    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4')][string]$Baseline = 'v1.2.4')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $env:DOTNET_CLI_HOME = Join-Path $root '.tools'
@@ -19,6 +19,7 @@ $expectedCommit = switch ($Baseline) {
     'v1.2.1' { '486c89cca82a558e651781729c4966ba16d0ae3d' }
     'v1.2.2' { '6c9a4f33dde7e2ca11c5ca801fbccf3fee698302' }
     'v1.2.3' { 'ee833ed7d05c86c1d7c558a5fdeaf7527eb28357' }
+    'v1.2.4' { 'e2c083915acd76136df6b52c6601ca5455521b29' }
 }
 $commit = git -C $root rev-parse "$Baseline^{commit}"
 if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baseline' }
@@ -28,9 +29,10 @@ Expand-Archive -LiteralPath $archive -DestinationPath $prior
 & (Join-Path $PSScriptRoot 'FileBuild.ps1')
 $project = Join-Path $PSScriptRoot 'Lifecycle/Lifecycle.csproj'
 $builds = @{}
+$compareScenes = $Baseline -in 'v1.2.3','v1.2.4'
 foreach ($name in 'old','new') {
     $source = if ($name -eq 'old') { $prior } else { $root }
-    $symbols = if ($Baseline -eq 'v1.2.3') { 'SCENES' }
+    $symbols = if ($compareScenes) { 'SCENES' }
         elseif ($name -eq 'old' -and $Baseline -ne 'v1.2.2') { 'BASELINE_PICKER' }
         else { 'CURRENT' }
     $out = Join-Path $work $name
@@ -80,7 +82,7 @@ if ($Baseline -ne 'v1.1.1') {
             if ($cells.Count -ne 6) { throw "Invalid measurement $row" }
             if ($null -eq $expected) { $expected = $cells[2]; $appointments = $cells[3] }
             if ($expected -cne $cells[2]) { throw "Route results differ for $name" }
-            if ($Baseline -in 'v1.2.1','v1.2.2','v1.2.3' -and $appointments -cne $cells[3]) { throw "Appointments differ for $name" }
+            if ($Baseline -ne 'v1.2.0' -and $appointments -cne $cells[3]) { throw "Appointments differ for $name" }
             if ($name -eq 'new' -and ($cells[4] -ne '2' -or $cells[5] -ne 'True')) { throw "Missed feasible appointment in $row" }
             $samples[$name] += ,$cells
             Add-Content -LiteralPath (Join-Path $work 'routes.txt') -Value "$name|$row"
@@ -95,7 +97,7 @@ if ($Baseline -ne 'v1.1.1') {
             $name,$samples[$name][0][4],$samples[$name][0][5])
     }
 }
-if ($Baseline -eq 'v1.2.3') {
+if ($compareScenes) {
     foreach ($name in 'old','new') {
         Write-Output "$name example-map coverage"
         dotnet $builds[$name] --doors
@@ -104,17 +106,29 @@ if ($Baseline -eq 'v1.2.3') {
     $previous = Import-Csv -LiteralPath (Join-Path $work 'old/bin/scene-doors.tsv') -Delimiter "`t"
     $current = Import-Csv -LiteralPath (Join-Path $work 'new/bin/scene-doors.tsv') -Delimiter "`t"
     $byId = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
-    foreach ($item in $current) { $byId.Add($item.Id, $item) }
+    $oldPairs = $newPairs = 0
+    foreach ($item in $current) {
+        $byId.Add($item.Id, $item)
+        if ($item.Result -cin 'Grouped','Linked') { $newPairs++ }
+    }
     $added = 0
     $reordered = 0
     foreach ($item in $previous) {
         $next = $byId[$item.Id]
-        if (!$next -or $item.Pack -cne $next.Pack -or $item.ExampleMap -cne $next.ExampleMap) {
+        if (!$next -or $item.Pack -cne $next.Pack -or $item.ExampleMap -cne $next.ExampleMap -or $item.Origin -cne $next.Origin) {
             throw "Review changes to $($item.Id)"
         }
-        if ($item.Result -in 'Grouped','EntryOrder' -and $next.Result -ne 'Grouped') { throw "Lost visit $($item.Id)" }
+        if ($item.Result -cin 'Grouped','Linked') { $oldPairs++ }
+        # A new pairing elsewhere must not mask a lost visit. Linked pairs use
+        # separate floors and cannot safely assume a handoff in a private room.
+        if (($item.Result -cin 'Grouped','EntryOrder' -and $next.Result -cne 'Grouped') -or
+            ($item.Result -ceq 'Linked' -and $next.Result -cne 'Linked')) { throw "Lost visit $($item.Id)" }
         if ($item.Result -eq 'EntryOrder' -and $next.Result -eq 'Grouped') { $reordered++ }
         if ($item.Result -in 'NoDoor','LocalOnly','NoWalk' -and $next.Result -in 'Grouped','Linked') { $added++ }
     }
+    if ($Baseline -eq 'v1.2.4' -and ($previous.Count -ne 896 -or $oldPairs -ne 806 -or $newPairs -lt 806)) {
+        throw "Review v1.2.4 coverage. Expected 806 paired out of 896 examples, found $oldPairs out of $($previous.Count), current $newPairs."
+    }
     Write-Output "Matched $($previous.Count) earlier IDs. $added new example pairs, $reordered corrected entrance orders, $($current.Count - $previous.Count) new IDs."
+    Write-Output "Grouped or linked examples $oldPairs -> $newPairs"
 }

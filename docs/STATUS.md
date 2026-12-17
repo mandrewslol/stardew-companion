@@ -5,11 +5,19 @@
 | Mode | **Continuous route optimization authorized**. Continue [P34](PLAN.md#p34--continuous-route-optimization) across significant patch releases until every task is accounted for in an optimized group. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.4 (`dist/StardewCompanion-1.2.4-67737143.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `67737143050CF739C5B5430AE9AE1301790218851CB58F6EBD7E4FAF304D4F62` |
-| Next action | Continue P34 for 1.2.5. Use the [ID audit](TESTS.md#124-entrance-and-shared-action-checks) to classify and exercise individual quest and order phases, including additional shared actions. Keep the 42 unresolved entrance examples, alternate triggers and non-story tasks open. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.5 (`dist/StardewCompanion-1.2.5-431218BD.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `431218BD5425290EB3E41F91890D8A1E0AC239E6861E4F41F2F3F14A5C9948B3` |
+| Next action | P34 continues with 1.2.6. Start with the eleven unresolved tag groups and eight collection cases in the [journal report](TESTS.md#125-journal-phases-and-physical-stacks). Verify actual item evidence and competing demands before promoting any. Compare by ID against 1.2.5. Keep unresolved phases, the 42 event entrances, trigger variants and non-story tasks open. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.5 • Special orders and introductions
+
+[Order visits](../Core/OrderVisits.cs) compare independently ready handoffs at reachable stops and choose one available cast for a multi-fish order. [Journal](../Providers/Journal.cs) keeps all counters for the guide and cart. [RouteBudget](../Core/RouteBudget.cs) reserves a single stack for applicable NPC offers. [Introductions](../Core/Introductions.cs) schedule anonymous public greeting attempts. The [per-ID audit](COVERAGE.md#journal-pairings) now distinguishes posting, fulfillment, later phases and unresolved examples for all 130 quests and 83 orders. Synthetic pairings cover 98 quests and 39 orders, including nine later phases. Individual live paths and complete playthroughs remain unverified.
+
+The release build passed 3,166 checks, 216 lifecycle assertions including 22 interruptions, 83 before/after eligibility cases, the 1,116-row inventory, all three pack inputs, both HUD comparisons, compiled read and preference guards and T16. No compiler warnings or errors. Seven synthetic comparisons per profile against v1.2.4 matched task IDs and order and retained all 806 previous event pairs. Median first guide publication changed from 59.5 to 59.9 ms, final publication from 160.2 to 158.9 ms and eight-stop search from 0.112 to 0.110 ms with 25,224 bytes versus 25,152. No live farm timing, game launch, save access or deployment.
+
+[Source tag v1.2.5](https://github.com/mandrewslol/stardew-companion/tree/v1.2.5) · Local `StardewCompanion-1.2.5-431218BD.zip` · SHA-256 `431218BD5425290EB3E41F91890D8A1E0AC239E6861E4F41F2F3F14A5C9948B3`
 
 ## 1.2.4 • Shared attempts and building entrances
 

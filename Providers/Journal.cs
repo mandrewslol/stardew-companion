@@ -232,7 +232,6 @@ internal sealed partial class Scanner
             case SocializeQuest s:
                 remaining = s.whoToGreet.Count;
                 detail = $"Greetings remaining • {s.whoToGreet.Count}.";
-                foreach (var name in s.whoToGreet) links.Add("person:" + name);
                 if (!s.whoToGreet.Any(name => RecipientMap(name) != ""))
                     uncertain = "No remaining introduction located on an accessible map.";
                 break;
@@ -352,10 +351,17 @@ internal sealed partial class Scanner
         if (!string.IsNullOrEmpty(item) && quantity > 0)
         {
             need = ForTask(item, quantity);
+            if (q is ItemDeliveryQuest && quantity > 1)
+            {
+                need = need with { OneStack = true };
+                if (!board && need.Missing == 0 && !OrderVisits.HasStack(need, stock,
+                    RouteFacts.Origin(Game1.currentLocation?.Name ?? ""), ReadTravelAccess()))
+                    uncertain = "Check that one accessible stack holds the full amount before delivering.";
+            }
             int bag = stock.Bag(item);
             State access = target != "" && place == Game1.currentLocation?.Name ? State.Now : State.Check;
             var answer = Rules.Delivery(quantity, bag, stock.Complete ? stock.Count(item) - bag : null, stock.Locations(item), access);
-            detail += "\n\n" + Need(item, quantity) + "\n" + answer.Action;
+            detail += "\n\n" + Need(item, quantity) + "\n" + (need.OneStack ? need.Action : answer.Action);
             state = answer.State;
             links.AddRange(ItemLinks(item));
         }
@@ -415,6 +421,8 @@ internal sealed partial class Scanner
         string pack = StoryRules.QuestPack(id);
         if (board)
             RouteHint(key, new("Town", Choice: "board:daily", Note: RouteFacts.Board));
+        else if (!q.completed.Value && locked == "" && uncertain == "" && remaining > 0 && q is SocializeQuest social)
+            TrackIntroductions(key, social.whoToGreet);
         else if (!q.completed.Value && locked == "" && uncertain == "" && remaining > 0 &&
             q is FishingQuest && collect is { Length: > 0 } && !collect.StartsWith('-'))
             FishAttempt(key, Rules.ObjectId(collect));
@@ -513,14 +521,7 @@ internal sealed partial class Scanner
     {
         string type = order.orderType.Value ?? "", key = order.questKey.Value;
         if (string.IsNullOrWhiteSpace(key) || journalOrders.ContainsKey(key)) return;
-        string place = !board ? "" : type switch
-        {
-            "RSVTownSO" => "Custom_Ridgeside_RidgesideVillage",
-            "RSVNinjaSO" => "Custom_Ridgeside_RSVNinjaHouse",
-            "Qi" => "QiNutRoom",
-            "" => "Town",
-            _ => ""
-        };
+        string place = board ? OrderVisits.BoardMap(type) : "";
         DataLoader.SpecialOrders(Game1.content).TryGetValue(key, out var data);
         var links = new HashSet<string>();
         string? Selected(string name)
@@ -561,23 +562,26 @@ internal sealed partial class Scanner
         }
         if (done) text += "Completed. Check your journal for rewards.\n";
         string taskId = "order:" + key + "." + order.generationSeed.Value;
-        string? orderMap = null;
-        bool moving = false, shipping = false, fishing = false, oneStop = true;
-        int orderEnd = 2600;
-        void AddStop(string map)
-        {
-            if (map == "" || orderMap != null && orderMap != map) oneStop = false;
-            orderMap = map;
-        }
+        bool shipping = false, missingRecipient = false;
+        int total = 0, finished = 0;
+        var handoffs = new List<OrderHandIn>();
+        var catches = new List<Requirement>();
         if (board) offerIds.Add(taskId);
         long remaining = 0;
         var needs = new List<Requirement>();
         if (days > 0) limits[taskId] = days;
         foreach (var objective in order.objectives)
         {
+            if (!objective.failOnCompletion.Value)
+            {
+                total++;
+                if (objective.maxCount.Value <= 0 || objective.currentCount.Value < 0) uncertain = true;
+                else if (objective.currentCount.Value >= objective.maxCount.Value) finished++;
+            }
             if (!done && !failed && !objective.failOnCompletion.Value &&
                 objective.currentCount.Value < objective.maxCount.Value)
             {
+                int begin = needs.Count;
                 // Value-based shipments count gold, not units of an item.
                 if (objective is not ShipObjective { useShipmentValue.Value: true } && OrderItem(objective) is { } need)
                 {
@@ -611,12 +615,10 @@ internal sealed partial class Scanner
                     }
                     else check = "The remaining objective has unverified requirements.";
                 }
-                if (objective is not (DonateObjective or DeliverObjective or ShipObjective)) oneStop = false;
-                if (objective is FishObjective) fishing = true;
+                if (objective is FishObjective && needs.Count == begin + 1) catches.Add(needs[begin]);
                 if (objective is ShipObjective shipment && !shipment.useShipmentValue.Value)
                 {
                     shipping = true;
-                    AddStop("Farm");
                     if (!board) place = "Farm";
                     routes.Add("Ship from the farm bin. Check the order after overnight processing.");
                 }
@@ -625,13 +627,17 @@ internal sealed partial class Scanner
                     string map = donation.dropBoxGameLocation.Value ?? "";
                     if (map == "Trailer" && Game1.MasterPlayer.hasOrWillReceiveMail("pamHouseUpgrade"))
                         map = "Trailer_Big";
-                    AddStop(map);
+                    string boxKey = donation.dropBox.Value ?? "";
+                    if (!board && !FirstBoxOwner(order, boxKey))
+                        check = "Check which active order is using this drop box first.";
+                    string destination = "Use the order's drop box.";
                     if (map == "Custom_Ridgeside_PikaHouse")
                     {
                         bool inside = Game1.currentLocation?.Name == map;
                         int points = p.friendshipData.TryGetValue("Pika", out var pika) ? pika.Points : 0;
                         string reason = Orders.HouseGate(points, season == "winter", inside, Has("HasTownKey"), time);
                         if (reason != "") locked = reason;
+                        destination = "Use the drop box in Pika's house.";
                         routes.Add("Pika's house • 8 am to 8 pm. Two hearts needed outside winter.");
                     }
                     else if (!Familiar(map))
@@ -641,18 +647,20 @@ internal sealed partial class Scanner
                         string label = map == "Custom_AuroraVineyard" ? "Aurora Vineyard" : EventPlace(map);
                         var tile = donation.dropBoxTileLocation.Value;
                         string at = tile.X > 0 && tile.Y > 0 ? $" near [{(int)tile.X}, {(int)tile.Y}]" : "";
-                        routes.Add($"Use the drop box in {label}{at}.");
+                        destination = $"Use the drop box in {label}{at}.";
+                        routes.Add(destination);
                     }
                     if (!board && Familiar(map)) place = map;
+                    if (!board) handoffs.Add(new(map, "", boxKey, 2600, destination,
+                        needs.GetRange(begin, needs.Count - begin).ToArray()));
                 }
                 if (objective is DeliverObjective delivery)
                 {
                     string recipient = delivery.targetName.Value ?? "";
                     string map = RecipientMap(recipient);
-                    moving = true;
-                    if (!board) orderEnd = PersonWindow(recipient, map, orderEnd);
-                    AddStop(map);
-                    if (map == "") check = "Recipient location or access unconfirmed.";
+                    if (!board) handoffs.Add(new(map, recipient, "", PersonWindow(recipient, map), "",
+                        needs.GetRange(begin, needs.Count - begin).ToArray()));
+                    if (map == "") missingRecipient = true;
                     else
                     {
                         if (!board) place = map;
@@ -667,12 +675,16 @@ internal sealed partial class Scanner
                 instruction ?? (board ? "Read the board for exact terms." : "Check the journal for exact terms."),
                 objective.failOnCompletion.Value) + "\n";
         }
+        if (!board && order.objectives.Any(o => o.failOnCompletion.Value) && !done && !failed)
+            check = "Check the failure condition before attempting this order.";
         bool needsRod = !hasRod && order.objectives.Any(o => o is FishObjective &&
             !o.failOnCompletion.Value && o.currentCount.Value < o.maxCount.Value);
-        if (needsRod) check = "No fishing rod found in checked storage.";
+        if (needsRod && (board || handoffs.Count == 0)) check = "No fishing rod found in checked storage.";
         if (uncertain && !done && !failed && check == "") check = "Confirm the order requirements in game.";
         if (!board && !done && !failed && needs.Count == 0 && remaining == 0)
             check = "Confirm the final step in your journal.";
+        if (missingRecipient && (board || catches.Count == 0 && !handoffs.Any(h => h.Map != "" && h.Until > time)))
+            check = "Recipient location or access unconfirmed.";
         foreach (string route in routes) text += "\n" + route;
         if (needs.Any(n => n.Missing > 0 && n.Id is "(O)Rafseazz.RSVCP_Paradise_Rangpur" or "(O)Rafseazz.RSVCP_Tropi_Ugli_Fruit"))
             text += "\nCheck mature summer fruit trees or other sources. New saplings take longer than this order allows.";
@@ -696,17 +708,17 @@ internal sealed partial class Scanner
         }
         // The board copies the generation seed into the accepted order. The due date can change.
         journalOrders[key] = taskId;
-        bool actionable = !board && !done && !failed && !prior && (!timed || days > 0) && check == "" && locked == "";
-        if (board && place.Length > 0)
-            RouteHint(taskId, new(place, Choice: "board:" + (type == "" ? "town" : type), Note: RouteFacts.Board));
-        else if (actionable && fishing && remaining == 0 && needs.Count == 1 && needs[0].Fresh)
-            FishAttempt(taskId, needs[0].Id);
-        else if (actionable && oneStop && orderMap != null && orderEnd > 0 && (!shipping || needs.Count == 1) &&
-            needs.Count > 0 && needs.All(n => !n.Fresh && n.Missing == 0))
-            RouteHint(taskId, new(orderMap, Close: orderEnd, Minutes: 10 + Math.Min(30, (needs.Count - 1) * 10),
-                Choice: shipping ? "ship:" + needs[0].Id : "",
-                Note: shipping ? "Use the shipping bin. Credit arrives overnight." :
-                    moving ? RouteFacts.Moving : "Use the order's drop box."));
+        bool actionable = !board && !done && !failed && !prior && !uncertain && remaining == 0 &&
+            (!timed || days > 0) && check == "" && locked == "";
+        if (board && OrderVisits.Board(type) is { } posting) RouteHint(taskId, posting);
+        else if (actionable && !shipping && (handoffs.Count > 0 || catches.Count > 0))
+        {
+            orderVisits[taskId] = new(handoffs, catches, missingRecipient);
+            foreach (var fish in catches) requestedFish.Add(fish.Id);
+        }
+        else if (actionable && shipping && needs.Count == 1 && !needs[0].Fresh && needs[0].Missing == 0)
+            RouteHint(taskId, new("Farm", Choice: "ship:" + needs[0].Id,
+                Note: "Use the shipping bin. Credit arrives overnight."));
         Add(taskId, Subject.Journal,
             (board ? "Board • " : "") + (title ?? "Special order"), text, state,
             history, place, links: links.ToArray(), source: pack,
@@ -716,6 +728,7 @@ internal sealed partial class Scanner
             priorCompletion: prior, remaining: remaining,
             needs: needs.Count == 0 ? null : needs.ToArray(),
             guideOnly: failed, uncertain: done || failed ? "" : check, locked: done || failed ? "" : locked,
-            pack: pack, catalogue: !optional || done || prior);
+            pack: pack, catalogue: !optional || done || prior,
+            current: board || total == 0 ? null : finished, target: board || total == 0 ? null : total);
     }
 }

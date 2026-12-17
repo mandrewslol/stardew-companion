@@ -3,9 +3,12 @@ namespace StardewCompanion;
 internal sealed record Requirement(string Id, string Label, int Quantity, int Bag, int Stored, string Where,
     int Quality = 0, string[]? Sites = null, bool Fresh = false, string LotLabel = "", string[]? ForageMaps = null)
 {
+    // An NPC checks the offered stack before accepting a multi-item handoff.
+    public bool OneStack { get; init; }
     public int Collect => Stock.Cap(Math.Min(Stored, (long)Quantity - Bag));
     public int Missing => Stock.Cap((long)Quantity - Bag - Stored);
-    public string Action => Missing > 0 ? $"Find {Missing} {Label}" : Collect > 0 ?
+    public string Action => Missing > 0 ? $"Find {Missing} {Label}" : OneStack ?
+        $"Bring {Quantity} {Label} in one stack" : Collect > 0 ?
         $"Retrieve {Collect} {Label}" : $"Deliver {Quantity} {Label}";
 }
 
@@ -60,6 +63,11 @@ internal static class ProgressPaths
                     }
                     path.Remove(need.Id);
                 }
+            }
+            if (need.OneStack)
+            {
+                yield return $"Have {need.Quantity} {need.Label} in one stack before offering it.";
+                yield break;
             }
             if (need.Collect > 0)
                 yield return $"Retrieve {need.Collect} {need.Label} from {need.Where}.";

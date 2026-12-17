@@ -57,7 +57,7 @@ internal static class RouteFacts
         // Inspecting a live offer doesn't require growing or gathering its eventual delivery.
         if (page.Subject == Subject.Journal && page.Trip?.Choice.StartsWith("board:", StringComparison.Ordinal) == true)
             return page.Active;
-        if (page.Remaining != 0 || page.Seasonal is { Wait: > 0 }) return false;
+        if (page.Remaining != 0 && !Introductions.Verified(page) || page.Seasonal is { Wait: > 0 }) return false;
         // Casting is an attempt in a verified window, never a fresh item
         // reservation or credit for delivering a later catch.
         if (GroupStops.CatchAttempt(page)) return true;

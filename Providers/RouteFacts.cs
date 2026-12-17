@@ -49,24 +49,16 @@ internal sealed partial class Scanner
         }
     }
 
-    private IEnumerable<int> Routes()
+    private bool Carried<T>() where T : Tool => p.Items.OfType<T>().Any(t => ExistingId(t) is { } id && stock.Bag(id) > 0);
+
+    private Func<Trip, string, Trip?> AccessChecks(string here, bool axe)
     {
         bool expanded = Mod("FlashShifter.StardewValleyExpandedCP");
         bool festival = JournalFestival;
         bool earlyShop = Has("willyHours");
         bool wednesday = day % 7 != 3 || Utility.HasAnyPlayerSeenEvent("191393");
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
         var (nightMarket, desertFestival) = casts.Count != 0 || potMaterials.Count != 0 ? Replacements() : default;
         var host = Game1.MasterPlayer;
-        bool Carried<T>() where T : Tool => p.Items.OfType<T>().Any(t => ExistingId(t) is { } id && stock.Bag(id) > 0);
-        bool hoe = Carried<Hoe>(), axe = Carried<Axe>(), pick = Carried<Pickaxe>();
-        bool bridge = host.mailReceived.Contains("Island_UpgradeBridge");
-        bool onIsland = GroupStops.Island(here);
-        // Removing a fish suspends a request without clearing its item.
-        var ponds = new Dictionary<string, (string Item, int Count)>(StringComparer.Ordinal);
-        foreach (var site in sites)
-            if (site.Building is FishPond pond && PondRequest(pond) is { } request)
-                ponds[$"site:{site.Map}:{pond.tileX.Value},{pond.tileY.Value}"] = request;
         bool HasAccess(string map, string id, bool visited) => map switch
         {
             _ when Interiors.Known(map) => InteriorAccess(map),
@@ -110,6 +102,22 @@ internal sealed partial class Scanner
             var trip = RouteFacts.Access(hint, expanded, earlyShop, visited, atMap, festival, wednesday, day, restricted, id);
             return trip != null && RouteFacts.Fits(trip, time, funds) ? trip : null;
         }
+        return AccessibleTrip;
+    }
+
+    private IEnumerable<int> Routes()
+    {
+        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        bool hoe = Carried<Hoe>(), axe = Carried<Axe>(), pick = Carried<Pickaxe>();
+        var host = Game1.MasterPlayer;
+        bool bridge = host.mailReceived.Contains("Island_UpgradeBridge");
+        bool onIsland = GroupStops.Island(here);
+        var AccessibleTrip = AccessChecks(here, axe);
+        // Removing a fish suspends a request without clearing its item.
+        var ponds = new Dictionary<string, (string Item, int Count)>(StringComparer.Ordinal);
+        foreach (var site in sites)
+            if (site.Building is FishPond pond && PondRequest(pond) is { } request)
+                ponds[$"site:{site.Map}:{pond.tileX.Value},{pond.tileY.Value}"] = request;
         Trip? SecretStop(Page page)
         {
             if (page.Id == "secret:necklace" && (seasonNumber == 3 || !OrdinarySeasons("Railroad"))) return null;
@@ -137,8 +145,19 @@ internal sealed partial class Scanner
             // Prebuilt cart visits need the same checks as every other stop.
             var hint = page.Trip;
             if (hint != null) page = Pages[i] = page with { Trip = null };
+            if (hint?.Choice.StartsWith("cast:", StringComparison.Ordinal) == true && page.Subject == Subject.Journal)
+            {
+                Pages[i] = GroupStops.CastPage(page, AccessibleTrip(hint, page.Id));
+                continue;
+            }
             if (page.GuideOnly || page.Action == "" || page.History == History.Complete ||
                 page.Uncertain != "" || page.Locked != "" || page.PriorCompletion) continue;
+            if (page.Subject == Subject.Journal && page.Remaining > 0 &&
+                IntroductionPage(page, here, trip => AccessibleTrip(trip, page.Id)) is { } introductions)
+            {
+                Pages[i] = introductions;
+                continue;
+            }
             bool pondVisit = page.Subject == Subject.Farm && page.Id.StartsWith("site:", StringComparison.Ordinal);
             if (pondVisit && (!ponds.TryGetValue(page.Id, out var current) ||
                 !RouteFacts.SamePondRequest(page.Needs, current)))

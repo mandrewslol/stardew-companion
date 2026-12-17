@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.5 use an active order with two or more counters. Carry one complete delivery while leaving another short, then check the route, manual steps, original journal and cart hints. Complete one counter, change locations and finish the rest. Confirm the same order advances without restarting. Check a missing recipient, two orders sharing a box, a split stack, a later fishing window with the rod stored, and a new farmer's public introductions. Check that names, relationships and secrets stay filtered.
+
 For 1.2.4 check a fishing request that coincides with a missing first catch and two mine goals at the same checkpoint. Expand, skip, retry and switch to manual mode. Verify that counters and selections stay independent. Test a scene from outside and inside its building, an upstairs visit with a lobby errand and a changed entrance. Check the clock, friendship filters and spoiler settings before each attempt.
 
 For 1.2.3 check a timed visit followed by a pickup, two pickups with an errand in between, an expiring scene, and an appointment with time to spare. Change a chest while a step is expanded, advance a quest without removing it, then reload with another farmer. Verify that stale instructions disappear and the new list reflects the current wallet, supplies and quest state.
@@ -117,6 +119,15 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.5 journal phases and physical stacks
+
+Run `pwsh -NoProfile -File Build.ps1 -Package` and both [preview checks](../Tests/Preview.ps1) with `-Verify`, once with `-Routes`. Run `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.4 -Rounds 7`. The benchmark compares task IDs, appointments and all previous example door pairings by ID. It measures synthetic publication and travel searches. It cannot measure when the player first sees the farm.
+
+- [Stack checks](../Tests/StackDeliveryChecks.cs) independently enumerate 4,096 combinations of exact, category and quality demands with divisible and single-stack handoffs. [Order checks](../Tests/OrderVisitChecks.cs) exercise contested supplies, moving recipients, a partial order resuming under the same ID, bad proofs, completion and board gates. [Greeting checks](../Tests/IntroductionChecks.cs) include 64 schedule comparisons.
+- [StoryAudit](../Tests/StoryAudit.ps1) writes the inventory below with two additional columns. `Shape` records sanitized variants and objective types, tag forms, counts, destinations and local item numbers. Zero represents an unconfirmed count. `BoardRoute` separates inspection of a posting from fulfillment. The [compiled checks](../Tests/JournalRouteAudit.cs) consume the validated build-local input file. Each output must match its ID in ordinal order.
+- `Visit` uses a known rule or destination. `Fixture` tests a representative action. `Partial` tests a later phase only. `Open` identifies missing evidence. `Manual` keeps an instruction outside automatic travel. `Inactive` identifies a dormant definition. Each successful pairing needs a second visible errand with compatible hours and must clear on completion. The [coverage table](COVERAGE.md#journal-pairings) records the limits.
+- With all three packs present the release check compares a SHA-256 digest of source, ID, phase and posting results. If it changes, compare the new local `story-ids.tsv` to the previous build by source and ID. Investigate each affected row and document the changed evidence before updating the digest. Never commit the local reports.
 
 ## 1.2.4 entrance and shared action checks
 

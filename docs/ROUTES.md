@@ -21,6 +21,12 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 ## What to do together
 
+**Special orders.** You can take a finished part of a larger order along on another trip. The guide looks for complete handoffs at one box or to people in the same area. It checks the remaining time and supplies, then shows the most counters it can fit there. The journal keeps the full list. A new catch or collection counter for the same item needs its own progress before the guide suggests handing it over.
+
+For a delivery to a person, have the whole amount in a single stack. Two stacks of different grades can be enough for a donation box even when neither stack will work for a person. If you can combine smaller stacks, do that yourself and let the checklist refresh.
+
+**Introductions.** The guide can suggest a public place to meet up to five people who still count for your journal. It allows ten game minutes per greeting. People can move, so check your journal after each conversation. This suggestion keeps names private and leaves your relationship choices alone.
+
 Green brackets connect consecutive tasks in the same area. Look for **Together** under each title. Open any of those tasks to see which numbered stops go together. A pickup in between, or a return later in the day, can split a visit. If a short errand becomes possible while waiting for a door, the guide can fit it in while keeping the original appointments on time.
 
 If one fishing stop or mine descent helps several goals, the row shows a **goal count**. Open it for the individual counters. A fishing request and a first catch can share a half hour at the same spot when both windows fit. Check how many fish you still need before heading back. Mine objectives can share a descent from the same checkpoint. Each objective needs its own evidence of progress. Skipping the shared attempt sets the other labels for that attempt aside too. A later handoff can still appear.
@@ -47,6 +53,10 @@ Times are estimates between areas. Waiting for a door and time at each stop coun
 - Locked tasks, unresolved prerequisites and future season previews stay out. Enabled categories still matter. For secret tasks, explicitly check Secrets each session. Manual selections survive day changes and reloads. The itinerary is rebuilt.
 
 ## Implementation and verification
+
+[Order visits](../Core/OrderVisits.cs) compare complete counters at a common destination, breaking ties by earlier finish and then less travel. The planner tries the full set first. It tests competing subsets for up to five lines at a destination. Larger groups get two passes favoring short deadlines and longer windows respectively. More than twelve handoffs stay out of this search. After choosing one stop per order, the full planner rechecks supplies and appointments across orders. It cannot yet swap in a different subset within the same order to rescue an unrelated trip.
+
+[Introductions](../Core/Introductions.cs) compare elapsed minutes per greeting across public places, including travel and waiting. Everyone in the proposed group needs a window covering the full visit. The only progress signal is the game's remaining count.
 
 [Visit checks](../Providers/RouteFacts.cs) use [observed travel access](../Providers/TravelAccess.cs). [Packing](../Core/RouteBudget.cs) compares the backpack and eligible pickup areas, assigning each observed stack across competing needs. [Travel](../Core/RouteTravel.cs) can put a visit before, between or after pickups. Every planned handoff needs supplies by the time it happens. Reassigning shared stacks and comparing optional donations use bounded searches.
 

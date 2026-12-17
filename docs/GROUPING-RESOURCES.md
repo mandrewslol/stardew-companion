@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Journal evidence for 1.2.5
+
+Read-only inspection of the installed 1.6.15 assembly found the minimum offered stack check in `ItemDeliveryQuest.OnItemOfferedToNpc` (IL 005B–006B) and `DeliverObjective.OnItemDelivered` (00A2–00C2). `DonateObjective.GetAcceptCount` can take a smaller amount. `SpecialOrder.UpdateDonationCounts` and `ConfirmCompleteDonations` handle individual counters. The planner reserves individual full counters and keeps a separate stock budget for each proposed trip.
+
+`GameLocation.performAction` checks `SpecialOrder.UsesDropBox` and requests a lock for the first matching in-progress team order (near IL 368E). Two Ridgeside definitions use the same box. [The reader](../Providers/OrderVisits.cs) checks the synchronized objectives in team order without invoking any of these actions. A matching identifier alone cannot establish an available box or its ownership.
+
 ## Entrance evidence for 1.2.4
 
 The [entrance checks](../Core/Interiors.cs) use observed tile properties and existing player warps. Confirming the entrance to an indexed scene can support a first visit. It does not grant access to a bedroom, reveal the scene, satisfy an NPC presence clause or grant its reward.
