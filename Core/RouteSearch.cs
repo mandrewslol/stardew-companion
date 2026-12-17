@@ -40,6 +40,12 @@ internal static partial class RoutePlanner
         if (MineRun.CanShare(other) && current.Path.Order.Any(p => MineRun.Covers(other, p) || MineRun.Covers(p, other))) return true;
         if (Due(other) || Advances(other) && !current.Path.Order.Any(Advances)) return true;
         if (!Advances(other)) return false;
+        // Revealing the rescue can extend a Summit or Highlands outing.
+        // Keep the long crossing separate from its approach in the HUD.
+        if (trip is { Map: Highlands.Prison, Entry: true } &&
+            current.Path.Order[^1].Trip?.Map is Highlands.Summit or Highlands.Field &&
+            current.Path.Order.Length < 5 && other.Id is "event:" + Highlands.Free or "event:" + Highlands.Meet)
+            return true;
         // A late opening or an explicit reveal can make a side door useful
         // during a visit already in progress. Keep unrelated outings stable.
         if (current.Path.Order.Length < 5 && current.Path.Order[^1].Trip is { } last &&

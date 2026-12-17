@@ -23,6 +23,7 @@ internal static class Interiors
         ForestVisits.Woods or ForestVisits.Spring => (600, 2600),
         Pondwood.Station or Pondwood.Village or Pondwood.House => (600, 2600),
         Badlands.Post or Badlands.Rail or Badlands.Cave => (600, 2600),
+        Highlands.Field or Highlands.Prison => (600, 2600),
         _ when SwampRoute.Region(map) => (600, 2600),
         "HarveyRoom" => (910, 1500),
         "SebastianRoom" or R + "3Bros2ndFloor" => (910, 2000),

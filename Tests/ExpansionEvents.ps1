@@ -368,6 +368,7 @@ if ($installed.SVE) {
     $keyItem = 'FlashShifter.StardewValleyExpandedCP_Golden_Key'
     $null = $bag.Add($keyItem)
     foreach ($marker in $markers) { Confirm-EventRow $marker $false Now }
+    Confirm-EventRow $prison[1] $false Blocked
     Confirm-EventRow $prison[0] $false Blocked
     $null = $seen.Add('55134261')
     Confirm-EventRow $prison[0] $true Now
@@ -395,6 +396,32 @@ if ($installed.SVE) {
     Confirm-Event 55134263 $true Now
     $null = $seen.Add('55134263')
     Confirm-Event 55134263 $false Now
+
+    Reset-EventFixture
+    $match = $dll.GetType('StardewCompanion.Highlands').GetMethod('Matches',[Reflection.BindingFlags]'NonPublic,Static')
+    $highlands = @($rows | Where-Object { $_.Pack -eq 'SVE' -and $_.Id -in '65360185','65360186','65360187','65360190','55134259','55134260','55134263' })
+    if ($highlands.Count -ne 11) { throw "Recheck Highlands alternatives $($highlands.Count)." }
+    foreach ($entry in $highlands) {
+        if (!$match.Invoke($null,@($entry.Map,$entry.Key))) { throw "Recheck Highlands map and key for $($entry.Id)." }
+    }
+    Confirm-Event 65360185 $false Blocked
+    $null = $seen.Add('65360184')
+    Confirm-Event 65360185 $true Now
+    Confirm-Event 65360186 $false Blocked
+    $null = $seen.Add('65360185')
+    Confirm-Event 65360186 $true Now
+    $null = $seen.Add('65360186')
+    Confirm-Event 65360187 $false Blocked 'HasFlag.*lanceMonsterCrops'
+    $null = $flags.Add('lanceMonsterCrops')
+    Confirm-Event 65360187 $true Now
+    $null = $seen.Add('65360187')
+    Confirm-Event 67363138 $false Now
+    $points.Lance = 1499
+    Confirm-Event 65360190 $false Blocked
+    $points.Lance = 1500
+    Confirm-Event 65360190 $true Now
+    $facts.Time = 2250
+    Confirm-Event 65360190 $false Blocked
 
     Reset-EventFixture
     $facts.Time = 1100

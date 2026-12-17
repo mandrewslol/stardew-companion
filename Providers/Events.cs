@@ -112,6 +112,11 @@ internal sealed partial class Scanner
                 if (!facts.Seen(id))
                 {
                     route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
+                    if (sve && (Highlands.Place(id) != null || id is Highlands.Intro or Highlands.Reward) &&
+                        (!ExpandedRoutesInstalled() || !Highlands.Matches(map,key)))
+                        route = EventEntry.Check(route with { Safe = false }, "Confirm the changed Highlands visit.");
+                    if (sve && Highlands.Place(id) != null && route.State is State.Now or State.Today && !Armed())
+                        route = EventEntry.Check(route, Highlands.Gear);
                     if (sve && id is Badlands.Unlock or Badlands.Arrival or Badlands.Treasure or "908074" &&
                         (!ExpandedRoutesInstalled() || !Badlands.Matches(map,key)))
                         route = EventEntry.Check(route with { Safe = false }, "Confirm the changed grove visit.");
@@ -124,7 +129,8 @@ internal sealed partial class Scanner
                         (!ExpandedRoutesInstalled() || !Pondwood.Matches(map,id,key)))
                         route = EventEntry.Check(route with { Safe = false }, "Confirm the changed train visit.");
                     else if (sve && (Pondwood.Local(map) || ForestVisits.Parent(map) != null ||
-                        map is Badlands.Rail or Badlands.Cave) && route.State is State.Now or State.Today)
+                        map is Badlands.Rail or Badlands.Cave or Highlands.Field or Highlands.Prison) &&
+                        route.State is State.Now or State.Today)
                         route = EventEntry.Window(route, RouteFacts.Origin(Game1.currentLocation?.Name ?? ""), time, ReadTravelAccess());
                     if (rsv && (RidgeVisits.Scene(map) != null || RidgeVisits.Directions(id) != null) &&
                         (!ShrineInstalled() || !RidgeVisits.Matches(map, id, key)))
@@ -226,6 +232,19 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (sve && (Highlands.Place(id) == best.Map || id is Highlands.Intro or Highlands.Reward) && ExpandedRoutesInstalled())
+            {
+                foreach (var step in Highlands.Directions(id,Game1.currentLocation?.Name ?? "",stock.Bag(Highlands.Key)>0,
+                    facts.Seen(Highlands.Marker),stock.Count(Highlands.Key)>0))
+                {
+                    steps.Add(step);
+                    body.Append("\n\n").Append(step);
+                }
+                if (Highlands.Place(id) != null && !facts.Seen(Highlands.Boat))
+                    links = links.Append("event:" + Highlands.Boat).ToArray();
+                if (id is Highlands.Meet or Highlands.Free)
+                    links = links.Append("stock:(O)" + Highlands.Key).Distinct().ToArray();
+            }
             if (sve && id is Badlands.Unlock or Badlands.Arrival or Badlands.Treasure && ExpandedRoutesInstalled())
             {
                 foreach (var step in Badlands.Directions(id, Game1.currentLocation?.Name ?? ""))
@@ -243,7 +262,7 @@ internal sealed partial class Scanner
                 }
                 else links = links.Append("event:" + Badlands.Unlock).ToArray();
             }
-            if (sve && id is Badlands.WeaponMarker or Badlands.ScheduleMarker)
+            if (sve && id is Badlands.WeaponMarker or Badlands.ScheduleMarker or Highlands.Chest)
                 body.Append("\n\nThis entry controls chest respawns. It does not record whether you took anything.");
             if (sve && (Pondwood.Place(id) == best.Map || id == Pondwood.Unlock) && ExpandedRoutesInstalled())
             {
@@ -372,6 +391,10 @@ internal sealed partial class Scanner
         Badlands.Post => "Castle Village Outpost",
         Badlands.Rail => "Desert Railway",
         Badlands.Cave => "Treasure Cave",
+        Highlands.Field => "Highlands",
+        Highlands.Cave => "Highlands Cavern",
+        Highlands.Post => "Highlands Outpost",
+        Highlands.Prison => "Highlands Prison",
         SpiritRoute.Map => "Spirit Realm",
         "Custom_AdventurerSummit" => "Adventurer Summit",
         "Custom_GrandpasShedRuins" => "Grandpa's Shed ruins",
@@ -445,7 +468,14 @@ internal sealed partial class Scanner
             Badlands.Unlock => "Open the northeast portal",
             Badlands.Arrival => "Meet the guards",
             Badlands.Treasure => "Cross the Badlands",
-            Badlands.WeaponMarker or Badlands.ScheduleMarker => "Chest spawn record",
+            Badlands.WeaponMarker or Badlands.ScheduleMarker or Highlands.Chest => "Chest spawn record",
+            Highlands.Intro => "Board Marlon's boat",
+            Highlands.Crops => "Start Monster Crops",
+            Highlands.Reward => "Advance the Monster Crops reward",
+            Highlands.Study => "Monster studies with Lance",
+            Highlands.Meet => "Meet the prisoner",
+            Highlands.Free => "Bring the Golden Key",
+            Highlands.Marker => "Golden Key record",
             ForestVisits.FirstWoods => "First visit",
             ForestVisits.FirstSpring => "Record a first visit",
             "908076" or "908077" => "Grove connection",

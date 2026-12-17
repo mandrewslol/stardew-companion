@@ -64,6 +64,28 @@ internal sealed partial class Scanner
         if (entrances.TryGetValue(map, out bool open)) return open;
         try
         {
+            if (map is Highlands.Field or Highlands.Prison)
+            {
+                if (!ExpandedRoutesInstalled() || !UniqueLocation(Highlands.Summit) || !UniqueLocation(Highlands.Field) ||
+                    map == Highlands.Field && !UniqueLocation(Highlands.Post) ||
+                    map == Highlands.Prison && (!UniqueLocation(map) || !UniqueLocation(Highlands.Cave)))
+                    return entrances[map] = false;
+                string? previous = null;
+                xTile.Layers.Layer? ground = null, obstacles = null;
+                bool Clear(string area, int x, int y)
+                {
+                    if (area != previous)
+                    {
+                        var data = firstLocation[area].map;
+                        ground = data?.GetLayer("Back");
+                        obstacles = data?.GetLayer("Buildings");
+                        previous = area;
+                    }
+                    return ground?.Tiles[x,y] != null && obstacles != null && obstacles.Tiles[x,y] == null;
+                }
+                return entrances[map] = Highlands.Entrance(map,p.eventsSeen.Contains,JournalVisited,
+                    InteriorTile,ExactPlayerWarp,Armed,Clear);
+            }
             if (map is Badlands.Post or Badlands.Rail or Badlands.Cave)
             {
                 if (!ExpandedRoutesInstalled() || !UniqueLocation("Backwoods") || !UniqueLocation(Badlands.Grove) ||

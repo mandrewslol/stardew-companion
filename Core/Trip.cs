@@ -13,7 +13,8 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
         ? Map == "SkullCave" && Minutes is 240 or 600
         : Minutes is > 0 and <= 120;
 
-    internal static string? ApproachMap(string map) => RidgeVisits.Parent(map) ?? ForestVisits.Parent(map);
+    internal static string? ApproachMap(string map) => map == Highlands.Field ? Highlands.Summit :
+        RidgeVisits.Parent(map) ?? ForestVisits.Parent(map);
 
     // Only a verified side trip may extend a visit to its approach map.
     // An entry scene on the return journey is a separate appointment.

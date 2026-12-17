@@ -140,8 +140,26 @@ internal static class EventEntry
             return f.Mail("hasPickedUpMagicInk") ? r with { Safe = false, HasProgressGate = true }
                 : Wait(r with { Safe = false }, "Collect the ink first.");
         if (!sve) return r;
-        if (id is Badlands.WeaponMarker or Badlands.ScheduleMarker)
+        if (id is Badlands.WeaponMarker or Badlands.ScheduleMarker or Highlands.Chest)
             return r with { Safe = false, HasProgressGate = false };
+        if (id == Highlands.Reward)
+        {
+            var visit = r with { Safe = false, HasProgressGate = true };
+            return f.Mail("lanceMonsterCrops") && f.Seen(Highlands.Crops) ? visit :
+                Wait(visit, "Complete Lance's Monster Crops order and wait for the completion flag.");
+        }
+        if (Highlands.Place(id) is { } target)
+        {
+            r = r with { Safe = false, HasProgressGate = true };
+            if (r.Map != target) return Check(r,"Confirm the entrance for this Highlands visit.");
+            if (id == Highlands.Meet && f.Carried(Highlands.Key) > 0 && !f.Seen(Highlands.Marker))
+                return Wait(r, "Register the key by entering the Highlands, cavern or farmhouse before the rescue.");
+            bool prison = target == Highlands.Prison;
+            int close = prison ? 1700 : 2240;
+            if (f.Time > close) return Wait(r, "Leave time to return from the Highlands. Try tomorrow.");
+            r = r with { Closes = Math.Min(r.Closes,close),
+                Window = prison ? "Enter by 5 pm for the return crossing." : "Enter by 10:40 pm to return by boat." };
+        }
         if (id == "908074" && r.Map == "FarmHouse")
         {
             var visit = r with { Safe = false, HasProgressGate = true };

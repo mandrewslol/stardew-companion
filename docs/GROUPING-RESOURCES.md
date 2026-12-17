@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Expanded Highlands for 1.2.38
+
+[Highlands](../Core/Highlands.cs) uses the personal 65360184 boat patch from SpecialOrder.json. The [map test](../Tests/HighlandsEvidence.ps1) reads the installed patch, TMX floor and three interiors. From the return warp to the dock the checked field path has 187 steps. The cavern has 266 steps between its return landing and the tile above the southern exit. Both directions share this path. The itinerary estimates 130 and 190 minutes for the crossings plus 20 for the boat. Reserve the rest of the day after the prison. Enemy activity and player speed can change travel time.
+
+Lance.json uses two weather variants per boat visit, study and crop introduction. Mail lanceMonsterCrops enables the silent farmhouse transition before the farm reward. Other.json contains a separate chest marker. In asNPCs.json the key registers at three maps. Both rescue variants require the item in hand and the translation guide. The first visit without a key is optional.
+
 ## Expanded northeast portal for 1.2.37
 
 [Badlands](../Core/Badlands.cs) checks personal progress for 908078 separately from shared access. The common gates are 1337098, 908072, 908073, 908074 and 908076. The community branch adds 908075 and 908077. A separate farm entry on day 28 of any season in years 3 through 35 needs 908072 alone. The live asset still needs the matching key.

@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.37 (`dist/StardewCompanion-1.2.37-990AA3E8.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `990AA3E8865AA4A3100556FB4283682E77B48921227C15FD97A51B4CF4E3F5AD` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.38. Check the Highlands and Legendary Trio including events 1337932 and 1337931, remaining entrances, scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.38 (`dist/StardewCompanion-1.2.38-8DC116EB.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `8DC116EB303BD53DC98ECBF749210445F835DFC5FBA29834D7A202B71F4DB548` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.39. Check Highlands combat drops and key acquisition, Monster Crops, Legendary Trio including 1337932 and 1337931, six remaining entrances, scripts and order hooks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.38 • Highlands
+
+[Highlands](../Core/Highlands.cs) verifies the personal boat and links two prison visits after a Summit stop. Three other entrances can share the dock trip. A carried key can skip an extra crossing. The silent farmhouse step advances the Monster Crops reward. The outpost marker stays off the checklist.
+
+The [checks](TESTS.md#1238-highlands) passed 53,221 assertions, 287 lifecycle checks including 22 interruptions, 223 event cases, 1,953 portal paths, preference checks, both previews and T16 with 223 roots and 351 signatures or bodies. Zero build warnings or errors. No game launch, deployment or save access. Dynamic obstacles, return times, enemy activity and reward timing need owner checks.
+
+Seven paired synthetic rounds against v1.2.37 matched IDs and order. Median final times in ms were 74.846 to 74.863 for the panel, 104.717 to 104.662 for the guide and 117.142 to 117.776 overall. These exclude live farm loading. All 1,116 report IDs remain. 839 event examples have a structural pairing, six remain unresolved or local, and 51 scripts or repeats remain separate.
 
 ## 1.2.37 • Portal visits and outpost pickups
 

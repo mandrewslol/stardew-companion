@@ -108,6 +108,12 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
+        if (map is Highlands.Field or Highlands.Prison)
+        {
+            if (!expanded || !restrictedAccess || !scene || trip.Minutes != SceneMinutes || trip.Cost != 0 ||
+                !id.StartsWith("event:",StringComparison.Ordinal) || Highlands.Place(id[6..]) != map) return null;
+            trip = trip with { Close = Math.Min(trip.Close,map == Highlands.Prison ? Highlands.ReturnBy : 2300) };
+        }
         if (map is Badlands.Post or Badlands.Rail or Badlands.Cave)
         {
             if (!expanded || !restrictedAccess && (scene || !atMap)) return null;

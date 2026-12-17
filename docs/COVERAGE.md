@@ -1,4 +1,4 @@
-# Coverage of 1.2.37
+# Coverage of 1.2.38
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -21,12 +21,14 @@ The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example vis
 | Source | Same visit | Linked stops | Door unresolved | Local only | Script or repeat |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Base game | 177 | 0 | 0 | 0 | 0 |
-| Stardew Valley Expanded | 295 | 1 | 11 | 1 | 27 |
+| Stardew Valley Expanded | 298 | 3 | 5 | 1 | 28 |
 | Ridgeside Village | 310 | 9 | 0 | 0 | 14 |
 | Adventurer’s Guild Expanded | 42 | 0 | 0 | 0 | 9 |
-| **Total** | **824** | **10** | **11** | **1** | **50** |
+| **Total** | **827** | **12** | **5** | **1** | **51** |
 
-This tests scheduling for 834 of 846 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 12 unresolved or local examples remain open. The 50 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+This tests scheduling for 839 of 845 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The six unresolved or local examples remain open. The 51 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+
+Three Highlands visits can follow a stop at Adventurer Summit. Both prison visits end a longer outing. The outpost marker is a script. The silent farmhouse visit after Monster Crops still matters for the next reward. Live combat and acquiring the key need separate checks.
 
 Two former entry examples govern chest respawns. They are now recorded as scripts. The audit retains both IDs. Three pickups require observed contents and free backpack space. The railway visit can share the pickup outing, and the long cave crossing is a separate final leg. Travel times and combat outcomes remain estimates.
 

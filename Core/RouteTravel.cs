@@ -136,6 +136,10 @@ internal static class RouteTravel
         // The mine entrance depends on SVE configuration. Attach it once
         // per profile so the old entrance cannot create a false shortcut.
         Door("Mountain", Summit, "Adventurer Summit", 30);
+        Door(Summit,Highlands.Field,"Highlands",Highlands.BoatMinutes);
+        Door(Highlands.Field,Highlands.Cave,"Highlands Cavern",Highlands.FieldMinutes);
+        Door(Highlands.Cave,Highlands.Prison,"Highlands Prison",Highlands.CaveMinutes);
+        Door(Highlands.Field,Highlands.Post,"Highlands Outpost",20);
         Area("Mine", "Mines entrance");
         Door(Summit, "AdventureGuild", "Adventurer's Guild");
         Door("AdventureGuild", "Custom_GE_MonsterResearchWing", "Monster research wing");
@@ -424,6 +428,12 @@ internal static class RouteTravel
                 if (last != 0 || pages[i].Id != SpiritRoute.Guide || !pages[i].Hidden) return null;
                 if (trip.Choice == SpiritRoute.Local ? origin != SpiritRoute.Map || n != 1 || pickupMaps.Length != 0 :
                     origin == SpiritRoute.Map) return null;
+                last = 1 << i;
+            }
+            else if (trip.Map == Highlands.Prison)
+            {
+                if (last != 0 || !trip.Entry || pages[i].Id is not ("event:" + Highlands.Meet or "event:" + Highlands.Free) ||
+                    trip.Close > Highlands.ReturnBy) return null;
                 last = 1 << i;
             }
             else if (trip.Map == Badlands.Cave)

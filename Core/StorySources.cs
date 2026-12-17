@@ -281,7 +281,7 @@ internal static class StorySources
         Scene("55134263", "Custom_Highlands", after: "55134259");
         Scene("65360186", "Custom_Highlands", after: "65360185");
         Scene("65360190", "Custom_Highlands", "Lance");
-        Scene("67363138", "Custom_HighlandsOutpost", after: "65360187");
+        Scene("67363138", "Custom_HighlandsOutpost", after: "65360187", script: true);
         Scene("2000000", "Custom_JenkinsHouse", "Victor");
         Scene("2000003", "Custom_JenkinsHouse", "Victor", after: "2000002");
         Scene("4000001", "Custom_JenkinsHouse", "Olivia", optional: true);

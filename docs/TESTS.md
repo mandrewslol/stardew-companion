@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.38 compare the dock before and after the boat patch, a first meeting without a key and a rescue with the registered key. Check a reentry from the outpost, an unarmed trip, insufficient return time, and the farmhouse visit after Monster Crops. Confirm each visit retires. Use only a disposable backed-up copy.
+
 For 1.2.37 compare a locked portal with an open one on a test farm. Enable Secrets, check reward rows with a full backpack, then make space. A collected or locked chest should drop out. Check the railway visit first and the cave last. A missing weapon or a late start should withhold the crossing.
 
 For 1.2.36 check the train on a test copy. Compare a wallet below 1,000g with exactly 1,000g, then check the remaining budget after arrival. A station visit can precede a compatible character meeting. Test the later sunny and rainy windows separately. Check that disabling Secrets or the character hides the corresponding visit.
@@ -183,6 +185,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.38 Highlands
+
+[HighlandsChecks](../Tests/HighlandsChecks.cs) blocks each of 456 positions, checks boat ownership, gear, changed exits, the carried key and 720 departures over six event variants. Reveal the prison after starting a Summit task and confirm the planner keeps it separate and last. [Installed map checks](../Tests/HighlandsEvidence.ps1), 223 release event cases, both previews and seven paired rounds passed. The six report changes are three grouped arrivals, two linked visits and a chest marker. Report SHA-256 `0BE6368FCC6E531E1020C5C67064B5E0D57D8946AEAD44FEA35C057B89DA995A`.
 
 ## 1.2.37 Expanded portal and pickups
 
