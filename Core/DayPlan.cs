@@ -42,7 +42,8 @@ internal static partial class RoutePlanner
     private static Window VisitWindow(Page p, HashSet<string>? linked)
     {
         var t = p.Trip!;
-        return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice, p.Harvest?.Building ?? p.Mine?.Key,
+        return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice, p.Harvest?.Building ?? p.Mine?.Key ??
+            (t.Choice == "mine:descent" ? t.Note : null),
             Due(p), Advances(p), GoalStep(p, linked));
     }
 
@@ -175,7 +176,7 @@ internal static partial class RoutePlanner
             if (overfull && Tight(state, page)) due[i]++;
             steps[i] = Advances(page) ? 1 : 0;
             goals[i] = GoalStep(page, linked) ? 1 : 0;
-            if (page.Mine is { IsCavern: true })
+            if (MineRun.CanShare(page))
             {
                 var extra = RunBenefit(page, eligible, linked);
                 due[i] += extra.Due * (total + 1);
@@ -232,7 +233,8 @@ internal static partial class RoutePlanner
             }
             return false;
         }
-        void Visit(int code, int mask, int from, int count, int clock, int travel, int funds, int urgent, int progress, int linkedSteps)
+        void Visit(int code, int mask, int from, int count, int clock, int travel, int funds, int urgent, int progress, int linkedSteps,
+            int combined = 0)
         {
             for (int i = 0; i < n; i++)
             {
@@ -248,9 +250,9 @@ internal static partial class RoutePlanner
                 int slot = code - code / block * stride[i];
                 if (!FitsBag(next) || !seen[i][slot].Admit(end, walked)) continue;
                 if (count < order.Length) order[count] = batches?[i][taken[i]] ?? pool[i];
-                // A descent ends the itinerary. At equal progress favor
-                // goals sharing that attempt before adding separate stops.
-                int shared = trip.LastStop ? steps[i] - 1 : 0;
+                // A short hunt may precede another stop. Preserve its
+                // sharing benefit through the rest of the itinerary.
+                int shared = combined + Math.Max(0, steps[i] - 1);
                 var score = (-urgent - due[i], -progress - steps[i], -linkedSteps - goals[i], -shared, -count - 1, end, walked);
                 if (score.CompareTo(best) < 0)
                 {
@@ -260,7 +262,7 @@ internal static partial class RoutePlanner
                 if (trip.LastStop) continue;
                 taken[i]++;
                 Visit(code + stride[i], next, i, count + 1, end, walked, funds - trip.Cost, urgent + due[i],
-                    progress + steps[i], linkedSteps + goals[i]);
+                    progress + steps[i], linkedSteps + goals[i], shared);
                 taken[i]--;
             }
         }

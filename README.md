@@ -25,7 +25,7 @@ Launch through SMAPI and load your farm. Companion waits for Stardew to draw the
 
 **Follow a walkthrough.** Click **Routes** at the bottom of the checklist or check **Routes** in **F8**. The two tabs become one **Active** list. Open each numbered task for directions and supplies. If a shop is closing soon, the guide can send you there before a later chest pickup. Green brackets and **Together** mark errands you can do in one visit. If two requests need different wild plants, the guide can suggest a place to look for both.
 
-**Work on several goals at once.** A stop marked **2 goals** might cover a fish you need for a request and your first catch for the collection. Open it to see both goals. The checklist updates each one separately.
+**Work on several goals at once.** A stop marked **2 goals** might combine a hunt with a trip to the next mine elevator. If you're already heading to the frozen floors, the guide can remind you to look for Dust Sprites and bats on the same descent. Open the stop to see what each request still needs. The checklist updates each counter separately.
 
 **Find a fresh pickup.** If an accepted quest needs a new item, Routes can point to a ripe crop, a finished machine or an egg on the coop floor. Open the task for the location and tile. If you need five wood, a wood chipper with five ready can save a walk between several recycling machines. The guide checks your journal again after you collect.
 

@@ -400,6 +400,13 @@ internal sealed partial class Scanner
             q.dailyQuest.Value ? "board:" + q.dayQuestAccepted.Value :
             "quest:" + (id.Length > 0 ? id : $"{q.questType.Value}.{identityTarget}.{q.dayQuestAccepted.Value}");
         if (board) offerIds.Add(key);
+        if (!board && !q.completed.Value && !q.destroy.Value && q is SlayMonsterQuest hunt && remaining > 0)
+        {
+            var job = Hunt.Quest(key, fields.ElementAtOrDefault(4), hunt.monsterName.Value,
+                hunt.numberToKill.Value, hunt.numberKilled.Value, hunt.target.Value, id);
+            descent = ReadHunt(job, out uncertain);
+            if (descent != null) place = descent.Visit.Map;
+        }
         string action = board ? "Check the Help Wanted board" : q.completed.Value ? "Check your quest reward" :
             need?.Action ?? title;
         string hint = board ? title : q.daysLeft.Value > 0 ? Conditions.Duration(q.daysLeft.Value) :
@@ -723,7 +730,12 @@ internal sealed partial class Scanner
                 else
                 {
                     remaining += (long)objective.maxCount.Value - objective.currentCount.Value;
-                    if (objective is ReachMineFloorObjective floor)
+                    if (!board && objective is SlayObjective hunt)
+                    {
+                        descent = ReadHunt(OrderHunt(order, data, hunt, days, ReadText), out check);
+                        if (descent != null) place = descent.Visit.Map;
+                    }
+                    else if (objective is ReachMineFloorObjective floor)
                     {
                         if (floor.skullCave.Value && !ReadMines().CavernOpen)
                             locked = "Unlock the desert cave first.";

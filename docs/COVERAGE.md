@@ -1,4 +1,4 @@
-# Coverage of 1.2.11
+# Coverage of 1.2.12
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -34,11 +34,13 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
-| 130 quests | 43 destination or story examples and 60 action examples | 16 unresolved, 8 manual and 3 inactive |
-| 83 orders | 56 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 9 unresolved and 4 inactive |
+| 130 quests | 43 destination or story examples and 70 action examples | 6 unresolved, 8 manual and 3 inactive |
+| 83 orders | 59 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 6 unresolved and 4 inactive |
 | Posting for those same 83 orders | 54 board reviews | 22 script starts, 3 unresolved festival postings and 4 inactive |
 
-The 16 open quests include ten combat counters, four destinations and two story steps. The nine open orders include one scripted collection, three combat objectives, two destinations and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+The six open quests include four destinations and two story steps. The six open orders include one scripted collection, two destinations and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+
+The [hunt checks](../Tests/HuntChecks.cs) pair ten accepted monster quests and three slay orders. They exercise four town targets, three festival targets and one Ridgeside target separately from the 76 item and fishing slots. Five Ridgeside quests also have a later report example with an invented NPC location. An accepted assignment does not prove the corresponding posting, spawn or live handoff. Automatic hunts assume normal difficulty, known access and carried gear. Custom weapons, extra ways to finish mummies, alternate monster habitats and modded elevators remain outside these examples.
 
 The [machine checks](../Tests/MachineChecks.cs) and [installed definitions](../Tests/MachineEvidence.ps1) cover eight machine types. Robin’s resource order and Marlon’s accepted festival request have examples for both possible targets each. Pam, Gunther, Robin, Willy and Susan have separate collection and donation examples. The nine partial cases include these five, Daia, Linus, Evelyn and Gus. They still need live evidence of the transition between phases.
 

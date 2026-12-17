@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.12 try an accepted hunt and an active mine milestone on overlapping floors. Check the directions and separate counters, then try a different floor range, a newly available checkpoint and a missing weapon. Verify a report after the last kill, a late cavern departure and a monster order that changes targets. Test party credit and altered enemy spawns separately.
+
 For 1.2.11 check ready machine products during an accepted order. Compare a single large stack with several smaller ones, the wrong juice flavor, a machine still processing, inventory collected earlier, a full backpack and an output transferred by Automate. Confirm that only the journal advances the count. Check a shared flower pickup if both Ridgeside orders are active. Verify that an inaccessible later drop box never becomes a donation stop and that ordinary map pickups disappear during a replacement festival.
 
 For 1.2.10 compare ready freshwater catches, ocean catches and trash against the accepted order. Check a full backpack, multiple ready traps, previously collected inventory, a pot emptied by a helper, the same request after a pickup, and a later donation. Check shared directions only if both cleanup requests are actually active. Compare the suggested tile with the shoreline and note any obstruction.
@@ -131,6 +133,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.12 combat and mining
+
+Run `pwsh -NoProfile -File Build.ps1 -Package`, both HUD previews and `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.11 -Rounds 7 -PriorJournal <prior> -CurrentJournal <current>`. Expect ten monster quests and three slay orders to change from OpenCombat to FixtureHunt with all postings preserved. The journal phase fingerprint is `F5D4789C080B9DEEE508DC2613DA9BD2C9773A641470B2B85EF5ACF85E257EEE`. The local report SHA-256 is `9CF7FB5092D2DF26D693B415333B61FBADCCED351B4342C8D58F5F757333E74A`.
+
+The [hunt checks](../Tests/HuntChecks.cs) compare 120 mine depths with eight target ranges, test shared and incompatible attempts, and check gear, access, altered counters, reports, dismissals, skips and late departures. The [evidence checks](../Tests/HuntEvidence.ps1) validate all ten supplied quest terms and eight order targets separately. Synthetic tests cannot prove live spawn rates, NPC locations or credit.
 
 ## 1.2.11 finished machines
 

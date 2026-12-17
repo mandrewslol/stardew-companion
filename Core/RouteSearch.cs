@@ -37,7 +37,7 @@ internal static partial class RoutePlanner
     internal static bool Reconsider(TravelState state, RoutePlan current, Page other)
     {
         if (other.Trip is not { } trip || Earliest(state, other) == int.MaxValue) return false;
-        if (other.Mine != null && current.Path.Order.Any(p => MineRun.Covers(other, p))) return true;
+        if (MineRun.CanShare(other) && current.Path.Order.Any(p => MineRun.Covers(other, p) || MineRun.Covers(p, other))) return true;
         if (Due(other) || Advances(other) && !current.Path.Order.Any(Advances)) return true;
         if (!Advances(other)) return false;
         // Add a newly observed pickup while still visiting this map.
@@ -174,7 +174,7 @@ internal static partial class RoutePlanner
                 if (closing.Contains(row.Id)) urgent++;
                 if (Advances(row)) progress++;
                 if (GoalStep(row, linked)) goals++;
-                if (row.Mine != null && runs != null && runs.TryGetValue(row.Id, out var extra))
+                if (runs != null && runs.TryGetValue(row.Id, out var extra))
                 {
                     deadlines += extra.Due;
                     progress += extra.Steps;
@@ -203,7 +203,7 @@ internal static partial class RoutePlanner
         if (DayPlan(state, all, linked) is { } full)
             return full;
         foreach (var page in all)
-            if (page.Mine is { IsCavern: true })
+            if (MineRun.CanShare(page))
                 (runs ??= new(StringComparer.Ordinal))[page.Id] = RunBenefit(page, all, linked);
 
         // The time before departure matters. A long walk can require

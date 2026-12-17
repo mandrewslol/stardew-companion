@@ -47,7 +47,7 @@ internal sealed class TaskEffort
 
     private EffortEstimate Plan(Page page, Requirement[]? needs)
     {
-        long missing = 0, work = Band(page.Mine is { IsCavern: true } run ? run.Goal : page.Remaining), batches = 0;
+        long missing = 0, work = Band(page.Mine is { IsCavern: true, Combat: null } run ? run.Goal : page.Remaining), batches = 0;
         int difficulty = 0, visited = 0;
         HashSet<string>? stops = null, path = null;
         Dictionary<string, long>? reserved = null;

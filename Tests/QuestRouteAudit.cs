@@ -145,7 +145,8 @@ internal static class QuestRouteAudit
         if (type == "Monster")
         {
             Require(page, !RouteFacts.Candidate(page with { Remaining = 1 }), "unfinished counter counted as a handoff");
-            return "OpenCombat";
+            HuntChecks.PairQuest(page);
+            return "FixtureHunt";
         }
         if (type == "Basic" && id == "928000111") return "ManualPuzzle";
         if (type == "Basic" && StoryRules.QuestEnd(id) is { } end)

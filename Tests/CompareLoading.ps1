@@ -3,7 +3,7 @@
 # Optionally supply the two local story-ids.tsv files produced by Build.ps1.
 # From v1.2.7, also check order-choices.tsv. From v1.2.8, check harvest-evidence.tsv.
 param([ValidateRange(1,31)][int]$Rounds = 9,
-    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10')][string]$Baseline = 'v1.2.10',
+    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11')][string]$Baseline = 'v1.2.11',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -18,11 +18,13 @@ $journalHashes = @{
     'v1.2.8' = 'F8089F5226E05D30AA8804A45AD8811EB6B1365E70DE47B8FF188295428D5FE7'
     'v1.2.9' = '5ADBB6BC1B63E8482F3231D582F88AE417F12C135061FBA7F880344582A0A9D8'
     'v1.2.10' = 'D951988FF1ADDDEAEFC87ABB9DF0AC380BDC42B932DA4546CBBA64C281A042AC'
+    'v1.2.11' = '9AAD23718E00D2C2948F695CC3F1F73D8AB35697436CEB3184F1C1627075BB8B'
 }
 $reportHashes = @{
     'v1.2.8' = '4D9B3B4E008AB7154D271B27CB02F1335CB2675A28F28C66288781D3709312AF'
     'v1.2.9' = 'F465D0506E576D08A81C1FE193603BBA6857231E08DF468C71AAF3FCD7490A9F'
     'v1.2.10' = '62799B7242F26190F5DA1A5FC3078EAF2582BF335AB1439ACD0D1F6AA6553F69'
+    'v1.2.11' = '0A46F954F745CB0B58DE587E0148C644A7BBD068E730C089AEB67DBC65E63C01'
 }
 if ($PriorJournal -and !$journalHashes.ContainsKey($Baseline)) {
     throw "No journal phase fingerprint for $Baseline. Omit both journal paths for this baseline."
@@ -128,6 +130,14 @@ function Compare-JournalReports($Before, $After) {
             $changes++
             # The release audit pins the final result. The comparison can also
             # run against an identical report or an intermediate candidate.
+            if ($Baseline -eq 'v1.2.11') {
+                if ($from -ceq 'OpenCombat' -and $to -ceq 'FixtureHunt' -and $key -cin
+                    'Order/Clint','Order/DesertFestivalMarlon1','Order/RSV.SpecialOrder.SlayViperial',
+                    'Quest/15','Quest/72861006','Quest/72861007','Quest/72861014','Quest/72861015','Quest/72861021',
+                    'Quest/9280004','Quest/928000121','Quest/928000131','Quest/928000141') { continue }
+                $lost.Add($change)
+                continue
+            }
             if ($Baseline -eq 'v1.2.10') {
                 if ($from -ceq 'PartialDonate') {
                     if ($key -ceq 'Order/RSV.UntimedSpecialOrder.DaiaQuest' -and $to -ceq 'PartialForageDonate') { continue }
@@ -211,6 +221,7 @@ $expectedCommit = switch ($Baseline) {
     'v1.2.8' { '61c46ed8a33a408efd68bd08c3fad9f7375e5db7' }
     'v1.2.9' { '26156f0830095ae5c8727506e04793b90880578b' }
     'v1.2.10' { '0c3c57bd60f51b2d789fa8ff6e41aae64af6cc31' }
+    'v1.2.11' { '27a3784c1a26caad79366300ce9cb1972393a076' }
 }
 $commit = git -C $root rev-parse "$Baseline^{commit}"
 if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baseline' }

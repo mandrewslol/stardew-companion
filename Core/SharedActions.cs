@@ -40,7 +40,7 @@ internal sealed class SharedActions
     {
         if (p.History != History.Incomplete || p.Options != 0 || p.DailyOffer || p.CartFor != "" ||
             p.Trip is not { Cost: 0 } trip || string.IsNullOrWhiteSpace(trip.Note)) return false;
-        if (MineRun.IsRun(p)) return p.Mine is { IsCavern: true } && MineRun.Verified(p);
+        if (MineRun.IsRun(p)) return MineRun.CanShare(p) && MineRun.Verified(p);
         if (p.Harvest != null) return HarvestRoute.Attempt(p);
         if (trip.Choice.StartsWith("ship:(O)", StringComparison.Ordinal))
         {
@@ -78,10 +78,14 @@ internal sealed class SharedActions
         foreach (var p in visible)
         {
             if (p.Id == lead.Id || p.Trip is not { } t || t.Choice != visit.Choice || t.Map != visit.Map ||
-                t.Note != visit.Note || t.Open > arrival ||
+                t.Open > arrival ||
                 !RouteFacts.Fits(t, arrival, null) || !Supported(p) || !eligible(p)) continue;
-            if (lead.Mine != null ? !MineRun.Covers(lead, p) : t.Minutes != visit.Minutes) continue;
-            if (t.Choice == "mine:descent" && p.Current.HasValue && lead.Current.HasValue && p.Current != lead.Current)
+            if (lead.Mine != null || p.Mine != null)
+            {
+                if (!MineRun.Covers(lead, p)) continue;
+            }
+            else if (t.Note != visit.Note || t.Minutes != visit.Minutes) continue;
+            if (p.Mine == null && t.Choice == "mine:descent" && p.Current.HasValue && lead.Current.HasValue && p.Current != lead.Current)
                 continue;
             if (p.Harvest != lead.Harvest) continue;
             // Only the collection and one order can share a physical load.
@@ -94,7 +98,7 @@ internal sealed class SharedActions
         // Don't search for a second stop to cover work that already fits.
         // A new deadline still gets a chance to lead the route.
         foreach (var p in matches)
-            if (lead.Mine != null || !RoutePlanner.Due(p) || RoutePlanner.Due(lead)) covered.Add(p.Id);
+            if (lead.Mine != null || p.Mine?.Combat != null || !RoutePlanner.Due(p) || RoutePlanner.Due(lead)) covered.Add(p.Id);
         return companions[lead.Id] = matches.OrderByDescending(RoutePlanner.Due).ToArray();
     }
 
@@ -102,6 +106,24 @@ internal sealed class SharedActions
 
     internal static IEnumerable<string> Directions(Page lead, Page[] others)
     {
+        if (lead.Mine?.Combat != null || others.Any(p => p.Mine?.Combat != null))
+        {
+            yield return "Work on these together. Encounters vary. Check each journal counter separately.";
+            var advised = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var page in others.Prepend(lead))
+            {
+                string name = page.Title + (RoutePlanner.Due(page) ? " (today)" : "");
+                if (page.Mine?.Combat is { } hunt)
+                {
+                    yield return $"{name} • {hunt.Counter}";
+                    if (advised.Add(hunt.Monster)) yield return hunt.Advice;
+                }
+                else if (page.Mine is { } run) yield return $"{name} • {run.Steps()[0]}";
+                else yield return $"{name} • toward floor {page.Target ?? 120}.";
+            }
+            yield return "Take your weapon and pickaxe. Leave time for the return trip.";
+            yield break;
+        }
         if (lead.Mine is { IsCavern: true })
         {
             yield return "Use this descent for these goals. Check each one as you go.";
@@ -161,7 +183,7 @@ internal sealed class SharedActions
         (hold.Visit.LastStop ? page.Trip?.Choice == hold.Visit.Choice :
             hold.HarvestCounter == null ? page.Trip == hold.Visit :
             page.Harvest != null && page.Needs?.FirstOrDefault()?.Id == hold.HarvestCounter) &&
-        (hold.Skipped || !(page.Current > hold.Current) && (!hold.Visit.LastStop || page.Remaining >= hold.Remaining) &&
+        (hold.Skipped || !(page.Current > hold.Current) && (!(hold.Visit.LastStop || page.Mine?.Combat != null) || page.Remaining >= hold.Remaining) &&
             (page.Needs?.FirstOrDefault()?.Outstanding ?? 0) >= hold.Quantity);
 
     internal void Check(Index visible, GuideProgress progress, HashSet<string> completed)

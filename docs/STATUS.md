@@ -2,14 +2,22 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Planning only**. The owner cleared the continuous goal and requested a stop after 1.2.11. No further release or implementation is authorized. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
+| Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.11 (`dist/StardewCompanion-1.2.11-297E9956.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `297E9956B86DF66BF1BDCD2C8EFD1C947809EBD861B6962D01D962F8B63B6BE8` |
-| Next action | Stop. Unresolved [P34](PLAN.md#p34--continuous-route-optimization) cases include one scripted Ridgeside collection, combat counters, 42 event entrances, trigger variants and non-story tasks. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.12 (`dist/StardewCompanion-1.2.12-6313BDC7.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `6313BDC7B8C92F5F81E88BBE57B129760C18591E50358AB2318630906216610D` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.13. Check the four unresolved Ridgeside quest destinations, the SVE order entrances and related event entrances. Keep the remaining story steps, event variants and earlier special order phases open. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.12 • Combat and mining
+
+The [hunt reader](../Providers/MineVisits.cs) and [floor rules](../Core/Hunt.cs) use accepted assignments, actual counter terms, available equipment, difficulty and elevator progress. Both schedulers compare hunts sharing the same region with a compatible descent. The [checklist](../Core/SharedActions.cs) keeps independent counts and separates later reports. Changes to combat terms invalidate unfinished scans.
+
+The [release checks](TESTS.md#1212-combat-and-mining) passed 6,305 offline checks, 273 lifecycle assertions including 22 interrupted scans, 83 event eligibility cases, compiled read and preference guards, all three expansion inputs, both HUD previews and T16. Zero build errors or warnings. The earlier and release journal reports matched byte for byte. No game launch, save access or deployment. Live spawns, altered difficulty, multiplayer credit, pathing and actual travel time remain unverified.
+
+Seven synthetic pairs per profile against v1.2.11 retained all three task lists in order, all postings, 806 paired event examples, 76 item and fishing slots and 42 harvest inputs. Thirteen combat phases gained examples across 1,116 IDs. [Coverage](COVERAGE.md#journal-pairings) now includes paired examples for 113 of 130 quests and 73 of 83 orders. These checks exclude live farm loading and do not establish complete paths.
 
 ## 1.2.11 • Finished machines and shared forage
 

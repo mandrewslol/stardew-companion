@@ -110,6 +110,11 @@ internal static partial class JournalRouteAudit
             if (!linus) return "FixturePot";
             // Still require the existing independent donation example below.
         }
+        if (lines is [{ Kind: "Slay", Form: "Other", Count: > 0 } hunt])
+        {
+            HuntChecks.PairOrder(page, hunt.Count);
+            return "FixtureHunt";
+        }
         if (lines is [{ Kind: "ReachMineFloor", Form: "Other", Count: > 0 } floor])
         {
             var run = MineRunChecks.Order(page, floor.Count);

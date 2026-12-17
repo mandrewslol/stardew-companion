@@ -4,7 +4,7 @@ $machineOrders = New-StringSet
 
 # Require the evidence within a single method body. Match opcodes, declaring
 # types and member names without resolving references or calling game code.
-function Assert-MachineBody($type, [string]$name, [string[]]$expected) {
+function Assert-MethodEvidence($type, [string]$name, [string[]]$expected) {
     $found = 0
     foreach ($method in $type.Methods) {
         if ($method.Name -cne $name -or !$method.HasBody) { continue }
@@ -20,22 +20,22 @@ function Assert-MachineBody($type, [string]$name, [string[]]$expected) {
         }
         if ($symbols.IsSupersetOf($expected)) { $found++ }
     }
-    Assert-Story ($found -eq 1) "machine method evidence $name"
+    Assert-Story ($found -eq 1) "method evidence $($type.FullName) $name"
 }
 
 function Assert-MachineMethods($game) {
     $machine = $game.MainModule.GetType('StardewValley.Object')
     $objectData = $game.MainModule.GetType('StardewValley.ItemTypeDefinitions.ObjectDataDefinition')
-    Assert-MachineBody $machine 'OutputStatueOfEndlessFortune' @('ldstr 749')
-    Assert-MachineBody $machine 'OutputDeconstructor' @(
+    Assert-MethodEvidence $machine 'OutputStatueOfEndlessFortune' @('ldstr 749')
+    Assert-MethodEvidence $machine 'OutputDeconstructor' @(
         'ldsfld StardewValley.CraftingRecipe::craftingRecipes',
         'call StardewValley.ArgUtility::GetInt'
     )
-    Assert-MachineBody $machine 'CheckForActionOnMachine' @(
+    Assert-MethodEvidence $machine 'CheckForActionOnMachine' @(
         'ldfld StardewValley.GameData.Machines.MachineOutputRule::RecalculateOnCollect',
         'callvirt StardewValley.Farmer::addItemToInventoryBool'
     )
-    Assert-MachineBody $objectData 'CreateFlavoredJuice' @(
+    Assert-MethodEvidence $objectData 'CreateFlavoredJuice' @(
         'ldstr 350',
         'ldfld StardewValley.Object::preservedParentSheetIndex'
     )

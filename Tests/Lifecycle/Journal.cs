@@ -27,7 +27,11 @@ namespace StardewValley.Quests
 
     internal sealed class FishingQuest : Quest { public Field<int> numberFished = new(0); }
     internal sealed class ResourceCollectionQuest : Quest { public Field<int> numberCollected = new(0); }
-    internal sealed class SlayMonsterQuest : Quest { public Field<int> numberKilled = new(0); }
+    internal sealed class SlayMonsterQuest : Quest
+    {
+        public Field<int> numberKilled = new(0), numberToKill = new(10);
+        public Field<string> monsterName = new("Bat"), target = new("Richard");
+    }
     internal sealed class ItemHarvestQuest : Quest
     {
         public Field<string> ItemId = new("(O)test");
@@ -67,6 +71,11 @@ namespace StardewValley.SpecialOrders
 }
 namespace StardewValley.SpecialOrders.Objectives
 {
+    internal sealed class SlayObjective : Objective
+    {
+        public Field<bool> ignoreFarmMonsters = new(true);
+        public List<string> targetNames = new() { "Bat" };
+    }
     internal sealed class CollectObjective : Objective
     {
         public List<string> acceptableContextTagSets = new() { "trash_item" };

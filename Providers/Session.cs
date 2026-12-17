@@ -222,6 +222,8 @@ internal sealed class Session : IDisposable
         stamp.Add(player.deepestMineLevel);
         stamp.Add(player.hasSkullKey);
         stamp.Add(player.mailReceived.Contains("HasUnlockedSkullDoor"));
+        stamp.Add(player.mailReceived.Contains("VisitedQuarryMine"));
+        stamp.Add(Game1.MasterPlayer.mailReceived.Contains("ccCraftsRoom"));
         void QuestState(Quest? quest)
         {
             if (quest == null) return;
@@ -239,7 +241,12 @@ internal sealed class Session : IDisposable
             {
                 case FishingQuest fish: stamp.Add(fish.numberFished.Value); break;
                 case ResourceCollectionQuest resource: stamp.Add(resource.numberCollected.Value); break;
-                case SlayMonsterQuest slay: stamp.Add(slay.numberKilled.Value); break;
+                case SlayMonsterQuest slay:
+                    stamp.Add(slay.monsterName.Value);
+                    stamp.Add(slay.numberToKill.Value);
+                    stamp.Add(slay.numberKilled.Value);
+                    stamp.Add(slay.target.Value);
+                    break;
                 case ItemHarvestQuest harvest:
                     stamp.Add(harvest.ItemId.Value);
                     stamp.Add(harvest.Number.Value);
@@ -281,6 +288,11 @@ internal sealed class Session : IDisposable
                 stamp.Add(step.maxCount.Value);
                 stamp.Add(step.failOnCompletion.Value);
                 if (step is ReachMineFloorObjective floor) stamp.Add(floor.skullCave.Value);
+                if (step is SlayObjective hunt)
+                {
+                    stamp.Add(hunt.ignoreFarmMonsters.Value);
+                    foreach (var name in hunt.targetNames) stamp.Add(name);
+                }
                 if (step is CollectObjective collect)
                     foreach (var term in collect.acceptableContextTagSets) stamp.Add(term);
                 if (step is DonateObjective box)

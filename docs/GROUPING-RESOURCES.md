@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Hunting and mining for 1.2.12
+
+The 1.6.15 quest reader replaces underscores in monster names. Both slay handlers inspect the monster name, with a separate slime exception for quest 15. The guide uses the exact requested target. The town and festival orders resolve a saved choice. The Ridgeside slay order names Pepper Rex directly. The [evidence check](../Tests/HuntEvidence.ps1) verifies the raw counters and selected method references. No floor is generated.
+
+[Hunt](../Core/Hunt.cs) models an opportunity in a normal five-floor segment. The guide compares the next unlocked checkpoint with each hunt's supported range. A bat hunt can join a narrower frozen-floor hunt. The same pickup or combat attempt cannot settle a later report. A cavern hunt can ride along on a compatible descent, with a longer floor goal retaining its full time allowance. A four-hour hunting allowance estimates one attempt. It cannot guarantee a prehistoric floor or a particular number of kills.
+
 ## Finished output for 1.2.11
 
 The [evidence checks](../Tests/MachineEvidence.ps1) compare order tags, machine definitions, object categories, crafting inputs and selected method references. The observed output matters because the Statue of Endless Fortune can choose other products and a Deconstructor returns an ingredient. The keg check needs the juice tag and potato parent. No projected production counts toward a route.

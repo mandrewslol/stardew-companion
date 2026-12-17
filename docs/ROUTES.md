@@ -21,6 +21,10 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 ## What to do together
 
+**Combat and mining.** A hunt can join a mine milestone if the next five floors offer the requested monster. Two hunts can share an unlocked elevator stop even if they would normally start on different floors. A compatible Skull Cavern hunt can join a deeper run. The guide reserves time for the attempt and lists each counter separately. Encounters vary. Check your journal after a fight and report to the requester only when the counter is ready.
+
+Carry a melee weapon and a pickaxe. The mummy route also looks for a bomb. The guide checks prior access and treats the Quarry Mine separately. An unfamiliar target, changed order or unverified difficulty can put the hunt in **Check**. The guide does not predict which monsters have spawned.
+
 **Finished machines.** Open a stop to see the machine, tile, output size and how much you still need. For example, Routes can find potato juice in a keg or quality fertilizer in a bone mill. A machine still working or a product that can change on pickup stays out. Leave space in your backpack. If the drop box still needs checking, you can collect a confirmed item first and check the journal before donating.
 
 **Choosing a pickup.** For a single collection target on your current map, the guide compares walks among up to seven nearby matching machines, ready pots or forage spots. It counts horizontal and vertical tiles and allows ten extra tiles of effort for each additional pickup. It also checks whether a more distant stack can cover the whole remaining amount in one stop. The panel shows the first step and recalculates after progress. Obstacles, automation and other players can change the best choice.

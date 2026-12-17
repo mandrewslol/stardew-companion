@@ -354,6 +354,12 @@ foreach (var change in new Action<Farmer>[] {
     f => f.questLog[0].destroy.Value = true,
     f => f.questLog[0].daysLeft.Value--,
     f => ((FishingQuest)f.questLog[0]).numberFished.Value++,
+    f => ((SlayMonsterQuest)f.questLog[3]).numberKilled.Value++,
+    f => ((SlayMonsterQuest)f.questLog[3]).numberToKill.Value++,
+    f => ((SlayMonsterQuest)f.questLog[3]).monsterName.Value = "Grub",
+    f => ((SlayMonsterQuest)f.questLog[3]).target.Value = "Changed",
+    f => ((StardewValley.SpecialOrders.Objectives.SlayObjective)f.specialOrders[0].objectives[3]).targetNames[0] = "Grub",
+    f => ((StardewValley.SpecialOrders.Objectives.SlayObjective)f.specialOrders[0].objectives[3]).ignoreFarmMonsters.Value = false,
     f => f.questLog[0] = new Quest { id = new("replacement") },
     f => f.specialOrders[0].questState.Value++,
     f => f.specialOrders[0].objectives[0].currentCount.Value++,
@@ -385,10 +391,12 @@ foreach (var change in new Action<Farmer>[] {
     Game1.player.questLog.Add(new FishingQuest());
     Game1.player.questLog.Add(new Quest { id = new("20") });
     Game1.player.questLog.Add(new Quest { id = new("30") });
+    Game1.player.questLog.Add(new SlayMonsterQuest());
     Game1.player.mailReceived.Add("other");
     Game1.player.specialOrders.Add(new());
     Game1.player.specialOrders[0].objectives.Add(new StardewValley.SpecialOrders.Objectives.CollectObjective());
     Game1.player.specialOrders[0].objectives.Add(new StardewValley.SpecialOrders.Objectives.DonateObjective());
+    Game1.player.specialOrders[0].objectives.Add(new StardewValley.SpecialOrders.Objectives.SlayObjective());
     Game1.player.availableSpecialOrders.Add(new());
     Game1.questOfTheDay = new ItemDeliveryQuest();
     using var session = new Session(store, new());
@@ -610,6 +618,7 @@ namespace StardewValley
             public bool isActive() => Selected;
         }
         public static Farmer player = new();
+        public static Farmer MasterPlayer => player;
         public static Quest? questOfTheDay;
         public static float fadeToBlackAlpha;
         public static ulong uniqueIDForThisGame;

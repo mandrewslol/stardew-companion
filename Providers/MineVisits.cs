@@ -2,6 +2,7 @@ using StardewValley;
 using StardewValley.GameData.SpecialOrders;
 using StardewValley.SpecialOrders;
 using StardewValley.SpecialOrders.Objectives;
+using StardewValley.Tools;
 
 namespace StardewCompanion;
 
@@ -9,6 +10,44 @@ internal sealed partial class Scanner
 {
     private readonly Dictionary<string, MineRun> mineRuns = new(StringComparer.Ordinal);
     private MineAccess? mineAccess;
+
+    private MineRun? ReadHunt(Hunt? hunt, out string check)
+    {
+        check = "Confirm the monster, location and active counter in your journal.";
+        if (hunt == null) return null;
+        bool weapon = p.Items.OfType<MeleeWeapon>().Any(w => w.GetType() == typeof(MeleeWeapon) &&
+            ExistingId(w) is { } id && id.StartsWith("(W)", StringComparison.Ordinal) &&
+            id is not ("(W)47" or "(W)53" or "(W)66") && stock.Bag(id) > 0);
+        bool bomb = stock.Bag("(O)286") > 0 || stock.Bag("(O)287") > 0 || stock.Bag("(O)288") > 0;
+        bool quarry = Game1.MasterPlayer.mailReceived.Contains("ccCraftsRoom") && Has("VisitedQuarryMine");
+        var run = MineRun.ForHunt(hunt, ReadMines(), p.deepestMineLevel, quarry, weapon, bomb);
+        if (!weapon || !Carried<Pickaxe>()) check = "Bring a melee weapon and pickaxe for this hunt.";
+        else if (hunt.NeedsBomb && !bomb) check = "Bring a bomb to finish a downed mummy.";
+        else if (run == null || !JournalVisited(run.Visit.Map)) check = "Check access to the hunting area and the current mine rules.";
+        else { check = ""; return run; }
+        return null;
+    }
+
+    private Hunt? OrderHunt(SpecialOrder order, SpecialOrderData? data, SlayObjective slay, int days,
+        Func<string?, string?> resolve)
+    {
+        if (order.questState.Value != SpecialOrderStatus.InProgress || order.readyForRemoval.Value ||
+            !order.participants.ContainsKey(p.UniqueMultiplayerID) || order.objectives.Count != 1 ||
+            slay.failOnCompletion.Value || slay.targetNames.Count != 1 || data?.Objectives is not { Count: 1 } ||
+            (data.OrderType ?? "") != (order.orderType.Value ?? "") || !string.IsNullOrEmpty(data.RequiredTags) ||
+            !string.IsNullOrEmpty(data.SpecialRule) || !string.IsNullOrEmpty(order.specialRule.Value)) return null;
+        var definition = data.Objectives[0];
+        string key = order.questKey.Value;
+        if (definition?.Type != "Slay" || !int.TryParse(definition.RequiredCount, out int total) ||
+            total != slay.maxCount.Value || definition.Data is not { } fields ||
+            fields.Count != (key == "Clint" ? 2 : 1) ||
+            key == "Clint" && !string.Equals(fields.GetValueOrDefault("IgnoreFarmMonsters"), "true", StringComparison.OrdinalIgnoreCase) ||
+            fields.GetValueOrDefault("TargetName") is not { } template ||
+            template != (key == Hunt.Ninja ? "Pepper Rex" : "{Monster:Target}")) return null;
+        return Hunt.Order(key, order.generationSeed.Value, order.orderType.Value ?? "", data.Duration.ToString(),
+            days, slay.targetNames[0], resolve(template), total, slay.currentCount.Value,
+            slay.ignoreFarmMonsters.Value, DesertFestivalWindow());
+    }
 
     // An order can change the entire team's cave even when this player
     // isn't on the order or has hidden it. Never use its name as a hint.
