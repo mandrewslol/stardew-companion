@@ -578,6 +578,24 @@ internal sealed partial class Scanner
             // Compare even completed counters. The later handoff can arrive
             // on a different network tick from its collection requirement.
             if (data?.Objectives == null || data.Objectives.Count != order.objectives.Count) return false;
+            if (PotOrders.Known(key))
+            {
+                if (order.objectives.Count != (key == "Linus" ? 2 : 1) ||
+                    (data.OrderType ?? "") != type || !string.IsNullOrEmpty(order.specialRule.Value) ||
+                    !string.IsNullOrEmpty(data.SpecialRule) ||
+                    order.objectives[0] is not CollectObjective { acceptableContextTagSets.Count: 1 } counter ||
+                    counter.failOnCompletion.Value || data.Objectives[0] is not { Type: "Collect" } target ||
+                    !int.TryParse(target.RequiredCount, out int max) || max != counter.maxCount.Value ||
+                    PotOrders.Tag(key, max, target.Data?.GetValueOrDefault("AcceptedContextTags")) is not { } tag ||
+                    tag != PotOrders.Tag(key, max, counter.acceptableContextTagSets[0])) return false;
+                if (key == "Linus" && (order.objectives[1] is not DonateObjective { acceptableContextTagSets.Count: 1 } box ||
+                    box.maxCount.Value != 20 || box.failOnCompletion.Value || box.dropBox.Value != "Dumpster" ||
+                    box.dropBoxGameLocation.Value != "Railroad" || box.acceptableContextTagSets[0] != PotOrders.Trash ||
+                    data.Objectives[1] is not { Type: "Donate", RequiredCount: "20" } later ||
+                    later.Data?.GetValueOrDefault("AcceptedContextTags") != PotOrders.Trash ||
+                    later.Data.GetValueOrDefault("DropBox") != "Dumpster" ||
+                    later.Data.GetValueOrDefault("DropBoxGameLocation") != "Railroad")) return false;
+            }
             for (int i = 0; i < data.Objectives.Count; i++)
             {
                 var definition = data.Objectives[i];
@@ -651,9 +669,10 @@ internal sealed partial class Scanner
             {
                 int begin = needs.Count;
                 // Value-based shipments count gold, not units of an item.
-                if (objective is not ShipObjective { useShipmentValue.Value: true } && OrderItem(objective) is { } need)
+                if (objective is not ShipObjective { useShipmentValue.Value: true } && OrderItem(objective, key) is { } need)
                 {
-                    if (!Orders.HabitatTag(need.Id) && need.Id != "egg_item") links.UnionWith(ItemLinks(need.Id));
+                    if (!Orders.HabitatTag(need.Id) && need.Id != "egg_item" && !PotOrders.Counter(need.Id))
+                        links.UnionWith(ItemLinks(need.Id));
                     if (objective is ShipObjective)
                     {
                         int queued = Orders.InBin(need, stock, !board, singleShip);

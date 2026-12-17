@@ -120,9 +120,11 @@ internal sealed partial class Scanner
         return tagItems.TryGetValue(tag, out var id) && id != "" ? Rules.ObjectId(id) : null;
     }
 
-    private Requirement? OrderItem(OrderObjective objective)
+    private Requirement? OrderItem(OrderObjective objective, string key)
     {
         if (objective.currentCount.Value < 0 || objective.maxCount.Value <= objective.currentCount.Value) return null;
+        if (objective is CollectObjective { acceptableContextTagSets.Count: 1 } pot && PotOrders.Known(key))
+            return PotOrders.Request(key, objective.maxCount.Value, objective.currentCount.Value, pot.acceptableContextTagSets[0]);
         string? tag = OrderTag(objective);
         int remaining = objective.maxCount.Value - objective.currentCount.Value;
         if (objective is FishObjective && tag != null && Orders.HabitatTag(tag))

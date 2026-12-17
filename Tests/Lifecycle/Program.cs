@@ -358,6 +358,9 @@ foreach (var change in new Action<Farmer>[] {
     f => f.specialOrders[0].questState.Value++,
     f => f.specialOrders[0].objectives[0].currentCount.Value++,
     f => f.specialOrders[0].objectives[0].failOnCompletion.Value = true,
+    f => ((StardewValley.SpecialOrders.Objectives.CollectObjective)f.specialOrders[0].objectives[1]).acceptableContextTagSets[0] = "changed",
+    f => ((StardewValley.SpecialOrders.Objectives.DonateObjective)f.specialOrders[0].objectives[2]).dropBoxGameLocation.Value = "changed",
+    f => ((StardewValley.SpecialOrders.Objectives.DonateObjective)f.specialOrders[0].objectives[2]).acceptableContextTagSets[0] = "changed",
     f => f.specialOrders[0].objectives[0] = new StardewValley.SpecialOrders.Objectives.ReachMineFloorObjective { skullCave = new(true) },
     f => f.specialOrders[0].specialRule.Value = "SC_NO_FOOD",
     f => f.specialOrders[0].orderType.Value = "Town",
@@ -382,6 +385,8 @@ foreach (var change in new Action<Farmer>[] {
     Game1.player.questLog.Add(new Quest { id = new("30") });
     Game1.player.mailReceived.Add("other");
     Game1.player.specialOrders.Add(new());
+    Game1.player.specialOrders[0].objectives.Add(new StardewValley.SpecialOrders.Objectives.CollectObjective());
+    Game1.player.specialOrders[0].objectives.Add(new StardewValley.SpecialOrders.Objectives.DonateObjective());
     Game1.player.availableSpecialOrders.Add(new());
     Game1.questOfTheDay = new ItemDeliveryQuest();
     using var session = new Session(store, new());

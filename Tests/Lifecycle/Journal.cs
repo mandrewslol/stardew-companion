@@ -61,6 +61,15 @@ namespace StardewValley.SpecialOrders
 }
 namespace StardewValley.SpecialOrders.Objectives
 {
+    internal sealed class CollectObjective : Objective
+    {
+        public List<string> acceptableContextTagSets = new() { "trash_item" };
+    }
+    internal sealed class DonateObjective : Objective
+    {
+        public List<string> acceptableContextTagSets = new() { "trash_item" };
+        public Field<string> dropBox = new("Dumpster"), dropBoxGameLocation = new("Railroad");
+    }
     internal sealed class ReachMineFloorObjective : Objective
     {
         public Field<bool> skullCave = new(false);

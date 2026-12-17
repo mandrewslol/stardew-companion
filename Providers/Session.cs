@@ -271,6 +271,14 @@ internal sealed class Session : IDisposable
                 stamp.Add(step.maxCount.Value);
                 stamp.Add(step.failOnCompletion.Value);
                 if (step is ReachMineFloorObjective floor) stamp.Add(floor.skullCave.Value);
+                if (step is CollectObjective collect)
+                    foreach (var term in collect.acceptableContextTagSets) stamp.Add(term);
+                if (step is DonateObjective box)
+                {
+                    stamp.Add(box.dropBox.Value);
+                    stamp.Add(box.dropBoxGameLocation.Value);
+                    foreach (var term in box.acceptableContextTagSets) stamp.Add(term);
+                }
             }
         }
         foreach (var quest in player.questLog) QuestState(quest);

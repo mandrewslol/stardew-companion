@@ -187,7 +187,7 @@ internal static partial class RoutePlanner
             {
                 distance[j, i] = RouteTravel.Approach(pool[j].Trip!.Map, trip, state.Access);
                 if (trip.Choice.Length > 0 && pool[j].Trip!.Choice == trip.Choice ||
-                    HarvestRoute.SeparateBuildings(page, pool[j]))
+                    HarvestRoute.Conflict(page, pool[j]))
                     incompatible[i] |= 1 << j;
             }
         }

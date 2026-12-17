@@ -23,6 +23,7 @@ function New-StringSet {
 . "$PSScriptRoot\OrderChoices.ps1"
 . "$PSScriptRoot\HarvestEvidence.ps1"
 . "$PSScriptRoot\MineEvidence.ps1"
+. "$PSScriptRoot\PotEvidence.ps1"
 # Preserve exact case and leading zeros. Patches can reuse an ID across
 # multiple maps or replace a base row, so collect their evidence together.
 $records = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -277,6 +278,7 @@ foreach ($pack in $roots.Keys) {
                     }
                     '^data/specialorders$' {
                         if (!$orders.ContainsKey($id)) { $orders[$id] = @{Pack=$pack} }
+                        if ($pack -ceq 'RSV') { Assert-RidgePotOrder $id $row.Value }
                         $orders[$id].Type = [string]$row.Value['OrderType']
                         $orders[$id].Tags = [string]$row.Value['RequiredTags']
                         Add-OrderEvidence $pack $id $orders[$id].Type $orders[$id].Tags $row.Value['Objectives'] $row.Value['RandomizedElements'] $conditional
@@ -291,6 +293,8 @@ foreach ($pack in $roots.Keys) {
     }
     Write-Output "Story $pack additions: $($quests.Count-$q) quests, $($orders.Count-$o) orders, $($entries.Count-$n) event IDs"
 }
+$baseFish = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Fish')
+Assert-PotEvidence $baseOrders $baseObjects $baseFish ($known.ContainsKey('RSV'))
 # Compare both directions against the compiled index. Its map and prior
 # scene are one known example, never a claim that a door is open today.
 $eventIndex = $dll.GetType('StardewCompanion.StorySources').GetField('Events', [Reflection.BindingFlags]'Static,NonPublic').GetValue($null)
@@ -610,7 +614,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq '5ADBB6BC1B63E8482F3231D582F88AE417F12C135061FBA7F880344582A0A9D8') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq 'D951988FF1ADDDEAEFC87ABB9DF0AC380BDC42B932DA4546CBBA64C281A042AC') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

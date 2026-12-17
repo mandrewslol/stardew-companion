@@ -5,11 +5,19 @@
 | Mode | **Continuous route optimization authorized**. Continue [P34](PLAN.md#p34--continuous-route-optimization) across significant patch releases until every task is accounted for in an optimized group. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.9 (`dist/StardewCompanion-1.2.9-568BB3D8.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `568BB3D89EC3D19227F8AD1C9206C26F81B310EDFD9A153C1B5B10C5425C743F` |
-| Next action | P34 continues with 1.2.10. Verify the five open collection orders and earlier unpaired phases. Start with observed crab pots, trash and freshwater tags, Ridgeside sources and the journal credit path. Compare against the [1.2.9 journal report](TESTS.md#129-mine-goals). Keep other unresolved phases, 42 event entrances, trigger variants and non-story tasks in scope. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.10 (`dist/StardewCompanion-1.2.10-7E3D9AE3.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `7E3D9AE32E8D67909BD09076AE41C4B67AA47480D26FAC644B55837E69D08EB3` |
+| Next action | P34 continues with 1.2.11. Investigate the three open collection orders, Ridgeside Mountain Mistbloom sources and earlier unpaired collection phases. Check exact ready machine products and scripted counters independently. Compare against the [1.2.10 journal report](TESTS.md#1210-ready-pots). Keep combat, the other unresolved phases, 42 event entrances, trigger variants and non-story tasks in scope. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.10 • Ready crab pots
+
+[PotOrders](../Core/PotOrders.cs) checks trash and the two required freshwater tags. The [reader](../Providers/Harvests.cs) rechecks the exact trap and product before publishing. [PotWalk](../Core/PotWalk.cs) chooses the first tile on an estimated shortest walk through up to seven nearby matching pots. Routes can add a newly ready catch during the same visit. A shared trash pickup preserves independent journal totals.
+
+The verified package passed 5,169 offline checks including 1,150 exhaustive comparisons in both input orders, 254 lifecycle assertions with 22 interruptions, 83 event eligibility cases, compiled safety and preference checks, all three expansion inputs, both HUD previews and T16. Zero compiler warnings or errors. Preliminary and release ID reports matched byte for byte. No game launch, save access or deployment. Live interaction frames, path obstructions, automation, simultaneous order availability and multiplayer credit remain unverified.
+
+Three phases improved across 1,116 IDs. The [audit](COVERAGE.md#journal-pairings) now pairs 103 of 130 quests and 68 of 83 orders. Four orders have partial pickup examples and eleven have later handoffs only. Seven synthetic pairs against v1.2.9 retained the three task lists, earlier postings, 806 paired events, 42 harvest cases and 76 target slots. Median first guide publication changed from 59.3 to 59.2 ms and final publication from 159.3 to 158.1 ms. The eight-stop search used 25,304 bytes in both versions. These fixtures exclude live farm loading and the world scan.
 
 ## 1.2.9 • Shared descents
 

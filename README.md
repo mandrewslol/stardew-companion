@@ -29,6 +29,8 @@ Launch through SMAPI and load your farm. Companion waits for Stardew to draw the
 
 **Find a fresh pickup.** If an accepted quest needs a new harvest, Routes can point to a ripe crop, a finished copper bar or an egg on the coop floor. Open the task for the location and tile. When one pickup could help two requests, you’ll see both at the same stop.
 
+**Check your crab pots.** If a ready pot can help a cleanup or freshwater collection order, Routes shows you where to start. It compares nearby pots on your current map and suggests the next one as you collect.
+
 **Plan a descent.** In the desert, open the cavern stop to see which accepted goals you can try together. Companion puts errands before the descent and switches to a shorter attempt if the longer one no longer fits. In the dangerous Mines it checks the current elevator before suggesting a checkpoint.
 
 **Make progress on a big order.** If you can deliver two items today and still need a third, Routes can send you to the drop box with the first two. When an order accepts a mix, the guide can save the exact item you need for another stop and suggest a substitute for the donation. Open the stop for a packing list. The order stays open until the game confirms completion.

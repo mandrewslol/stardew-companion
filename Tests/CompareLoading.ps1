@@ -3,7 +3,7 @@
 # Optionally supply the two local story-ids.tsv files produced by Build.ps1.
 # From v1.2.7, also check order-choices.tsv. From v1.2.8, check harvest-evidence.tsv.
 param([ValidateRange(1,31)][int]$Rounds = 9,
-    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8')][string]$Baseline = 'v1.2.8',
+    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9')][string]$Baseline = 'v1.2.9',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -16,13 +16,19 @@ $journalHashes = @{
     'v1.2.6' = '39C80CD4F1161F0B27FD5D3BCCBDE669A21233C22BA1C84F6AAAFB21DB1A671D'
     'v1.2.7' = 'CEFB26C9283AD2B27D8B51B6DC2AF7C54F1B8A81A0163D39A357CC0BB3C5DD56'
     'v1.2.8' = 'F8089F5226E05D30AA8804A45AD8811EB6B1365E70DE47B8FF188295428D5FE7'
+    'v1.2.9' = '5ADBB6BC1B63E8482F3231D582F88AE417F12C135061FBA7F880344582A0A9D8'
+}
+$reportHashes = @{
+    'v1.2.8' = '4D9B3B4E008AB7154D271B27CB02F1335CB2675A28F28C66288781D3709312AF'
+    'v1.2.9' = 'F465D0506E576D08A81C1FE193603BBA6857231E08DF468C71AAF3FCD7490A9F'
 }
 if ($PriorJournal -and !$journalHashes.ContainsKey($Baseline)) {
     throw "No journal phase fingerprint for $Baseline. Omit both journal paths for this baseline."
 }
 
-$compareChoices = $Baseline -in 'v1.2.7','v1.2.8'
-$compareHarvest = $Baseline -eq 'v1.2.8'
+$release = [version]($Baseline.Substring(1))
+$compareChoices = $release -ge [version]'1.2.7'
+$compareHarvest = $release -ge [version]'1.2.8'
 
 function Assert-JournalEvidence([string]$Folder, [string]$File, [string]$Expected) {
     $evidence = Get-Item -LiteralPath (Join-Path $Folder $File) -Force
@@ -58,7 +64,7 @@ function Read-JournalReport([string]$Path, [switch]$Previous) {
         Assert-JournalEvidence $entry.DirectoryName 'harvest-evidence.tsv' '27D44A37FDABD0836A9F05596730C479740B05CF08D23B34BE086E336F047D6D'
         if ($Previous) {
             # Pin event IDs, trigger evidence and counter shapes in the reference as well.
-            Assert-JournalEvidence $entry.DirectoryName 'story-ids.tsv' '4D9B3B4E008AB7154D271B27CB02F1335CB2675A28F28C66288781D3709312AF'
+            Assert-JournalEvidence $entry.DirectoryName 'story-ids.tsv' ($reportHashes[$Baseline])
         }
     }
     $header = 'Source','Pack','Id','Class','Map','After','Starts','Ends','Next','Flags','ExampleRoute','Shape','BoardRoute' -join [char]9
@@ -102,7 +108,7 @@ function Compare-JournalReports($Before, $After) {
         $old = $Before[$key]
         $new = $After[$key]
         if (!$new) { $lost.Add("$key missing"); continue }
-        if ($Baseline -eq 'v1.2.8') {
+        if ($reportHashes.ContainsKey($Baseline)) {
             if (($old[0..9] -join [char]9) -cne ($new[0..9] -join [char]9) -or $old[11] -cne $new[11]) {
                 $lost.Add("$key definition or counter shape changed")
             }
@@ -120,6 +126,14 @@ function Compare-JournalReports($Before, $After) {
             $changes++
             # The release audit pins the final result. The comparison can also
             # run against an identical report or an intermediate candidate.
+            if ($Baseline -eq 'v1.2.9') {
+                if ($from -ceq 'OpenCollection' -and $to -ceq 'FixturePot' -and
+                    $key -cin 'Order/RSV.SpecialOrder.CleanUp','Order/RSV.SpecialOrder.CrabPot') { continue }
+                # Linus retains the later donation. His collection is still partial.
+                if ($from -ceq 'PartialDonate' -and $to -ceq 'PartialPot' -and $key -ceq 'Order/Linus') { continue }
+                $lost.Add($change)
+                continue
+            }
             if ($Baseline -eq 'v1.2.8') {
                 if ($from -ceq 'OpenMine' -and $to -ceq 'FixtureMine' -and
                     $key -cin 'Order/DesertFestivalMarlon2','Order/QiChallenge10','Order/QiChallenge5','Order/QiChallenge9') { continue }
@@ -148,11 +162,14 @@ function Compare-JournalReports($Before, $After) {
             $change = "$key posting $($old[12]) -> $($new[12])"
             Write-Output $change
             $changes++
-            if ($Baseline -eq 'v1.2.8' -or $old[12] -cin 'Review','Script') { $lost.Add($change) }
+            if ($reportHashes.ContainsKey($Baseline) -or $old[12] -cin 'Review','Script') { $lost.Add($change) }
         }
     }
     foreach ($key in $After.Keys) {
-        if (!$Before.ContainsKey($key)) { Write-Output "$key added $($After[$key][10]) posting $($After[$key][12])" }
+        if (!$Before.ContainsKey($key)) {
+            Write-Output "$key added $($After[$key][10]) posting $($After[$key][12])"
+            if ($Baseline -eq 'v1.2.9') { $lost.Add("$key unexpected addition") }
+        }
     }
     Write-Output "Synthetic report comparison across $($Before.Count) previous IDs. $changes changed phases or postings."
     if ($lost.Count) { throw "Review lost examples or unexpected changes across reports. $($lost -join ', ')" }
@@ -177,6 +194,7 @@ $expectedCommit = switch ($Baseline) {
     'v1.2.6' { '4fa5af1405f3772e1a533a295d5ab0b44615edf6' }
     'v1.2.7' { '7d19bde74b5ec09a9a3d7d512847d0f74793148e' }
     'v1.2.8' { '61c46ed8a33a408efd68bd08c3fad9f7375e5db7' }
+    'v1.2.9' { '26156f0830095ae5c8727506e04793b90880578b' }
 }
 $commit = git -C $root rev-parse "$Baseline^{commit}"
 if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baseline' }
@@ -191,7 +209,7 @@ Expand-Archive -LiteralPath $archive -DestinationPath $prior
 & (Join-Path $PSScriptRoot 'FileBuild.ps1')
 $project = Join-Path $PSScriptRoot 'Lifecycle/Lifecycle.csproj'
 $builds = @{}
-$compareScenes = $Baseline -in 'v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8'
+$compareScenes = $release -ge [version]'1.2.3'
 foreach ($name in 'old','new') {
     $source = if ($name -eq 'old') { $prior } else { $root }
     $symbols = if ($compareScenes) { 'SCENES' }
@@ -288,7 +306,7 @@ if ($compareScenes) {
         if ($item.Result -eq 'EntryOrder' -and $next.Result -eq 'Grouped') { $reordered++ }
         if ($item.Result -in 'NoDoor','LocalOnly','NoWalk' -and $next.Result -in 'Grouped','Linked') { $added++ }
     }
-    if ($Baseline -in 'v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8' -and ($previous.Count -ne 896 -or $oldPairs -ne 806 -or $newPairs -lt 806)) {
+    if ($release -ge [version]'1.2.4' -and ($previous.Count -ne 896 -or $oldPairs -ne 806 -or $newPairs -lt 806)) {
         throw "Review $Baseline coverage. Expected 806 paired out of 896 examples, found $oldPairs out of $($previous.Count), current $newPairs."
     }
     Write-Output "Matched $($previous.Count) earlier IDs. $added new example pairs, $reordered corrected entrance orders, $($current.Count - $previous.Count) new IDs."

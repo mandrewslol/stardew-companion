@@ -156,6 +156,8 @@ OrderVisitChecks.Run(Check);
 PendingChecks.Run(Check);
 HarvestChecks.Run(Check);
 MineRunChecks.Run(Check);
+PotWalkChecks.Run(Check);
+PotOrderChecks.Run(Check);
 PoolChecks.Run(Check);
 DonationRuleChecks.Run(Check);
 TravelAccessChecks.Run(Check);

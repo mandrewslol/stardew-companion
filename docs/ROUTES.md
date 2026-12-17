@@ -21,6 +21,10 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 ## What to do together
 
+**Crab pots.** A ready pot can help Linus’s trash collection, Ridgeside’s cleanup or its freshwater pot order. Open the stop to see the map, tile and remaining count. When two visible goals point to the same pickup they share one stop. A donation stays separate until the journal records enough fresh pickups and you have the items for the box.
+
+On your current map the guide compares up to seven nearby matching pots. It estimates walking distance in horizontal and vertical tiles and shows the first stop. It checks again as the journal updates. Shorelines and obstacles can make the actual walk longer. If automation empties a pot before you arrive, wait for the next scan. The guide makes no prediction about tomorrow’s catch.
+
 **Mine trips.** Bring a pickaxe. While in the desert region, open a cavern stop to see the goals in floor order. Each keeps its own counter. If an active order changes the rules for the team, check the warning before you enter. A festival can temporarily open the door without unlocking it permanently. Hidden goals stay out of the plan.
 
 Routes reserves about four game hours for a shorter attempt or ten for a deep run. Errands come first. The planner works backwards from 2 am, so leave time to get home. It assumes a fresh start even if a mod adds a cavern elevator. The estimates do not account for your supplies, luck, combat pace or skill. At the entrance the normal two-hour allowance plus travel and grace still applies before the guide moves on.

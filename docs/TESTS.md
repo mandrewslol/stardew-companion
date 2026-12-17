@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.10 compare ready freshwater catches, ocean catches and trash against the accepted order. Check a full backpack, multiple ready traps, previously collected inventory, a pot emptied by a helper, the same request after a pickup, and a later donation. Check shared directions only if both cleanup requests are actually active. Compare the suggested tile with the shoreline and note any obstruction.
+
 For 1.2.9 compare the same eligible cavern goals from the valley, the desert and the entrance with a carried pickaxe. Check the warning on a restricted run, early and late arrivals, and an order with a previous best. Compare Secrets off and on, skip the group, and verify that the next day can restore it. Check the dangerous Mines elevator after a reset and after a teammate reaches a checkpoint. Confirm that a festival visit does not imply a permanent unlock. Test with and without any cavern elevator mod when practical.
 
 For 1.2.8 use a farm with a fresh collection counter. Compare an immature dry crop with a ripe one. Check a scythe crop with and without a carried scythe, ginger with and without a hoe and a copper bar before and after the furnace finishes. Check two coops, upgraded buildings, a floor egg versus an Auto-Grabber and two overlapping egg requests. Confirm the tile directions, separate journal totals and the switch to shipment or donation after collection. Check a helper or another player removing the item and make sure no pickup appears for a completed or hidden task.
@@ -127,6 +129,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.10 ready pots
+
+Run the release checks and both HUD previews. Compare local reports with `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.9 -Rounds 7 -PriorJournal <prior> -CurrentJournal <current>`. Expect two new Ridgeside collection examples and a pickup phase for Linus. No other field should change across 1,116 IDs. The journal phase fingerprint is `D951988FF1ADDDEAEFC87ABB9DF0AC380BDC42B932DA4546CBBA64C281A042AC`.
+
+The [evidence checks](../Tests/PotEvidence.ps1) inspect raw order terms before the compact report drops tag details. [Pickup tests](../Tests/PotOrderChecks.cs) exercise 13 order and item combinations, changed tags, old stock, mismatched tiles, a newly ready second catch and separate completion. The [walk oracle](../Tests/PotWalkChecks.cs) enumerates paths for 127 nonempty subsets, two origins and each remaining count up to one beyond the available pots. It compares 1,150 cases in both input orders. T17 covers live credit, visibility of remote traps and automation.
 
 ## 1.2.9 mine goals
 

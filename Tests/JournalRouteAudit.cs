@@ -100,6 +100,16 @@ internal static partial class JournalRouteAudit
     {
         if (lines.Length == 0) return "OpenEmpty";
         if (lines.Any(l => l.Kind == "Failure")) return "OpenFailure";
+        if (page.Id is "order:RSV.SpecialOrder.CleanUp.1" or "order:RSV.SpecialOrder.CrabPot.1" or "order:Linus.1")
+        {
+            bool linus = page.Id == "order:Linus.1";
+            if (lines.Length != (linus ? 2 : 1) || lines[0] is not { Kind: "Collect", Form: "Other" } ||
+                linus && lines[1] is not { Kind: "Donate", Form: "Group.trash_item", Count: 20, Map: "Railroad" })
+                throw new InvalidDataException(page.Id + " pot counter shape");
+            PotOrderChecks.PairEveryProduct(page, lines[0].Count);
+            if (!linus) return "FixturePot";
+            // Still require the existing independent donation example below.
+        }
         if (lines is [{ Kind: "ReachMineFloor", Form: "Other", Count: > 0 } floor])
         {
             var run = MineRunChecks.Order(page, floor.Count);
@@ -166,6 +176,7 @@ internal static partial class JournalRouteAudit
             if (result?.Needs?.Length != needs.Length) return "OpenCounters";
         }
         else return "OpenTerms";
-        return result != null && Pair(result, state) ? prefix + parts[0].Kind : "OpenPair";
+        if (result == null || !Pair(result, state)) return "OpenPair";
+        return page.Id == "order:Linus.1" ? "PartialPot" : prefix + parts[0].Kind;
     }
 }

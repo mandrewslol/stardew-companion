@@ -16,10 +16,10 @@ internal sealed partial class Scanner
     // World runs before Journal. Collect only potential sources requested
     // by existing counters, in the ordinary location pass. The later journal
     // checks, including synchronized choices, decide whether to use them.
-    private bool watchHarvests, watchEggs;
+    private bool watchHarvests, watchEggs, watchTrash, watchFreshwater;
     private HashSet<string>? watchedItems;
     private readonly Dictionary<string, IReadOnlyList<Requirement>> harvestTargets = new(StringComparer.Ordinal);
-    private sealed record Observation(GameLocation Location, object Source, bool Pot);
+    private sealed record Observation(GameLocation Location, object Source, bool Pot, CrabPot? Trap = null);
     private readonly Dictionary<HarvestSpot, Observation> observations = new();
     private readonly HashSet<(GameLocation Location, string Item, HarvestKind Kind)> harvestAreas = new();
     private readonly HashSet<HarvestSpot> chosenSpots = new();
@@ -41,13 +41,20 @@ internal sealed partial class Scanner
                 !order.participants.ContainsKey(p.UniqueMultiplayerID)) continue;
             foreach (var objective in order.objectives)
             {
-                if (objective is not CollectObjective || objective.failOnCompletion.Value ||
+                if (objective is not CollectObjective collect || objective.failOnCompletion.Value ||
                     objective.currentCount.Value >= objective.maxCount.Value) continue;
+                if (collect.acceptableContextTagSets.Count == 1 &&
+                    PotOrders.Tag(order.questKey.Value, objective.maxCount.Value, collect.acceptableContextTagSets[0]) is { } source)
+                {
+                    watchTrash |= source == PotOrders.Trash;
+                    watchFreshwater |= source == PotOrders.Freshwater;
+                    continue;
+                }
                 string? tag = OrderTag(objective);
                 Watch(tag == "egg_item" ? tag : OrderId(tag));
             }
         }
-        watchHarvests = watchEggs || watchedItems != null;
+        watchHarvests = watchEggs || watchedItems != null || watchTrash || watchFreshwater;
     }
 
     private static HarvestKind? Ripe(HoeDirt dirt, Crop crop, string id, bool pot)
@@ -85,6 +92,13 @@ internal sealed partial class Scanner
 
     private void ObservePickup(GameLocation location, Vector2 tile, SObject obj)
     {
+        if (obj is CrabPot trap)
+        {
+            if ((watchTrash || watchFreshwater) && PotProduct(trap, location) is { } catchItem &&
+                ExistingId(catchItem) is { } item)
+                Remember(location, tile, catchItem, false, HarvestKind.CrabPot, item, catchItem.Category, trap: trap);
+            return;
+        }
         if (Product(obj) is not { } output || !IsPlainObject(output) ||
             output.hasbeenInInventory.Value || output.Stack <= 0 ||
             ExistingId(output) is not { } id || !id.StartsWith("(O)", StringComparison.Ordinal)) return;
@@ -96,15 +110,32 @@ internal sealed partial class Scanner
             Remember(location, tile, output, false, kind, id, data.Category, data.ContextTags?.Contains("egg_item") == true);
     }
 
+    private static bool IsPlainTrap(CrabPot pot) => pot.GetType() == typeof(CrabPot);
+
+    // The interaction checks the displayed ready frame, not just the
+    // presence of a held object. Do not call checkForAction, even as a probe.
+    private SObject? PotProduct(CrabPot trap, GameLocation location)
+    {
+        if (!IsPlainTrap(trap) || !ReferenceEquals(trap.Location, location) ||
+            !PotOrders.Ready(trap.itemId.Value, trap.readyForHarvest.Value, trap.tileIndexToShow) ||
+            trap.heldObject.Value is not { } output || !IsPlainObject(output) || output.hasbeenInInventory.Value ||
+            output.Stack <= 0 || ExistingId(output) is not { } id ||
+            PotOrders.Product(id, output.Category) is not { } tag ||
+            !(tag == PotOrders.Trash ? watchTrash : watchFreshwater) ||
+            !Game1.objectData.TryGetValue(id[3..], out var data) || data?.Category != output.Category ||
+            !PotOrders.Matches(id, output.Category, data.ContextTags)) return null;
+        return output;
+    }
+
     private void Remember(GameLocation location, Vector2 tile, object source, bool pot, HarvestKind kind,
-        string item, int category = 0, bool egg = false)
+        string item, int category = 0, bool egg = false, CrabPot? trap = null)
     {
         if (tile.X < 0 || tile.Y < 0 || tile.X != (int)tile.X || tile.Y != (int)tile.Y ||
-            !harvestAreas.Add((location, item, kind))) return;
+            (trap == null || !ReferenceEquals(location, Game1.currentLocation)) && !harvestAreas.Add((location, item, kind))) return;
         string building = location.ParentBuilding is { } b ?
             $"{BuildingLabel(b.buildingType.Value)} ({b.tileX.Value}, {b.tileY.Value})" : "";
         var spot = new HarvestSpot(item, HarvestRoute.Map(location.Name), (int)tile.X, (int)tile.Y, kind, category, building, egg);
-        observations.TryAdd(spot, new(location, source, pot));
+        observations.TryAdd(spot, new(location, source, pot, trap));
     }
 
     private bool HarvestAccess(HarvestSpot spot, Observation observation)
@@ -139,6 +170,10 @@ internal sealed partial class Scanner
         if (!observations.TryGetValue(spot, out var observation) || !HarvestAccess(spot, observation)) return false;
         var location = observation.Location;
         var tile = new Vector2(spot.X, spot.Y);
+        if (observation.Trap is { } trap)
+            return location.objects.TryGetValue(tile, out var placed) && ReferenceEquals(trap, placed) &&
+                PotProduct(trap, location) is { } product && ReferenceEquals(product, observation.Source) &&
+                !stock.Observed(product) && product.Category == spot.Category && ExistingId(product) == spot.Item;
         if (observation.Source is Crop crop)
         {
             HoeDirt? soil = observation.Pot
@@ -156,10 +191,23 @@ internal sealed partial class Scanner
 
     private Page? HarvestVisit(Page page, IReadOnlyList<Requirement> counters)
     {
-        if (observations.Count == 0 || !page.Active || Partial) return null;
+        if (!page.Active || Partial) return null;
+        bool potOrder = counters.Count == 1 && PotOrders.Counter(counters[0].Id);
+        if (observations.Count == 0 && !potOrder) return null;
         var relevant = observations.Keys.Where(s => counters.Any(s.Matches)).ToArray();
-        if (relevant.Length == 0) return null;
+        if (relevant.Length == 0 && !potOrder) return null;
         string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        if (potOrder && relevant.Length > 1)
+        {
+            // Read the backing vector only. Character.TilePoint polls network events.
+            var pos = p.position.Field.Value / Game1.tileSize;
+            if (float.IsFinite(pos.X) && float.IsFinite(pos.Y))
+            {
+                var local = relevant.Where(s => s.Map == here && StillPresent(s)).ToArray();
+                if (PotWalk.First(local, (int)pos.X, (int)pos.Y, counters[0].Quantity) is { } first)
+                    relevant = new[] { first };
+            }
+        }
         var access = AccessChecks(here, Carried<Axe>());
         var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess());
         var choice = HarvestRoute.Choose(page, counters, relevant.Where(StillPresent), state,
@@ -174,7 +222,8 @@ internal sealed partial class Scanner
         if (orderVisits.TryGetValue(page.Id, out var parts) &&
             NextOrderVisit(page, parts) is { Trip: not null } other) return other;
         return page with { State = State.Check, GatherToday = null,
-            Uncertain = "Check the pickup, carried tools and access before collecting." };
+            Uncertain = potOrder ? "No matching ready crab pot confirmed. Check the journal for other sources." :
+                "Check the pickup, carried tools and access before collecting." };
     }
 
     // One final read before publication catches a Junimo, Automate or another

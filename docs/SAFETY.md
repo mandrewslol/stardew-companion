@@ -1,4 +1,4 @@
-# Save safety and mod compatibility for 1.2.9
+# Save safety and mod compatibility for 1.2.10
 
 **Scope** — Windows, Stardew Valley 1.6.15 and SMAPI 4.5.2. See the [current candidate and hash](STATUS.md) for the latest verified build. The review uses compiled code, installed assembly metadata and isolated tests. Live behavior still needs checking in the owner's game.
 
@@ -22,6 +22,10 @@ SMAPI distinguishes JSON files relative to a mod from data attached to a save. C
 5. [PreferenceSafety.ps1](../Tests/PreferenceSafety.ps1) uses the installed SMAPI data helper and serializer in a disposable workspace fixture. It checks 70 numeric paths, 17 serialized fields, missing and damaged inputs, repeated writes, legacy JSON, session-only secrets, schema changes and three rejected path escapes. The tests compare hashes and modification times for two mock saves, a mock config, another farmer's preferences and a second farm's preferences. A malformed input must remain unchanged after a failed read.
 6. [Session lifecycle fixtures](../Tests/Lifecycle/Program.cs) exercise the actual session, live guard and scheduler with stand-ins for the game, providers and SMAPI. They interrupt reads and publication in eleven ways, check that routes require a new scan after suspension, and cover nested preference callbacks and failed reads and writes. The fixtures never open a real save.
 7. The optional replay opens a main save read-only with external XML resolution disabled. A separate earlier before-and-after comparison matched every file inspected in the live Saves directory. This checks the offline audit itself. Only the [owner test](TESTS.md#owner-testing) can evaluate the running game with the deployed mods.
+
+## 1.2.10 pot checks
+
+The [pickup reader](../Providers/Harvests.cs) accepts the game’s exact crab pot and plain output types. It uses existing fields, the location backing property and declared object tags. It rechecks the chosen trap, tile, held object and readiness before publication. The [session](../Providers/Session.cs) tracks changes to collection tags and donation destinations mid-scan. The walk estimate reads the existing position vector. No interaction, tile polling, tag generation, item construction, random roll, catch, collection or donation is performed. A change after publication can still make an instruction stale.
 
 ## 1.2.9 descent checks
 

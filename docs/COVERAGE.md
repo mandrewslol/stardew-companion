@@ -1,4 +1,4 @@
-# Coverage of 1.2.9
+# Coverage of 1.2.10
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -35,10 +35,12 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
 | 130 quests | 43 destination or story examples and 60 action examples | 16 unresolved, 8 manual and 3 inactive |
-| 83 orders | 51 counter examples, 3 partial harvest cases and 12 later handoffs with earlier requirements assumed complete | 13 unresolved and 4 inactive |
+| 83 orders | 53 counter examples, 4 partial pickup cases and 11 later handoffs with earlier requirements assumed complete | 11 unresolved and 4 inactive |
 | Posting for those same 83 orders | 54 board reviews | 22 script starts, 3 unresolved festival postings and 4 inactive |
 
-The 16 open quests include ten combat counters, four destinations and two story steps. The 13 open orders include five collection cases, three combat objectives, two destinations and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+The 16 open quests include ten combat counters, four destinations and two story steps. The 11 open orders include three collection cases, three combat objectives, two destinations and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+
+The [pot examples](../Tests/PotOrderChecks.cs) pair each of five ordinary trash items with two different orders, and each of three freshwater catches with one order. The two Ridgeside collection orders now have a pickup example. Linus has a collection example and an independent donation example. He remains partial because a complete live sequence has not been verified. The tests do not assume the orders roll together or that every source of trash is a pot.
 
 The [mine checks](../Tests/MineRunChecks.cs) cover two accepted journal quests and four accepted orders. A pairing proves that the planner can place another errand before the attempt. Separate cases check simultaneous floor goals under compatible rules. The tests supply invented progress, travel and equipment. They do not establish that a particular combination will be offered in play. The festival order still lacks a posting example.
 

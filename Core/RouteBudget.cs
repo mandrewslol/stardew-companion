@@ -230,7 +230,7 @@ internal sealed class RouteBudget
             {
                 if (!HarvestRoute.Attempt(page)) return false;
                 for (int k = 0; k < position; k++)
-                    if (HarvestRoute.SeparateBuildings(page, pages[indices?[k] ?? k])) return false;
+                    if (HarvestRoute.Conflict(page, pages[indices?[k] ?? k])) return false;
                 continue;
             }
             // Visiting a board is an offer review. Its future order's terms
