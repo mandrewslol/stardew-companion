@@ -33,8 +33,8 @@ internal sealed partial class Scanner
     private bool? journalFestival;
     private bool JournalFestival => journalFestival ??= Strings("Festivals/FestivalDates").ContainsKey(season + day) ||
         Game1.netWorldState.Value.LocationWeather.TryGetValue("Default", out var weather) && weather.Weather == "Festival";
-    private bool DesertFestivalWindow() => DataLoader.PassiveFestivals(Game1.content).TryGetValue("DesertFestival", out var f)
-        && Game1.season == f.Season && day >= f.StartDay && day <= f.EndDay;
+    private static bool DesertFestivalWindow() =>
+        Game1.netWorldState.Value.activePassiveFestivals.Contains("DesertFestival");
 
     private string RecipientMap(string name)
     {
@@ -198,6 +198,7 @@ internal sealed partial class Scanner
         Requirement[]? materials = null;
         string uncertain = "", locked = "";
         string? collect = null;
+        MineRun? descent = null;
         var links = new List<string>();
         var state = State.Today;
         switch (q)
@@ -335,6 +336,14 @@ internal sealed partial class Scanner
                 place = "SkullCave";
                 detail += "\nUse the Skull Key on the locked door.";
             }
+            else if (id is "20" or "30" && !q.dailyQuest.Value)
+            {
+                place = "SkullCave";
+                bool recorded = id == "20" ? p.hasOrWillReceiveMail("QiChallengeComplete") : Has("qiCave");
+                descent = MineRun.Quest(id, ReadMines(), recorded, p.secretNotesSeen.Contains(10), p.deepestMineLevel);
+                if (recorded) locked = "The game already recorded this milestone.";
+                else if (descent == null) uncertain = "Confirm the current cave objective in your journal.";
+            }
         }
         if (target.Length > 0)
         {
@@ -463,8 +472,14 @@ internal sealed partial class Scanner
             else if (q is CraftingQuest craft && materials is { Length: > 0 } && craft.ItemId.Value is { Length: > 0 } output)
                 RouteHint(key, GroupStops.Craft(Game1.currentLocation?.Name ?? "", output, materials));
         }
-        Add(key, Subject.Journal, title, detail, state, q.completed.Value ? History.Complete : History.Incomplete,
-            place, links: links.ToArray(), item: item.Length > 0 ? Rules.ObjectId(item) : "", source: pack,
+        if (descent != null && locked == "" && uncertain == "")
+        {
+            mineRuns[key] = descent;
+            steps = descent.Steps().ToList();
+        }
+        bool noteQuest = !board && id == "30";
+        Add(key, noteQuest ? Subject.Secrets : Subject.Journal, title, detail, state, q.completed.Value ? History.Complete : History.Incomplete,
+            place, links: links.ToArray(), item: item.Length > 0 ? Rules.ObjectId(item) : "", source: pack, hidden: noteQuest,
             action: action, hint: hint, days: !board && q.daysLeft.Value == 1 ? 0 : null, steps: steps.ToArray(),
             needs: q.completed.Value ? null : need == null ? materials : new[] { need },
             remaining: materials == null ? remaining : 0,
@@ -500,6 +515,7 @@ internal sealed partial class Scanner
         if (Orders.MineTarget(id) > 0)
         {
             if (p.deepestMineLevel >= Orders.MineTarget(id)) return ("", "The recorded mine depth already meets this milestone.");
+            if (ReadMines().OrderElevator >= 0) return ("The order uses a separate elevator. Check the current mine entrance.", "");
             if (!PickaxeObserved) return ("No pickaxe located in checked storage.", "");
             if (p.deepestMineLevel == 0 && !JournalVisited("Mine")) return ("Mine access unconfirmed.", "");
         }
@@ -507,9 +523,14 @@ internal sealed partial class Scanner
         {
             if (id == "19" && Has("HasUnlockedSkullDoor")) return ("", "The permanent cave door is already unlocked.");
             if (id == "19" && DesertFestivalWindow()) return ("", "The festival bypasses the permanent door unlock.");
-            if (!p.hasSkullKey) return ("", "Retrieve the key at the bottom of the mines.");
-            if (!JournalVisited("Desert") && !Has("ccVault")) return ("Desert access unconfirmed.", "");
-            if (id != "19" && !Has("HasUnlockedSkullDoor")) return ("", "Unlock the desert cave first.");
+            if (!DesertFestivalWindow())
+            {
+                if (!p.hasSkullKey) return ("", "Retrieve the key at the bottom of the mines.");
+                if (!JournalVisited("Desert") && !Has("ccVault") && !JournalVisited("SkullCave"))
+                    return ("Desert access unconfirmed.", "");
+                if (id != "19" && !Has("HasUnlockedSkullDoor")) return ("", "Unlock the desert cave first.");
+            }
+            if (id != "19" && !PickaxeObserved) return ("No pickaxe located in checked storage.", "");
         }
         if (id == "28" && !p.hasRustyKey) return ("", "Sewer access is required.");
         if (id == "130" && !JournalVisited("IslandWest")) return ("Island access unconfirmed.", "");
@@ -608,6 +629,7 @@ internal sealed partial class Scanner
         bool missingRecipient = false, waiting = false;
         bool singleShip = order.objectives.Count(o => o is ShipObjective) == 1;
         Requirement? shipment = null;
+        MineRun? descent = null;
         int total = 0, finished = 0;
         var handoffs = new List<OrderHandIn>();
         var catches = new List<Requirement>();
@@ -664,10 +686,15 @@ internal sealed partial class Scanner
                     remaining += (long)objective.maxCount.Value - objective.currentCount.Value;
                     if (objective is ReachMineFloorObjective floor)
                     {
-                        if (floor.skullCave.Value && !Has("HasUnlockedSkullDoor"))
+                        if (floor.skullCave.Value && !ReadMines().CavernOpen)
                             locked = "Unlock the desert cave first.";
-                        else if (!PickaxeObserved || p.deepestMineLevel == 0)
-                            check = "Check mine access and equipment first.";
+                        else if (!board)
+                        {
+                            descent = FloorOrder(order, data, floor, days);
+                            if (descent == null || !PickaxeObserved)
+                                check = "Check mine access, the order rules and equipment first.";
+                            else place = descent.Visit.Map;
+                        }
                     }
                     else check = "The remaining objective has unverified requirements.";
                 }
@@ -765,6 +792,8 @@ internal sealed partial class Scanner
         }
         // The board copies the generation seed into the accepted order. The due date can change.
         journalOrders[key] = taskId;
+        if (descent != null && !prior && !uncertain && check == "" && locked == "")
+            mineRuns[taskId] = descent;
         bool actionable = !board && !done && !failed && !prior && !uncertain && remaining == 0 &&
             (!timed || days > 0) && check == "" && locked == "";
         if (actionable && collections.Count > 0) harvestTargets[taskId] = collections;
@@ -780,7 +809,7 @@ internal sealed partial class Scanner
             action: queuedOnly ? "" : board ? "Review " + (title ?? "the offer") : title ?? "Special order",
             hint: queuedOnly ? "Awaiting overnight credit" : board ? boardName : done || failed ? "Order record" : duration,
             days: !board && !queuedOnly && days == 1 ? 0 : null,
-            steps: queuedOnly ? new[] { Orders.AwaitCredit } : null,
+            steps: queuedOnly ? new[] { Orders.AwaitCredit } : mineRuns.GetValueOrDefault(taskId)?.Steps(),
             priorCompletion: prior, remaining: remaining,
             needs: needs.Count == 0 ? null : needs.ToArray(),
             guideOnly: failed || queuedOnly, uncertain: done || failed ? "" : check, locked: done || failed ? "" : locked,

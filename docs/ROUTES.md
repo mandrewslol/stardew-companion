@@ -21,6 +21,12 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 ## What to do together
 
+**Mine trips.** Bring a pickaxe. While in the desert region, open a cavern stop to see the goals in floor order. Each keeps its own counter. If an active order changes the rules for the team, check the warning before you enter. A festival can temporarily open the door without unlocking it permanently. Hidden goals stay out of the plan.
+
+Routes reserves about four game hours for a shorter attempt or ten for a deep run. Errands come first. The planner works backwards from 2 am, so leave time to get home. It assumes a fresh start even if a mod adds a cavern elevator. The estimates do not account for your supplies, luck, combat pace or skill. At the entrance the normal two-hour allowance plus travel and grace still applies before the guide moves on.
+
+For a dangerous Mines order, compare the next checkpoint with the elevator at the entrance. The order can reset the elevator. If the team’s order counter and elevator disagree on the current checkpoint, the guide waits for a consistent reading.
+
 **Harvests and pickups.** A quest that asks you to collect something new can point to a ready source. Open the stop for the building, tile and tool. The number still needed is your journal total. One tile may only supply part of it. Leave room in your backpack, collect the item and let the checklist refresh. Old stock can still help with a later donation or shipment.
 
 If two eligible requests point to the same item on the same tile, the stop lists both. They keep separate progress counters. An item can disappear if a machine, another player or a helper gets there first. The next scan looks for another source. Companion skips routine harvesting and animal care.

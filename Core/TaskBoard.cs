@@ -136,7 +136,7 @@ internal sealed partial class TaskBoard
 
     private bool Allowed(Page page)
     {
-        if (!Enabled(page.Subject)) return false;
+        if (!Enabled(page.Subject) || page.Id == "quest:30" && !Enabled(Subject.Journal)) return false;
         bool Focused(string key) => prefs.FocusedPeople.Contains(key) &&
             book!.Pages.TryGetValue("person:" + key, out var entry) && !entry.Hidden;
         if (page.Id.StartsWith("cart:", StringComparison.Ordinal))

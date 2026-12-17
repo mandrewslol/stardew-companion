@@ -15,6 +15,7 @@ void Check(bool condition, string name)
 IModHelper Reset()
 {
     Game1.player = new();
+    Game1.netWorldState.Value = new();
     Game1.questOfTheDay = null;
     Game1.fadeToBlackAlpha = 0;
     Game1.game1 = new();
@@ -356,12 +357,30 @@ foreach (var change in new Action<Farmer>[] {
     f => f.questLog[0] = new Quest { id = new("replacement") },
     f => f.specialOrders[0].questState.Value++,
     f => f.specialOrders[0].objectives[0].currentCount.Value++,
+    f => f.specialOrders[0].objectives[0].failOnCompletion.Value = true,
+    f => f.specialOrders[0].objectives[0] = new StardewValley.SpecialOrders.Objectives.ReachMineFloorObjective { skullCave = new(true) },
+    f => f.specialOrders[0].specialRule.Value = "SC_NO_FOOD",
+    f => f.specialOrders[0].orderType.Value = "Town",
+    f => f.specialOrders[0].participants.Add(f.UniqueMultiplayerID, true),
+    f => f.deepestMineLevel++,
+    f => f.hasSkullKey = true,
+    f => f.mailReceived[0] = "HasUnlockedSkullDoor",
+    f => f.mailReceived[0] = "qiCave",
+    f => f.queued.Add("QiChallengeComplete"),
+    f => f.secretNotesSeen.Add(10),
+    _ => Game1.netWorldState.Value.activePassiveFestivals.Add("DesertFestival"),
+    _ => Game1.netWorldState.Value.lowestMineLevelForOrder.Value = 5,
+    _ => Game1.netWorldState.Value.minesDifficulty.Value++,
+    _ => Game1.netWorldState.Value.skullCavesDifficulty.Value++,
     f => f.availableSpecialOrders[0].generationSeed.Value++,
     _ => ((ItemDeliveryQuest)Game1.questOfTheDay!).target.Value = "Another" })
 {
     var store = Reset();
     store.Value = new() { Walkthrough = true };
     Game1.player.questLog.Add(new FishingQuest());
+    Game1.player.questLog.Add(new Quest { id = new("20") });
+    Game1.player.questLog.Add(new Quest { id = new("30") });
+    Game1.player.mailReceived.Add("other");
     Game1.player.specialOrders.Add(new());
     Game1.player.availableSpecialOrders.Add(new());
     Game1.questOfTheDay = new ItemDeliveryQuest();
@@ -582,12 +601,17 @@ namespace StardewValley
     internal sealed class Farmer
     {
         public long UniqueMultiplayerID = 42;
+        public int deepestMineLevel = 0;
+        public HashSet<int> secretNotesSeen = new();
         public Farmer team => this;
         public Farmer acceptedDailyQuest => this;
         public bool Value => false;
         public List<Quest> questLog = new();
         public List<SpecialOrder> availableSpecialOrders = new(), specialOrders = new();
-        public List<int> acceptedSpecialOrderTypes = new(), eventsSeen = new(), mailReceived = new();
+        public List<int> acceptedSpecialOrderTypes = new(), eventsSeen = new();
+        public List<string> mailReceived = new(), queued = new();
+        public bool hasSkullKey = false;
+        public bool hasOrWillReceiveMail(string key) => mailReceived.Contains(key) || queued.Contains(key);
     }
 }
 namespace StardewCompanion

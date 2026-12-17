@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Mine goals for 1.2.9
+
+The [installed definitions](../Tests/MineEvidence.ps1) pin two Basic quests and all four single-counter floor orders. In 1.6.15, `MineShaft.resetLocalState` reports floor entry. `ReachMineFloorObjective` separates the two regions at floor 120, subtracts that offset for cavern goals and keeps the best qualifying value. It never adds the number of floors in separate runs. The journal checks personal depth and completion mail for quest 20, and a read note and separate mail for quest 30.
+
+`GameLocation.performAction` allows the festival bypass separately from the key and permanent door flag. `SpecialOrder.AddSpecialRule` resets the dangerous Mines lift. The elevator uses `MineShaft.lowestLevelReached`, which prefers the active order’s value. Team food restrictions apply even to a nonparticipant. The [reader](../Providers/MineVisits.cs) uses the existing world state and order fields. It never asks the game to perform those actions. The [time budgets](../Core/MineRun.cs) are conservative planning estimates. Modified elevators, stairs, gear and luck can change actual pace.
+
 ## Fresh pickups for 1.2.8
 
 The installed 1.6.15 `ItemHarvestQuest.OnItemReceived` checks the qualified item or a negative category and uses the received count. `Farmer.OnItemReceived` distinguishes items already in inventory. No probe is needed in play. The [scanner](../Providers/Harvests.cs) observes ready sources and the journal provides the next counter reading. Old stock, a predicted yield and the number of visible tiles cannot establish collection.

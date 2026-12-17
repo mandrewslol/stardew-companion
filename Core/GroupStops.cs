@@ -16,9 +16,9 @@ internal static class GroupStops
 
     // A journal milestone and the unlock page can both advance on the
     // same descent. Reserve one attempt at the next elevator checkpoint.
-    internal static Trip? Descent(int target, int deepest, bool pickaxe, bool visited)
+    internal static Trip? Descent(int target, int deepest, bool pickaxe, bool visited, int orderElevator = -1)
     {
-        if (!pickaxe || !visited || deepest < 0 || target <= deepest || target > 120) return null;
+        if (!pickaxe || !visited || orderElevator >= 0 || deepest < 0 || target <= deepest || target > 120) return null;
         int next = Math.Min(ProgressPaths.NextFloor(deepest), target);
         string start = next == 5 ? "Start at the entrance." : $"Check the elevator for floor {next - 5}.";
         return new("Mine", Minutes: 120, Choice: "mine:descent",

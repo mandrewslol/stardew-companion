@@ -155,6 +155,7 @@ StackDeliveryChecks.Run(Check);
 OrderVisitChecks.Run(Check);
 PendingChecks.Run(Check);
 HarvestChecks.Run(Check);
+MineRunChecks.Run(Check);
 PoolChecks.Run(Check);
 DonationRuleChecks.Run(Check);
 TravelAccessChecks.Run(Check);

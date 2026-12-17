@@ -100,6 +100,12 @@ internal static partial class JournalRouteAudit
     {
         if (lines.Length == 0) return "OpenEmpty";
         if (lines.Any(l => l.Kind == "Failure")) return "OpenFailure";
+        if (lines is [{ Kind: "ReachMineFloor", Form: "Other", Count: > 0 } floor])
+        {
+            var run = MineRunChecks.Order(page, floor.Count);
+            var here = run.Place == "Mine" ? "Farm" : "Desert";
+            return Pair(run, StateFor(run.Place) with { Origin = here }) ? "FixtureMine" : "OpenPair";
+        }
         // Exercise later hand-ins only after earlier counters have cleared.
         // Leave the missing collection, combat or variable prerequisite explicit.
         var parts = lines.Where(l => l.Kind is "Donate" or "Deliver" or "Fish" or "Ship" &&

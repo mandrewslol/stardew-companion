@@ -2,6 +2,7 @@ using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Quests;
 using StardewValley.SpecialOrders;
+using StardewValley.SpecialOrders.Objectives;
 using System.Diagnostics;
 
 namespace StardewCompanion;
@@ -213,6 +214,14 @@ internal sealed class Session : IDisposable
     private bool JournalChanged()
     {
         var stamp = new HashCode();
+        var world = Game1.netWorldState.Value;
+        stamp.Add(world.activePassiveFestivals.Contains("DesertFestival"));
+        stamp.Add(world.lowestMineLevelForOrder.Value);
+        stamp.Add(world.minesDifficulty.Value);
+        stamp.Add(world.skullCavesDifficulty.Value);
+        stamp.Add(player.deepestMineLevel);
+        stamp.Add(player.hasSkullKey);
+        stamp.Add(player.mailReceived.Contains("HasUnlockedSkullDoor"));
         void QuestState(Quest? quest)
         {
             if (quest == null) return;
@@ -220,6 +229,12 @@ internal sealed class Session : IDisposable
             stamp.Add(quest.completed.Value);
             stamp.Add(quest.destroy.Value);
             stamp.Add(quest.daysLeft.Value);
+            if (quest.id.Value == "20") stamp.Add(player.hasOrWillReceiveMail("QiChallengeComplete"));
+            if (quest.id.Value == "30")
+            {
+                stamp.Add(player.secretNotesSeen.Contains(10));
+                stamp.Add(player.mailReceived.Contains("qiCave"));
+            }
             switch (quest)
             {
                 case FishingQuest fish: stamp.Add(fish.numberFished.Value); break;
@@ -246,11 +261,16 @@ internal sealed class Session : IDisposable
             stamp.Add(order.questState.Value);
             stamp.Add(order.readyForRemoval.Value);
             stamp.Add(order.dueDate.Value);
+            stamp.Add(order.specialRule.Value);
+            stamp.Add(order.orderType.Value);
+            stamp.Add(order.participants.ContainsKey(player.UniqueMultiplayerID));
             foreach (var step in order.objectives)
             {
                 if (step == null) continue;
                 stamp.Add(step.currentCount.Value);
                 stamp.Add(step.maxCount.Value);
+                stamp.Add(step.failOnCompletion.Value);
+                if (step is ReachMineFloorObjective floor) stamp.Add(floor.skullCave.Value);
             }
         }
         foreach (var quest in player.questLog) QuestState(quest);

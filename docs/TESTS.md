@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.9 compare the same eligible cavern goals from the valley, the desert and the entrance with a carried pickaxe. Check the warning on a restricted run, early and late arrivals, and an order with a previous best. Compare Secrets off and on, skip the group, and verify that the next day can restore it. Check the dangerous Mines elevator after a reset and after a teammate reaches a checkpoint. Confirm that a festival visit does not imply a permanent unlock. Test with and without any cavern elevator mod when practical.
+
 For 1.2.8 use a farm with a fresh collection counter. Compare an immature dry crop with a ripe one. Check a scythe crop with and without a carried scythe, ginger with and without a hoe and a copper bar before and after the furnace finishes. Check two coops, upgraded buildings, a floor egg versus an Auto-Grabber and two overlapping egg requests. Confirm the tile directions, separate journal totals and the switch to shipment or donation after collection. Check a helper or another player removing the item and make sure no pickup appears for a completed or hidden task.
 
 For 1.2.7 compare the current randomized order target with the guide. Try a habitat order with two eligible species, then a Ridgeside fish order before and after its catch counter fills. Check a crop order with existing stock, new harvests, a partially filled farm bin, a withdrawal and a fully queued shipment. Verify one combined stop with Shipping enabled, one order alone with Shipping disabled, no repeated purchase for queued units and a waiting manual pin. Check separate and shared wallets independently. Use a disposable test copy for overnight credit.
@@ -125,6 +127,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.9 mine goals
+
+Run the file-based release checks and both HUD previews. Compare local reports with `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.8 -Rounds 7 -PriorJournal <prior> -CurrentJournal <current>`. Only two manual quests and four open order counters should change across 1,116 IDs. Keep all previous postings, 76 selection slots and 42 harvest cases. The journal phase fingerprint is `5ADBB6BC1B63E8482F3231D582F88AE417F12C135061FBA7F880344582A0A9D8`.
+
+[MineEvidence](../Tests/MineEvidence.ps1) checks installed Basic quest targets and single-counter order definitions. [MineRunChecks](../Tests/MineRunChecks.cs) compares both input orders against an independent calculation at 240 departure points, then tests deadlines, a crowded day, newly available errands, group holds, progress, mismatched restrictions, the late switch, equipment and filters. [Session checks](../Tests/Lifecycle/Program.cs) change one field mid-scan and require a fresh publication. Fixtures supply game state. T17 remains the live check.
 
 ## 1.2.8 fresh pickups
 

@@ -1,9 +1,9 @@
 # Run from a local Git checkout with the selected tag available. Separate builds and fresh
 # processes. The framework and fixture are shared. No game or save is opened.
 # Optionally supply the two local story-ids.tsv files produced by Build.ps1.
-# The v1.2.7 comparison also checks order-choices.tsv beside each report.
+# From v1.2.7, also check order-choices.tsv. From v1.2.8, check harvest-evidence.tsv.
 param([ValidateRange(1,31)][int]$Rounds = 9,
-    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7')][string]$Baseline = 'v1.2.7',
+    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8')][string]$Baseline = 'v1.2.8',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -15,12 +15,27 @@ $journalHashes = @{
     'v1.2.5' = 'F14A8B729D7006E6ABF0703A93C7C21936FC6BBCB332BE6D17F353C660A50C7D'
     'v1.2.6' = '39C80CD4F1161F0B27FD5D3BCCBDE669A21233C22BA1C84F6AAAFB21DB1A671D'
     'v1.2.7' = 'CEFB26C9283AD2B27D8B51B6DC2AF7C54F1B8A81A0163D39A357CC0BB3C5DD56'
+    'v1.2.8' = 'F8089F5226E05D30AA8804A45AD8811EB6B1365E70DE47B8FF188295428D5FE7'
 }
 if ($PriorJournal -and !$journalHashes.ContainsKey($Baseline)) {
     throw "No journal phase fingerprint for $Baseline. Omit both journal paths for this baseline."
 }
 
-function Read-JournalReport([string]$Path) {
+$compareChoices = $Baseline -in 'v1.2.7','v1.2.8'
+$compareHarvest = $Baseline -eq 'v1.2.8'
+
+function Assert-JournalEvidence([string]$Folder, [string]$File, [string]$Expected) {
+    $evidence = Get-Item -LiteralPath (Join-Path $Folder $File) -Force
+    if ($evidence -isnot [IO.FileInfo] -or $evidence.LinkType -or
+        ($evidence.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Expected an ordinary $File in the journal report directory."
+    }
+    if ((Get-FileHash -Algorithm SHA256 -LiteralPath $evidence.FullName).Hash -cne $Expected) {
+        throw "Review changed evidence in $($evidence.FullName)."
+    }
+}
+
+function Read-JournalReport([string]$Path, [switch]$Previous) {
     # Validate the path before looking up any files. Reject links at every level.
     $full = [IO.Path]::GetFullPath($Path, $PWD.ProviderPath)
     $relative = [IO.Path]::GetRelativePath($root, $full)
@@ -35,16 +50,15 @@ function Read-JournalReport([string]$Path) {
             throw 'Journal reports cannot use linked files or directories.'
         }
     }
-    if ($Baseline -eq 'v1.2.7') {
-        # Identical phase names must not hide a removed item or seasonal choice.
-        $choices = Get-Item -LiteralPath (Join-Path $entry.DirectoryName 'order-choices.tsv') -Force
-        if ($choices -isnot [IO.FileInfo] -or $choices.LinkType -or
-            ($choices.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-            throw 'Expected an ordinary order-choices.tsv beside the journal report.'
-        }
-        $fingerprint = (Get-FileHash -Algorithm SHA256 -LiteralPath $choices.FullName).Hash
-        if ($fingerprint -cne '10CF46A2E4A667A6AC2AADE02482660BAFC9B7484E1850D3A56D8DD08FD14F86') {
-            throw "Review changed order selections in $($choices.FullName)."
+    # Identical phase names must not hide a removed item, choice or harvest method.
+    if ($compareChoices) {
+        Assert-JournalEvidence $entry.DirectoryName 'order-choices.tsv' '10CF46A2E4A667A6AC2AADE02482660BAFC9B7484E1850D3A56D8DD08FD14F86'
+    }
+    if ($compareHarvest) {
+        Assert-JournalEvidence $entry.DirectoryName 'harvest-evidence.tsv' '27D44A37FDABD0836A9F05596730C479740B05CF08D23B34BE086E336F047D6D'
+        if ($Previous) {
+            # Pin event IDs, trigger evidence and counter shapes in the reference as well.
+            Assert-JournalEvidence $entry.DirectoryName 'story-ids.tsv' '4D9B3B4E008AB7154D271B27CB02F1335CB2675A28F28C66288781D3709312AF'
         }
     }
     $header = 'Source','Pack','Id','Class','Map','After','Starts','Ends','Next','Flags','ExampleRoute','Shape','BoardRoute' -join [char]9
@@ -88,7 +102,11 @@ function Compare-JournalReports($Before, $After) {
         $old = $Before[$key]
         $new = $After[$key]
         if (!$new) { $lost.Add("$key missing"); continue }
-        if ($old[1] -cne $new[1] -or ($old[4] -and $old[4] -cne $new[4])) { $lost.Add("$key pack or map changed") }
+        if ($Baseline -eq 'v1.2.8') {
+            if (($old[0..9] -join [char]9) -cne ($new[0..9] -join [char]9) -or $old[11] -cne $new[11]) {
+                $lost.Add("$key definition or counter shape changed")
+            }
+        } elseif ($old[1] -cne $new[1] -or ($old[4] -and $old[4] -cne $new[4])) { $lost.Add("$key pack or map changed") }
         # Each comma-separated result corresponds to one definition variant.
         # Compare board reviews independently, even for unresolved fulfillment.
         $left = $old[10].Split(',')
@@ -100,6 +118,15 @@ function Compare-JournalReports($Before, $After) {
             $change = "$key variant $($i+1) $from -> $to"
             Write-Output $change
             $changes++
+            # The release audit pins the final result. The comparison can also
+            # run against an identical report or an intermediate candidate.
+            if ($Baseline -eq 'v1.2.8') {
+                if ($from -ceq 'OpenMine' -and $to -ceq 'FixtureMine' -and
+                    $key -cin 'Order/DesertFestivalMarlon2','Order/QiChallenge10','Order/QiChallenge5','Order/QiChallenge9') { continue }
+                if ($from -ceq 'Manual' -and $to -ceq 'VisitCavern' -and $key -cin 'Quest/20','Quest/30') { continue }
+                $lost.Add($change)
+                continue
+            }
             # Earlier counters can become testable while retaining the same handoff.
             if ($from -cmatch '^Partial(.+)$' -and $to -ceq ('Fixture' + $Matches[1])) { continue }
             if ($from -ceq 'OpenCollection' -and $to -ceq 'PartialHarvest') {
@@ -121,14 +148,14 @@ function Compare-JournalReports($Before, $After) {
             $change = "$key posting $($old[12]) -> $($new[12])"
             Write-Output $change
             $changes++
-            if ($old[12] -cin 'Review','Script') { $lost.Add($change) }
+            if ($Baseline -eq 'v1.2.8' -or $old[12] -cin 'Review','Script') { $lost.Add($change) }
         }
     }
     foreach ($key in $After.Keys) {
         if (!$Before.ContainsKey($key)) { Write-Output "$key added $($After[$key][10]) posting $($After[$key][12])" }
     }
     Write-Output "Synthetic report comparison across $($Before.Count) previous IDs. $changes changed phases or postings."
-    if ($lost.Count) { throw "Review lost examples across reports. $($lost -join ', ')" }
+    if ($lost.Count) { throw "Review lost examples or unexpected changes across reports. $($lost -join ', ')" }
 }
 $env:DOTNET_CLI_HOME = Join-Path $root '.tools'
 $env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
@@ -149,12 +176,14 @@ $expectedCommit = switch ($Baseline) {
     'v1.2.5' { '6e55a92989e98a005a3a88e32a3e53cec79391a2' }
     'v1.2.6' { '4fa5af1405f3772e1a533a295d5ab0b44615edf6' }
     'v1.2.7' { '7d19bde74b5ec09a9a3d7d512847d0f74793148e' }
+    'v1.2.8' { '61c46ed8a33a408efd68bd08c3fad9f7375e5db7' }
 }
 $commit = git -C $root rev-parse "$Baseline^{commit}"
 if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baseline' }
 if ($PriorJournal) {
-    Compare-JournalReports (Read-JournalReport $PriorJournal) (Read-JournalReport $CurrentJournal)
-    if ($Baseline -eq 'v1.2.7') { Write-Output 'Both reports retain all 76 target slots from v1.2.7.' }
+    Compare-JournalReports (Read-JournalReport $PriorJournal -Previous) (Read-JournalReport $CurrentJournal)
+    if ($compareChoices) { Write-Output "Both reports retain all 76 target slots from $Baseline." }
+    if ($compareHarvest) { Write-Output "Both reports retain all 42 harvest inputs from $Baseline." }
 }
 git -C $root archive --format=zip "--output=$archive" $expectedCommit Core Providers/Session.cs Providers/LiveWorld.cs
 if ($LASTEXITCODE) { throw 'Could not export the baseline' }
@@ -162,7 +191,7 @@ Expand-Archive -LiteralPath $archive -DestinationPath $prior
 & (Join-Path $PSScriptRoot 'FileBuild.ps1')
 $project = Join-Path $PSScriptRoot 'Lifecycle/Lifecycle.csproj'
 $builds = @{}
-$compareScenes = $Baseline -in 'v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7'
+$compareScenes = $Baseline -in 'v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8'
 foreach ($name in 'old','new') {
     $source = if ($name -eq 'old') { $prior } else { $root }
     $symbols = if ($compareScenes) { 'SCENES' }
@@ -259,7 +288,7 @@ if ($compareScenes) {
         if ($item.Result -eq 'EntryOrder' -and $next.Result -eq 'Grouped') { $reordered++ }
         if ($item.Result -in 'NoDoor','LocalOnly','NoWalk' -and $next.Result -in 'Grouped','Linked') { $added++ }
     }
-    if ($Baseline -in 'v1.2.4','v1.2.5','v1.2.6','v1.2.7' -and ($previous.Count -ne 896 -or $oldPairs -ne 806 -or $newPairs -lt 806)) {
+    if ($Baseline -in 'v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8' -and ($previous.Count -ne 896 -or $oldPairs -ne 806 -or $newPairs -lt 806)) {
         throw "Review $Baseline coverage. Expected 806 paired out of 896 examples, found $oldPairs out of $($previous.Count), current $newPairs."
     }
     Write-Output "Matched $($previous.Count) earlier IDs. $added new example pairs, $reordered corrected entrance orders, $($current.Count - $previous.Count) new IDs."

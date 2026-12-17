@@ -225,6 +225,7 @@ internal sealed class RouteBudget
                 trip.Choice.Length > 0 && !choices.Add(trip.Choice) || trip.Cost < 0 ||
                 trip.Cost > 0 && (long)cost + trip.Cost > gold.GetValueOrDefault()) return false;
             cost += trip.Cost;
+            if (MineRun.IsRun(page) && !MineRun.Verified(page)) return false;
             if (page.Harvest != null || trip.Choice.StartsWith("harvest:", StringComparison.Ordinal))
             {
                 if (!HarvestRoute.Attempt(page)) return false;

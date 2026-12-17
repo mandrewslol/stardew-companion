@@ -194,12 +194,14 @@ internal sealed partial class Scanner
                 uncertain: done || action == "" ? "" : uncertain);
         }
         int floor = ProgressPaths.NextFloor(p.deepestMineLevel);
+        bool resetLift = Game1.netWorldState.Value.lowestMineLevelForOrder.Value >= 0;
         Goal("mines", "Mine progress", p.deepestMineLevel >= 120,
             $"Deepest level recorded • {p.deepestMineLevel}. Reach floor 120 in the mountain mine. Check the elevator every five floors.", "Mine",
             action: p.deepestMineLevel > 0 && !p.questLog.Any(q => q != null && !q.destroy.Value && !q.completed.Value &&
                 Orders.MineTarget(q.id.Value ?? "") == floor) ? $"Reach mine floor {floor}" : "",
-            uncertain: PickaxeObserved ? "" : "No pickaxe located in checked storage.",
-            steps: new[] { "Bring your pickaxe and food to the mountain mine.",
+            uncertain: resetLift ? "The active order uses a separate elevator. Check the entrance." :
+                PickaxeObserved ? "" : "No pickaxe located in checked storage.",
+            steps: resetLift ? null : new[] { "Bring your pickaxe and food to the mountain mine.",
                 floor > 5 ? $"Check the elevator for floor {floor - 5}." : "Start at the entrance.",
                 $"Take ladders down to floor {floor}." });
         bool ActiveQuest(string id) => p.questLog.Any(q => q != null && !q.destroy.Value && !q.completed.Value && q.id.Value == id);

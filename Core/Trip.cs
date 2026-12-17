@@ -6,6 +6,10 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
 {
     internal bool Entry => Choice.StartsWith("event:", StringComparison.Ordinal) &&
         Choice.AsSpan(6).SequenceEqual(Map);
+    internal bool LastStop => Choice is MineRun.Cavern or MineRun.Mountain;
+    internal bool ValidDuration => Choice == MineRun.Cavern
+        ? Map == "SkullCave" && Minutes is 240 or 600
+        : Minutes is > 0 and <= 120;
 }
 
 // PickupBefore[k] is the first stop after visiting Pickups[k]. All indices

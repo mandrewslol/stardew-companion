@@ -21,7 +21,7 @@ internal static class ScanScope
         p.Active && !p.Hidden && !p.GuideOnly && !p.PriorCompletion && p.History == History.Incomplete &&
         p.Action.Length != 0 && p.Relationships is not { Length: > 0 } &&
         p.Days is null or 0 && p.Seasonal == null && p.Remaining == 0 &&
-        p.Needs is not { Length: > 0 };
+        p.Needs is not { Length: > 0 } && p.Id != "quest:20";
 
     // Follow every learned recipe that produces a required item. Alternate
     // recipes and circular mod recipes must terminate regardless of asset order.

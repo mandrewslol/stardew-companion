@@ -100,6 +100,11 @@ internal static class QuestRouteAudit
                 GroupStops.Descent(target, depth, false, true) == null, "mine milestone or equipment");
             return Visit(job, trip!, new(), "VisitDescent");
         }
+        if (type == "Basic" && id is "20" or "30")
+        {
+            var job = MineRunChecks.Journal(page, id);
+            return Visit(job, job.Trip!, new(), "VisitCavern");
+        }
         if (type == "Basic" && id == "19")
         {
             Require(page, StoryRules.Milestone(id, flag => flag == "HasUnlockedSkullDoor", _ => false, false) != null,

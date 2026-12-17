@@ -90,7 +90,7 @@ internal sealed class GuideProgress
                 if (distance < watch.BestApproach)
                 {
                     watch.BestApproach = distance;
-                    watch.Left = Math.Max(watch.Left, distance + p.Trip.Minutes + 30);
+                    watch.Left = Math.Max(watch.Left, distance + Math.Min(p.Trip.Minutes, 120) + 30);
                 }
             }
         }
@@ -110,7 +110,9 @@ internal sealed class GuideProgress
         {
             int untilArrival = Math.Max(0, RouteFacts.Minutes(trip.Path.Arrival[0]) - observedAt);
             int grace = page.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal) ? 20 : 50;
-            allowance = untilArrival + page.Trip.Minutes + grace;
+            // A long cavern run reserves the end of this itinerary. Don't
+            // wait ten hours at its entrance if the player has other plans.
+            allowance = untilArrival + Math.Min(page.Trip.Minutes, 120) + grace;
         }
         visits[lead] = new(Evidence.Read(page), allowance, approach);
     }

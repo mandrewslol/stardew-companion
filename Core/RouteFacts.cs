@@ -54,6 +54,7 @@ internal static class RouteFacts
     {
         if (page.Action.Length == 0 || page.GuideOnly || page.Locked != "" || page.Uncertain != "" ||
             page.PriorCompletion || page.History == History.Complete || page.Days > 0) return false;
+        if (MineRun.IsRun(page)) return MineRun.Verified(page);
         if (page.Harvest != null || page.Trip?.Choice.StartsWith("harvest:", StringComparison.Ordinal) == true)
             return HarvestRoute.Attempt(page);
         // Inspecting a live offer doesn't require growing or gathering its eventual delivery.
@@ -94,7 +95,7 @@ internal static class RouteFacts
     internal static bool Fits(Trip trip, int time, int? wallet, int walk = 0)
     {
         return trip.Map.Length > 0 && !trip.Map.Contains('|') && ValidClock(trip.Open) && ValidClock(trip.Close) && ValidClock(time) &&
-            trip.Minutes is > 0 and <= 120 && trip.Cost >= 0 && (trip.Cost == 0 || wallet >= trip.Cost) &&
+            trip.ValidDuration && trip.Cost >= 0 && (trip.Cost == 0 || wallet >= trip.Cost) &&
             walk is >= 0 and <= 1200 && StartMinute(trip, time, walk) + trip.Minutes <= Minutes(trip.Close);
     }
 

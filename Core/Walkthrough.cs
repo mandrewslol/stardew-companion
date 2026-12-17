@@ -403,7 +403,14 @@ internal sealed partial class TaskBoard
                 others = sharedActions.Attach(page, trip.Path.Arrival[i], peers, p => Timed(p) && Consider(p));
             }
             if (others != null) steps = steps.Concat(SharedActions.Directions(page, others));
-            if (page.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal))
+            if (page.Mine is { } run)
+            {
+                // The leg already gives the restrictions and access note.
+                var instructions = run.Steps();
+                if (others == null) steps = steps.Append(instructions[0]);
+                steps = steps.Append(instructions[^1]);
+            }
+            else if (page.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal))
                 steps = steps.Append("Read the posting. Choose it only if you want to take the job.");
             else if (page.Trip.Choice.StartsWith("cast:", StringComparison.Ordinal))
             {

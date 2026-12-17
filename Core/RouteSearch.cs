@@ -37,8 +37,10 @@ internal static partial class RoutePlanner
     internal static bool Reconsider(TravelState state, RoutePlan current, Page other)
     {
         if (other.Trip is not { } trip || Earliest(state, other) == int.MaxValue) return false;
+        if (other.Mine != null && current.Path.Order.Any(p => MineRun.Covers(other, p))) return true;
         if (Due(other) || Advances(other) && !current.Path.Order.Any(Advances)) return true;
         if (!Advances(other)) return false;
+        if (current.Path.Order[^1].Trip!.LastStop && !trip.LastStop) return true;
         int travel = Approach(state, current.Path.Order[^1].Trip!.Map, other);
         return StartMinute(trip, current.Path.Finish, travel) + trip.Minutes >
             Math.Min(Minutes(trip.Close), 26 * 60 - 1);
@@ -154,12 +156,13 @@ internal static partial class RoutePlanner
             return needs.Length == 1 || needs.Any(n => n.Stored > 0) ||
                 RouteBudget.FitsBag(new[] { p }, state.Items, state.Gold);
         }
+        Dictionary<string, (int Due, int Steps, int Goals)>? runs = null;
         // The bounded search sees only five stops at a time. Keep short
         // windows ahead of interchangeable errands in those comparisons.
         var closing = new HashSet<string>(StringComparer.Ordinal);
-        (int Due, int Closing, int Steps, int Goals, int Size) Priority(IReadOnlyList<Page> rows)
+        (int Due, int Closing, int Steps, int Goals, int Shared, int Size) Priority(IReadOnlyList<Page> rows)
         {
-            int deadlines = 0, urgent = 0, progress = 0, goals = 0;
+            int deadlines = 0, urgent = 0, progress = 0, goals = 0, shared = 0;
             for (int i = 0; i < rows.Count; i++)
             {
                 var row = rows[i];
@@ -167,15 +170,22 @@ internal static partial class RoutePlanner
                 if (closing.Contains(row.Id)) urgent++;
                 if (Advances(row)) progress++;
                 if (GoalStep(row, linked)) goals++;
+                if (row.Mine != null && runs != null && runs.TryGetValue(row.Id, out var extra))
+                {
+                    deadlines += extra.Due;
+                    progress += extra.Steps;
+                    shared += extra.Steps;
+                    goals += extra.Goals;
+                }
             }
-            return (-deadlines, -urgent, -progress, -goals, -rows.Count);
+            return (-deadlines, -urgent, -progress, -goals, -shared, -rows.Count);
         }
-        ((int, int, int, int, int) Priority, int Finish, int Travel, int Saved) Rank(RoutePlan plan)
+        ((int, int, int, int, int, int) Priority, int Finish, int Travel, int Saved) Rank(RoutePlan plan)
         {
             var path = plan.Path;
             return (Priority(path.Order), path.Finish, path.TravelMinutes, -path.SavedMinutes);
         }
-        var ready = tasks.Where(p => p.Trip != null)
+        var ready = tasks.Where(p => p.Trip != null && (!MineRun.IsRun(p) || MineRun.Verified(p)))
             .Select(p => (Page:p, Earliest:Earliest(state, p)))
             .Where(x => x.Earliest != int.MaxValue && HasSupplies(x.Page)).DistinctBy(x => x.Page.Id)
             .Select(x => (x.Page, x.Earliest, Urgent: Tight(state, x.Page)))
@@ -188,6 +198,9 @@ internal static partial class RoutePlanner
         var all = ready.Select(x => x.Page).ToArray();
         if (DayPlan(state, all, linked) is { } full)
             return full;
+        foreach (var page in all)
+            if (page.Mine is { IsCavern: true })
+                (runs ??= new(StringComparer.Ordinal))[page.Id] = RunBenefit(page, all, linked);
 
         // The time before departure matters. A long walk can require
         // leaving right now even if arrival is more than two hours away.
@@ -230,7 +243,7 @@ internal static partial class RoutePlanner
             {
                 // Rank subsets before allocating physical supplies. Once one tier
                 // works, only peers can win on finish time, walking or savings.
-                var tiers = new List<((int, int, int, int, int) Key, Page[] Pages)>();
+                var tiers = new List<((int, int, int, int, int, int) Key, Page[] Pages)>();
                 var prior = new int[pool.Length];
                 var types = pool.Select(p => Trial(p, linked)).ToArray();
                 for (int i = 0; i < pool.Length; i++)
@@ -250,7 +263,7 @@ internal static partial class RoutePlanner
                     }
                 }
                 Enumerate(0);
-                (int, int, int, int, int)? accepted = null;
+                (int, int, int, int, int, int)? accepted = null;
                 foreach (var trial in tiers.OrderBy(t => t.Key))
                 {
                     if (accepted.HasValue && accepted.Value != trial.Key) break;
@@ -272,7 +285,11 @@ internal static partial class RoutePlanner
             // a second matching delivery can still join if the stock fits.
             var tried = new HashSet<TrialKey>();
             bool Novel(Page p) => tried.Add(Trial(p, linked));
-            var seeds = pool.DistinctBy(p => p.Trip!.Map).Take(3).Prepend(light).Prepend(pool[0])
+            // A shorter, due milestone can otherwise consume the sole
+            // start on this map and displace the run that includes it.
+            var sharedRun = runs == null ? null : pool.Where(p => runs.TryGetValue(p.Id, out var r) && r.Steps > 0)
+                .MinBy(p => Priority(new[] { p }));
+            var seeds = pool.DistinctBy(p => p.Trip!.Map).Take(3).Prepend(light).Prepend(sharedRun ?? pool[0]).Prepend(pool[0])
                 .Concat(pool).DistinctBy(p => p.Id).Where(Novel).Take(budget).ToArray();
             foreach (var seed in seeds)
             {

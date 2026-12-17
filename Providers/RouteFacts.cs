@@ -145,6 +145,12 @@ internal sealed partial class Scanner
         {
             if (i % 100 == 99) yield return 0;
             var page = Pages[i];
+            if (mineRuns.TryGetValue(page.Id, out var run))
+            {
+                // Retain every journal counter even if travel or gear is missing.
+                Pages[i] = run.Route(page, pick, JournalVisited(run.Visit.Map), t => AccessibleTrip(t, page.Id)) ?? page;
+                continue;
+            }
             // Prebuilt cart visits need the same checks as every other stop.
             var hint = page.Trip;
             if (hint != null) page = Pages[i] = page with { Trip = null };
@@ -204,9 +210,9 @@ internal sealed partial class Scanner
                     Subject.Unlocks when page.Id == "unlock:guild" && p.mailbox.Contains("guildQuest") =>
                         new("Farm", Note: "Read the guild invitation in the mailbox."),
                     Subject.Unlocks when page.Id == "unlock:mines" =>
-                        GroupStops.Descent(120, p.deepestMineLevel, pick, JournalVisited("Mine")),
+                        GroupStops.Descent(120, p.deepestMineLevel, pick, JournalVisited("Mine"), ReadMines().OrderElevator),
                     Subject.Journal when page.Place == "Mine" && page.Id.StartsWith("quest:", StringComparison.Ordinal) =>
-                        GroupStops.Descent(Orders.MineTarget(page.Id[6..]), p.deepestMineLevel, pick, JournalVisited("Mine")),
+                        GroupStops.Descent(Orders.MineTarget(page.Id[6..]), p.deepestMineLevel, pick, JournalVisited("Mine"), ReadMines().OrderElevator),
                     Subject.Secrets or Subject.Journal when page.Id is "forest:stump" or "quest:134" &&
                         page.Place == "Forest" && page.Needs is { Length: 1 } => new("Forest", Minutes: 20),
                     Subject.Secrets => SecretStop(page),

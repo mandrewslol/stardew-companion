@@ -5,11 +5,19 @@
 | Mode | **Continuous route optimization authorized**. Continue [P34](PLAN.md#p34--continuous-route-optimization) across significant patch releases until every task is accounted for in an optimized group. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.8 (`dist/StardewCompanion-1.2.8-E8959732.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `E8959732027AFF950A0E3720A387015986BE2BF48A223065646443E1DB57F176` |
-| Next action | P34 continues with 1.2.9. Check the four mine floor orders and overlapping journal goals against installed counters, restrictions, actual entrances, equipment and temporary festival access. Keep lifetime depth, daily attempts and order progress distinct. Compare each ID with the [1.2.8 journal report](TESTS.md#128-fresh-pickups). Keep the five open collection orders, other unresolved phases, 42 event entrances, trigger variants and non-story tasks in scope. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.9 (`dist/StardewCompanion-1.2.9-568BB3D8.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `568BB3D89EC3D19227F8AD1C9206C26F81B310EDFD9A153C1B5B10C5425C743F` |
+| Next action | P34 continues with 1.2.10. Verify the five open collection orders and earlier unpaired phases. Start with observed crab pots, trash and freshwater tags, Ridgeside sources and the journal credit path. Compare against the [1.2.9 journal report](TESTS.md#129-mine-goals). Keep other unresolved phases, 42 event entrances, trigger variants and non-story tasks in scope. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.9 • Shared descents
+
+The [reader](../Providers/MineVisits.cs) checks six accepted objectives against order rules, access and current milestones. [MineRun](../Core/MineRun.cs), both scheduling paths and the walkthrough compare shared goals before picking one final attempt. The plan can add newly available errands before departure and switch to a shorter run later. Upcoming estimates the whole cavern attempt. Dangerous Mines visits use the order elevator. A clue requires both Quests and Secrets.
+
+The verified package passed 3,979 offline checks including 240 departure cases, 248 lifecycle assertions with 22 interruptions, 83 event eligibility cases, compiled save and preference guards, three expansion inputs, both HUD previews and T16. Zero compiler warnings or errors. The release and comparison reports matched byte for byte. No game launch, save access or deployment. Team synchronization, actual pace, floor triggers and modded elevators remain untested in play.
+
+Across 1,116 IDs six phases gained [paired examples](COVERAGE.md#journal-pairings). The audit now pairs 103 of 130 quests and 66 of 83 orders, including 15 partial or later-only order examples. Seven synthetic pairs against v1.2.8 preserved all three task lists, 806 paired events, 42 harvest cases, 76 target slots and earlier postings. Median first guide publication changed from 58.5 to 58.6 ms and final publication from 156.1 to 157.4 ms. Live farm loading was not measured.
 
 ## 1.2.8 • Fresh pickups
 

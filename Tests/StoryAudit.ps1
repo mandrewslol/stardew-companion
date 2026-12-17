@@ -22,6 +22,7 @@ function New-StringSet {
 }
 . "$PSScriptRoot\OrderChoices.ps1"
 . "$PSScriptRoot\HarvestEvidence.ps1"
+. "$PSScriptRoot\MineEvidence.ps1"
 # Preserve exact case and leading zeros. Patches can reuse an ID across
 # multiple maps or replace a base row, so collect their evidence together.
 $records = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -206,11 +207,14 @@ try {
         Assert-Story ($descriptor.Body.Instructions[0].Operand -ceq 'C') "clothing descriptor $kind"
     }
 } finally { $game.Dispose() }
-foreach ($pair in $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Quests').GetEnumerator()) {
+$baseQuests = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Quests')
+$baseOrders = $cm.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.SpecialOrders.SpecialOrderData]]('Data/SpecialOrders')
+Assert-MineEvidence $baseQuests $baseOrders
+foreach ($pair in $baseQuests.GetEnumerator()) {
     $quests[$pair.Key] = @{ Pack='Base' }
     Add-QuestEvidence Base $pair.Key $pair.Value
 }
-foreach ($pair in $cm.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.SpecialOrders.SpecialOrderData]]('Data/SpecialOrders').GetEnumerator()) {
+foreach ($pair in $baseOrders.GetEnumerator()) {
     $orders[$pair.Key] = @{ Pack='Base'; Type=$pair.Value.OrderType; Tags=$pair.Value.RequiredTags }
     Add-OrderEvidence Base $pair.Key $pair.Value.OrderType $pair.Value.RequiredTags $pair.Value.Objectives $pair.Value.RandomizedElements
 }
@@ -606,7 +610,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq 'F8089F5226E05D30AA8804A45AD8811EB6B1365E70DE47B8FF188295428D5FE7') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq '5ADBB6BC1B63E8482F3231D582F88AE417F12C135061FBA7F880344582A0A9D8') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

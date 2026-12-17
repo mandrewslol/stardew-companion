@@ -15,6 +15,21 @@ internal static partial class RoutePlanner
     private static bool GoalStep(Page p, HashSet<string>? linked) =>
         Advances(p) && (p.Catalogue && p.History == History.Incomplete || linked?.Contains(p.Id) == true);
 
+    // Competing cavern attempts share one exclusive choice. Score the
+    // eligible objectives it covers before choosing the day's itinerary.
+    private static (int Due, int Steps, int Goals) RunBenefit(Page lead, Page[] pool, HashSet<string>? linked)
+    {
+        int due = 0, steps = 0, goals = 0;
+        foreach (var other in pool)
+        {
+            if (!MineRun.Covers(lead, other)) continue;
+            steps++;
+            if (Due(other)) due++;
+            if (GoalStep(other, linked)) goals++;
+        }
+        return (due, steps, goals);
+    }
+
     private const int IndividualLimit = 10;
     private const int KindLimit = 11;
     private const int MaxCells = 11264;
@@ -23,11 +38,11 @@ internal static partial class RoutePlanner
     // different itinerary. Count such jobs instead of enumerating every
     // permutation of their IDs. Retain the original rows for instructions.
     private readonly record struct Window(string Map, int From, int Until, int Duration, int Cost,
-        string Choice, string? Building, bool Deadline, bool Step, bool Goal);
+        string Choice, string? Source, bool Deadline, bool Step, bool Goal);
     private static Window VisitWindow(Page p, HashSet<string>? linked)
     {
         var t = p.Trip!;
-        return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice, p.Harvest?.Building,
+        return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice, p.Harvest?.Building ?? p.Mine?.Key,
             Due(p), Advances(p), GoalStep(p, linked));
     }
 
@@ -99,6 +114,7 @@ internal static partial class RoutePlanner
     private static RoutePlan? DayPlan(TravelState state, Page[] pool, HashSet<string>? linked)
     {
         if (pool.Length == 0) return null;
+        var eligible = pool;
         List<Page>[]? batches = null;
         int available = 26 * 60 - 1 - Minutes(state.Time);
         bool overfull = false;
@@ -159,6 +175,13 @@ internal static partial class RoutePlanner
             if (overfull && Tight(state, page)) due[i]++;
             steps[i] = Advances(page) ? 1 : 0;
             goals[i] = GoalStep(page, linked) ? 1 : 0;
+            if (page.Mine is { IsCavern: true })
+            {
+                var extra = RunBenefit(page, eligible, linked);
+                due[i] += extra.Due * (total + 1);
+                steps[i] += extra.Steps;
+                goals[i] += extra.Goals;
+            }
             distance[n, i] = RouteTravel.Approach(state.Origin, trip, state.Access);
             for (int j = 0; j < n; j++)
             {
@@ -198,7 +221,7 @@ internal static partial class RoutePlanner
         var taken = new int[n];
         var order = new Page[Math.Min(5, total)];
         var prefix = new Page[order.Length];
-        var best = (Due: 0, Steps: 0, Goals: 0, Count: 0, Finish: int.MaxValue, Travel: int.MaxValue);
+        var best = (Due: 0, Steps: 0, Goals: 0, Shared: 0, Count: 0, Finish: int.MaxValue, Travel: int.MaxValue);
         bool Triggers(string map, int arrival, int mask)
         {
             for (int pending = entries & ~mask; pending != 0; pending &= pending - 1)
@@ -225,12 +248,16 @@ internal static partial class RoutePlanner
                 int slot = code - code / block * stride[i];
                 if (!FitsBag(next) || !seen[i][slot].Admit(end, walked)) continue;
                 if (count < order.Length) order[count] = batches?[i][taken[i]] ?? pool[i];
-                var score = (-urgent - due[i], -progress - steps[i], -linkedSteps - goals[i], -count - 1, end, walked);
+                // A descent ends the itinerary. At equal progress favor
+                // goals sharing that attempt before adding separate stops.
+                int shared = trip.LastStop ? steps[i] - 1 : 0;
+                var score = (-urgent - due[i], -progress - steps[i], -linkedSteps - goals[i], -shared, -count - 1, end, walked);
                 if (score.CompareTo(best) < 0)
                 {
                     best = score;
                     Array.Copy(order, prefix, Math.Min(count + 1, prefix.Length));
                 }
+                if (trip.LastStop) continue;
                 taken[i]++;
                 Visit(code + stride[i], next, i, count + 1, end, walked, funds - trip.Cost, urgent + due[i],
                     progress + steps[i], linkedSteps + goals[i]);

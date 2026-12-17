@@ -5,6 +5,15 @@ namespace StardewValley
     {
         public T Value = initial;
     }
+    internal sealed class MineWorld
+    {
+        public HashSet<string> activePassiveFestivals = new();
+        public Field<int> lowestMineLevelForOrder = new(-1), minesDifficulty = new(0), skullCavesDifficulty = new(0);
+    }
+    internal sealed partial class Game1
+    {
+        public static Field<MineWorld> netWorldState = new(new());
+    }
 }
 
 namespace StardewValley.Quests
@@ -38,12 +47,22 @@ namespace StardewValley.SpecialOrders
     internal sealed class SpecialOrder
     {
         public Field<string> questKey = new("order");
+        public Field<string> specialRule = new(""), orderType = new("Qi");
+        public Dictionary<long, bool> participants = new();
         public Field<int> generationSeed = new(1), questState = new(0), dueDate = new(14);
         public Field<bool> readyForRemoval = new(false);
         public List<Objective> objectives = new() { new() };
     }
-    internal sealed class Objective
+    internal class Objective
     {
         public Field<int> currentCount = new(0), maxCount = new(5);
+        public Field<bool> failOnCompletion = new(false);
+    }
+}
+namespace StardewValley.SpecialOrders.Objectives
+{
+    internal sealed class ReachMineFloorObjective : Objective
+    {
+        public Field<bool> skullCave = new(false);
     }
 }

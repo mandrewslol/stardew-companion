@@ -338,11 +338,16 @@ internal static class RouteTravel
 
         int n = pages.Count;
         var visits = new VisitInfo[n];
-        int service = 0, entries = 0;
+        int service = 0, entries = 0, last = 0;
         for (int i = 0; i < n; i++)
         {
             var trip = pages[i].Trip;
-            if (trip == null || trip.Minutes is <= 0 or > 120 || !Locate(trip.Map, out int map)) return null;
+            if (trip == null || !trip.ValidDuration || !Locate(trip.Map, out int map)) return null;
+            if (trip.LastStop)
+            {
+                if (last != 0 || !MineRun.Verified(pages[i])) return null;
+                last = 1 << i;
+            }
             int open = Minutes(trip.Open), close = Minutes(trip.Close);
             int earliest = Math.Max(now + Walk(home, map), open) + trip.Minutes;
             if (open < 0 || earliest > close || earliest >= 26 * 60) return null;
@@ -441,7 +446,7 @@ internal static class RouteTravel
             if (blocked == -1 || depth + 1 == n && (beforeFirst < 0 || beforeSecond < 0)) return;
             for (int i = preserveOrder ? depth : 0; i < (preserveOrder ? depth + 1 : n); i++)
             {
-                if (((used | blocked) & (1 << i)) != 0) continue;
+                if (((used | blocked) & (1 << i)) != 0 || depth + 1 < n && last == (1 << i)) continue;
                 var stop = visits[i];
                 if (stay && (stop.Map != home || stop.Entry)) continue;
                 int leg = ApproachStop(from, stop);
