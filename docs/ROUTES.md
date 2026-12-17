@@ -59,6 +59,8 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 ## What to do together
 
+When a first visit becomes available, the route can pair it with a stop on the way in. For example, a mountain errand can lead to a mine visit. Leave a free slot for the reward. The route checks the entrance on the current map and updates after the scene. Farm visits also depend on which player is hosting.
+
 With Secrets enabled, a late Expanded trip can combine up to three observed pickups with the next entrance. The long combat crossing comes last and requires a melee weapon. Plan to finish by 7:30 pm to leave time for the return. Check your health and bring food and a way out before setting off.
 
 When Expanded's Pondwood train is available, Routes budgets one 1,000g ticket for a continuous visit. A station arrival and a character visit can share that ticket. On arrival the next scan removes the outbound fare. The return train is free. Leaving and going back requires a new plan. The guide checks the time left to reach the door and can suggest the later sunny visit when the earlier one is too far away.

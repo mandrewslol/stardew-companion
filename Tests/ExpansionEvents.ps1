@@ -55,6 +55,7 @@ $rows = foreach ($pack in $roots.Keys) {
             if ($target.ToString() -notmatch '^data/events/(.+)$') { continue }
             $map = $Matches[1]
             if ($map -eq 'Farm') { $map = 'Farm' }
+            if ($map -eq 'Mine') { $map = 'Mine' }
             if ($map -eq 'Town') { $map = 'Town' }
             if ($map -eq 'FarmHouse') { $map = 'FarmHouse' }
             if ($map -eq 'AdventureGuild') { $map = 'AdventureGuild' }
@@ -217,8 +218,38 @@ function Confirm-EventRow($row, [bool] $expected, [string] $state) {
 }
 # Check the installed base-game keys through the same parser as the packs.
 $homeVisits=$dll.GetType('StardewCompanion.HomeVisit').GetField('Visits','Static,NonPublic').GetValue($null)
+$openings=$dll.GetType('StardewCompanion.StoryEntrance').GetField('Visits','Static,NonPublic').GetValue($null)
 $cm=[Microsoft.Xna.Framework.Content.ContentManager]::new([Microsoft.Xna.Framework.GameServiceContainer]::new(),(Join-Path $GamePath 'Content'))
 try {
+    foreach ($id in $openings.Keys) {
+        $opening=$openings[$id]
+        $scene=$cm.Load[Collections.Generic.Dictionary[string,string]]("Data/Events/"+$opening.Map)
+        if (!$scene.ContainsKey($opening.Key)) { throw "Recheck opening visit $id" }
+        $visits=@([pscustomobject]@{Id=$id;Key=$opening.Key;Map=$opening.Map})
+        if ($id -eq '100162') {
+            if ($scene[$opening.Key] -cnotmatch '/addQuest 14/.*awardFestivalPrize sword') { throw 'Check mine introduction' }
+            if ($installed.SVE) {
+                $mine=@($rows | Where-Object Id -ceq $id)
+                if ($mine.Count -ne 1 -or $mine[0].Key -cne $opening.Key -or $mine[0].Map -ine $opening.Map) { throw 'Check SVE mine' }
+                $visits+=$mine
+            }
+        }
+        foreach ($visit in $visits) {
+            Reset-EventFixture
+            $facts.Year=if ($id -eq '102') {1} else {3}
+            $facts.Season='winter'
+            $facts.Walnuts=101
+            $flags.UnionWith([string[]]@('willyBackRoomInvitation','landslideDone'))
+            Confirm-EventRow $visit $true Now
+            switch ($id) {
+                '100162' { $facts.FreeSlots=0 }
+                '9348571' { [void]$flags.Remove('willyBackRoomInvitation') }
+                '10040609' { $facts.Walnuts=100 }
+                default { $facts.Host=$false }
+            }
+            Confirm-EventRow $visit $false Blocked
+        }
+    }
     foreach ($id in $homeVisits.Keys) {
         $area=$homeVisits[$id].Map
         $scene=$cm.Load[Collections.Generic.Dictionary[string,string]]("Data/Events/$area")

@@ -232,6 +232,13 @@ try {
     Assert-WineMethod $game
     Assert-LolaMethods $game
     Assert-MineralMethods $game
+    $mountain=$game.MainModule.GetType('StardewValley.Locations.Mountain')
+    Assert-MethodEvidence $mountain 'DayUpdate' @('callvirt StardewValley.Stats::get_DaysPlayed','ldstr landslideDone')
+    $days=($mountain.Methods | Where-Object Name -CEQ 'DayUpdate').Body.Instructions | Where-Object Offset -EQ 49
+    Assert-Story ($days.OpCode.Name -ceq 'ldc.i4.5' -and $days.Next.OpCode.Name -ceq 'blt.un.s') 'landslide day five'
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Locations.FishShop')) 'performAction' @(
+        'ldstr WarpBoatTunnel','ldfld StardewValley.Farmer::mailReceived','ldstr willyBackRoomInvitation','ldstr BoatTunnel')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Menus.TitleMenu')) 'createdNewCharacter' @('ldstr 60367')
     Assert-CinemaMethods $game
     Assert-VolcanoMethods $game
     Assert-SendMail $game

@@ -39,6 +39,38 @@ internal sealed partial class Scanner
         return found;
     }
 
+    private bool WalnutEntrance()
+    {
+        if (Game1.netWorldState.Value.GoldenWalnutsFound<=100 || !UniqueLocation(MineralOrder.Room) ||
+            !UniqueLocation("IslandWest") || firstLocation["IslandWest"] is not StardewValley.Locations.IslandWest west ||
+            west.map?.GetLayer("Buildings") is not {LayerWidth:>20,LayerHeight:>22} tiles) return false;
+        return StaticTileIs(tiles.Tiles[20,22],"untitled tile sheet",1470) &&
+            MatchingWarp(MineralOrder.Room,7,9,"IslandWest",20,23);
+    }
+
+    private bool OpeningDoor(string id,string map)
+    {
+        if (!UniqueLocation(map) || !StoryEntrance.Visits.TryGetValue(id,out var visit) || visit.Map!=map) return false;
+        switch (id)
+        {
+            case StoryEntrance.Mines:
+                bool original=ReadTravelAccess().OriginalMine;
+                bool expanded=Mod("FlashShifter.StardewValleyExpandedCP");
+                return (!expanded || ExpandedRoutesInstalled() && (original || UniqueLocation(StoryEntrance.Summit))) &&
+                    UniqueLocation("Mountain") && InteriorTile("Mine",23,9,false)=="Mine" &&
+                    StoryEntrance.MainMine(expanded,original,MatchingWarp);
+            case StoryEntrance.Boat:
+                return Has("willyBackRoomInvitation") && !Game1.MasterPlayer.mailReceived.Contains("willyBoatFixed") &&
+                    !Replacements().Market && UniqueLocation("Beach") && UniqueLocation("FishShop") &&
+                    firstLocation["FishShop"] is StardewValley.Locations.FishShop &&
+                    StoryEntrance.Shop(InteriorTile,MatchingWarp);
+            case StoryEntrance.Walnuts:
+                return GroupStops.Island(Game1.currentLocation?.Name ?? "") && JournalVisited("IslandWest") && WalnutEntrance();
+            default:
+                return JournalVisited(map) && (map=="Farm" || map=="FarmHouse" && p.homeLocation.Value==map);
+        }
+    }
+
     private bool TownhouseStore() => ExpandedRoutesInstalled() && UniqueLocation("Town") &&
         UniqueLocation("JojaMart") && JournalVisited("Town") &&
         Townhouse.Store((x,y)=>InteriorTile("Town",x,y,false),MatchingWarp);

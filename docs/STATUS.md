@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.56 (`dist/StardewCompanion-1.2.56-9C597C83.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `9C597C83518146D4AF30B11143143B83BEC3A01989B09A33D72AC04E2FC31B31` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.57. Reconcile 94 raw alternatives without ordinary suggestion gates against dedicated checks, side effects and genuine omissions. Start with the mine, boat, Walnut Room and farm. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.57 (`dist/StardewCompanion-1.2.57-2A8AB02C.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `2A8AB02C92C04B12E49EE0C1010AFA19C3E49B1730B61A8515B1547193939694` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.58. Check Expanded order follow-ups, including silent markers and the island introduction. Reconcile 86 remaining raw alternatives without ordinary suggestion gates against dedicated checks, side effects and omissions. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.57 • First visits
+
+[Story entrances](../Core/StoryEntrance.cs), [door checks](../Providers/Interiors.cs) and [grouping](../Core/Trip.cs) cover three introductions and four host dates. Eight more raw variants now have positive gates. The 86 remaining variants in the synthetic snapshot include alternate keys and branches that have their own dedicated checks.
+
+[Tests](TESTS.md#1257-first-visits) passed 124,692 checks, 287 lifecycle assertions including 22 interruptions, 607 event cases, 1,953 portal paths, installed evidence and both previews. No warnings or errors. Safety reviewed 234 roots, 361 bodies or signatures and 50 review points. All 1,116 audit rows, 58 script and hook rows, 65 triggers and 845 structural pairs were retained.
+
+Seven synthetic pairs against v1.2.56 and a repeat with 13 pairs matched IDs and order. Median final ms on the repeat were 110.356 to 113.522 for panel, 166.021 to 164.364 for guide and 192.370 to 198.950 for all. The full profile was 3–4% slower across both comparisons. First and final tick counts held steady. No game, saves, deployment or live timing. Check actual entries and release performance in game.
 
 ## 1.2.56 • Invitations and order mail
 

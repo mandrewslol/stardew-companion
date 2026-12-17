@@ -219,7 +219,9 @@ internal sealed partial class Scanner
                         route = EventEntry.Check(route with { Safe = false }, "Confirm the changed Ridgeside event and entrance.");
                     if (HomeVisit.Visits.TryGetValue(id,out var homeVisit) && homeVisit.Map!=map)
                         route=EventEntry.Check(route with {Safe=false},"Confirm the changed scene location.");
-                    if ((route.Landing!=null || homeVisit!=null || rsv && RidgeCalendar.Visits.ContainsKey(id)) && route.State is State.Now or State.Today)
+                    if (StoryEntrance.Visits.TryGetValue(id,out var opening) && !opening.Matches(map,key))
+                        route=EventEntry.Check(route with {Safe=false,HasProgressGate=false},"Confirm the changed entrance condition.");
+                    if ((route.Landing!=null || homeVisit!=null || opening!=null || rsv && RidgeCalendar.Visits.ContainsKey(id)) && route.State is State.Now or State.Today)
                         route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
                     if (Game1.eventsSeenSinceLastLocationChange.Contains(id) && route.State is State.Now or State.Today)
                         route = EventEntry.Check(route, "Leave the area before checking this scene again.");
@@ -248,6 +250,7 @@ internal sealed partial class Scanner
                 if (!route.Safe || !Visited(route.Map)) { safe = false; break; }
             StorySources.Events.TryGetValue(id, out var scene);
             Func<string, bool> access = id == "0" ? map => map == TownVisit.Museum && MuseumEntrance() :
+                StoryEntrance.Visits.ContainsKey(id) ? map=>seen || OpeningDoor(id,map) :
                 rsv && RidgeLanding.For(id) is { } landing ? map=>map==landing.Map && (seen || LandingAccess(landing)) :
                 rsv && RidgeCalendar.Visits.TryGetValue(id,out var calendar) && calendar.Map is RidgeVisits.Village or RidgeVisits.Hike
                     ? map=>map==calendar.Map && (seen || Visited(map) || CableVisit(map)) :
@@ -330,6 +333,15 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (StoryEntrance.Visits.TryGetValue(id,out var opening) && opening.Map==best.Map)
+            {
+                string path=id!=StoryEntrance.Mines ? "" : ReadTravelAccess().OriginalMine ?
+                    "Head for the main mine entrance by the mountain lake. " :
+                    "Go north from the mountain lake to Adventurer Summit and use the main mine entrance. ";
+                steps.Add(path+opening.Advice);
+                body.Append("\n\n").Append(path).Append(opening.Advice);
+                if (opening.Link!="") links=links.Append(opening.Link).Distinct().ToArray();
+            }
             if (HomeVisit.Visits.TryGetValue(id,out var homeVisit) && homeVisit.Map==best.Map)
             {
                 steps.Add(homeVisit.Advice);
@@ -625,6 +637,7 @@ internal sealed partial class Scanner
 
     private static (string? Name, string? Pack) EventName(string id, bool sve, bool rsv, bool age)
     {
+        if (StoryEntrance.Visits.TryGetValue(id,out var opening)) return (opening.Title,"Base");
         if (HomeVisit.Visits.TryGetValue(id,out var home)) return (home.Title,"Base");
         if (age && (id.StartsWith("92800") || id.StartsWith("82800")))
             return (id switch

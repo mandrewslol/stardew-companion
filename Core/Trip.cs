@@ -26,6 +26,8 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
         map is Townhouse.Map or Cinema.Map ? "Town" :
         RidgeVisits.Parent(map) ?? ForestVisits.Parent(map);
     internal static bool Approaches(string from,string map) => ApproachMap(map)==from ||
+        map=="Mine" && from is "Mountain" or StoryEntrance.Summit ||
+        map=="BoatTunnel" && from=="FishShop" || map==MineralOrder.Room && from=="IslandWest" ||
         map==Reef.Map && from is InkTrail.Tower or InkTrail.Basement or "IslandWest" ||
         map==Volcano.Map && from==Volcano.Base ||
         from=="JojaMart" && map==Townhouse.Map;
@@ -59,6 +61,9 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
             {
                 ForestVisits.Woods => ForestVisits.WoodsMinutes,
                 ForestVisits.Spring => ForestVisits.SpringMinutes,
+                "BoatTunnel" => 10,
+                "Mine" => 10,
+                MineralOrder.Room => 30,
                 _ => 20
             };
             return gap >= walk && gap <= walk + 10;

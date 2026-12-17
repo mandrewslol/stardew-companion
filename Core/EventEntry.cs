@@ -70,6 +70,12 @@ internal static class EventEntry
             Relationships = (r.Relationships ?? Array.Empty<string>()).Concat(names).Distinct().ToArray(),
             Safe = false
         };
+        if (StoryEntrance.Visits.TryGetValue(id,out var opening))
+        {
+            if (opening.Map!=r.Map) return Check(r with {Safe=false,HasProgressGate=false},"Confirm this scene's entrance.");
+            var visit=r with { Safe=false,HasProgressGate=true };
+            return StoryEntrance.Gate(f,id) is { } reason ? Wait(visit,reason) : visit;
+        }
         if (id == TownVisit.Winter && r.Map == "BusStop")
         {
             r = r with { Safe = false, HasProgressGate = true };
@@ -388,7 +394,7 @@ internal static class EventEntry
                     ? "The entrance requires friendship outside winter."
                     : $"The entrance requires {door.Required / 250} hearts with {door.Person} outside winter.");
         }
-        if (!facts.Mail("HasTownKey") || RidgeVisits.Scene(route.Map) != null)
+        if (!facts.Mail("HasTownKey") || RidgeVisits.Scene(route.Map) != null || id==StoryEntrance.Boat)
         {
             if (route.Map is "SeedShop" or "Sunroom" && target % 7 == 3 && facts.WednesdayShopping != true)
                 return facts.WednesdayShopping == false

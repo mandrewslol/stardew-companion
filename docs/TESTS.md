@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.57 check the first main mine visit and the floor-five quest on both Expanded layouts. Try again with a full pack. Verify the back room before and after reading the invitation, the island door at the displayed count of 100 and the four host visits on an eligible date. Check the actual transition into each scene.
+
 For 1.2.56 check a pending invitation, two or more delivered letters, a full pack with an attachment and a Ridgeside order reward before and after the next morning. Check greenhouse access after the host gets the letter. Disable the selected person, then Secrets, and confirm each hides the expected steps.
 
 For 1.2.55 check adoption with and without a pet, the training rod before and after reaching level one, the beach during SquidFest, Abigail's morning visit and the two farmhouse returns with a double bed. Confirm that the selected person and Secrets controls still apply.
@@ -219,6 +221,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.57 First visits
+
+[Opening checks](../Tests/StoryEntranceChecks.cs) cover 448 dates, return warps, closed doors, changed conditions, approach errands, same-room handoffs and completed scenes. [Map checks](../Tests/MapDoors.ps1) cover base and Expanded mine layouts and shop doors. [Installed event checks](../Tests/ExpansionEvents.ps1) exercise both sides of each gate, including both mine keys. In the example route audit the delivery must carry its own ID and hours even when the visit and delivery share a room.
 
 ## 1.2.56 Day changes
 

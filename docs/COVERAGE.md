@@ -1,4 +1,4 @@
-# Coverage of 1.2.56
+# Coverage of 1.2.57
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -33,6 +33,8 @@ The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example vis
 This tests scheduling for all 845 indexed entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 51 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
 
 The separate [trigger audit](../Tests/DayMailEvidence.ps1) checks 65 actions and 56 mail keys. Eighteen routine notices stay in the guide. The other 38 keys include one Ridgeside reception mismatch and one possible overlap with Expanded's back room invitation. The scanner requires matching mail and avoids a duplicate stop. These keys add no new scene IDs.
+
+[Seven first visits](../Core/StoryEntrance.cs) cover the main mine, back room, Walnut Room and four host scenes. The mine has two installed script variants. A separate base Bus Stop entry, 60367, starts a new character on day zero. It cannot be a missed visit on a loaded farm. Its example map pairing only tests travel.
 
 | Script records | Count | Treatment |
 | --- | ---: | --- |

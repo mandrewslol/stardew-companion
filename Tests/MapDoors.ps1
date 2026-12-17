@@ -36,9 +36,33 @@ try {
     Assert-TileAction Town 101 89 'LockedDoorWarp 3 14 ArchaeologyHouse 800 1800'
     Assert-TileAction ArchaeologyHouse 3 9 Gunther
     Assert-PlayerWarps ArchaeologyHouse '3 15 Town 101 90'
+    Assert-TileAction Mine 23 9 'Mine'
+    Assert-PlayerWarps Mountain '54 4 Mine 18 13'
+    Assert-PlayerWarps Mine '18 14 Mountain 54 5'
+    Assert-TileAction Beach 30 33 'LockedDoorWarp 5 9 FishShop 900 1700'
+    Assert-TileAction FishShop 4 3 'WarpBoatTunnel'
+    Assert-PlayerWarps FishShop '5 10 Beach 30 34'
+    Assert-PlayerWarps BoatTunnel '6 13 FishShop 4 4'
+    Assert-PlayerWarps QiNutRoom '7 9 IslandWest 20 23'
     $maps = Join-Path $GamePath 'Mods/Stardew Valley Expanded/[CP] Stardew Valley Expanded/Assets/Maps/Locations'
     $museums = @($content.Load[xTile.Map]('Maps/ArchaeologyHouse'))
     if (Test-Path -LiteralPath $maps -PathType Container) {
+        $mine=[xTile.Format.FormatManager]::Instance.LoadMap((Join-Path $maps 'Mine.tbin'))
+        $fishShop=[xTile.Format.FormatManager]::Instance.LoadMap((Join-Path $maps 'FishShop.tbin'))
+        [xml]$beach=[IO.File]::ReadAllText((Join-Path $maps 'Beach.tmx'))
+        [xml]$summit=[IO.File]::ReadAllText((Join-Path $maps '../NewLocations/AdventurerSummit.tmx'))
+        [xml]$mountain=[IO.File]::ReadAllText((Join-Path $maps 'Mountain.tmx'))
+        $edits=[IO.File]::ReadAllText((Join-Path $maps '../../../code/Locations/MapPatches.json'))
+        if ($mountain.SelectSingleNode('/map/properties/property[@name="Warp"]').value -cnotmatch '\b79 -1 Custom_AdventurerSummit 32 41\b' -or
+            $summit.SelectSingleNode('/map/properties/property[@name="Warp"]').value -cnotmatch '\b32 43 Mountain 79 1\b.*\b19 14 Mine 18 13\b' -or
+            [string]$mine.Properties['Warp'] -cnotmatch '\b18 14 Custom_AdventurerSummit 19 16\b' -or
+            [string]$mine.GetLayer('Buildings').Tiles[23,9].Properties['Action'] -cne 'Mine' -or
+            !$edits.Contains('"55 4 Mine 18 13"') -or !$edits.Contains('"18 15 Mountain 55 6"')) {
+            throw 'Review Expanded mine and alternate entrance.'
+        }
+        if ($beach.SelectSingleNode('//object[@x="480" and @y="528"]/properties/property[@name="Action"]').value -cne 'LockedDoorWarp 5 9 FishShop 900 1700' -or
+            [string]$fishShop.GetLayer('Buildings').Tiles[4,3].Properties['Action'] -cne 'WarpBoatTunnel' -or
+            [string]$fishShop.Properties['Warp'] -cnotmatch '\b5 10 Beach 30 34\b') { throw 'Review Expanded beach and shop.' }
         $saloon = [xTile.Format.FormatManager]::Instance.LoadMap((Join-Path $maps 'Saloon.tbin'))
         if ([string]$saloon.Properties['Warp'] -cnotmatch '\b14 25 Town 45 71\b' -or
             [string]$saloon.GetLayer('Buildings').Tiles[35,17].Properties['Action'] -cne 'Arcade_Minecart') {

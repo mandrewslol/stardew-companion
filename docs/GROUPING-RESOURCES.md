@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## First visits for 1.2.57
+
+Mountain's day update clears the landslide from day five. The main mine uses a different landing from the quarry. Expanded moves the entrance to Adventurer Summit unless its original entrance option is enabled. The [door checks](../Tests/MapDoors.ps1) verify all three layouts. Both mine introductions award a sword and start quest 14. The next recommendation still depends on actual journal or mine progress.
+
+The fish shop action checks the current player's back room invitation. The boat scene separately checks the host's repair. Island West checks the door tile and subtracts the introductory walnut from the raw count. For these scenes only, confirmed access can replace evidence of an earlier visit. Host visits use the year, weekday and time conditions on the installed farm and farmhouse keys. The Bus Stop scene with day zero is called from character creation.
+
 ## Day changes and mail for 1.2.56
 
 The installed TriggerActions definitions include 31 base, 23 Ridgeside and 11 Expanded actions. They cover 54 mail deliveries, two recipe checks and nine other actions including configuration and cleanup. The [mail reader](../Core/DayLetter.cs) records the eight automatic scene markers separately from reading a letter. The town balloon scene replaces the railroad link when the town branch is present.

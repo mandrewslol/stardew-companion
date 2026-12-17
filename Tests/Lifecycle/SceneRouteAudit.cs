@@ -126,6 +126,8 @@ internal static class SceneRouteAudit
         var partner = new Page("quest:partner", Subject.Journal, "A delivery", "", State.Today,
             History.Incomplete, Place: delivery, Action: "Deliver", Trip: movie || reef || summit ?
                 RouteFacts.Access(new(delivery,Open:id=="65360196"?1720:900),true,false,true,false,false,true,1,true,"quest:partner") :
+                id is "100162" or "9348571" or "10040609" ?
+                RouteFacts.Access(new(delivery),true,false,true,false,false,true,1,true,"quest:partner") :
                 Permit(new(delivery, Open: approach ? scene.Open : 600)));
 #if STARTUP || LANDING
         if (landing!=null)

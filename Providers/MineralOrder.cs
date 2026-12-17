@@ -51,12 +51,7 @@ internal sealed partial class Scanner
             duplicateLocations?.Contains(job.Map) == true ||
             InteriorTile(job.Map, job.Shards ? 1 : 17, job.Shards ? 4 : 7, false) != "DropBox " + job.Box) return false;
         if (here == job.Map) return true;
-        if (job.Shards)
-            return JournalVisited(job.Map) && Game1.netWorldState.Value.GoldenWalnutsFound > 100 &&
-                duplicateLocations?.Contains("IslandWest") != true &&
-                firstLocation.TryGetValue("IslandWest", out var west) &&
-                StaticTileIs(west.map?.GetLayer("Buildings")?.Tiles[20, 22], "untitled tile sheet", 1470) &&
-                ExactPlayerWarp(job.Map, 7, 9, "IslandWest", 20, 23);
+        if (job.Shards) return JournalVisited(job.Map) && WalnutEntrance();
         return JournalVisited(job.Map) && duplicateLocations?.Contains(LolaOrder.Village) != true &&
             InteriorTile(LolaOrder.Village, 98, 109, false) == "LockedDoorWarp 6 12 Custom_Ridgeside_AguarLab 800 2000" &&
             ExactPlayerWarp(job.Map, 6, 14, LolaOrder.Village, 98, 110);

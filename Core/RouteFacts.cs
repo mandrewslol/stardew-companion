@@ -120,6 +120,13 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
+        if (StoryEntrance.First(id))
+        {
+            if (!scene || !restrictedAccess || StoryEntrance.Visits[id[6..]].Map!=map ||
+                trip.Minutes!=SceneMinutes || trip.Cost!=0 || trip.Landing!=null) return null;
+            // This entrance has its own current proof, independent of visit history.
+            visited=true;
+        }
         if (trip.Landing is { } landing)
             return restrictedAccess && !festival && landing==RidgeLanding.For(id) && trip==landing.Visit ? trip : null;
         if (scene && RidgeLanding.For(id)!=null) return null;
