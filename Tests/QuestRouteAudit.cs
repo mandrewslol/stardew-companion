@@ -75,6 +75,13 @@ internal static class QuestRouteAudit
             return Visit(page with { Item = item, Needs = new[] { Acquisition.FromStock(stock, item, "Sample", 1) } },
                 TownVisit.Donate(item), stock, "VisitMuseum");
         }
+        if (type == "Basic" && id == "72860003")
+        {
+            Require(page, pack == "RSV" && StoryRules.QuestStart(id) == "75160259" &&
+                StoryRules.QuestEnd(id) == "75160256", "shrine sequence changed");
+            RidgeShrineChecks.Audit();
+            return "FixtureShrine";
+        }
         if (type == "Basic" && id == "130")
         {
             IslandTradeChecks.Audit();

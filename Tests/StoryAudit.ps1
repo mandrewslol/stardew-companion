@@ -26,6 +26,7 @@ function New-StringSet {
 . "$PSScriptRoot\PotEvidence.ps1"
 . "$PSScriptRoot\RidgeForageEvidence.ps1"
 . "$PSScriptRoot\RidgeErrandEvidence.ps1"
+. "$PSScriptRoot\ShrineEvidence.ps1"
 . "$PSScriptRoot\MachineEvidence.ps1"
 . "$PSScriptRoot\HuntEvidence.ps1"
 . "$PSScriptRoot\CellarEvidence.ps1"
@@ -570,6 +571,7 @@ foreach ($pack in 'SVE','RSV') {
     [void]$modules.Add($pack)
     $asm = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($file.FullName)
     try {
+        if ($pack -ceq 'RSV') { Assert-ShrineEvidence $asm $known['RSV'] $file.DirectoryName }
         foreach ($type in $asm.MainModule.Types) {
             foreach ($method in $type.Methods) {
                 if (!$method.HasBody) { continue }
@@ -759,7 +761,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq '2CD3907B92ABB57C46782D27CAFB5E488341B5EC558DA62BE0D1195B331C5751') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq '72FE6635AA473366333B6B7897D555C99B7D9CA585B0DA46A3E924A1049AA38D') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

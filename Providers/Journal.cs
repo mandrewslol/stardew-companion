@@ -185,6 +185,15 @@ internal sealed partial class Scanner
         string title = F(1, q._questTitle), detail = F(3, q._currentObjective);
         string desc = F(2, q._questDescription);
         if (!board && !q.completed.Value && !q.dailyQuest.Value && q.GetType() == typeof(Quest) &&
+            fields.FirstOrDefault() == "Basic" && id == "72860003" && ShrineInstalled())
+        {
+            shrineAccepted = true;
+            Add("quest:72860003", Subject.Journal, title, detail + "\n" + desc, State.Reference,
+                p.eventsSeen.Contains("75160256") || Has("RSV.Opened_Portal") ? History.Complete : History.Incomplete,
+                source: "RSV", guideOnly: true, links: new[] { RidgeShrine.Guide }, pack: "RSV", catalogue: true);
+            return;
+        }
+        if (!board && !q.completed.Value && !q.dailyQuest.Value && q.GetType() == typeof(Quest) &&
             fields.FirstOrDefault() == "Basic" && id == "130")
         {
             tradeAccepted = true;

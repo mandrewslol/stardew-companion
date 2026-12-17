@@ -24,7 +24,8 @@ internal sealed partial class Scanner
 
             // These tile coordinates come from this installed SMAPI component,
             // not from the Content Patcher pack or the game's ordinary dig rules.
-            if (helper.ModRegistry.Get("Rafseazz.RidgesideVillage")?.Manifest.Version.ToString() == "2.5.17")
+            if (!shrineAccepted && !p.eventsSeen.Contains("75160256") && !Has("RSV.Opened_Portal") &&
+                helper.ModRegistry.Get("Rafseazz.RidgesideVillage")?.Manifest.Version.ToString() == "2.5.17")
                 Pages.AddRange(ExpansionSecretRules.BuriedTreasures(p.eventsSeen.Contains("75160259"),
                     toolLevels.Keys.Any(k => k.EndsWith("Hoe", StringComparison.Ordinal)),
                     p.locationsVisited.Contains, Has, Game1.objectData.ContainsKey,

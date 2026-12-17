@@ -1,4 +1,4 @@
-# Coverage of 1.2.20
+# Coverage of 1.2.21
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -34,11 +34,13 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
-| 130 quests | 54 destination or story examples and 72 action examples | 1 manual and 3 inactive |
+| 130 quests | 54 destination or story examples and 73 action examples | 3 inactive |
 | 83 orders | 62 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 3 unresolved and 4 inactive |
 | Posting for those same 83 orders | 54 board reviews | 22 script starts, 3 unresolved festival postings and 4 inactive |
 
-The remaining manual quest example is a Ridgeside shrine puzzle. The three open orders involve an arcade score, shipment value and a scripted collection. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+All 127 quest definitions classified as active have a paired example. Many exercise a shared action type. They cannot establish that every quest, phase, unlock or schedule works in a running save. The three open orders involve an arcade score, shipment value and a scripted collection. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+
+The [Ridgeside shrine checks](../Tests/RidgeShrineChecks.cs) cover nine individual searches and a combined delivery. The two village rod tasks can travel together. The planner needs the host's active quest, supported versions, confirmed pedestals and access. It does not infer that a dropped item reached the backpack. Fishing outcomes and the automatic scene require live verification.
 
 The [island trade checks](../Tests/IslandTradeChecks.cs) schedule the opening conversation and all seven exchanges separately. They use the installed recipient keys and invented presence windows. The walkthrough cannot infer ownership of an item in shared storage or assume a boat or bus trip. A connecting journey may be necessary before the next step appears.
 

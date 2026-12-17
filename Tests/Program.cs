@@ -158,6 +158,7 @@ InkTrailChecks.Run(Check);
 TownVisitChecks.Run(Check);
 GiftVisitChecks.Run(Check);
 IslandTradeChecks.Run(Check);
+RidgeShrineChecks.Run(Check);
 IntroductionChecks.Run(Check);
 StackDeliveryChecks.Run(Check);
 OrderVisitChecks.Run(Check);

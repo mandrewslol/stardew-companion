@@ -42,6 +42,11 @@ internal sealed partial class Scanner
                 links.AddRange(new[] { "event:9280019", "event:9280020" });
                 break;
             case "72860003":
+                if (ShrineInstalled())
+                {
+                    Try("ridge offerings", () => ReadShrine(done));
+                    return;
+                }
                 title = "Ridge Falls • Shrine offerings";
                 details.Add("After the night meeting on the Ridge, consult Daia's book for relic clues. Place all nine relics on their matching pedestals at Ridge Falls. The host receives the next scene automatically.");
                 links.AddRange(new[] { "event:75160259", "event:75160256" });

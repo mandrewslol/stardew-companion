@@ -15,7 +15,7 @@ function Assert-RidgeErrand([string]$id, [string]$kind, [string]$goal) {
 # Lower bound on steps over static floor tiles. Restrict the search to
 # unoccupied Buildings tiles and one plain, unowned hotel room door.
 # Game-time collisions, monsters and overrides are outside this test.
-function Measure-RidgeWalk([string]$file, [int]$width, [int]$height, [int]$x, [int]$y, [switch]$Hotel) {
+function Measure-RidgeWalk([string]$file, [int]$width, [int]$height, [int]$x, [int]$y, [switch]$Hotel, [switch]$Shrine) {
     [xml]$source = [IO.File]::ReadAllText($file)
     Assert-Story ([int]$source.map.width -eq $width -and [int]$source.map.height -eq $height) 'Ridgeside map bounds'
     $layers = @{}
@@ -26,6 +26,24 @@ function Measure-RidgeWalk([string]$file, [int]$width, [int]$height, [int]$x, [i
         Assert-Story ($layers[$layer.name].Length -eq $width*$height) 'Ridgeside layer dimensions'
     }
     Assert-Story ($layers.Count -eq 2) 'Ridgeside collision layers'
+    if ($Shrine) {
+        # Only the three marked footbridges are passable through Buildings.
+        $sheet = $source.SelectSingleNode('/map/tileset[@name="outdoors" and @firstgid="37"]')
+        foreach ($index in 779..782) {
+            Assert-Story ($null -ne $sheet.SelectSingleNode("tile[@id='$index']/properties/property[@name='Passable' and @value='T']")) "bridge tile $index"
+        }
+        foreach ($span in @(@(51,35,4),@(38,34,6),@(29,36,5))) {
+            $left,$row,$length = $span
+            for ($k=0; $k -lt $length; $k++) {
+                $where = $row*$width+$left+$k
+                Assert-Story ($layers.Buildings[$where] -in 816..819) "walking bridge $left,$row"
+                $layers.Buildings[$where] = 0
+            }
+        }
+        foreach ($slot in $dll.GetType('StardewCompanion.RidgeShrine').GetField('Ring', 'NonPublic,Static').GetValue($null)) {
+            $layers.Buildings[$width*$slot.Row+$slot.Column] = 1
+        }
+    }
     $door = -1
     if ($Hotel) {
         $action = $source.SelectNodes('/map/objectgroup[@name="Buildings"]/object[@x="112" and @y="304"]/properties/property[@name="Action"]')
@@ -62,6 +80,19 @@ function Assert-RidgeWalks([string]$root) {
         foreach ($warp in $change['AddWarps']) { [void]$warps.Add("$($change['Target']) $warp") }
     }
     $maps = Join-Path $root 'Assets/Maps'
+    Assert-Story ($warps.Contains("Maps/Custom_Ridgeside_Ridge -1 22 Custom_Ridgeside_RidgeFalls 78 33") -and
+        $warps.Contains("Maps/Custom_Ridgeside_RidgeFalls 80 33 Custom_Ridgeside_Ridge 1 22")) 'shrine bridge pair'
+    [xml]$bridge = [IO.File]::ReadAllText((Join-Path $maps 'EventMaps/RidgeOpenBridge.tmx'))
+    $back = [long[]](($bridge.map.layer | Where-Object name -CEQ 'Back').data.'#text'.Trim().Split(','))
+    $walls = [long[]](($bridge.map.layer | Where-Object name -CEQ 'Buildings').data.'#text'.Trim().Split(','))
+    $town = ($bridge.map.tileset | Where-Object name -CEQ 'spring_town').firstgid
+    Assert-Story ($back[4] - $town -eq 909 -and $back[5] - $town -eq 1008 -and !$walls[4] -and !$walls[5]) 'open bridge center'
+    $crossing = Measure-RidgeWalk (Join-Path $maps 'OutdoorMaps/Custom_Ridgeside_RidgeFalls.tmx') 80 61 78 33 -Shrine
+    Assert-Story ($crossing[43*80+15] -gt 0) 'walk to the shrine from the east bridge'
+    foreach ($site in $dll.GetType('StardewCompanion.RidgeShrine').GetField('Ring', 'NonPublic,Static').GetValue($null)) {
+        $at = $site.Row*80+$site.Column
+        Assert-Story ($crossing[$at-1] -or $crossing[$at+1] -or $crossing[$at-80] -or $crossing[$at+80]) "walk to pedestal $($site.Flag)"
+    }
     $forest = 'Custom_Ridgeside_RidgeForest'
     $floor = 'Custom_Ridgeside_LogCabinHotel2ndFloor'
     $lobby = 'Custom_Ridgeside_LogCabinHotelLobby'

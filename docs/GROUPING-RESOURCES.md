@@ -10,6 +10,14 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Ridge Falls for 1.2.21
+
+Ridgeside 2.5.17 adds the shrine quest at the end of event 75160259. The host's bridge patch opens the western exit from the Ridge. In Ridge Falls, three separate footbridges lead west. Their Buildings tiles have explicit permission to walk on them. The [map check](../Tests/RidgeErrandEvidence.ps1) reaches a neighbor of each pedestal while treating all nine pedestals as obstructions.
+
+The [installed evidence check](../Tests/ShrineEvidence.ps1) compares the placement list against the host module's pedestal data. It checks three hoe targets, two axe targets, one watering target, the well, a fishing area and the timer. Entering the Ridge starts a listener for the mask. Twelve consecutive time changes within two steps of its tile cause a drop. The internal timer remains private. The walkthrough reserves the full two hours and asks the player to pick up the drop.
+
+The [reader](../Providers/RidgeShrine.cs) separates seasonal flags, observed stock and actual pedestal matches. On day one Ridgeside resets pickup flags. A matched pedestal needs no new offering. With nine matches, Ridgeside waits until the host can move and no other event, menu or fade interferes. Its own callback opens the portal and advances the quest.
+
 ## Island exchanges for 1.2.20
 
 The opening and closing interactions use the western island map. On entry the game sets Birdie's visibility from local rain. The introduction awards a quest item and adds quest 130. The six intermediate exchanges require a recipient-specific acceptance key. Finishing the dialogue consumes one item and awards the next one. The last exchange checks the held locket, the quest and the player's completion flag, then starts the ending.

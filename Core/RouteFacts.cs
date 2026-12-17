@@ -121,7 +121,7 @@ internal static class RouteFacts
             if (side == null || side.Choice != trip.Choice || !restrictedAccess ||
                 id != "quest:" + side.Id && !id.StartsWith("board:", StringComparison.Ordinal)) return null;
         }
-        else if (!scene && Interiors.LobbyFor(map) != null) return null;
+        else if (!scene && Interiors.LobbyFor(map) != null && !RidgeShrine.Staircase(id, trip)) return null;
         if (scene) atMap = false;
         if (festival && map is not ("Farm" or "FarmHouse")) return null;
         if (map is "SeedShop" or "Sunroom" && day % 7 == 3 && !shoppingWednesday) return null;

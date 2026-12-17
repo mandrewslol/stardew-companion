@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.20 (`dist/StardewCompanion-1.2.20-C75FDBAF.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `C75FDBAFA959906DAB6CA3272D32300302154BE68E28737C93F4593EB73E171D` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.21. Trace the Ridgeside shrine and follow-up collection in the installed code, including host and access restrictions. Continue remaining orders, postings and event variants. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.21 (`dist/StardewCompanion-1.2.21-13C1879B.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `13C1879B03317A9744DEC54A58FC996970A3B5213A47AFA8463D4C67D58452FA` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.22. Trace the Ridgeside follow-up collection and two linked map events, including host and access restrictions. Continue remaining orders, postings and event variants. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.21 • Ridgeside offerings
+
+With Secrets enabled the [reader](../Providers/RidgeShrine.cs) checks the accepted host quest, the live bridge and each pedestal. [Directions](../Core/RidgeShrine.cs) include individual searches, a shared rod trip and combined deliveries. Completed placements retire independently.
+
+The [release checks](TESTS.md#1221-ridgeside-offerings) passed 7,972 checks, 287 lifecycle assertions including 22 interruptions, 132 event cases, preference and compiled safety checks, both HUD previews and T16 with zero warnings or errors. No game launch, deployment or save access. Actual bridge transitions, item drops, co-op and season changes need owner checks.
+
+Seven synthetic pairs per profile against v1.2.20 matched task IDs and order. Median final times in ms were 75.293 to 74.963 for the panel, 103.667 to 103.059 for the guide and 116.917 to 116.793 with all categories. These exclude farm loading. Only quest 72860003 changed among 1,116 IDs. There are paired examples for 127 of 130 quests, 76 of 83 orders and 815 of 896 events. Postings, 76 target slots and 42 harvest inputs were retained. See [coverage limits](COVERAGE.md#journal-pairings).
 
 ## 1.2.20 • Island exchanges
 

@@ -69,6 +69,7 @@ internal sealed partial class Scanner
             "Woods" when id == "quest:29" => WoodsEntrance(),
             "Woods" => here == "Woods" || axe && WoodsAxe(),
             "Custom_Ridgeside_SummitFarm" => host.mailReceived.Contains("RSV.FixedMinecart"),
+            RidgeShrine.Falls when id == RidgeShrine.Guide => ShrineBridge(),
             "CommunityCenter" => Game1.MasterPlayer.mailReceived.Contains("ccDoorUnlock") &&
                 !Game1.MasterPlayer.mailReceived.Contains("JojaMember"),
             "AbandonedJojaMart" => id.StartsWith("bundle:", StringComparison.Ordinal) || id == "community:Store",

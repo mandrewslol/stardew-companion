@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.21 compare the host and a farmhand at the Ridgeside shrine. Before the bridge opens, after the night meeting, after a season changes and after the portal opens, check the actual pending tasks. Try the two rod searches in one visit, an already occupied pedestal and an incomplete set from storage. Check that the scene and the follow-up order start in the game. Turning Secrets off must conceal the solutions.
+
 For 1.2.20 check the island quest with Secrets on and off. Compare a dry visit, a rainy visit, a conversation in progress and a completed handoff. Confirm only the current backpack item drives the next stop, including in co-op. Check the desert and island legs from both sides of the crossing. After the last scene the quest should stay complete.
 
 For 1.2.19 select two people in F8 and try a shared favorite with one copy and then two. Check that disabling Relationships removes the gift directions. Compare a birthday with a normal day after the weekly limit. For an accepted loved-gift order, check each increment, moving recipients and the last gift separately. A delivery should never be spent as a gift by the guide. Try a farmhand with the host's translation unlock.
@@ -149,6 +151,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.21 Ridgeside offerings
+
+Compare seven paired rounds against v1.2.20. Only quest 72860003 changes to `FixtureShrine`. The phase fingerprint is `72FE6635AA473366333B6B7897D555C99B7D9CA585B0DA46A3E924A1049AA38D`. The report SHA-256 is `B82E5A6C77D5392CBF4CFEA3E67464A50D696BB6C71264EEB2644596300CF846`.
+
+The [shrine checks](../Tests/RidgeShrineChecks.cs) exercise 512 placement combinations, 64 access combinations, conflicting pedestals, seasonal flags, equipment, timing and all nine searches. The hotel example uses an entry scene from downstairs. [Installed checks](../Tests/ShrineEvidence.ps1) read Ridgeside metadata and map layers. The [static walk](../Tests/RidgeErrandEvidence.ps1) includes the three footbridges and blocks the pedestal tiles.
 
 ## 1.2.20 island exchanges
 
