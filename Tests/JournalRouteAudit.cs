@@ -8,8 +8,9 @@ internal static class JournalRouteAudit
     private static readonly TravelAccess Access = new(CableCar: true, RidgeCarts: true, MineCarts: true);
     private sealed record Line(string Kind, string Form, int Count, string Map, string Item);
 
-    internal static void Run(string file)
+    internal static void Run(string file, string tagFile)
     {
+        var evidence = new DonationEvidence(tagFile);
         foreach (string row in File.ReadLines(file).Skip(1))
         {
             string[] f = row.Split('\t');
@@ -28,7 +29,7 @@ internal static class JournalRouteAudit
                 var variants = f[11].Split("Variant", StringSplitOptions.RemoveEmptyEntries)
                     .Select(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Parse).ToArray()).ToArray();
                 if (variants.Length == 0) throw new InvalidDataException(id + " missing variants");
-                result = dormant ? "Inactive" : string.Join(',', variants.Select(v => Fulfill(page, v)));
+                result = dormant ? "Inactive" : string.Join(',', variants.Select(v => Fulfill(page, v, evidence)));
             }
             Console.WriteLine($"{f[0]}\t{id}\t{result}\t{posting}");
         }
@@ -89,14 +90,15 @@ internal static class JournalRouteAudit
         return together;
     }
 
-    private static string Fulfill(Page page, Line[] lines)
+    private static string Fulfill(Page page, Line[] lines, DonationEvidence evidence)
     {
         if (lines.Length == 0) return "OpenEmpty";
         if (lines.Any(l => l.Kind == "Failure")) return "OpenFailure";
         // Exercise later hand-ins only after earlier counters have cleared.
         // Leave the missing collection, combat or variable prerequisite explicit.
         var parts = lines.Where(l => l.Kind is "Donate" or "Deliver" or "Fish" or "Ship" &&
-            l.Form is "Exact" or "Dairy" && l.Count > 0).ToArray();
+            (l.Form == "Exact" || l.Kind == "Donate" && l.Form.StartsWith("Group.", StringComparison.Ordinal)) &&
+            l.Count > 0).ToArray();
         if (parts.Length == 0)
             return lines.Any(l => l.Form == "Variable") ? "OpenVariable" : lines[0].Kind switch
             {
@@ -114,13 +116,23 @@ internal static class JournalRouteAudit
         Trip? Allow(Trip t) => Permit(t, state, page.Id);
         if (Allow(new(map)) == null) return "OpenDoor";
         if (RouteTravel.TravelMinutes(state.Origin, map, state.Access) >= RouteTravel.Unreachable) return "OpenWalk";
-        var needs = parts.Select(l =>
+        var supplies = new List<Func<Requirement>>();
+        foreach (var l in parts)
         {
+            if (l.Form.StartsWith("Group.", StringComparison.Ordinal))
+            {
+                if (evidence.Sample(state.Items, l.Form[6..], l.Count) is not { } match)
+                    throw new InvalidOperationException(page.Id + " lacks a verified matching item for " + l.Form);
+                supplies.Add(match);
+                continue;
+            }
             bool fish = l.Kind == "Fish";
             if (!fish) state.Items.Add(new(l.Item, l.Count, 0, 0, "Sample", "", "Bag", true));
-            return new Requirement(l.Item, "Sample", l.Count, fish ? 0 : l.Count, 0, "", Fresh: fish)
-                { OneStack = l.Kind == "Deliver" && l.Count > 1 };
-        }).ToArray();
+            supplies.Add(() => new Requirement(l.Item, "Sample", l.Count, fish ? 0 : l.Count, 0, "", Fresh: fish)
+                { OneStack = l.Kind == "Deliver" && l.Count > 1 });
+        }
+        // Match flexible counters only after every physical lot is present.
+        var needs = supplies.Select(read => read()).ToArray();
         page = page with { Needs = needs, Current = lines.Length - parts.Length, Target = lines.Length };
         Page? result;
         if (parts[0].Kind == "Fish")

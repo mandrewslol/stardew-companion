@@ -25,6 +25,10 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 For a delivery to a person, have the whole amount in a single stack. Two stacks of different grades can be enough for a donation box even when neither stack will work for a person. If you can combine smaller stacks, do that yourself and let the checklist refresh.
 
+**Flexible donations.** Suppose you have two red items, but another errand needs one of them by name. Routes can reserve that one for the errand and use the other for a color donation. Look for the item, quantity, grade and destination in the packing list. In manual mode a selected order shows one possible mix for that order alone. Recheck the list after changing your supplies.
+
+For widely separated donation boxes in Ridge Forest the guide adds 40 game minutes per stop for walking. Check the indicated box location. This is an allowance for travel across the map, and obstacles or changes to the map can affect it.
+
 **Introductions.** The guide can suggest a public place to meet up to five people who still count for your journal. It allows ten game minutes per greeting. People can move, so check your journal after each conversation. This suggestion keeps names private and leaves your relationship choices alone.
 
 Green brackets connect consecutive tasks in the same area. Look for **Together** under each title. Open any of those tasks to see which numbered stops go together. A pickup in between, or a return later in the day, can split a visit. If a short errand becomes possible while waiting for a door, the guide can fit it in while keeping the original appointments on time.
@@ -53,6 +57,8 @@ Times are estimates between areas. Waiting for a door and time at each stop coun
 - Locked tasks, unresolved prerequisites and future season previews stay out. Enabled categories still matter. For secret tasks, explicitly check Secrets each session. Manual selections survive day changes and reloads. The itinerary is rebuilt.
 
 ## Implementation and verification
+
+[Donation rules](../Core/DonationRules.cs) identify alternatives from observed stacks. Each open counter receives one [set of candidates](../Core/Stock.cs) tied to the scan. The [packing algorithm](../Core/RouteBudget.cs) can reassign individual units when another stop needs the same stack. It uses the same physical stack for exact items, categories and donation choices. Adding, withdrawing or invalidating stock invalidates the previous matches. A donation set cannot create a cart alert or a farming suggestion.
 
 [Order visits](../Core/OrderVisits.cs) compare complete counters at a common destination, breaking ties by earlier finish and then less travel. The planner tries the full set first. It tests competing subsets for up to five lines at a destination. Larger groups get two passes favoring short deadlines and longer windows respectively. More than twelve handoffs stay out of this search. After choosing one stop per order, the full planner rechecks supplies and appointments across orders. It cannot yet swap in a different subset within the same order to rescue an unrelated trip.
 

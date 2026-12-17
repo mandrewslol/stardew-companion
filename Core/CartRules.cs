@@ -78,7 +78,7 @@ internal static class CartRules
             CartMatch? best = null;
             foreach (var need in page.Needs)
             {
-                if (need.Missing == 0 || need.Fresh || need.Quality > 0) continue;
+                if (need.Missing == 0 || need.Fresh || need.Quality > 0 || need.Pool != null) continue;
                 if (page.Needs.Any(n => n.Id == need.Id && n.Fresh)) continue;
                 if (Matches(need.Id)) return new(page, need, false);
                 if (harvest != null && need.Id == harvest && growDays > 0 &&

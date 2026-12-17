@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.6 compare a mixed donation in manual mode and Routes. Reserve one of its items for an exact delivery. Check the quantities, grades and pickup order, then move or remove a stack. Verify that another farmer's list cannot reuse the previous mix. Try a clothing handoff, a gold vegetable beside an iridium vegetable, juice made from a different crop, a collection counter still in progress and a late visit to a Ridge Forest box. Verify that incomplete or inaccessible steps stay out of automatic groups.
+
 For 1.2.5 use an active order with two or more counters. Carry one complete delivery while leaving another short, then check the route, manual steps, original journal and cart hints. Complete one counter, change locations and finish the rest. Confirm the same order advances without restarting. Check a missing recipient, two orders sharing a box, a split stack, a later fishing window with the rod stored, and a new farmer's public introductions. Check that names, relationships and secrets stay filtered.
 
 For 1.2.4 check a fishing request that coincides with a missing first catch and two mine goals at the same checkpoint. Expand, skip, retry and switch to manual mode. Verify that counters and selections stay independent. Test a scene from outside and inside its building, an upstairs visit with a lobby errand and a changed entrance. Check the clock, friendship filters and spoiler settings before each attempt.
@@ -119,6 +121,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.6 flexible donation checks
+
+Run the release build and previews below. Supply the previous and current build-local `story-ids.tsv` paths to `pwsh -NoProfile -File Tests/CompareLoading.ps1 -Baseline v1.2.5 -Rounds 7 -PriorJournal <prior> -CurrentJournal <current>`. The comparer checks the 1.2.5 fingerprint, maps, earlier paired phases per ID and variant, and postings separately. Expect 15 improved order examples and no lost pairings.
+
+[Donation evidence](../Tests/DonationEvidence.cs) matches sanitized installed attributes against the same rules used at runtime. [Rule checks](../Tests/DonationRuleChecks.cs) cover exclusions, manual packing, automatic replacements, concealed rows, incomplete counters, late arrivals and cart behavior. [Pool checks](../Tests/PoolChecks.cs) compare 1,024 combinations with independent capacity bounds across every subset of claims. They include simultaneous flexible, exact and category demands. Stale and duplicate stacks, pickup timing, changed grades and displayed quantities have separate checks.
 
 ## 1.2.5 journal phases and physical stacks
 

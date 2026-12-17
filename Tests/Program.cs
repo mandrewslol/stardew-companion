@@ -1,9 +1,9 @@
 using StardewCompanion;
 using Index = StardewCompanion.Index;
 
-if (args is ["--journal-routes", var journalFile])
+if (args is ["--journal-routes", var journalFile, var tagFile])
 {
-    JournalRouteAudit.Run(journalFile);
+    JournalRouteAudit.Run(journalFile, tagFile);
     return;
 }
 
@@ -152,6 +152,8 @@ InteriorChecks.Run(Check);
 IntroductionChecks.Run(Check);
 StackDeliveryChecks.Run(Check);
 OrderVisitChecks.Run(Check);
+PoolChecks.Run(Check);
+DonationRuleChecks.Run(Check);
 TravelAccessChecks.Run(Check);
 GroupHintChecks.Run(Check);
 GroupCoverageChecks.Run(Check);

@@ -317,8 +317,12 @@ internal sealed partial class TaskBoard
             !prefs.Dismissed.Contains(id) && !prefs.Snoozed.Contains(id) && Allowed(book.Pages[id])).Select(id =>
             {
                 var page = book.Pages[id];
-                return Suggestion.From(page.Needs is { Length: > 0 } ?
-                    page with { Steps = ProgressPaths.Steps(book, page, prefs).ToArray() } : page);
+                if (page.Needs is not { Length: > 0 }) return Suggestion.From(page);
+                var steps = ProgressPaths.Steps(book, page, prefs);
+                if (!Walkthrough && travel is { Partial: false } && page.Trip != null && page.Active &&
+                    page.Needs.Any(n => n.Pool != null) && RoutePlanner.Plan(travel, new[] { page }) is { } example)
+                    steps = example.Packing.Prepend("One possible mix for this order").Concat(steps);
+                return Suggestion.From(page with { Steps = steps.ToArray() });
             }).ToArray();
         UpdateTrip(justPlanned);
         if (Walkthrough && firstView)

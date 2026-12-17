@@ -8,7 +8,7 @@ internal sealed record OrderHandIn(string Map, string Recipient, string Box, int
 internal static class OrderVisits
 {
     internal static bool HasStack(Requirement need, Stock stock, string here, TravelAccess access = default) =>
-        stock.Get(need.Id, need.Quality).Any(l => l.Number >= need.Quantity &&
+        stock.Get(need).Any(l => l.Number >= need.Quantity &&
             RouteBudget.Usable(l, here, need.LotLabel) && (l.Carried ||
                 RouteTravel.TravelMinutes(here, l.Location, access) < RouteTravel.Unreachable));
 
@@ -74,7 +74,7 @@ internal static class OrderVisits
         var ready = parts.Where(part => part.Map.Length > 0 && part.Until > state.Time &&
             (part.Recipient.Length > 0) != (part.Box.Length > 0) && part.Needs.Length > 0 &&
             part.Needs.All(n => order.Needs!.Contains(n) && n.Quantity > 0 && n.Missing == 0 && !n.Fresh &&
-                !order.Needs!.Any(other => other.Fresh && other.Id == n.Id) &&
+                !order.Needs!.Any(other => other.Fresh && (other.Id == n.Id || n.Pool != null)) &&
                 (part.Recipient == "" || n.Quantity == 1 || n.OneStack && HasStack(n, state.Items, state.Origin, state.Access))));
         Page? winner = null;
         var score = (Count: 0, Finish: int.MaxValue, Walk: int.MaxValue);
@@ -138,7 +138,10 @@ internal static class OrderVisits
                 foreach (var n in needs)
                     if (!available.Remove(n)) return false;
             }
-            int minutes = 10 * selected.Count;
+            // The Ridge Forest boxes are spread over more than a hundred
+            // tiles. A shared map doesn't make those boxes adjacent.
+            bool forest = first.Box != "" && first.Map == "Custom_Ridgeside_RidgeForest";
+            int minutes = 10 * selected.Count + (forest ? 40 : 0);
             var hint = new Trip(first.Map, Close: selected.Min(s => s.Until), Minutes: minutes,
                 Note: first.Box == "" ? RouteFacts.Moving : first.Destination);
             var trip = permit(hint);
@@ -152,6 +155,7 @@ internal static class OrderVisits
             string action = selected.Count == 1 ? order.Title : $"{order.Title} • {selected.Count} handoffs";
             var steps = new List<string> { first.Box == "" || first.Destination == "" ?
                 $"Go to {RouteTravel.Label(trip.Map)}." : first.Destination };
+            if (forest) steps.Add("Allow extra time to walk between boxes in the forest.");
             foreach (var line in selected)
             {
                 string items = string.Join(", ", line.Needs.Select(n => $"{n.Quantity} x {n.Label}"));

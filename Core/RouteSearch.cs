@@ -56,7 +56,7 @@ internal static partial class RoutePlanner
         {
             if (need.Collect == 0) continue;
             int best = RouteTravel.Unreachable;
-            foreach (var lot in state.Items.Get(need.Id, need.Quality))
+            foreach (var lot in state.Items.Get(need))
             {
                 if (lot.Carried || !RouteBudget.Usable(lot, state.Origin, need.LotLabel)) continue;
                 int via = RouteTravel.TravelMinutes(from, lot.Location, state.Access) + RouteTravel.PickupMinutes +
@@ -136,7 +136,7 @@ internal static partial class RoutePlanner
             var key = (need.Id, need.Quality, need.LotLabel);
             if (!totals.TryGetValue(key, out long total))
             {
-                total = state.Items.Get(need.Id, need.Quality)
+                total = state.Items.Get(need)
                     .Where(l => RouteBudget.Usable(l, state.Origin, need.LotLabel) &&
                         (l.Carried || RouteTravel.TravelMinutes(state.Origin, l.Location, state.Access) < RouteTravel.Unreachable))
                     .Sum(l => (long)l.Number);

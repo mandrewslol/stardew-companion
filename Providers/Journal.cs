@@ -592,16 +592,11 @@ internal sealed partial class Scanner
                 }
                 else if (!board && objective is DonateObjective { acceptableContextTagSets.Count: 1 } box &&
                     box.acceptableContextTagSets[0] is string tag &&
-                    GroupHints.Dairy(tag, objective.maxCount.Value - objective.currentCount.Value, stock,
-                        Game1.currentLocation?.Name ?? "", id => Game1.objectData.TryGetValue(id, out var dataItem) &&
-                            dataItem?.ContextTags?.Contains(tag) == true) is { } products)
+                    Donation(tag, objective.maxCount.Value - objective.currentCount.Value) is { } mix)
                 {
-                    foreach (var product in products)
-                    {
-                        needs.Add(ForTask(product.Id, product.Quantity));
-                        links.UnionWith(ItemLinks(product.Id));
-                        text += "\n" + Need(product.Id, product.Quantity) + "\n";
-                    }
+                    needs.Add(mix);
+                    text += $"\n{mix.Label} • {mix.Quantity} needed. " +
+                        $"Found {mix.Bag} carried and {mix.Stored} in checked storage.\n";
                 }
                 else
                 {

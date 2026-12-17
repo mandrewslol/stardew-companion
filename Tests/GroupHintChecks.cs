@@ -51,11 +51,14 @@ internal static class GroupHintChecks
         stock.Add(new("(O)180", 36, 0, -5, "Brown egg", "Farm", "Bin", false));
         stock.Add(new("(O)174", 100, 0, -5, "Large egg", "IslandNorth", "Bin", false));
         stock.Add(new("(O)107", 99, 0, -5, "Rare egg", "", "Backpack", true));
-        check(GroupHints.Dairy("egg_item", 50, stock, "Town", _ => true)?.SequenceEqual(
-            new[] { ("176", 14), ("180", 36) }) == true &&
-            GroupHints.Dairy("egg_item", 51, stock, "Town", _ => true) == null &&
-            GroupHints.Dairy("egg_item", 50, stock, "Town", id => id != "180") == null &&
-            GroupHints.Dairy("milk_item", 50, stock, "Town", _ => true) == null,
+        Requirement Dairy(string tag, int count, string exclude = "") =>
+            stock.Donation("Dairy", count, lot => RouteBudget.Usable(lot, "Town", "") &&
+                DonationRule.Parse(tag)!.Matches(lot, lot.Id == exclude ? null : new[] { tag }, lot.Category, "Basic"))!;
+        var eggs = Dairy("egg_item", 50);
+        check(eggs is { Missing: 0, Bag: 14, Stored: 36 } &&
+            stock.Get(eggs).Select(l => l.Id).SequenceEqual(new[] { "(O)176", "(O)180" }) &&
+            Dairy("egg_item", 51).Missing == 1 && Dairy("egg_item", 50, "(O)180").Missing == 36 &&
+            Dairy("milk_item", 50).Missing == 50,
             "a donation can combine ordinary variants with confirmed tags and reachable stock, excluding rare eggs");
     }
 }

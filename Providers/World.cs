@@ -117,7 +117,13 @@ internal sealed partial class Scanner
                 hasRod = true;
                 hasStandardRod |= id != "(T)TrainingRod";
             }
-            stock.Observe(item, new(id, item.Stack, quality, item.Category, Variant(item, id), location, label, bag));
+            stock.Observe(item, new(id, item.Stack, quality, item.Category, Variant(item, id), location, label, bag)
+            {
+                PlainObject = item.GetType() == typeof(StardewValley.Object),
+                JuiceParent = id == "(O)350" && item is StardewValley.Object juice &&
+                    juice.preserve.Value == StardewValley.Object.PreserveType.Juice ?
+                    juice.preservedParentSheetIndex.Value : null
+            });
             if (item is Tool t) toolLevels.TryAdd(id, t.UpgradeLevel);
         }
     }

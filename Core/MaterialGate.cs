@@ -68,6 +68,7 @@ internal sealed class MaterialGate
     private SupplyRoute Resolve(Requirement need, HashSet<string> path, ref int visits)
     {
         if (!need.Fresh && need.Missing == 0) return new();
+        if (need.Pool != null) return new(Check: "Check the remaining donation and matching supplies.");
         if (need.Quantity <= 0 || ++visits > 96) return SupplyRoute.Unknown;
         var best = source(need);
         if (best.Proven && best.EarliestYield == 0 || need.Fresh || need.Quality != 0 ||

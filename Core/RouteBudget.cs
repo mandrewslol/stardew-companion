@@ -243,7 +243,7 @@ internal sealed class RouteBudget
                     need.Bag < 0 || need.Stored < 0 || (long)need.Bag + need.Stored < need.Quantity ||
                     string.IsNullOrWhiteSpace(need.Id)) continue;
                 var candidates = new List<int>();
-                foreach (var lot in stock.Get(need.Id, need.Quality))
+                foreach (var lot in stock.Get(need))
                 {
                     if (--work < 0) return false;
                     // A large stack behind a closed door must not displace
@@ -450,16 +450,17 @@ internal sealed class RouteBudget
         for (int row = 0; row < claims.Count; row++)
         {
             var claim = claims[row];
+            var title = claim.Need.Pool == null ? claim.Page.Title : claim.Page.Title + " • " + claim.Need.Label;
             if (claim.Slots.Length == 1)
             {
                 int slot = claim.Slots[0];
-                Pack(lots[slot], used[row, slot], claim.Page.Title);
+                Pack(lots[slot], used[row, slot], title);
                 continue;
             }
             var packed = claim.Slots.Where(i => used[row, i] > 0).GroupBy(i =>
                 (lots[i].Id, lots[i].Label, lots[i].Quality, lots[i].Carried, lots[i].Location, lots[i].Container));
             foreach (var group in packed)
-                Pack(lots[group.First()], group.Sum(i => used[row, i]), claim.Page.Title);
+                Pack(lots[group.First()], group.Sum(i => used[row, i]), title);
         }
         pickupLines = stops.Length == 0 ? Array.Empty<int>() : new int[stops.Length];
         for (int i = 0; i < stops.Length; i++)

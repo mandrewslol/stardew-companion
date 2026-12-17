@@ -80,6 +80,10 @@ internal sealed partial class Scanner
             return Label(tool.DisplayName, tool.Name ?? id);
         if (q.StartsWith("(W)") && Game1.weaponData.TryGetValue(q[3..], out var weapon) && weapon != null)
             return Label(weapon.DisplayName, weapon.Name ?? id);
+        if (q.StartsWith("(S)") && Game1.shirtData.TryGetValue(q[3..], out var shirt) && shirt != null)
+            return Label(shirt.DisplayName, shirt.Name ?? id);
+        if (q.StartsWith("(P)") && Game1.pantsData.TryGetValue(q[3..], out var pants) && pants != null)
+            return Label(pants.DisplayName, pants.Name ?? id);
         return id;
     }
     private static string Origin(string key)

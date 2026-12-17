@@ -5,11 +5,19 @@
 | Mode | **Continuous route optimization authorized**. Continue [P34](PLAN.md#p34--continuous-route-optimization) across significant patch releases until every task is accounted for in an optimized group. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.5 (`dist/StardewCompanion-1.2.5-431218BD.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `431218BD5425290EB3E41F91890D8A1E0AC239E6861E4F41F2F3F14A5C9948B3` |
-| Next action | P34 continues with 1.2.6. Start with the eleven unresolved tag groups and eight collection cases in the [journal report](TESTS.md#125-journal-phases-and-physical-stacks). Verify actual item evidence and competing demands before promoting any. Compare by ID against 1.2.5. Keep unresolved phases, the 42 event entrances, trigger variants and non-story tasks open. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.6 (`dist/StardewCompanion-1.2.6-E43BB573.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `E43BB573254A2D5EA8CC42F40F2484E38438CC09543B706E4149C993DB6ED4AF` |
+| Next action | P34 continues with 1.2.7. Audit the nine variable orders and remaining collection phases in the [journal report](TESTS.md#126-flexible-donation-checks). Exercise possible selections, distinguish collection, handoff and overnight shipping and keep uncertain selections out of routes. Compare each ID against 1.2.6. Keep unresolved phases, the 42 event entrances, trigger variants and non-story tasks open. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.6 • Flexible donations
+
+[Donation rules](../Core/DonationRules.cs) and [observed stock](../Core/Stock.cs) let [route packing](../Core/RouteBudget.cs) choose a mix across jobs. The [journal](../Providers/Journal.cs) reads existing counters. A remaining collection requirement still blocks the corresponding donation. Manual mode shows one possible mix. [The comparison](../Tests/CompareLoading.ps1) found 15 additional order examples across 1,116 IDs, with no lost pairings. The [54 paired order examples](COVERAGE.md#journal-pairings) include 13 handoffs with prior phases assumed complete. The 25 unresolved orders and four inactive definitions stay separate. The audit now uses installed item attributes for the supported flexible donation cases.
+
+The file-based release build passed 3,277 checks including 1,024 cases inside the independent allocation comparison, 216 lifecycle assertions including 22 interruptions, 83 event eligibility cases, both HUD comparisons, three expansion inputs, compiled read and preference guards and T16. No compiler warnings or errors. Seven paired synthetic runs against v1.2.5 matched all three task lists and retained the earlier appointments and 806 paired event examples. Median first guide publication went from 59.4 to 60.1 ms and final publication from 156.9 to 158.0 ms. The eight-stop search measured 0.109 ms and 25,224 bytes for both versions. The release report matches the compared report byte for byte. No game launch, live farm measurement, save access or deployment.
+
+[Source tag v1.2.6](https://github.com/mandrewslol/stardew-companion/tree/v1.2.6) · Local `StardewCompanion-1.2.6-E43BB573.zip` · SHA-256 `E43BB573254A2D5EA8CC42F40F2484E38438CC09543B706E4149C993DB6ED4AF`
 
 ## 1.2.5 • Special orders and introductions
 

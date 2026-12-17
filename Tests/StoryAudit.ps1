@@ -100,7 +100,11 @@ function Add-OrderEvidence([string]$pack, [string]$id, [string]$type, [string]$t
         if ($map -cnotmatch '\A[A-Za-z_][A-Za-z0-9_.]*\z') { $map = 'None' }
         if ($fail -eq 'true') { $kind = 'Failure' }
         $form = if ($tag -match '\A(?:item_|id_o_|id_\(o\))[a-z0-9_.-]+\z') { 'Exact' }
-            elseif ($kind -ceq 'Donate' -and $tag -cin 'egg_item','milk_item') { 'Dairy' }
+            elseif ($kind -ceq 'Donate' -and $tag -cmatch '\A(?:color_[a-z_]+(?:/color_[a-z_]+)*|id_c_[0-9]+|egg_item|milk_item|trash_item|bone_item)\z') {
+                'Group.' + $tag.Replace('/','.')
+            }
+            elseif ($kind -ceq 'Donate' -and $tag -ceq 'juice_item, preserve_sheet_index_192') { 'Group.Juice' }
+            elseif ($kind -ceq 'Donate' -and $tag -ceq '!forage_item, category_vegetable, quality_gold') { 'Group.Vegetable' }
             elseif ($tag.Contains('{')) { 'Variable' } else { 'Other' }
         if (!$inputs.ContainsKey($tag)) { $inputs.Add($tag, $inputs.Count) }
         $record.Shape.Add(($kind,$form,$qty,$map,$inputs[$tag] -join ':'))
@@ -141,6 +145,31 @@ function New-ContentReader([string]$path) {
     [Microsoft.Xna.Framework.Content.ContentManager]::new([Microsoft.Xna.Framework.GameServiceContainer]::new(), $path)
 }
 $cm = New-ContentReader (Join-Path $GamePath 'Content')
+# Keep only fields needed to supply the matching tests. Never construct an
+# item or run the game's tag, objective or donation handlers.
+$tagRows = [Collections.Generic.List[string]]::new()
+foreach ($pair in $cm.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.Objects.ObjectData]]('Data/Objects').GetEnumerator()) {
+    $data = $pair.Value
+    if ($pair.Key -cnotmatch '^\d+$' -or $data.Type -cnotin 'Basic','Fish' -or $data.Category -ge 0) { continue }
+    $facts = foreach ($term in $data.ContextTags) {
+        if ($term -cmatch '\A(?:color_[a-z_]+|forage_item|trash_item|egg_item|milk_item|bone_item|juice_item)\z') { $term }
+    }
+    if ($facts) { $tagRows.Add(('O',$pair.Key,$data.Type,('cat' + $data.Category),($facts -join ',') -join [char]9)) }
+}
+foreach ($pair in $cm.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.Shirts.ShirtData]]('Data/Shirts').GetEnumerator()) {
+    if ($pair.Key -cmatch '^\d+$') { $tagRows.Add(('S',$pair.Key,'Clothing','cat0','' -join [char]9)) }
+}
+foreach ($pair in $cm.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.Pants.PantsData]]('Data/Pants').GetEnumerator()) {
+    if ($pair.Key -cmatch '^\d+$') { $tagRows.Add(('P',$pair.Key,'Clothing','cat0','' -join [char]9)) }
+}
+$game = [Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $GamePath 'Stardew Valley.dll'))
+try {
+    foreach ($kind in 'Shirt','Pants') {
+        $definition = $game.MainModule.GetType("StardewValley.ItemTypeDefinitions.$($kind)DataDefinition")
+        $descriptor = $definition.Methods | Where-Object Name -eq 'get_StandardDescriptor'
+        Assert-Story ($descriptor.Body.Instructions[0].Operand -ceq 'C') "clothing descriptor $kind"
+    }
+} finally { $game.Dispose() }
 foreach ($pair in $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Quests').GetEnumerator()) {
     $quests[$pair.Key] = @{ Pack='Base' }
     Add-QuestEvidence Base $pair.Key $pair.Value
@@ -465,7 +494,16 @@ try {
     $bytes = $utf8.GetBytes(($lines -join [char]10) + [char]10)
     $stream.Write($bytes,0,$bytes.Length)
 } finally { $stream.Dispose() }
-$results = @(dotnet (Join-Path $PSScriptRoot 'bin/Release/net10.0/Checks.dll') --journal-routes $inputFile)
+$tagFile = Join-Path $destination.FullName ("matches-" + [guid]::NewGuid().ToString('N') + '.tsv')
+foreach ($row in $tagRows) {
+    foreach ($cell in $row.Split([char]9)) { Assert-Story (Test-StoryCell $cell) 'item evidence field' }
+}
+$stream = [IO.File]::Open($tagFile,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write)
+try {
+    $bytes = $utf8.GetBytes(($tagRows -join [char]10) + [char]10)
+    $stream.Write($bytes,0,$bytes.Length)
+} finally { $stream.Dispose() }
+$results = @(dotnet (Join-Path $PSScriptRoot 'bin/Release/net10.0/Checks.dll') --journal-routes $inputFile $tagFile)
 Assert-Story ($LASTEXITCODE -eq 0 -and $results.Count -eq $quests.Count + $orders.Count) 'journal route fixtures'
 $index = 0
 $counts = @{}
@@ -499,7 +537,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq 'F14A8B729D7006E6ABF0703A93C7C21936FC6BBCB332BE6D17F353C660A50C7D') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq '39C80CD4F1161F0B27FD5D3BCCBDE669A21233C22BA1C84F6AAAFB21DB1A671D') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

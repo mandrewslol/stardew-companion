@@ -1,10 +1,20 @@
 namespace StardewCompanion;
 
-internal sealed record Lot(string Id, int Number, int Quality, int Category, string Label, string Location, string Container, bool Carried);
+internal sealed record Lot(string Id, int Number, int Quality, int Category, string Label, string Location, string Container, bool Carried)
+{
+    internal bool PlainObject { get; init; }
+    internal string? JuiceParent { get; init; }
+}
+
+// A match is evidence about these exact physical lots in one observation.
+// Never retain the item object, a tag callback, the scanner or its dictionaries.
+internal sealed record DonationPool(object Observation, Lot[] Lots);
 
 internal sealed class Stock
 {
     private readonly Dictionary<string, List<Lot>> lots = new();
+    private object? observation;
+    private int donationIndex;
     private readonly HashSet<object> containers = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<object, Lot?> stacks = new(ReferenceEqualityComparer.Instance);
     // A Stock belongs to one Scanner. Keep quality-specific totals and the
@@ -35,6 +45,7 @@ internal sealed class Stock
     // These lists belong to the scanner. Never edit a game-owned inventory.
     internal void DropStored()
     {
+        observation = null;
         Complete = false;
         counts.Clear();
         foreach (var (id, rows) in lots)
@@ -49,6 +60,7 @@ internal sealed class Stock
         // proves where to pick it up. Withdraw the original and its aliases.
         if (!stacks.TryAdd(stack, lot))
         {
+            observation = null;
             Complete = false;
             if (stacks[stack] is { } old)
             {
@@ -73,6 +85,7 @@ internal sealed class Stock
         lot.Id is "(O)495" or "(O)496" or "(O)497" or "(O)498" && lot.Category != -777;
     public void Add(Lot lot)
     {
+        observation = null;
         if (lot.Number < 1) return;
         if (lot.Quality < 0 || string.IsNullOrWhiteSpace(lot.Id)) { Complete = false; return; }
         if (counts.Count > 0) counts.Clear();
@@ -87,6 +100,32 @@ internal sealed class Stock
     }
     public IEnumerable<Lot> Get(string id, int quality = 0) => lots.TryGetValue(Rules.ObjectId(id), out var items)
         ? items.Where(x => x.Quality >= quality) : Enumerable.Empty<Lot>();
+
+    internal IEnumerable<Lot> Get(Requirement need) => need.Pool is not { } pool ? Get(need.Id, need.Quality) :
+        ReferenceEquals(pool.Observation, observation) && need.Quality == 0 ? pool.Lots : Array.Empty<Lot>();
+
+    internal Requirement? Donation(string label, int quantity, Func<Lot, bool> eligible)
+    {
+        if (string.IsNullOrWhiteSpace(label) || quantity <= 0) return null;
+        var matches = new List<Lot>();
+        long carried = 0, stored = 0;
+        foreach (var (key, rows) in lots)
+        {
+            // Category aliases already point to the same physical stacks.
+            if (!key.StartsWith('(')) continue;
+            foreach (var row in rows)
+            {
+                if (row.Quality is not (0 or 1 or 2 or 4) || string.IsNullOrWhiteSpace(row.Label) || !eligible(row)) continue;
+                matches.Add(row);
+                if (row.Carried) carried += row.Number;
+                else stored += row.Number;
+            }
+        }
+        // This key distinguishes the planner's per-claim caches. It never
+        // enters the stock catalogue, item lookup or a saved task ID.
+        return new("(Donation)" + ++donationIndex, label, quantity, Cap(carried), Cap(stored), "")
+            { Pool = new(observation ??= new object(), matches.ToArray()) };
+    }
     public Lot? SingleStack(string id) =>
         lots.TryGetValue(Rules.ObjectId(id), out var rows) && rows.Count == 1 && rows[0].Quality >= 0 ? rows[0] : null;
     private Counts Totals(string id, int quality)

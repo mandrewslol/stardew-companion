@@ -1,9 +1,103 @@
 # Run from a local Git checkout with the selected tag available. Separate builds and fresh
 # processes. The framework and fixture are shared. No game or save is opened.
+# Optionally supply the two local story-ids.tsv files produced by Build.ps1.
 param([ValidateRange(1,31)][int]$Rounds = 9,
-    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4')][string]$Baseline = 'v1.2.4')
+    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5')][string]$Baseline = 'v1.2.5',
+    [ValidateNotNullOrEmpty()][string]$PriorJournal,
+    [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+if ($PSBoundParameters.ContainsKey('PriorJournal') -ne $PSBoundParameters.ContainsKey('CurrentJournal')) {
+    throw 'Supply both -PriorJournal and -CurrentJournal or omit both.'
+}
+
+function Read-JournalReport([string]$Path) {
+    # Validate the path before looking up any files. Reject links at every level.
+    $full = [IO.Path]::GetFullPath($Path, $PWD.ProviderPath)
+    $relative = [IO.Path]::GetRelativePath($root, $full)
+    if ($relative -notmatch '\Aobj[\\/]verify-[a-f0-9]{32}[\\/]build[\\/]story-ids\.tsv\z') {
+        throw 'Expected a local obj/verify-*/build/story-ids.tsv from Build.ps1.'
+    }
+    $cursor = $root
+    foreach ($part in $relative -split '[\\/]') {
+        $cursor = Join-Path $cursor $part
+        $entry = Get-Item -LiteralPath $cursor -Force
+        if ($entry.LinkType -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw 'Journal reports cannot use linked files or directories.'
+        }
+    }
+    $header = 'Source','Pack','Id','Class','Map','After','Starts','Ends','Next','Flags','ExampleRoute','Shape','BoardRoute' -join [char]9
+    $lines = [IO.File]::ReadAllLines($cursor, [Text.UTF8Encoding]::new($false,$true))
+    if ($lines[0] -cne $header) { throw 'Expected the v1.2.5 journal report header.' }
+    $rows = [Collections.Generic.SortedDictionary[string,object]]::new([StringComparer]::Ordinal)
+    for ($i = 1; $i -lt $lines.Length; $i++) {
+        $f = $lines[$i].Split([char]9)
+        if ($f.Length -ne 13 -or $f[0] -cnotin 'Quest','Order','Event','UnmatchedHook' -or
+            $f[2] -cnotmatch '\A[A-Za-z0-9_][A-Za-z0-9_.:-]{0,511}\z' -or
+            $f[10] -cnotmatch '\A[A-Za-z][A-Za-z0-9]*(?:,[A-Za-z][A-Za-z0-9]*)*\z' -or
+            $f[12] -cnotmatch '\A[A-Za-z]*\z' -or ($f[0] -ceq 'Order') -ne [bool]$f[12]) {
+            throw "Invalid journal row $i."
+        }
+        $rows.Add($f[0] + '/' + $f[2], $f)
+    }
+    return ,$rows
+}
+
+function Compare-JournalReports($Before, $After) {
+    # Reproduce the v1.2.5 StoryAudit fingerprint from the ordinal source and ID keys.
+    $results = [Collections.Generic.List[string]]::new()
+    $events = $pairs = 0
+    foreach ($row in $Before.Values) {
+        if ($row[0] -cin 'Order','Quest') { $results.Add(($row[0,2,10,12] -join [char]9)) }
+        if ($row[0] -ceq 'Event') {
+            $events++
+            if ($row[10] -cin 'Grouped','Linked') { $pairs++ }
+        }
+    }
+    $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
+        [Text.Encoding]::UTF8.GetBytes(($results -join [char]10) + [char]10)))
+    if ($hash -cne 'F14A8B729D7006E6ABF0703A93C7C21936FC6BBCB332BE6D17F353C660A50C7D' -or
+        $Before.Count -ne 1116 -or $events -ne 896 -or $pairs -ne 806) {
+        throw 'Prior journal does not match the full v1.2.5 audit.'
+    }
+
+    $lost = [Collections.Generic.List[string]]::new()
+    $changes = 0
+    foreach ($key in $Before.Keys) {
+        $old = $Before[$key]
+        $new = $After[$key]
+        if (!$new) { $lost.Add("$key missing"); continue }
+        if ($old[1] -cne $new[1] -or ($old[4] -and $old[4] -cne $new[4])) { $lost.Add("$key pack or map changed") }
+        # Each comma-separated result corresponds to one definition variant.
+        # Compare board reviews independently, even for unresolved fulfillment.
+        $left = $old[10].Split(',')
+        $right = $new[10].Split(',')
+        for ($i = 0; $i -lt [Math]::Max($left.Length, $right.Length); $i++) {
+            $from = $left[$i]
+            $to = $right[$i]
+            if ($from -ceq $to) { continue }
+            $change = "$key variant $($i+1) $from -> $to"
+            Write-Output $change
+            $changes++
+            # Earlier counters can become testable while retaining the same handoff.
+            if ($from -cmatch '^Partial(.+)$' -and $to -ceq ('Fixture' + $Matches[1])) { continue }
+            if ($from -cin 'Grouped','Linked' -or $from -cmatch '^(Visit|Fixture|Partial)') {
+                $lost.Add($change)
+            }
+        }
+        if ($old[12] -cne $new[12]) {
+            $change = "$key posting $($old[12]) -> $($new[12])"
+            Write-Output $change
+            $changes++
+            if ($old[12] -cin 'Review','Script') { $lost.Add($change) }
+        }
+    }
+    foreach ($key in $After.Keys) {
+        if (!$Before.ContainsKey($key)) { Write-Output "$key added $($After[$key][10]) posting $($After[$key][12])" }
+    }
+    Write-Output "Synthetic report comparison across $($Before.Count) previous IDs. $changes changed phases or postings."
+    if ($lost.Count) { throw "Review lost examples across reports. $($lost -join ', ')" }
+}
 $env:DOTNET_CLI_HOME = Join-Path $root '.tools'
 $env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
 $env:DOTNET_NOLOGO = 'true'
@@ -20,16 +114,20 @@ $expectedCommit = switch ($Baseline) {
     'v1.2.2' { '6c9a4f33dde7e2ca11c5ca801fbccf3fee698302' }
     'v1.2.3' { 'ee833ed7d05c86c1d7c558a5fdeaf7527eb28357' }
     'v1.2.4' { 'e2c083915acd76136df6b52c6601ca5455521b29' }
+    'v1.2.5' { '6e55a92989e98a005a3a88e32a3e53cec79391a2' }
 }
 $commit = git -C $root rev-parse "$Baseline^{commit}"
 if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baseline' }
+if ($PriorJournal) {
+    Compare-JournalReports (Read-JournalReport $PriorJournal) (Read-JournalReport $CurrentJournal)
+}
 git -C $root archive --format=zip "--output=$archive" $expectedCommit Core Providers/Session.cs Providers/LiveWorld.cs
 if ($LASTEXITCODE) { throw 'Could not export the baseline' }
 Expand-Archive -LiteralPath $archive -DestinationPath $prior
 & (Join-Path $PSScriptRoot 'FileBuild.ps1')
 $project = Join-Path $PSScriptRoot 'Lifecycle/Lifecycle.csproj'
 $builds = @{}
-$compareScenes = $Baseline -in 'v1.2.3','v1.2.4'
+$compareScenes = $Baseline -in 'v1.2.3','v1.2.4','v1.2.5'
 foreach ($name in 'old','new') {
     $source = if ($name -eq 'old') { $prior } else { $root }
     $symbols = if ($compareScenes) { 'SCENES' }
@@ -126,8 +224,8 @@ if ($compareScenes) {
         if ($item.Result -eq 'EntryOrder' -and $next.Result -eq 'Grouped') { $reordered++ }
         if ($item.Result -in 'NoDoor','LocalOnly','NoWalk' -and $next.Result -in 'Grouped','Linked') { $added++ }
     }
-    if ($Baseline -eq 'v1.2.4' -and ($previous.Count -ne 896 -or $oldPairs -ne 806 -or $newPairs -lt 806)) {
-        throw "Review v1.2.4 coverage. Expected 806 paired out of 896 examples, found $oldPairs out of $($previous.Count), current $newPairs."
+    if ($Baseline -in 'v1.2.4','v1.2.5' -and ($previous.Count -ne 896 -or $oldPairs -ne 806 -or $newPairs -lt 806)) {
+        throw "Review $Baseline coverage. Expected 806 paired out of 896 examples, found $oldPairs out of $($previous.Count), current $newPairs."
     }
     Write-Output "Matched $($previous.Count) earlier IDs. $added new example pairs, $reordered corrected entrance orders, $($current.Count - $previous.Count) new IDs."
     Write-Output "Grouped or linked examples $oldPairs -> $newPairs"

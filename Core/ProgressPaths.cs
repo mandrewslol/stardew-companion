@@ -5,6 +5,7 @@ internal sealed record Requirement(string Id, string Label, int Quantity, int Ba
 {
     // An NPC checks the offered stack before accepting a multi-item handoff.
     public bool OneStack { get; init; }
+    internal DonationPool? Pool { get; init; }
     public int Collect => Stock.Cap(Math.Min(Stored, (long)Quantity - Bag));
     public int Missing => Stock.Cap((long)Quantity - Bag - Stored);
     public string Action => Missing > 0 ? $"Find {Missing} {Label}" : OneStack ?
@@ -31,6 +32,11 @@ internal static class ProgressPaths
         IEnumerable<string> Gather(Requirement need, int depth)
         {
             if (--remaining < 0) yield break;
+            if (need.Pool != null)
+            {
+                yield return $"Check the order for accepted items. Bring {need.Quantity} {need.Label} in total.";
+                yield break;
+            }
             if (need.Missing > 0)
             {
                 yield return need.Fresh ? $"Collect {need.Missing} new {need.Label} after accepting." :

@@ -1,4 +1,4 @@
-# Coverage of 1.2.5
+# Coverage of 1.2.6
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -35,10 +35,12 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
 | 130 quests | 41 destination or story examples and 57 action examples | 19 unresolved, 10 manual and 3 inactive |
-| 83 orders | 30 counter examples and 9 later handoffs with earlier requirements assumed complete | 40 unresolved and 4 inactive |
+| 83 orders | 41 counter examples and 13 later handoffs with earlier requirements assumed complete | 25 unresolved and 4 inactive |
 | Posting for those same 83 orders | 54 board reviews | 22 script starts, 3 unresolved festival postings and 4 inactive |
 
-The 19 open quests include ten combat counters, four destinations, three harvests and two story steps. The 40 open orders include eleven tag groups, nine variable conditions, eight collection cases, four mine objectives, three combat objectives, two destinations and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+The 19 open quests include ten combat counters, four destinations, three harvests and two story steps. The 25 open orders include nine variable conditions, four collection cases, four mine objectives, three combat objectives, two destinations and three other conditions. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+
+Compared with 1.2.5 the audit gained eleven examples for color and clothing donations and four handoffs after collection. The new examples use the installed base definitions to find matching item types. Quantities, grades, preserve parents, locations and completed counters are synthetic. The [rule list](../Core/DonationRules.cs) intentionally covers a subset of accepted items. For example, the guide uses bone fragments for a bone donation and avoids suggesting museum artifacts. Color examples use plain objects from selected categories. Colored preserves, unfamiliar combinations and unsupported item types stay out of these suggestions.
 
 These are examples of scheduling a step. Board reviews give no credit toward fulfillment. Invented inventory, NPC locations, item matches, transport, access, fish spawns and time windows cannot establish that the matching action exists on a particular farm. A single cast can stand for one of multiple fishing counters. Alternative triggers, remaining phases and non-journal content still need separate checks.
 

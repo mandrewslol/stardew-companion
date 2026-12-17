@@ -72,37 +72,4 @@ internal static class GroupHints
         "FlashShifter.StardewValleyExpandedCP_JojaDay" => new("JojaMart", start, 2400, 20),
         _ => null
     };
-
-    // Maive's three donation counters can accept a mix of ordinary products.
-    // Only promise a full counter with individually observed, still-tagged
-    // items. Keep rare eggs out of automatic packing even when they qualify.
-    internal static (string Id, int Quantity)[]? Dairy(string tag, int count, Stock stock, string here,
-        Func<string, bool> tagged)
-    {
-        string[]? ids = tag switch
-        {
-            "egg_item" => new[] { "176", "180", "174", "182" },
-            "milk_item" => new[] { "184", "186", "436", "438" },
-            _ => null
-        };
-        if (ids == null || count <= 0) return null;
-        var selected = new List<(string, int)>();
-        foreach (string id in ids.OrderByDescending(i => stock.Bag(i) > 0))
-        {
-            if (!tagged(id)) continue;
-            int take = 0;
-            foreach (var lot in stock.Get(id))
-            {
-                if (!lot.Carried && lot.Location != here && lot.Location is not ("Farm" or "FarmHouse" or "FarmCave"))
-                    continue;
-                take += Math.Min(lot.Number, count - take);
-                if (take == count) break;
-            }
-            if (take == 0) continue;
-            selected.Add((id, take));
-            count -= take;
-            if (count == 0) return selected.ToArray();
-        }
-        return null;
-    }
 }
