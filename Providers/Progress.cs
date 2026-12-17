@@ -79,13 +79,22 @@ internal sealed partial class Scanner
             bool complete = count >= goal.Count;
             Track("Monster goals", complete);
             var targets = goal.Targets.Select(x => $"{x} • {p.stats.getMonstersKilled(x)}");
+            string start=Game1.currentLocation?.Name ?? "";
+            var hunt=Volcano.Start(Volcano.Search,start);
+            bool hunting=key=="FlameSpirits" && !complete && Volcano.Targets(goal.Targets,goal.Count) &&
+                VolcanoReady(start,Volcano.Flames,hunt) &&
+                RouteFacts.Fits(hunt,time,funds,RouteTravel.Approach(start,hunt,ReadTravelAccess()));
             Add("slay:" + key, Subject.Achievements, "Guild • " + Label(goal.DisplayName, Place(key)),
                 $"{count}/{goal.Count} recorded. {Math.Max(0, goal.Count - count)} left.\n" + string.Join("\n", targets) + "\n\n" +
                 (complete ? "Check the Adventurer's Guild for outstanding rewards." : "Check the guild board and defeat the remaining monsters."),
+                state:hunting ? State.Today : State.Reference, place:hunting ? hunt.Map : "",
                 history: complete ? History.Complete : History.Incomplete, hidden: !Has("checkedMonsterBoard") || count == 0,
                 links: new[] { "habitat:" + key, "unlock:guild", "perfection:monsters" },
-                action: $"Guild goal • {Place(key)}", hint: $"{count}/{goal.Count} defeated",
-                guideOnly: !Has("checkedMonsterBoard") || count == 0, current: Math.Min(count, goal.Count), target: goal.Count);
+                action: hunting ? "Hunt Magma Sprites and Magma Sparkers" : $"Guild goal • {Place(key)}", hint: $"{count}/{goal.Count} defeated",
+                steps:hunting ? new[]{Volcano.Equipment,"Enter the volcano from the north of Ginger Island at [40,20].",
+                    "Use water to cross lava. Fight Magma Sprites and Magma Sparkers as you climb. Check your Guild total after each outing."} : null,
+                guideOnly: !Has("checkedMonsterBoard") || count == 0 && !hunting, current: Math.Min(count, goal.Count), target: goal.Count);
+            if (hunting) RouteHint(Volcano.Flames,hunt);
             string access = key switch { "Mummies" or "Dinos" or "Serpents" => "unlock:skull",
                 "FlameSpirits" => "unlock:boat", _ => "unlock:mines" };
             Add("habitat:" + key, Subject.Achievements, "Where to find • " + Label(goal.DisplayName, Place(key)),

@@ -3,7 +3,6 @@ using StardewValley.GameData.SpecialOrders;
 using StardewValley.Objects;
 using StardewValley.SpecialOrders;
 using StardewValley.SpecialOrders.Objectives;
-using StardewValley.Tools;
 
 namespace StardewCompanion;
 
@@ -52,9 +51,7 @@ internal sealed partial class Scanner
         var permit = AccessChecks(here, false);
         bool open = FirstBoxOwner(order, LolaOrder.Box) && LolaAccess(here) &&
             permit(new(LolaOrder.Shed), record.Id) != null;
-        bool volcano = GroupStops.Island(here) && JournalVisited("IslandNorth") &&
-            (JournalVisited("VolcanoDungeon0") || JournalVisited("Caldera")) && Armed() && Carried<Pickaxe>() &&
-            p.Items.OfType<WateringCan>().Any(can => can.GetType() == typeof(WateringCan) && can.WaterLeft >= 10);
+        bool volcano = VolcanoDoor(here) && (JournalVisited(Volcano.Base) || JournalVisited(Volcano.Map)) && VolcanoGear();
         var access = new LolaOrder.Access(open, p.MaxItems - p.Items.Count(i => i != null), volcano, known, worn);
         return LolaOrder.Plan(record, state, done, access, trip => permit(trip, record.Id));
     }

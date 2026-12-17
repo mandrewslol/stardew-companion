@@ -208,6 +208,7 @@ internal static class RouteTravel
         Door("IslandSouth", "IslandNorth", "Island north", 30);
         Door("IslandNorth", "IslandFieldOffice", "Field Office", 20);
         Door("IslandNorth", "VolcanoDungeon0", "Volcano entrance", 30);
+        Area(Volcano.Map,"Volcano summit");
         Door("IslandSouth", "IslandSouthEast", "Southeast beach", 20);
         Door("IslandSouthEast", "IslandSouthEastCave", "Pirate Cove", 20);
         Area("Custom_Countryside_ClaireHouse", "Claire's countryside");
@@ -292,6 +293,8 @@ internal static class RouteTravel
         }
 
         Both(access.OriginalMine ? "Mountain" : Summit, "Mine", 10, "");
+        if (access.VolcanoGate)
+            Connect(Stops[Volcano.Base].Index,Stops[Volcano.Map].Index,20,"right gate at [44,48]");
         // Model the approach only. The reef exit always leads to the
         // basement, even for arrivals from the island. Replan after entry.
         if (access.ReefEntrance==ReefWay.Tower)
@@ -423,9 +426,14 @@ internal static class RouteTravel
                 if (last != 0 || !CollectionOrder.ReturnVisit(pages[i], trip)) return null;
                 last = 1 << i;
             }
+            else if (Volcano.Attempt(pages[i]))
+            {
+                if (last!=0 || !Volcano.Allowed(pages[i],origin,access)) return null;
+                last=1<<i;
+            }
             else if (trip.Choice == LolaOrder.Hunt)
             {
-                if (last != 0 || trip.Map != "IslandNorth" || !GroupStops.Island(origin) ||
+                if (last != 0 || trip!=Volcano.Start(Volcano.Search,origin) || !GroupStops.Island(origin) ||
                     !pages[i].Id.StartsWith("order:" + LolaOrder.Key + ".", StringComparison.Ordinal)) return null;
                 last = 1 << i;
             }

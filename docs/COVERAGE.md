@@ -1,4 +1,4 @@
-# Coverage of 1.2.48
+# Coverage of 1.2.49
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -25,12 +25,14 @@ The [definition audit](../Tests/StoryAudit.ps1) now joins IDs to an [example vis
 | Source | Same visit | Linked stops | Door unresolved | Local only | Script or repeat |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Base game | 177 | 0 | 0 | 0 | 0 |
-| Stardew Valley Expanded | 302 | 4 | 0 | 1 | 28 |
+| Stardew Valley Expanded | 303 | 4 | 0 | 0 | 28 |
 | Ridgeside Village | 310 | 9 | 0 | 0 | 14 |
 | Adventurer’s Guild Expanded | 42 | 0 | 0 | 0 | 9 |
-| **Total** | **831** | **13** | **0** | **1** | **51** |
+| **Total** | **832** | **13** | **0** | **0** | **51** |
 
-This tests scheduling for 844 of 845 possible entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The volcano summit remains local only. The 51 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+This tests scheduling for all 845 indexed entry examples. Actual trigger variants, choices, weather, movement, access and player settings still decide whether any scene appears. The 51 script or repeat records stay separate. Seven unmatched code hooks have no order definition here. These figures cannot be used as a percentage of game completion.
+
+The summit example pairs an entrance floor task with a verified open gate. A first climb can include the active Ridgeside ring search and the Guild's Magma Sprite and Magma Sparker goal. The planner checks the island entrance, weapon, pickaxe and ten units of water for the climb. Food is a reminder. The six-hour allowance is an estimate. This release plans departure and entrance floor visits. Guidance can lapse on intermediate floors.
 
 The Fable Reef route checks the two installed runes and the round trip through the guild doors. Visiting early closes the optional evening scene. The automatic planner preserves it when both are eligible. A possible arrival scene postpones the guest room until the player is inside or the way is clear. The island approach can stay unconfirmed until a location change applies the map patch.
 

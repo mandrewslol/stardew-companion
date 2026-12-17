@@ -38,6 +38,7 @@ internal static partial class RoutePlanner
     {
         if (other.Trip is not { } trip || Earliest(state, other) == int.MaxValue) return false;
         if (other.Id==Reef.LateId && Reef.Valid(other) && current.Ids.Contains(Reef.DayId)) return true;
+        if (Volcano.Run(other) && current.Path.Order.Any(p=>Volcano.Covers(other,p) || Volcano.Covers(p,other))) return true;
         if (MineRun.CanShare(other) && current.Path.Order.Any(p => MineRun.Covers(other, p) || MineRun.Covers(p, other))) return true;
         if (Due(other) || Advances(other) && !current.Path.Order.Any(Advances)) return true;
         if (!Advances(other)) return false;
@@ -226,7 +227,7 @@ internal static partial class RoutePlanner
         if (DayPlan(state, all, linked) is { } full)
             return full;
         foreach (var page in all)
-            if (MineRun.CanShare(page) || page.Id == HighlandKey.Id)
+            if (MineRun.CanShare(page) || page.Id == HighlandKey.Id || Volcano.Run(page))
                 (runs ??= new(StringComparer.Ordinal))[page.Id] = RunBenefit(page, all, linked);
 
         // The time before departure matters. A long walk can require

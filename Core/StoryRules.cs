@@ -152,6 +152,7 @@ internal static class StoryRules
 
     public static string? StartHint(string id) => id switch
     {
+        Volcano.Scene => "Climb the volcano on Ginger Island through floor nine. With the summit gate open, take the right passage on the entrance floor.",
         Cinema.Scene => "Complete the theater, then enter with a Movie Ticket on a non-festival day before seeing a movie that week.",
         Reef.Intro or Reef.Reminder => "Finish Monster Crops and restore the island farmhouse. At eight hearts with Lance, visit the farm before western Ginger Island for the optional reminder.",
         Reef.Rune => "After Lance's island visit, enter the farm to unlock the Wizard's basement rune.",
@@ -167,7 +168,6 @@ internal static class StoryRules
         "75160268" => "Follow the greenhouse story through the overnight step, then return to the hike.",
         "2554902" => "Have the host inspect Grandpa's Shed ruins, then visit the farm before 8 pm.",
         "8050107" => "Find the Skull Key. Have the host visit the railroad between 6 am and 3 pm.",
-        "6951319" => "Reach the caldera at the top of the Volcano Dungeon on Ginger Island.",
         "908070" => "Check the grove introduction guide for the four milestones and the morning entry window.",
         "9280002" => "Complete the first guild delivery, then return to the farm with the next quest active.",
         "9280006" => "Finish the first research assignment and carry a Slime Gem into the research wing.",

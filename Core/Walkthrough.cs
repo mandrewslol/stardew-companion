@@ -397,7 +397,8 @@ internal sealed partial class TaskBoard
             Page[]? others = null;
             if (SharedActions.Supported(page))
             {
-                var peers = Active.Concat(Upcoming).Where(s => s.Page.Trip?.Choice == page.Trip!.Choice)
+                var peers = Active.Concat(Upcoming).Where(s => s.Page.Trip?.Choice == page.Trip!.Choice ||
+                    page.Trip!.Choice==Volcano.Climb && s.Page.Trip?.Choice==LolaOrder.Hunt)
                     .Select(s => book!.Pages[s.Id]);
                 others = sharedActions.Attach(page, trip.Path.Arrival[i], peers, p => Timed(p) && Consider(p));
             }

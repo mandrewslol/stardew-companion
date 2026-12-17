@@ -26,6 +26,10 @@ internal static partial class RoutePlanner
             {
                 if (other.Remaining != 1 || !HighlandKey.Counter(other)) continue;
             }
+            else if (Volcano.Run(lead))
+            {
+                if (!Volcano.Covers(lead,other)) continue;
+            }
             else if (!MineRun.Covers(lead, other)) continue;
             steps++;
             if (Due(other)) due++;
@@ -189,7 +193,7 @@ internal static partial class RoutePlanner
             if (overfull && Tight(state, page)) due[i]++;
             steps[i] = Advances(page) ? 1 : 0;
             goals[i] = GoalStep(page, linked) ? 1 : 0;
-            if (MineRun.CanShare(page) || page.Id == HighlandKey.Id)
+            if (MineRun.CanShare(page) || page.Id == HighlandKey.Id || Volcano.Run(page))
             {
                 var extra = RunBenefit(page, eligible, linked);
                 due[i] += extra.Due * (total + 1);
@@ -292,6 +296,7 @@ internal static partial class RoutePlanner
                     Array.Copy(order, prefix, Math.Min(count + 1, prefix.Length));
                 }
                 if (trip.LastStop || Reef.Entry(trip.Map) || trip.Map is Badlands.Cave or Highlands.Prison or Cinema.Map ||
+                    trip.Choice is Volcano.Climb or LolaOrder.Hunt || trip.Map==Volcano.Map ||
                     trip.Choice is HighlandKey.Choice or FieldHunt.Choice or SeedRun.Choice) continue;
                 taken[i]++;
                 Visit(code + stride[i], next, i, count + 1, end, walked, funds - charge, urgent + due[i],

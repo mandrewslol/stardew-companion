@@ -135,8 +135,7 @@ internal static class LolaOrder
         }
         if (make != null) return make;
         if (!access.Volcano || access.Space < 1 || search.Count == 0 || order.Days == 0 ||
-            !GroupStops.Island(state.Origin) || permit(new("IslandNorth", Close: 2200, Minutes: 120, Choice: Hunt,
-                Note: "Take the north path to the volcano with a weapon, pickaxe and filled watering can.")) is not { } hunt) return record;
+            !GroupStops.Island(state.Origin) || permit(Volcano.Start(Volcano.Search,state.Origin)) is not { } hunt) return record;
         var attempt = work with { Place = hunt.Map, Trip = hunt, Action = "Search volcano chests for Lola", Hint = "Possible drops",
             Steps = new[] { "Make a lava path with your watering can. Search chests as you climb.",
                 "Look for " + string.Join(" and ", search) + ". Rewards vary. Leave time to return safely." } };

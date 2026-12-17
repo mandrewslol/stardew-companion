@@ -55,6 +55,7 @@ internal static class RouteFacts
     {
         if (page.Action.Length == 0 || page.GuideOnly || page.Locked != "" || page.Uncertain != "" ||
             page.PriorCompletion || page.History == History.Complete || page.Days > 0) return false;
+        if (Volcano.Attempt(page)) return Volcano.Valid(page);
         if (Reef.Task(page.Id) || page.Trip?.Map is Reef.Map or Reef.Room) return Reef.Valid(page);
         if (page.Id==Cinema.Id || page.Trip?.Map==Cinema.Map) return Cinema.Valid(page);
         if (MineRun.IsRun(page)) return MineRun.Verified(page);
@@ -114,6 +115,9 @@ internal static class RouteFacts
         // An entry scene requires leaving and returning through the door.
         // Standing inside does not prove that the entrance is available.
         bool scene = trip.Entry;
+        if (id is Volcano.Id or Volcano.Flames || trip.Choice==Volcano.Climb || scene && map==Volcano.Map)
+            return restrictedAccess && !festival && (id!=Volcano.Id || expanded) &&
+                Volcano.Visit(trip,id) ? trip : null;
         if (Reef.Task(id) || Reef.Entry(map))
             return expanded && restrictedAccess && !festival && Reef.Visit(id)==trip ? trip : null;
         if (map==Cinema.Map || id==Cinema.Id)

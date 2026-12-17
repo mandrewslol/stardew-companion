@@ -40,6 +40,7 @@ internal sealed class SharedActions
 
     internal static bool Supported(Page p)
     {
+        if (p.Trip?.Choice is Volcano.Climb or LolaOrder.Hunt) return Volcano.Run(p);
         if (p.Trip is { Choice: FestivalBoard.Choice } review)
             return p.Subject == Subject.Journal && p.History == History.Incomplete && p.Posting &&
                 p.Id.StartsWith("order:" + FestivalBoard.Type, StringComparison.Ordinal) && RouteFacts.Candidate(p) &&
@@ -90,15 +91,20 @@ internal sealed class SharedActions
     internal Page[]? Attach(Page lead, int arrival, IEnumerable<Page> visible, Func<Page, bool> eligible)
     {
         var visit = lead.Trip!;
+        bool volcano=visit.Choice is Volcano.Climb or LolaOrder.Hunt;
         List<Page>? matches = null;
         foreach (var p in visible)
         {
             // A single bus ticket gets the player to both sides of the board.
             int? reserved = visit.Choice == FestivalBoard.Choice && p.Trip == visit ? visit.Cost : null;
-            if (p.Id == lead.Id || p.Trip is not { } t || t.Choice != visit.Choice || t.Map != visit.Map ||
+            if (p.Id == lead.Id || p.Trip is not { } t || !volcano && t.Choice != visit.Choice || t.Map != visit.Map ||
                 t.Open > arrival ||
                 !RouteFacts.Fits(t, arrival, reserved) || !Supported(p) || !eligible(p)) continue;
-            if (lead.Mine != null || p.Mine != null)
+            if (volcano)
+            {
+                if (!Volcano.Covers(lead,p)) continue;
+            }
+            else if (lead.Mine != null || p.Mine != null)
             {
                 if (!MineRun.Covers(lead, p)) continue;
             }
@@ -131,6 +137,11 @@ internal sealed class SharedActions
 
     internal static IEnumerable<string> Directions(Page lead, Page[] others)
     {
+        if (Volcano.Run(lead))
+        {
+            foreach (string line in Volcano.Alongside(others)) yield return line;
+            yield break;
+        }
         if (lead.Trip?.Choice == FestivalBoard.Choice)
         {
             yield return "Choose one challenge for today.";

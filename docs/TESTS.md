@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.49 compare the first volcano climb with an open summit gate. Check the entry before and after collecting a requested ring, killing a qualifying target and completing a donation. Try the fifth-floor exit separately. Verify visibility with Events, Quests, Achievements and Secrets off individually.
+
 For 1.2.48 check both reef approaches after their respective unlocks. With the story filters enabled and Lance selected, compare rain, a dry day, the 6 pm boundary and a pending arrival scene. Try the optional evening visit first and check the daytime opportunity on another day. Verify the guest room and compare the checklist with Secrets off.
 
 For 1.2.47 compare both theater sites if available. Try an existing ticket, an empty bag with enough money, a full bag and a prior screening this week. Check the last possible entry, a busy theater, a Town errand before entry and the checklist after leaving. Keep the scene hidden unless Events and Secrets are enabled.
@@ -205,6 +207,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.49 Volcano
+
+[VolcanoChecks](../Tests/VolcanoChecks.cs) covers 64 warp combinations, 102 water values, 120 departure times, island access, gate direction, a three-goal row and independent counter updates. The ring example uses an active journal record. Future previews and final-day orders cannot start a chest search. [Installed evidence](../Tests/VolcanoEvidence.ps1) compares both exit maps, host unlock, monster targets and Lance's entry. The only report change is 6951319 from local to grouped.
 
 ## 1.2.48 Reef
 

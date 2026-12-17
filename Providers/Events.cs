@@ -57,6 +57,7 @@ internal sealed partial class Scanner
         // Preserve the exact trigger selected by Best, including the NPC names
         // on presence clauses (the displayed person may be someone else).
         var triggers = new Dictionary<Route, StoryCache.Clause[]>(ReferenceEqualityComparer.Instance);
+        Trip? summit=null;
         Func<string, string[]> split = Event.SplitPreconditions;
         // The exact indexed entrance can justify a first visit. Keep the
         // original visit check for spoilers and for every other variant.
@@ -125,6 +126,13 @@ internal sealed partial class Scanner
                             id,route,green,true,rsv,age);
                     }
                     else route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
+                    if (sve && id==Volcano.Scene)
+                    {
+                        summit=map==Volcano.Map && key==Volcano.Scene+"/" ? SummitVisit() : null;
+                        route=route with { Safe=false, HasProgressGate=true };
+                        if (summit==null && route.State is State.Now or State.Today)
+                            route=EventEntry.Check(route,"Check the volcano entrance, equipment and remaining time on Ginger Island.");
+                    }
                     if (sve && (Reef.Place(id)!=null || Reef.Entry(map)))
                     {
                         if (!ExpandedRoutesInstalled() || !Reef.Matches(map,id,key))
@@ -203,6 +211,7 @@ internal sealed partial class Scanner
                 if (!route.Safe || !Visited(route.Map)) { safe = false; break; }
             StorySources.Events.TryGetValue(id, out var scene);
             Func<string, bool> access = id == "0" ? map => map == TownVisit.Museum && MuseumEntrance() :
+                sve && id==Volcano.Scene ? map=>map==Volcano.Map && (seen || summit!=null) :
                 sve && id==Cinema.Scene ? map=>map==Cinema.Map && (seen || admission?.Stop!=null) :
                 sve && Reef.Place(id)!=null ? map=>map==Reef.Place(id) && (seen || ReefAccess(map)) :
                 sve && id==Townhouse.Start ? map=>map=="JojaMart" && TownhouseStore() :
@@ -276,6 +285,19 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (sve && id==Volcano.Scene && best.Map==Volcano.Map && ExpandedRoutesInstalled())
+            {
+                bool gate=Game1.MasterPlayer.mailReceived.Contains(Volcano.Gate);
+                if (!GroupStops.Island(Game1.currentLocation?.Name ?? ""))
+                    body.Append("\n\nTravel to Ginger Island and follow the north path from the dock.");
+                foreach (string line in Volcano.Steps(gate))
+                {
+                    steps.Add(line);
+                    body.Append("\n\n").Append(line);
+                }
+                links=links.Append("unlock:boat").Distinct().ToArray();
+                if (summit?.Choice==Volcano.Climb) action="Attempt the volcano climb";
+            }
             if (sve && (Reef.Place(id)==best.Map || id is Reef.Reminder or Reef.Rune or Reef.Intro or Reef.Invite) && ExpandedRoutesInstalled())
             {
                 string originMap=Game1.currentLocation?.Name ?? "";
@@ -422,13 +444,15 @@ internal sealed partial class Scanner
             }
             steps.Add("Enter " + destination);
             Requirement[]? supplies = null;
-            if (task && !review && id==Cinema.Scene && admission is { Stop:{ } visit } &&
+            if (task && !review && id==Volcano.Scene && summit!=null && triggers.ContainsKey(best))
+                RouteHint(Volcano.Id,summit);
+            else if (task && !review && id==Cinema.Scene && admission is { Stop:{ } visit } &&
                 triggers.ContainsKey(best))
             {
                 if (admission.Bring is { } ticket) supplies=new[]{ticket};
                 RouteHint(Cinema.Id,visit);
             }
-            else if (task && !review && id!=Cinema.Scene && triggers.TryGetValue(best, out var conditions) &&
+            else if (task && !review && id is not (Cinema.Scene or Volcano.Scene) && triggers.TryGetValue(best, out var conditions) &&
                 GroupHints.Scene(best, conditions, SceneWindow, facts.Carried, out var bring) is { } trip)
             {
                 if (bring.Length > 0) supplies = bring.Select(item => ForTask(item, 1)).ToArray();

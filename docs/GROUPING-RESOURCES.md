@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Volcano for 1.2.49
+
+[Installed checks](../Tests/VolcanoEvidence.ps1) follow the four north entrances into floor zero, the host flag `volcanoShortcutUnlocked`, the warp at [44,48], the upper floor exit and both return warps. The optional fifth-floor exit leads outside. The climb allows six hours and the shorter chest search two. Dynamic floors, monsters and gates determine actual duration.
+
+The [shared attempt](../Core/Volcano.cs) requires an eligible active order or the Guild goal's exact two targets and total. [Ring evidence](../Tests/LolaEvidence.ps1) covers the two possible drops. The summit shortcut skips this search. The first climb can advance both goals and reach event 6951319. None grants credit to another objective.
+
 ## Reef visits for 1.2.48
 
 [Installed reef checks](../Tests/ReefEvidence.ps1) compare the actual keys, placements and exits against [the route](../Core/Reef.cs). The basement rune requires 65360192. The tunnel north of the island farm requires 65360194. Both land on the same reef. Allow 40 minutes from the tower or 50 from the island farm and another 50 to reach the guest room. These are travel estimates. A schedule warp targets a different guest room tile and cannot serve as a player entrance.

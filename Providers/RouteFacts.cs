@@ -114,7 +114,8 @@ internal sealed partial class Scanner
             }
             bool visited = JournalVisited(SwampRoute.Location(hint.Map));
             if (hint.Map == "FarmHouse" && p.homeLocation.Value != "FarmHouse" && !atMap) return null;
-            bool restricted = hint.Choice==SeedRun.Choice ? SeedRun.Visit(hint,id) &&
+            bool restricted = id is Volcano.Id or Volcano.Flames ? VolcanoReady(here,id,hint)
+                : hint.Choice==SeedRun.Choice ? SeedRun.Visit(hint,id) &&
                 (id==CavernCrop.Id ? CavernAccess() : seedMask!=0 && HuntingAccess(1))
                 : hint.Choice==FieldHunt.Choice
                 ? id==trioOrder && FieldHunt.Visit(hint,id) && HuntingAccess(Array.FindIndex(FieldHunt.Regions,r=>r.Map==hint.Map))

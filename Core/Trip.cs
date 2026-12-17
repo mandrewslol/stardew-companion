@@ -11,6 +11,7 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
     internal bool LastStop => Choice is MineRun.Cavern or MineRun.Mountain;
     internal bool ValidDuration => Choice == SeedRun.Choice
         ? Minutes >= (Map==Highlands.Cave ? 10 : 30) && Minutes<=1080 && Minutes%10==0
+        : Choice == Volcano.Climb ? Volcano.AscentTrip(this)
         : Choice == FieldHunt.Choice
         ? Minutes is >=70 and <=1080 && Minutes%10==0
         : Choice == HighlandKey.Choice
@@ -24,6 +25,7 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
         RidgeVisits.Parent(map) ?? ForestVisits.Parent(map);
     internal static bool Approaches(string from,string map) => ApproachMap(map)==from ||
         map==Reef.Map && from is InkTrail.Tower or InkTrail.Basement or "IslandWest" ||
+        map==Volcano.Map && from==Volcano.Base ||
         from=="JojaMart" && map==Townhouse.Map;
 
     // Only a verified side trip may extend a visit to its approach map.
