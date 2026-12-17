@@ -31,7 +31,7 @@ internal sealed record CollectionOrder(string Key, int Count, string Tag, string
             "SusanChest", 5, 18, "chest", "Look for Quality Fertilizer from a bone mill or craft it with sap and fish if you know the recipe.",
             new("Railroad", 38, 50, 10, 21)),
         ["Willy"] = new("Willy", 100, "item_bug_meat", "(O)684", "bug meat", "Beach", "WillyBarrel", 37, 33,
-            "barrel by the fish shop", "Hunt grubs and cave flies on floors 11–29 of the regular Mines. Keep the drops for the barrel.")
+            "barrel by the fish shop", "Hunt grubs and cave flies on floors 16–29 of the regular Mines. Keep the drops for the barrel.")
     };
 
     internal static CollectionOrder? Find(string key) => Known.GetValueOrDefault(key);
@@ -67,8 +67,22 @@ internal sealed record CollectionOrder(string Key, int Count, string Tag, string
 
     internal sealed record Progress(int Seed, int Picked, int Given, int Days, bool Upgraded, bool BoxReady, bool Space);
 
+    internal static bool ReturnVisit(Page page, Trip trip)
+    {
+        if (page.Days != 0 || !HarvestRoute.Attempt(page)) return false;
+        var counter = page.Needs![0];
+        if (trip.ReturnBox == VegetableOrder.Box)
+            return counter.Id == VegetableOrder.Counter && trip.Close < 2100;
+        int end = page.Id.LastIndexOf('.');
+        return end > 6 && page.Id.StartsWith("order:", StringComparison.Ordinal) &&
+            int.TryParse(page.Id.AsSpan(end + 1), out _) && Find(page.Id[6..end]) is { } job &&
+            trip.ReturnBox == job.Box && trip.Close < job.Hours.Close && counter.Quantity <= job.Count &&
+            (counter.Id == job.Counter || job.Key == "Gus" && counter.Id == Chicken);
+    }
+
     internal Page Plan(Page order, Progress progress, TravelState state, Func<Trip, Trip?> permit,
-        Func<Lot, bool> eligible, Func<Page, Requirement, Func<Trip, Trip?>, Page?> pickup)
+        Func<Lot, bool> eligible, Func<Page, Requirement, Func<Trip, Trip?>, Page?> pickup,
+        Func<MineDrops.Access>? readMine = null)
     {
         var (seed, picked, given, days, upgraded, ready, space) = progress;
         if (order.Id != $"order:{Key}.{seed}" || order.Subject != Subject.Journal || order.History != History.Incomplete ||
@@ -114,7 +128,8 @@ internal sealed record CollectionOrder(string Key, int Count, string Tag, string
             if (walk >= RouteTravel.Unreachable) return null;
             int end = RouteFacts.Minutes(box.Close) - walk - 20;
             if (end <= RouteFacts.Minutes(trip.Open)) return null;
-            return trip with { Close = Math.Min(trip.Close, end / 60 * 100 + end % 60) };
+            return trip with { Close = Math.Min(trip.Close, end / 60 * 100 + end % 60),
+                ReturnBox = trip.Choice.StartsWith("harvest:", StringComparison.Ordinal) ? Box : "" };
         }
         bool chicken = Key == "Gus" && picked == Count;
         var need = new Requirement(chicken ? Chicken : Counter, Key == "Gus" && !chicken ? "eggs" : Label,
@@ -124,7 +139,16 @@ internal sealed record CollectionOrder(string Key, int Count, string Tag, string
             found.Needs![0] != need || Limit(visit) != visit ||
             chicken && !DonationRule.ChickenEgg(spot.Item) ||
             RoutePlanner.Plan(state, new[] { found }) == null)
+        {
+            if (readMine != null && Key is "Gunther" or "Willy")
+            {
+                var gear = readMine();
+                if (MineDrops.Search(this, progress, extra, work, state, gear, permit, Limit) is { } run) return run;
+                if (!gear.Pick || !gear.Weapon) return Check("Bring a melee weapon and pickaxe for a mine search.");
+                return Check("Confirm regular mine access, drops, elevator progress and time for the trip.");
+            }
             return Check(last ? "No ready pickup with time to return is confirmed." : "No ready pickup confirmed. " + Advice);
+        }
         string next = given == Count ? "The donation is already filled." :
             (last ? "Due today. " : "") + "Check the pickup count and supplies before leaving. " + Directions(map);
         return found with { Steps = found.Steps!.Append(next).ToArray() };

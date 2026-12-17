@@ -15,6 +15,7 @@ internal sealed record Hunt
     internal bool IsOrder => Id.StartsWith("order:", StringComparison.Ordinal);
     internal bool NeedsBomb => Monster == "Mummy";
     internal WizardOrder? Wizard { get; private init; }
+    internal MineDrops? Drops { get; private init; }
     internal bool Preparing { get; private init; }
     private int Until { get; init; } = 2600;
 
@@ -74,18 +75,25 @@ internal sealed record Hunt
             { Wizard = job, Preparing = prep, Until = until };
     }
 
+    internal static Hunt ForDrops(MineDrops drops, bool preparing, int until) =>
+        new(drops.Id, drops.Bones ? "Skeleton" : "Grub", 100, 0, "")
+            { Drops = drops, Preparing = preparing, Until = until };
+
     internal bool Matches(Page p) =>
-        p.Id == Id && p.Subject == Subject.Journal && p.Remaining == Total - Killed &&
-        (Wizard != null ? p.Current == Wizard.Current && p.Target == Wizard.Total &&
+        p.Id == Id && p.Subject == Subject.Journal && p.Remaining == (Drops?.Extra ?? Total - Killed) &&
+        (Drops != null ? p.Current == Drops.Collected + Drops.Donated && p.Target == 200 &&
+            p.Days == (Drops.Days == 1 ? 0 : (int?)null) && p.Trip?.Close == Until :
+            Wizard != null ? p.Current == Wizard.Current && p.Target == Wizard.Total &&
             p.Days == (Wizard.Days == 1 ? 0 : (int?)null) && p.Trip?.Close == Until :
             IsOrder ? p.Current == 0 && p.Target == 1 : p.Current == null && p.Target == null) &&
         (!Id.StartsWith("order:" + Festival + ".", StringComparison.Ordinal) || p.Days == 0);
 
-    internal string Counter => Preparing ? "Reach floor 50 to open the ghost search." : Wizard?.Counter ?? $"{Total - Killed} left • {Monster}" +
+    internal string Counter => Drops != null ? (Preparing ? $"Reach floor {Drops.First} first. " : "") + Drops.Counter :
+        Preparing ? "Reach floor 50 to open the ghost search." : Wizard?.Counter ?? $"{Total - Killed} left • {Monster}" +
         (Report == "" ? "." : $". Report to {Report} once the journal confirms the count.");
 
     internal string Advice => Preparing ? "Follow ladders down. Save your next elevator checkpoint every five floors." :
-        Wizard?.Hint ?? Monster switch
+        Drops?.Advice ?? Wizard?.Hint ?? Monster switch
     {
         "Haunted Skull" => "Cross the repaired bridge east of the lake and enter the Quarry Mine. Watch for flying skulls.",
         "Pepper Rex" => "Look for prehistoric floors in Skull Cavern. Move to the side when a Pepper Rex breathes fire.",
@@ -102,7 +110,7 @@ internal sealed record Hunt
         _ => "Watch for bats flying in from the edge of the floor."
     };
 
-    private (int First, int Last) Floors => Monster switch
+    private (int First, int Last) Floors => Preparing && Drops != null ? (0, Drops.First - 5) : Monster switch
     {
         "Green Slime" => (0, 25),
         "Grub" => (15, 25),

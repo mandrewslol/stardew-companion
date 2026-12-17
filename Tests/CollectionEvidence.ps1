@@ -1,6 +1,10 @@
 # Compare compiled route assumptions with local order definitions and both
 # sets of maps. Read properties only. No quest, door or box is activated.
 function Assert-CollectionEvidence($reader, $orders, $sve) {
+    $monsters = $reader.Load[Collections.Generic.Dictionary[string,string]]('Data/Monsters')
+    Assert-Story ($monsters['Skeleton'].Split('/')[6].StartsWith('881 .5 881 .4 881 .2 ', [StringComparison]::Ordinal) -and
+        $monsters['Grub'].Split('/')[6].StartsWith('684 .6 ', [StringComparison]::Ordinal) -and
+        $monsters['Fly'].Split('/')[6].StartsWith('684 .9 ', [StringComparison]::Ordinal)) 'mine collection drops'
     $jobs = @{
         Evelyn  = @('Month','season_spring','12','item_leek','JoshHouse','EvelynKitchen')
         Gus     = @('TwoWeeks','','24','egg_item','Saloon','GusFridge')

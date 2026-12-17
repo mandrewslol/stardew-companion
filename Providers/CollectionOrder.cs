@@ -2,6 +2,7 @@ using StardewValley;
 using StardewValley.GameData.SpecialOrders;
 using StardewValley.SpecialOrders;
 using StardewValley.SpecialOrders.Objectives;
+using StardewValley.Tools;
 
 namespace StardewCompanion;
 
@@ -64,7 +65,19 @@ internal sealed partial class Scanner
         var progress = new CollectionOrder.Progress(order.generationSeed.Value, collect.currentCount.Value,
             give.currentCount.Value, days, upgraded, give.currentCount.Value < job.Count &&
                 CollectionBox(order, job, here, upgraded), p.Items.Count(i => i != null) < p.MaxItems);
+        // Only inspect the effective monster table if a pickup is still
+        // missing after checking ready sources. No monster is instantiated.
+        MineDrops.Access ReadDropSource()
+        {
+            var rows = DataLoader.Monsters(Game1.content);
+            bool source = job.Key == "Gunther" ?
+                Game1.objectData.TryGetValue("881", out var bone) && bone?.ContextTags?.Contains("bone_item") == true &&
+                MineDrops.Listed(rows.GetValueOrDefault("Skeleton"), "881") :
+                MineDrops.Listed(rows.GetValueOrDefault("Grub"), "684") &&
+                MineDrops.Listed(rows.GetValueOrDefault("Fly"), "684");
+            return new(ReadMines(), p.deepestMineLevel, Armed(), Carried<Pickaxe>(), JournalVisited("Mine"), source);
+        }
         return job.Plan(record, progress, state, t => permit(t, record.Id), Eligible,
-            (task, need, limit) => HarvestVisit(task, new[] { need }, "", limit));
+            (task, need, limit) => HarvestVisit(task, new[] { need }, "", limit), ReadDropSource);
     }
 }

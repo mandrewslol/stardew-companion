@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.31 check Willy and Gunther without ready machine outputs. Compare a matching slay request and a floor goal at the same elevator. Confirm the drop and kill counts change independently. Try the final day with a late appointment and compare the box closing time. Repeat with a ready pickup.
+
 For 1.2.30 check a full stack before acceptance, an early donation, a missing replacement and a pickup on the final day. Check a shared egg pickup, the trash dumpster, the beach during the Night Market, both of Pam's houses and Susan's chest. Compare the counters with the real journal after Automate or another player takes an item.
 
 For 1.2.29 compare the accepted geode type and recommended mine band. Check an overlapping hunt, a regular floor checkpoint, missing gear, the alternate elevator and the final lab visit. For the shard request compare a desert run with an island handoff. Verify each pickup and donation counter independently of the other goals.
@@ -169,6 +171,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.31 Mine drops
+
+Compare seven paired rounds against v1.2.30. Require identical phase and report hashes. The [drop tests](../Tests/MineDropChecks.cs) check both searches at 120 depths each, alternative gear, difficulty, effective drop entries, replacement pickups, two conflicting returns, expansion monsters, geodes and a floor goal. A stalled search should yield and resume at the next elevator. Verify [all eight pickups](../Tests/CollectionChecks.cs) finish the last leg when a box return is due.
 
 ## 1.2.30 Collection orders
 

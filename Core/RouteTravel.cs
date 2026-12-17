@@ -363,10 +363,9 @@ internal static class RouteTravel
         {
             var trip = pages[i].Trip;
             if (trip == null || !trip.ValidDuration || !Locate(trip.Map, out int map)) return null;
-            if (trip.ReturnToShop)
+            if (trip.ReturnBox != "")
             {
-                if (last != 0 || pages[i].Days != 0 || !HarvestRoute.Attempt(pages[i]) ||
-                    pages[i].Needs![0].Id != VegetableOrder.Counter || trip.Close >= 2100) return null;
+                if (last != 0 || !CollectionOrder.ReturnVisit(pages[i], trip)) return null;
                 last = 1 << i;
             }
             else if (trip.Choice == LolaOrder.Hunt)
@@ -375,7 +374,7 @@ internal static class RouteTravel
                     !pages[i].Id.StartsWith("order:" + LolaOrder.Key + ".", StringComparison.Ordinal)) return null;
                 last = 1 << i;
             }
-            else if (pages[i].Mine?.Combat?.Wizard is { Days: 1, Delivered: false } || pages[i].Mine?.Minerals?.Return == true)
+            else if (pages[i].Mine?.NeedsReturn == true)
             {
                 if (last != 0 || !MineRun.Verified(pages[i])) return null;
                 last = 1 << i;

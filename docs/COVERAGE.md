@@ -1,4 +1,4 @@
-# Coverage of 1.2.30
+# Coverage of 1.2.31
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -69,6 +69,8 @@ The [hunt checks](../Tests/HuntChecks.cs) pair ten accepted monster quests and t
 The [machine checks](../Tests/MachineChecks.cs) and [installed definitions](../Tests/MachineEvidence.ps1) cover eight machine types. Robin’s resource order and Marlon’s accepted festival request have examples for both possible targets each.
 
 The [collection tests](../Tests/CollectionChecks.cs) follow Evelyn, Gus, Linus, Pam, Gunther, Robin, Willy and Susan from observed pickups to donations. They cover all counter pairs with varying stock, including donation first and replacing lost supplies. [Installed data checks](../Tests/CollectionEvidence.ps1) verify terms, doors and box tiles. A pickup example can depend on a finished machine or pot. Alternative gathering methods can still be advice only. Daia's separate flower and relic requirements remain partial. Live transitions, substitutions and obstructions need owner testing.
+
+The [mine drop cases](../Tests/MineDropChecks.cs) add ordinary mine searches for Gunther and Willy. These are two additional ways to advance existing orders. Counts of distinct orders stay the same. Monsters, drops, ladders, the number of descents and the actual travel time remain uncertain.
 
 The [pot examples](../Tests/PotOrderChecks.cs) pair each of five ordinary trash items with two different orders, and each of three freshwater catches with one order. The tests do not assume the orders roll together or that every source of trash is a pot.
 

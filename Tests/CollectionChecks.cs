@@ -103,10 +103,16 @@ internal static class CollectionChecks
                 Plan(job, full, 0, 1, 2, box: false).Harvest != null, "box-independent collection " + key);
             var last = Plan(job, full, total - 1, total - 1, 1);
             int close = RouteFacts.Hours(job.Map, true, false, false).Close;
-            check(last is { Trip: { } leg, Days: 0 } &&
+            check(last is { Trip: { } leg, Days: 0 } && leg.ReturnBox == job.Box &&
                 RouteFacts.Minutes(leg.Close) + RouteTravel.TravelMinutes(leg.Map, job.Map) + 20 == RouteFacts.Minutes(close) &&
                 Plan(job, full with { Time = leg.Close }, total - 1, total - 1, 1).Trip == null &&
                 Plan(job, full with { Time = close }, total, total - 1, 1).Trip == null, "return allowance " + key);
+            var errand = new Page("quest:visit", Subject.Journal, "Visit", "", State.Today, History.Incomplete,
+                Action: "Walk", Place: "Farm", Trip: new("Farm"));
+            check(RoutePlanner.Plan(full, [last, errand])?.Path.Order.Last().Id == last.Id &&
+                RoutePlanner.Plan(full, [last, errand], preserveOrder: true) == null &&
+                RoutePlanner.Plan(full, [last with { Trip = last.Trip! with { ReturnBox = "wrong" } }]) == null,
+                "last day keeps the end of the route clear for " + key);
             var bad = new Lot(Source(key).Item, total, 0, Source(key).Category, "Hold", "", "Bag", true)
                 { PlainObject = true, QuestItem = true, JuiceParent = Source(key).Parent };
             empty.Items.Add(bad);

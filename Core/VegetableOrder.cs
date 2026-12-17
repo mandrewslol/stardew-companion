@@ -74,7 +74,7 @@ internal static class VegetableOrder
             if (visit == null || shop == null) return visit;
             int end = RouteFacts.Minutes(shop.Close) - shop.Minutes - RouteTravel.TravelMinutes(t.Map, Map, state.Access);
             if (end < RouteFacts.Minutes(visit.Open) + visit.Minutes) return null;
-            return visit with { Close = Math.Min(visit.Close, end / 60 * 100 + end % 60), ReturnToShop = true };
+            return visit with { Close = Math.Min(visit.Close, end / 60 * 100 + end % 60), ReturnBox = Box };
         }
         var need = new Requirement(Counter, "gold-star vegetables", extra, 0, 0, "", Fresh: true);
         var attempt = HarvestRoute.Choose(work with { Needs = new[] { need } }, new[] { need }, ripe, state, scythe, false, Allow);

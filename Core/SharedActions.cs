@@ -103,9 +103,10 @@ internal sealed class SharedActions
                 if (!MineRun.Covers(lead, p)) continue;
             }
             else if (t.Note != visit.Note || t.Minutes != visit.Minutes) continue;
-            if (p.Mine == null && t.Choice == "mine:descent" && p.Current.HasValue && lead.Current.HasValue && p.Current != lead.Current)
+            if (lead.Mine == null && p.Mine == null && t.Choice == "mine:descent" &&
+                p.Current.HasValue && lead.Current.HasValue && p.Current != lead.Current)
                 continue;
-            if (p.Harvest != lead.Harvest || t.ReturnToShop && !visit.ReturnToShop) continue;
+            if (p.Harvest != lead.Harvest || t.ReturnBox != "" && t.ReturnBox != visit.ReturnBox) continue;
             if (p.Gift != lead.Gift) continue;
             if (visit.Choice == FestivalBoard.Choice && (matches != null || visit != t)) continue;
             if (FreshOrder.Cooking(lead) && (matches != null || lead.Subject == p.Subject ||
@@ -168,7 +169,7 @@ internal sealed class SharedActions
                 if (page.Mine?.Combat is { } hunt)
                 {
                     yield return $"{name} • {hunt.Counter}";
-                    if (advised.Add(hunt.Monster)) yield return hunt.Advice;
+                    if (advised.Add(hunt.Advice)) yield return hunt.Advice;
                 }
                 else if (page.Mine is { } run) yield return $"{name} • {run.Steps()[0]}";
                 else yield return $"{name} • toward floor {page.Target ?? 120}.";

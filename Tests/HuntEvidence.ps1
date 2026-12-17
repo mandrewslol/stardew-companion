@@ -67,7 +67,19 @@ function Assert-HuntMethods($game) {
         'ldfld StardewValley.SpecialOrders.Objectives.SlayObjective::targetNames','callvirt System.String::Contains',
         'ldstr Farm','callvirt StardewValley.SpecialOrders.Objectives.OrderObjective::IncrementCount')
     $shaft = $module.GetType('StardewValley.Locations.MineShaft')
-    $constructors = foreach ($kind in 'Bat','GreenSlime','Grub','Skeleton','DustSpirit','ShadowBrute','DinoMonster','Mummy','Serpent','Ghost') {
+    Assert-MethodEvidence ($module.GetType('StardewValley.Monsters.Monster')) parseMonsterInfo @(
+        'call StardewValley.DataLoader::Monsters','callvirt System.Random::NextDouble',
+        'ldfld StardewValley.Monsters.Monster::objectsToDrop')
+    $spawn = $shaft.Methods | Where-Object Name -CEQ 'getMonsterForThisLevel'
+    $limits = @{ 386=15; 456=30; 782=70 }
+    foreach ($op in $spawn.Body.Instructions) {
+        if ($limits.ContainsKey($op.Offset) -and $op.OpCode.Name -ceq 'ldc.i4.s') {
+            Assert-Story ([int]$op.Operand -eq $limits[$op.Offset]) "monster floor limit $($op.Offset)"
+            $limits.Remove($op.Offset)
+        }
+    }
+    Assert-Story (!$limits.Count) 'grub and skeleton floor limits'
+    $constructors = foreach ($kind in 'Bat','GreenSlime','Grub','Fly','Skeleton','DustSpirit','ShadowBrute','DinoMonster','Mummy','Serpent','Ghost') {
         "newobj StardewValley.Monsters.${kind}::.ctor"
     }
     Assert-MethodEvidence $shaft getMonsterForThisLevel ($constructors + 'call StardewValley.Locations.MineShaft::get_isDinoArea')

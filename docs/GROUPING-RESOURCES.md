@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Mine drops for 1.2.31
+
+The [spawn checks](../Tests/HuntEvidence.ps1) and [drop rows](../Tests/CollectionEvidence.ps1) support two searches. Skeletons can drop bone fragments. Grubs and flies can drop bug meat. Use the ordinary elevator at 70 or 75 for skeletons and 15, 20 or 25 for the insect search. Before the band opens, advance the next five floors. Skip preparation on a final day that still requires donation. Show a shared fight and item search with separate counts.
+
+A final-day stop that needs a box return ends the current group. It can carry the regular floor milestone if both trips start at the same checkpoint. Two different urgent handoffs cannot claim that one walk.
+
 ## Collection and delivery for 1.2.30
 
 For eight matching collection and donation lines, the extra pickups needed are the larger of the unfinished collection count and the shortfall at the box. The [planner](../Core/CollectionOrder.cs) treats the two counts independently. A matching item can advance both after collection and delivery. An item already in storage can only fill a donation. The guide checks for observed replacements after the first counter fills.

@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.30 (`dist/StardewCompanion-1.2.30-32FC9BB0.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `32FC9BB0B1EB24D59DD36A04669BF1D4BFBDC16A55B5E33077B7389FE32D6586` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.31. Add compatible mine hunts for bone fragments and bug meat when there is no finished machine output, then Daia's relics, missing entrances and script triggers. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.31 (`dist/StardewCompanion-1.2.31-FE04F011.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `FE04F011FD4E8FB7D7E9D18E714672A5F2658685168395145187297AC6712BFD` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.32. Verify Daia's flower count and nine relic lines, then missing entrances and script triggers. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.31 • Mine drops and return trips
+
+The [mine search](../Core/MineDrops.cs) joins Gunther's and Willy's collection orders to compatible combat and elevator goals. A ready pickup comes first. [Travel checks](../Core/RouteTravel.cs) now keep the final leg clear for the return to a box, including the eight collection orders. A last-day hunt can lead a group with a floor milestone at the same checkpoint.
+
+The [release checks](TESTS.md#1231-mine-drops) passed 47,060 checks, 1,953 portal paths, 287 lifecycle assertions including 22 interruptions, 139 event cases, preference checks, both HUD previews and T16 with zero warnings or errors. The compiled audit reached 350 method bodies or signatures from 222 roots. No game launch, deployment or save access. Spawns, final travel times, replacement elevators and pickup credit need owner tests.
+
+Seven paired synthetic rounds against v1.2.30 matched IDs and order. Median final times in ms were 76.622 to 76.561 for the panel, 105.761 to 106.343 for the guide and 118.733 to 118.027 with all categories. These exclude farm loading. The [report](COVERAGE.md#journal-pairings) was unchanged across all 1,116 rows, including 817 grouped or linked event examples. All 76 target slots and 66 harvest inputs remain.
 
 ## 1.2.30 • Collection orders
 

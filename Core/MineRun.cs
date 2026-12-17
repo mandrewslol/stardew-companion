@@ -23,6 +23,8 @@ internal sealed record MineRun
     private int Depth { get; init; }
     internal bool IsOrder => Combat?.IsOrder ?? Key is not ("20" or "30");
     internal bool IsCavern => Visit.Choice == Cavern;
+    internal bool NeedsReturn => Combat?.Wizard is { Days: 1, Delivered: false } ||
+        Combat?.Drops?.Return == true || Minerals?.Return == true;
 
     private MineRun(string key, int goal, int best, Trip visit) =>
         (Key, Goal, Best, Visit) = (key, goal, best, visit);
@@ -96,6 +98,10 @@ internal sealed record MineRun
             return new[] { job.Counter + " " + Extraction, Visit.Note, job.Return ?
                 "Keep the drops and leave time to reach the box today." :
                 "Bring a weapon and pickaxe. Drops vary. Check your backpack and journal before leaving." };
+        if (Combat is { Drops: { } drops } search)
+            return new[] { search.Counter, Visit.Note, search.Advice, drops.Return ?
+                "Leave time to reach the box today. Check the journal and backpack before leaving." :
+                "Bring a weapon and pickaxe. Check each drop separately from the kill count." };
         if (Combat is { Wizard: { } wizardJob } wizard)
             return new[] { wizard.Counter, Visit.Note, wizard.Advice, wizardJob.Delivered ?
                 "Check the kill counter before leaving." :
@@ -145,12 +151,20 @@ internal sealed record MineRun
 
     internal static bool Covers(Page lead, Page other)
     {
+        // A last-day search owns the earlier departure. A regular floor
+        // goal can still advance from that exact elevator checkpoint.
+        if (other.Mine == null)
+            return lead.Mine is { NeedsReturn: true } returning && lead.Id != other.Id &&
+                returning.Visit is { Choice: "mine:descent" } reserved &&
+                other.Trip is { Choice: "mine:descent" } floor && reserved.Note == floor.Note &&
+                reserved.Open >= floor.Open && reserved.Close <= floor.Close && reserved.Minutes == floor.Minutes &&
+                Verified(lead) && SharedActions.Supported(other) && RouteFacts.Candidate(other);
         if (lead.Id == other.Id || other.Mine is not { } b || lead.Trip is not { } trip ||
             trip.Map != b.Visit.Map || trip.Choice != b.Visit.Choice ||
             trip.Minutes < b.Visit.Minutes || !Verified(other)) return false;
-        if ((b.Combat?.Wizard != null || b.Minerals != null) && trip.Close > b.Visit.Close) return false;
-        if (b.Minerals?.Return == true && lead.Mine?.Minerals?.Return != true) return false;
-        if (lead.Mine?.Minerals?.Return == true && b.Combat?.Wizard is { Days: 1, Delivered: false }) return false;
+        // Only the planned stop can reserve a return journey. An attached
+        // goal cannot add a second delivery or borrow a wider time window.
+        if (b.NeedsReturn || trip.Close > b.Visit.Close) return false;
         if (trip.Note != b.Visit.Note)
         {
             // The elevator used by the lead must serve every target.
