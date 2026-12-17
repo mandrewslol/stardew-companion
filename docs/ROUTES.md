@@ -49,6 +49,8 @@ If automation empties a pot before you arrive, wait for the next scan. The guide
 
 **Mine trips.** Bring a pickaxe. While in the desert region, open a cavern stop to see the goals in floor order. Each keeps its own counter. If an active order changes the rules for the team, check the warning before you enter. A festival can temporarily open the door without unlocking it permanently. Hidden goals stay out of the plan.
 
+**Desert Festival.** When Marlon has two eligible offers, Upcoming shows both and Routes gives you one stop to compare them. Choose one in the game. If he introduces himself, speak to him again. From the valley, the bus ride ends the current group. The checklist updates when you arrive. If you skip a posting and later take the job, the accepted work can still appear.
+
 Routes reserves about four game hours for a shorter attempt or ten for a deep run. Errands come first. The planner works backwards from 2 am, so leave time to get home. It assumes a fresh start even if a mod adds a cavern elevator. The estimates do not account for your supplies, luck, combat pace or skill. At the entrance the normal two-hour allowance plus travel and grace still applies before the guide moves on.
 
 For a dangerous Mines order, compare the next checkpoint with the elevator at the entrance. The order can reset the elevator. If the team’s order counter and elevator disagree on the current checkpoint, the guide waits for a consistent reading.

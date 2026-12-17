@@ -124,7 +124,8 @@ internal sealed partial class Scanner
         if (earlyOffer != null) { yield return earlyOffer; yield break; }
         foreach (var page in Pages)
         {
-            if (offerIds.Contains(page.Id))
+            if (page.Trip?.Choice == FestivalBoard.Choice) yield return page;
+            else if (offerIds.Contains(page.Id))
             {
                 // Only the review is ready. Do not advise on the delivery
                 // before the inventory and seasonal checks are complete.

@@ -94,6 +94,9 @@ internal sealed partial class Scanner
         }
         Trip? AccessibleTrip(Trip hint, string id)
         {
+            if (hint.Choice == FestivalBoard.Choice)
+                return MarlonPresent() && !p.team.acceptedSpecialOrderTypes.Contains(FestivalBoard.Type) &&
+                    MarlonVisit() == hint ? hint : null;
             bool harvestInterior = HarvestRoute.Interior(hint.Map) && hint.Choice.StartsWith("harvest:", StringComparison.Ordinal);
             if (here != hint.Map && !firstLocation.ContainsKey(SwampRoute.Location(hint.Map)) && !harvestInterior) return null;
             // The two passive festivals substitute their own maps. Keep the
@@ -251,6 +254,8 @@ internal sealed partial class Scanner
             if (page.Id is "forest:stump" or "quest:134") hint = hint with { Choice = "forest:stump" };
             if (page.Id == "community:next" && hint.Map == "WizardHouse") hint = hint with { Choice = "event:WizardHouse" };
             var trip = AccessibleTrip(hint, page.Id);
+            if (trip == null && hint.Choice == FestivalBoard.Choice)
+                Pages[i] = page with { State = State.Check, GuideOnly = true, Action = "", Steps = null };
             if (trip == null) continue;
             var routed = page with { Trip = trip };
             if (RouteFacts.Candidate(routed)) Pages[i] = routed;

@@ -40,6 +40,10 @@ internal sealed class SharedActions
 
     internal static bool Supported(Page p)
     {
+        if (p.Trip is { Choice: FestivalBoard.Choice } review)
+            return p.Subject == Subject.Journal && p.History == History.Incomplete && p.Posting &&
+                p.Id.StartsWith("order:" + FestivalBoard.Type, StringComparison.Ordinal) && RouteFacts.Candidate(p) &&
+                review.Map is "Desert" or "BusStop" && p.Steps is { Length: 4 } && p.Needs == null;
         if (p.History != History.Incomplete || p.Options != 0 || p.DailyOffer || p.CartFor != "" ||
             p.Trip is not { Cost: 0 } trip || string.IsNullOrWhiteSpace(trip.Note)) return false;
         if (MineRun.IsRun(p)) return MineRun.CanShare(p) && MineRun.Verified(p);
@@ -89,9 +93,11 @@ internal sealed class SharedActions
         List<Page>? matches = null;
         foreach (var p in visible)
         {
+            // A single bus ticket gets the player to both sides of the board.
+            int? reserved = visit.Choice == FestivalBoard.Choice && p.Trip == visit ? visit.Cost : null;
             if (p.Id == lead.Id || p.Trip is not { } t || t.Choice != visit.Choice || t.Map != visit.Map ||
                 t.Open > arrival ||
-                !RouteFacts.Fits(t, arrival, null) || !Supported(p) || !eligible(p)) continue;
+                !RouteFacts.Fits(t, arrival, reserved) || !Supported(p) || !eligible(p)) continue;
             if (lead.Mine != null || p.Mine != null)
             {
                 if (!MineRun.Covers(lead, p)) continue;
@@ -101,6 +107,7 @@ internal sealed class SharedActions
                 continue;
             if (p.Harvest != lead.Harvest) continue;
             if (p.Gift != lead.Gift) continue;
+            if (visit.Choice == FestivalBoard.Choice && (matches != null || visit != t)) continue;
             if (FreshOrder.Cooking(lead) && (matches != null || lead.Subject == p.Subject ||
                 lead.Item != p.Item || !FreshOrder.SameBatch(lead, p))) continue;
             if (t.Choice.StartsWith("museum:", StringComparison.Ordinal) &&
@@ -123,6 +130,13 @@ internal sealed class SharedActions
 
     internal static IEnumerable<string> Directions(Page lead, Page[] others)
     {
+        if (lead.Trip?.Choice == FestivalBoard.Choice)
+        {
+            yield return "Choose one challenge for today.";
+            foreach (var offer in others.Prepend(lead))
+                yield return offer.Steps![2] + " " + offer.Steps[3];
+            yield break;
+        }
         if (FreshOrder.Cooking(lead))
         {
             yield return "The first batch also counts toward your cooking collection. Check for Fresh and ship the food before bed.";

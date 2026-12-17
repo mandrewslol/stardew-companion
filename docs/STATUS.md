@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.24 (`dist/StardewCompanion-1.2.24-54FF66D8.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `54FF66D83757108EA68557A6E00C095182D58651E7F6E6EE6DB990FF916B1814` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.25. Trace festival postings, selection and acceptance. Continue partial phases, missing entrances and script triggers. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.25 (`dist/StardewCompanion-1.2.25-85B245FB.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `85B245FB61D90238371AE719B843C2ECAE0F1155A6C8DDCF611C1287E73443FF` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.26. Check Wizard2's earlier combat and drop phases, then remaining partial phases, missing entrances and script triggers. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.25 • Desert Festival board
+
+The [reader](../Providers/FestivalBoard.cs) verifies actual postings and the [planner](../Core/FestivalBoard.cs) distinguishes the ride, conversation and board review. Both visible alternatives fit one appointment. Skipping a board review no longer suppresses accepted work under the same ID.
+
+The [release checks](TESTS.md#1225-desert-festival) passed 10,122 checks, 1,953 portal paths, 287 lifecycle assertions including 22 interruptions, 139 event cases, preference and compiled safety checks, both HUD previews and T16 with zero warnings or errors. The compiled audit reached 350 method bodies or signatures from 222 roots. No game launch, deployment or save access. Live fare, driver position, festival map availability, both dialogue stages and team selection need owner tests.
+
+Seven synthetic pairs per profile against v1.2.24 matched task IDs and order. Median final times in ms were 75.898 to 75.575 for the panel, 105.517 to 105.052 for the guide and 117.663 to 117.891 with all categories. These exclude farm loading. Only three festival postings changed among 1,116 IDs. There are now 57 board review examples and 22 scripted starts. The 76 target slots, 42 harvest inputs and 817 event examples were retained. See [coverage limits](COVERAGE.md#journal-pairings).
 
 ## 1.2.24 • Fresh cooking and shipping
 

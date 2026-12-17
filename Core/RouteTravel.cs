@@ -363,7 +363,13 @@ internal static class RouteTravel
         {
             var trip = pages[i].Trip;
             if (trip == null || !trip.ValidDuration || !Locate(trip.Map, out int map)) return null;
-            if (trip.Choice == KartOrder.Choice)
+            if (trip.Choice == FestivalBoard.Choice && trip.Map == "BusStop")
+            {
+                if (last != 0 || pages[i].Subject != Subject.Journal ||
+                    !pages[i].Id.StartsWith("order:" + FestivalBoard.Type, StringComparison.Ordinal)) return null;
+                last = 1 << i;
+            }
+            else if (trip.Choice == KartOrder.Choice)
             {
                 // Reserve time to start. Do not assume the run will end in
                 // time for another appointment, especially in multiplayer.

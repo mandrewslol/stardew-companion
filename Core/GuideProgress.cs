@@ -21,6 +21,8 @@ internal sealed class GuideProgress
                     quantity += n.Outstanding;
                 }
             var phase = page.Trip?.Choice ?? "gather";
+            if (page.Trip is { Choice: FestivalBoard.Choice } review)
+                phase += ":" + review.Map + ":" + review.Minutes;
             // A new suggested species or smaller feasible shipment alone
             // isn't evidence that the player advanced the same counter.
             if (needs is { Length: 1 } && needs[0].Habitat is { } habitat) phase = "habitat:" + habitat;

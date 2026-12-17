@@ -50,6 +50,11 @@ internal static partial class JournalRouteAudit
 
     private static string Posting(Page page, string type, string key)
     {
+        if (type == FestivalBoard.Type)
+        {
+            FestivalChecks.Audit(key);
+            return "Review";
+        }
         if (OrderVisits.Board(type) is not { } hint)
             return StoryRules.OrderStart(key) != null ? "Script" : "OpenPosting";
         bool Offer(int slot, bool accepted = false, bool done = false) =>

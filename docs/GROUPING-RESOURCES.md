@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Desert Festival for 1.2.25
+
+The installed festival runs on Spring 15 to 17 and starts at 10 am. Both the base map and the SVE replacement put the counter at (19, 7). The [metadata audit](../Tests/StoryAudit.ps1) checks the opening conversation, board callback, slot indices, daily refresh, team acceptance and cleanup. Driving requires permission for today or Pam at (21, 10). A mounted player may need to dismount first.
+
+The [reader](../Providers/FestivalBoard.cs) compares each target against its live counter and the selected variant. It reserves a single fare and a driver window, then plans again from the desert. It leaves time for the introductory exchange before the first review. A skipped review and a newly accepted order can have the same ID. Their purposes and progress are tracked independently.
+
 ## Cooking and shipping for 1.2.24
 
 The installed challenge uses one shipment value counter with a freshness tag. The [metadata checks](../Tests/StoryAudit.ps1) trace recipe creation to the order marker, that marker to the qualifying tag, the object's price and quality to the farm margin, and overnight shipment value to the objective. Only marked plain cooked items qualify for an estimate. The data for Bread and Triple Shot Espresso supports two shopping hints if the recipe is known and the inputs and output still match.

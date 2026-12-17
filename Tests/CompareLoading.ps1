@@ -3,7 +3,7 @@
 # Optionally supply the two local story-ids.tsv files produced by Build.ps1.
 # From v1.2.7, also check order-choices.tsv. From v1.2.8, check harvest-evidence.tsv.
 param([ValidateRange(1,31)][int]$Rounds = 9,
-    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11','v1.2.12','v1.2.13','v1.2.14','v1.2.15','v1.2.16','v1.2.17','v1.2.18','v1.2.19','v1.2.20','v1.2.21','v1.2.22','v1.2.23')][string]$Baseline = 'v1.2.23',
+    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11','v1.2.12','v1.2.13','v1.2.14','v1.2.15','v1.2.16','v1.2.17','v1.2.18','v1.2.19','v1.2.20','v1.2.21','v1.2.22','v1.2.23','v1.2.24')][string]$Baseline = 'v1.2.24',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -31,6 +31,7 @@ $journalHashes = @{
     'v1.2.21' = '72FE6635AA473366333B6B7897D555C99B7D9CA585B0DA46A3E924A1049AA38D'
     'v1.2.22' = '44D9A9A34276CFA4DC0C3F66920C2F1431460A06514CD1386356E83D3BD97307'
     'v1.2.23' = '3AF600D5BA398EB69AA037F2F0689AB0BE4A222F824CF52F3F2701961BE30A54'
+    'v1.2.24' = 'DCD73EF87D829294A1D265565A8EF62F94F3BFF9B7F090AAC0C11D9167794A59'
 }
 $reportHashes = @{
     'v1.2.8' = '4D9B3B4E008AB7154D271B27CB02F1335CB2675A28F28C66288781D3709312AF'
@@ -49,6 +50,7 @@ $reportHashes = @{
     'v1.2.21' = 'B82E5A6C77D5392CBF4CFEA3E67464A50D696BB6C71264EEB2644596300CF846'
     'v1.2.22' = '14B5111CEF21A8BE9BD723FBDA727F40C3029FD781B7F642006F06C7AD9BDCAE'
     'v1.2.23' = '571B31A0AC7B0A354AAEFEF5C80D11A7712BD292CDEC098F6F864A93FE968C6E'
+    'v1.2.24' = 'C73B3A686D2C28CAA94A26326C3E51ED6CE046FFEE95489FC0FDB64DA46BC0FF'
 }
 if ($PriorJournal -and !$journalHashes.ContainsKey($Baseline)) {
     throw "No journal phase fingerprint for $Baseline. Omit both journal paths for this baseline."
@@ -157,6 +159,10 @@ function Compare-JournalReports($Before, $After) {
             $changes++
             # The release audit pins the final result. The comparison can also
             # run against an identical report or an intermediate candidate.
+            if ($Baseline -eq 'v1.2.24') {
+                $lost.Add($change)
+                continue
+            }
             if ($key -ceq 'Order/QiChallenge6' -and $from -ceq 'OpenOther' -and $to -ceq 'FixtureFood') { continue }
             if ($Baseline -eq 'v1.2.23') {
                 $lost.Add($change)
@@ -284,6 +290,7 @@ function Compare-JournalReports($Before, $After) {
             $change = "$key posting $($old[12]) -> $($new[12])"
             Write-Output $change
             $changes++
+            if ($key -cmatch '^Order/DesertFestivalMarlon[123]$' -and $old[12] -ceq 'OpenPosting' -and $new[12] -ceq 'Review') { continue }
             if ($reportHashes.ContainsKey($Baseline) -or $old[12] -cin 'Review','Script') { $lost.Add($change) }
         }
     }
@@ -331,6 +338,7 @@ $expectedCommit = switch ($Baseline) {
     'v1.2.21' { 'ad102c375f82e2f3f7a9b7560f44a120806460f0' }
     'v1.2.22' { 'd45f2403ff026c44aa983e830c23b94c998bc7f1' }
     'v1.2.23' { 'd2d26dec7e29af234f58aed04ea4d21054d3df64' }
+    'v1.2.24' { 'a797a6aba0f038684048005ae2326da2942a67c7' }
 }
 $commit = git -C $root rev-parse "$Baseline^{commit}"
 if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baseline' }

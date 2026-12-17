@@ -114,15 +114,20 @@ internal sealed partial class Scanner
             if (order?.orderType.Value is not { } type) continue;
             int slot = slots.GetValueOrDefault(type);
             slots[type] = slot + 1;
-            if (Orders.Offer(type, slot, p.team.acceptedSpecialOrderTypes.Contains(type),
-                p.team.completedSpecialOrders.Contains(order.questKey.Value), p.stats.DaysPlayed,
-                Game1.netWorldState.Value.GoldenWalnutsFound, p.eventsSeen.Contains)
-                && Orders.BoardReached(type, JournalVisited)
-                && (!type.StartsWith("RSV", StringComparison.Ordinal) ||
-                    Mod("Rafseazz.RidgesideVillage") && Mod("Rafseazz.RSVCP"))
-                && !order.readyForRemoval.Value && !inProgress.Contains(order.questKey.Value)
+            if (!order.readyForRemoval.Value && !inProgress.Contains(order.questKey.Value)
                 && order.questState.Value == SpecialOrderStatus.InProgress)
-                Try("boards", () => ReadOrder(order, true));
+            {
+                bool taken = p.team.acceptedSpecialOrderTypes.Contains(type);
+                bool completed = p.team.completedSpecialOrders.Contains(order.questKey.Value);
+                if (type == FestivalBoard.Type)
+                    Try("festival board", () => FestivalOffer(order, slot, taken, completed));
+                else if (Orders.Offer(type, slot, taken, completed, p.stats.DaysPlayed,
+                    Game1.netWorldState.Value.GoldenWalnutsFound, p.eventsSeen.Contains)
+                    && Orders.BoardReached(type, JournalVisited)
+                    && (!type.StartsWith("RSV", StringComparison.Ordinal) ||
+                        Mod("Rafseazz.RidgesideVillage") && Mod("Rafseazz.RSVCP")))
+                    Try("boards", () => ReadOrder(order, true));
+            }
             yield return 0;
         }
         yield return ScanScope.ReadyRows;

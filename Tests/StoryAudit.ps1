@@ -214,6 +214,36 @@ try {
     Assert-MachineMethods $game
     Assert-HuntMethods $game
     Assert-WineMethod $game
+    $desert = $game.MainModule.GetType('StardewValley.Locations.DesertFestival')
+    Assert-MethodEvidence $desert 'SetupFestivalDay' @('ldstr DesertFestivalMarlon',
+        'call StardewValley.SpecialOrders.SpecialOrder::UpdateAvailableSpecialOrders')
+    Assert-MethodEvidence $desert 'CleanupFestival' @('ldstr DesertFestivalMarlon',
+        'call StardewValley.SpecialOrders.SpecialOrder::RemoveAllSpecialOrders')
+    Assert-MethodEvidence $desert 'performAction' @('ldstr DesertMarlon','ldstr Desert_Festival_Marlon',
+        'ldstr DesertFestivalMarlon','ldfld StardewValley.FarmerTeam::acceptedSpecialOrderTypes',
+        'ldftn StardewValley.Locations.DesertFestival/<>c::<performAction>b__70_2')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Locations.DesertFestival/<>c')) '<performAction>b__70_2' @(
+        'ldstr DesertFestivalMarlon','newobj StardewValley.Menus.SpecialOrdersBoard::.ctor')
+    $board = $game.MainModule.GetType('StardewValley.Menus.SpecialOrdersBoard')
+    Assert-MethodEvidence $board 'receiveLeftClick' @('ldfld StardewValley.FarmerTeam::acceptedSpecialOrderTypes',
+        'ldfld StardewValley.SpecialOrders.SpecialOrder::generationSeed','ldfld StardewValley.SpecialOrders.SpecialOrder::questKey')
+    $slots = foreach ($ctor in $board.Methods | Where-Object Name -CEQ '.ctor') {
+        foreach ($op in $ctor.Body.Instructions) {
+            if ($op.Operand.Name -ceq 'GetAvailableSpecialOrder') { $op.Previous.Previous.Previous.OpCode.Name }
+        }
+    }
+    Assert-Story (($slots -join ',') -ceq 'ldc.i4.0,ldc.i4.1') 'left and right special order slots'
+    $bus = $game.MainModule.GetType('StardewValley.Locations.BusStop')
+    Assert-MethodEvidence $bus 'checkAction' @('ldstr ccVault','call StardewValley.Locations.BusStop::get_TicketPrice')
+    Assert-MethodEvidence $bus 'answerDialogue' @('ldstr Pam','ldfld StardewValley.Network.NetWorldState::canDriveYourselfToday',
+        'call StardewValley.Locations.BusStop::get_TicketPrice','callvirt StardewValley.Farmer::get_Money')
+    $fare = ($bus.Methods | Where-Object Name -CEQ 'get_TicketPrice').Body.Instructions
+    Assert-Story ($fare.Count -eq 3 -and $fare[1].OpCode.Name -ceq 'ldfld' -and
+        $fare[1].Operand.Name -ceq '<TicketPrice>k__BackingField') 'read-only bus fare'
+    $drivers = ($bus.Methods | Where-Object Name -CEQ 'answerDialogue').Body.Instructions |
+        Where-Object { $_.Operand.Name -ceq 'get_TilePoint' }
+    Assert-Story ($drivers.Count -eq 2 -and $drivers[0].Next.Next.Operand -eq 21 -and
+        $drivers[1].Next.Next.Operand -eq 10) 'Pam boarding tile'
     $kart = $game.MainModule.GetType('StardewValley.Minigames.MineCart')
     $score = $game.MainModule.GetType('StardewValley.SpecialOrders.Objectives.JKScoreObjective')
     Assert-MethodEvidence $score '_Register' @('ldfld StardewValley.SpecialOrders.SpecialOrder::onJKScoreAchieved',
@@ -354,6 +384,21 @@ Assert-Story ($cake -ccontains 'removeQuest 127' -and $cake -ccontains 'removeIt
 $baseOrders = $cm.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.SpecialOrders.SpecialOrderData]]('Data/SpecialOrders')
 Assert-MineEvidence $baseQuests $baseOrders
 Assert-HuntOrders $baseOrders
+$festivalDays = $cm.Load[Collections.Generic.Dictionary[string,StardewValley.GameData.PassiveFestivalData]]('Data/PassiveFestivals')
+$day = $festivalDays['DesertFestival']
+Assert-Story ($day.Season.ToString() -ceq 'Spring' -and $day.StartDay -eq 15 -and $day.EndDay -eq 17 -and
+    $day.StartTime -eq 1000 -and $day.Condition -ceq 'LOCATION_ACCESSIBLE Desert' -and
+    $day.MapReplacements['Desert'] -ceq 'DesertFestival') 'festival board dates and map'
+[void][Reflection.Assembly]::LoadFrom((Join-Path $GamePath 'xTile.dll'))
+$festivalMap = $cm.Load[xTile.Map]('Maps/Desert-Festival')
+Assert-Story ($festivalMap.GetLayer('Buildings').Tiles[19,7].Properties['Action'].ToString() -ceq 'DesertMarlon' -and
+    $festivalMap.Properties['Warp'].ToString() -ceq '8 5 SkullCave 7 8') 'festival counter and cave'
+foreach ($key in 'DesertFestivalMarlon1','DesertFestivalMarlon2','DesertFestivalMarlon3') {
+    $offer = $baseOrders[$key]
+    Assert-Story ($offer.Requester -ceq 'Marlon' -and $offer.OrderType -ceq 'DesertFestivalMarlon' -and
+        $offer.Duration.ToString() -ceq 'OneDay' -and !$offer.Condition -and !$offer.RequiredTags -and
+        !$offer.SpecialRule -and $offer.Objectives.Count -eq 1 -and $offer.Objectives[0].Data.Count -eq 1) "festival offer $key"
+}
 $giftOrder = $baseOrders['QiChallenge7']
 $food = $baseOrders['QiChallenge6']
 Assert-Story ($food.OrderType -ceq 'Qi' -and $food.SpecialRule -ceq 'QI_COOKING' -and $food.Duration.ToString() -ceq 'TwoWeeks' -and
@@ -488,6 +533,10 @@ if ($known['RSV']) { Assert-RidgeWalks $known['RSV'] }
 if ($known['SVE']) {
     Assert-Story ($expandedHandoffs.Count -eq 2) 'Expanded forest and town event replacements'
     Assert-CellarMaps $known['SVE'] $baseObjects $GamePath
+    [xml]$desertMap = [IO.File]::ReadAllText((Join-Path $known['SVE'] 'assets/Maps/FestivalMaps/Desert-Festival.tmx'))
+    $counter = $desertMap.SelectNodes('/map/objectgroup[@name="Buildings"]/object[@x="304" and @y="112"]/properties/property[@name="Action"]')
+    Assert-Story ($counter.Count -eq 1 -and $counter[0].value -ceq 'DesertMarlon' -and
+        $desertMap.SelectSingleNode('/map/properties/property[@name="Warp"]').value -ceq '8 5 SkullCave 7 8') 'SVE festival counter and cave'
 }
 if ($known['SVE']) { Assert-SwampMaps $known['SVE'] $cm }
 Assert-HuntInventory $known
@@ -812,7 +861,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq 'DCD73EF87D829294A1D265565A8EF62F94F3BFF9B7F090AAC0C11D9167794A59') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq '49B3F814E94CDD0F9105836D424C06271E9FEA9C5399969E26A0AB76F755423C') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

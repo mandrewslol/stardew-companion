@@ -186,10 +186,10 @@ internal sealed partial class TaskBoard
             if (!state.Partial)
                 skippedOffers.RemoveWhere(id =>
                 {
-                    // Accepted Help Wanted jobs reuse today's offer ID. A
+                    // Accepted jobs reuse the seeded or daily posting ID. A
                     // missing posting or a closed board isn't acceptance.
                     if (!visible.Pages.TryGetValue(id, out var job) || job.Subject != Subject.Journal ||
-                        job.History != History.Incomplete || job.DailyOffer ||
+                        job.History != History.Incomplete || job.Posting ||
                         job.Trip == null && !Preparatory(job)) return false;
                     skipped.Remove(id);
                     progress.Forget(id);
@@ -310,7 +310,7 @@ internal sealed partial class TaskBoard
         void Skip()
         {
             skipped.Add(id);
-            if (book!.Pages.TryGetValue(id, out var page) && page.DailyOffer) skippedOffers.Add(id);
+            if (book!.Pages.TryGetValue(id, out var page) && page.Posting) skippedOffers.Add(id);
         }
         if (Walkthrough && firstView && guided.Any(s => s.Id == id))
         {
@@ -412,7 +412,12 @@ internal sealed partial class TaskBoard
                 if (run.Combat != null && others == null) steps = steps.Append(run.Combat.Advice);
                 if (run.Combat == null || others == null) steps = steps.Append(instructions[^1]);
             }
-            else if (page.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal))
+            else if (page.Trip!.Choice == FestivalBoard.Choice)
+            {
+                steps = steps.Append(FestivalBoard.Decide);
+                if (others == null && page.Steps != null) steps = steps.Concat(page.Steps.Skip(2));
+            }
+            else if (page.Trip.Choice.StartsWith("board:", StringComparison.Ordinal))
                 steps = steps.Append("Read the posting. Choose it only if you want to take the job.");
             else if (page.Trip.Choice.StartsWith("cast:", StringComparison.Ordinal))
             {
@@ -428,12 +433,13 @@ internal sealed partial class TaskBoard
                     steps = steps.Append("Separate items needed later before cooking.");
                 steps = steps.Concat(Suggestion.From(original).Directions());
             }
+            bool alternatives = page.Trip!.Choice == FestivalBoard.Choice && others != null;
             ordered.Add(row with
             {
-                Title = $"{i + 1}. {row.Title}",
-                Cue = (others != null ? $"{others.Length + 1} goals / " : end > start ? "Together / " : "") +
+                Title = $"{i + 1}. " + (alternatives ? "Review Marlon's challenges" : row.Title),
+                Cue = (alternatives ? "Pick one / " : others != null ? $"{others.Length + 1} goals / " : end > start ? "Together / " : "") +
                     $"~{Rules.Time(trip.Path.Arrival[i])} / {RouteTravel.Label(page.Trip!.Map)}",
-                Together = end > start || others != null ? start + 1 : 0,
+                Together = end > start || others != null && !alternatives ? start + 1 : 0,
                 Page = page with { Steps = steps.ToArray() }
             });
         }

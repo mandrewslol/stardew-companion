@@ -29,6 +29,9 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     // the posting's key, so preserve the distinction before and after routing.
     public bool DailyOffer => Id.StartsWith("board:", StringComparison.Ordinal) &&
         (Trip?.Choice == "board:daily" || Title.StartsWith("Help wanted •", StringComparison.Ordinal));
+    public bool Posting => DailyOffer || Subject == Subject.Journal &&
+        (Trip?.Choice.StartsWith("board:", StringComparison.Ordinal) == true ||
+        Id.StartsWith("order:", StringComparison.Ordinal) && Title.StartsWith("Board •", StringComparison.Ordinal));
     public bool Active => Locked == "" && Uncertain == "" && State is State.Now or State.Today;
     public string Label => History == History.Complete && !Active ? "Done" :
         Locked != "" ? "Locked" : Uncertain != "" ? "Check" : State switch

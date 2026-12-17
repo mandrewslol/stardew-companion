@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.25 compare the Desert Festival postings from the farm, the bus and beside Marlon. Check the first conversation, return visit, fare and actual target names. Compare both slots with the single review in Routes. Skip a review then accept an order and check that both alternatives clear while the accepted work can appear. Repeat with a team member accepting.
+
 For 1.2.24 check the accepted shipment value order with ordinary and Fresh dishes of the same kind, a known recipe and a free backpack slot. Confirm the estimate after placing and withdrawing marked food. On a disposable test farm check credit the following day. Compare with seasoning, a reduced profit margin and a separate-wallet farmhand.
 
 For 1.2.23 compare the accepted arcade order before and after noon with and without a placed cabinet. Try a lower score and a higher score. Check that only an improved best moves the counter and that errands precede the arcade attempt. Verify the Saloon door and a placed cabinet in co-op.
@@ -157,6 +159,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.25 Desert Festival
+
+Compare seven paired rounds against v1.2.24. Only the three DesertFestivalMarlon postings change to `Review`. The phase fingerprint is `49B3F814E94CDD0F9105836D424C06271E9FEA9C5399969E26A0AB76F755423C`. The report SHA-256 is `8C7DB984C9F6246D67CC457EFB5721B19A822F4286C8C822013A80C6E8A55611`.
+
+The [festival cases](../Tests/FestivalChecks.cs) pair six challenge variants from both the valley and the desert. They exercise 384 slot and gate combinations, wrong targets, date boundaries, driver departure, fare changes, alternatives, final bus stops, skipped reviews and accepted work.
 
 ## 1.2.24 fresh food
 
