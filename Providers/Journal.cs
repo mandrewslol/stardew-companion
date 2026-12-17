@@ -185,6 +185,16 @@ internal sealed partial class Scanner
         string title = F(1, q._questTitle), detail = F(3, q._currentObjective);
         string desc = F(2, q._questDescription);
         if (!board && !q.completed.Value && !q.dailyQuest.Value && q.GetType() == typeof(Quest) &&
+            fields.FirstOrDefault() == "Basic" && id == "130")
+        {
+            tradeAccepted = true;
+            bool finished = Has("birdieQuestFinished");
+            Add("quest:130", Subject.Journal, title, detail + "\n" + desc, State.Reference,
+                finished ? History.Complete : History.Incomplete, source: "Base", guideOnly: true,
+                links: new[] { IslandTrade.Key }, pack: "Base", catalogue: true);
+            return;
+        }
+        if (!board && !q.completed.Value && !q.dailyQuest.Value && q.GetType() == typeof(Quest) &&
             fields.FirstOrDefault() == "Basic" && id == "25" && title.Length > 0)
         {
             giftQuest = Pages.Count;

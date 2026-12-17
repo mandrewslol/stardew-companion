@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Island exchanges for 1.2.20
+
+The opening and closing interactions use the western island map. On entry the game sets Birdie's visibility from local rain. The introduction awards a quest item and adds quest 130. The six intermediate exchanges require a recipient-specific acceptance key. Finishing the dialogue consumes one item and awards the next one. The last exchange checks the held locket, the quest and the player's completion flag, then starts the ending.
+
+The [island reader](../Providers/IslandTrade.cs) looks up the relevant acceptance key or scene commands. It checks one carried quest item, NPC availability and opening times. [Planning](../Core/IslandTrade.cs) pairs only the current step with nearby work. A change in the carried item can release a stalled instruction. Missing or conflicting evidence leaves the sequence in the spoiler guide.
+
 ## Gift visits for 1.2.19
 
 The installed NPC interaction handles quest 25 before the regular gift limit checks. The order counter runs through a separate callback after the NPC receives the gift. The [gift reader](../Providers/GiftVisits.cs) requires an open regular gift slot for both. A birthday or spouse can bypass the weekly limit. The daily limit still applies. A pending delivery can intercept the item.

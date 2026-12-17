@@ -116,7 +116,7 @@ internal sealed partial class Scanner
                 if (id is "130" or "928000111" or "72860003" or "29" or "31" or "27")
                 {
                     links.Add("story-help:" + id);
-                    StorySolution(id);
+                    StorySolution(id, done);
                 }
                 if (present.TryGetValue(key, out int index))
                 {

@@ -73,6 +73,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ### T17
 
+For 1.2.20 check the island quest with Secrets on and off. Compare a dry visit, a rainy visit, a conversation in progress and a completed handoff. Confirm only the current backpack item drives the next stop, including in co-op. Check the desert and island legs from both sides of the crossing. After the last scene the quest should stay complete.
+
 For 1.2.19 select two people in F8 and try a shared favorite with one copy and then two. Check that disabling Relationships removes the gift directions. Compare a birthday with a normal day after the weekly limit. For an accepted loved-gift order, check each increment, moving recipients and the last gift separately. A delivery should never be spent as a gift by the guide. Try a farmhand with the host's translation unlock.
 
 For 1.2.18 check Archaeology with one new artifact and its collection entry. Turn Museum off during the shared trip and confirm the journal visit remains. Try an already donated object, a stored object and a busy museum in co-op. Compare approaching the winter scene from town and from the farm, then verify the hidden follow-up before and after the pickup.
@@ -147,6 +149,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.20 island exchanges
+
+Compare the package with v1.2.19 across seven paired rounds. Only quest 130 changes to `FixtureTrade`. The phase fingerprint is `2CD3907B92ABB57C46782D27CAFB5E488341B5EC558DA62BE0D1195B331C5751`. The report SHA-256 is `DFD23C4B089D4527D513B6786A984DFC0BAEBE8485A7CD4C2A1CFC840D391761`.
+
+The [trade checks](../Tests/IslandTradeChecks.cs) cover all eight appointments, the two scene shapes, held versus stored items, ambiguous inventory, weather, access, travel time, opt-in and independent retirement. The [story audit](../Tests/StoryAudit.ps1) verifies the six dialogue keys, each object class, the item increment, the first award and the return condition from installed files.
 
 ## 1.2.19 gift visits
 

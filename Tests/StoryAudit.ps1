@@ -229,6 +229,22 @@ try {
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Preconditions')) 'Tile' @(
         'ldsfld StardewValley.Game1::xLocationAfterWarp','ldsfld StardewValley.Game1::yLocationAfterWarp')
     $person = $game.MainModule.GetType('StardewValley.NPC')
+    Assert-MethodEvidence $person 'tryToReceiveActiveObject' @('ldstr 130','ldstr accept_',
+        'ldstr (O)864','ldstr (O)865','ldstr (O)866','ldstr (O)867','ldstr (O)868','ldstr (O)869',
+        'callvirt StardewValley.Farmer::hasQuest','call StardewValley.NPC::TryGetDialogue','stfld StardewValley.Dialogue::onFinish')
+    $exchange = $game.MainModule.GetType('StardewValley.NPC/<>c__DisplayClass233_0')
+    Assert-MethodEvidence $exchange '<tryToReceiveActiveObject>b__2' @('callvirt StardewValley.Item::get_ParentSheetIndex',
+        'ldfld StardewValley.Object::questItem','callvirt StardewValley.Farmer::reduceActiveItemByOne')
+    $callback = $exchange.Methods | Where-Object Name -CEQ '<tryToReceiveActiveObject>b__2'
+    $increment = $callback.Body.Instructions | Where-Object { $_.Operand -is [Mono.Cecil.MethodReference] -and $_.Operand.Name -ceq 'get_ParentSheetIndex' }
+    Assert-Story ($increment.Next.OpCode.Name -ceq 'ldc.i4.1' -and $increment.Next.Next.OpCode.Name -ceq 'add') 'next trade item'
+    $west = $game.MainModule.GetType('StardewValley.Locations.IslandWest')
+    Assert-MethodEvidence $west 'checkAction' @('ldstr Birdie','ldstr birdieQuestBegun','ldstr 130','ldstr (O)870',
+        'ldstr birdieQuestFinished','callvirt StardewValley.Farmer::hasQuest','callvirt StardewValley.NPC::get_IsInvisible')
+    Assert-MethodEvidence $west 'resetLocalState' @('ldstr Birdie','call StardewValley.GameLocation::IsRainingHere',
+        'callvirt StardewValley.NPC::set_IsInvisible')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Event/DefaultCommands')) 'AwardFestivalPrize' @(
+        'ldstr memento','ldstr (O)864','ldfld StardewValley.Object::questItem','ldstr birdiereward')
     Assert-MethodEvidence $person 'tryToReceiveActiveObject' @('ldstr 25','callvirt StardewValley.Farmer::completeQuest',
         'call StardewValley.Friendship::get_GiftsThisWeek','callvirt StardewValley.Friendship::get_GiftsToday')
     Assert-MethodEvidence $person 'receiveGift' @('callvirt StardewValley.Farmer::onGiftGiven')
@@ -266,9 +282,21 @@ try {
     }
 } finally { $game.Dispose() }
 $baseQuests = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Quests')
-foreach ($id in '24','25','27','28','29','31','127') {
+foreach ($id in '24','25','27','28','29','31','127','130') {
     Assert-Story ($baseQuests[$id].StartsWith('Basic/')) "passage or story quest class $id"
 }
+$tradeLocations = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Strings/Locations')
+$intro = $tradeLocations['IslandSecret_Event_BirdieIntro'].Split('/')
+$finish = $tradeLocations['IslandSecret_Event_BirdieFinished'].Split('/')
+Assert-Story ($intro -ccontains 'awardFestivalPrize memento true' -and $intro -ccontains 'addQuest 130' -and
+    $finish -ccontains 'removeQuest 130' -and $finish -ccontains 'awardFestivalPrize birdieReward true') 'island trade scenes'
+$tradeItem = 864
+foreach ($recipient in 'Kent','Gus','Sandy','George','Wizard','Willy') {
+    $tradeLines = $cm.Load[System.Collections.Generic.Dictionary[string,string]]("Characters/Dialogue/$recipient")
+    Assert-Story ($tradeLines.ContainsKey("accept_$tradeItem") -and $baseObjects["$tradeItem"].Type -ceq 'Quest') "trade $tradeItem"
+    $tradeItem++
+}
+Assert-Story ($baseObjects['870'].Type -ceq 'Quest') 'last trade'
 $townScenes = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Events/Town')
 $winterStart = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Events/BusStop')
 $museumStart = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Events/ArchaeologyHouse')
@@ -731,7 +759,7 @@ for ($i=1; $i -lt $saved.Length; $i++) {
 }
 Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
-    Assert-Story ($fingerprint -ceq '08BBED1F83155CDB4FED6E2F0D62B5B61822598E811E791269559F3E57538709') "changed journal IDs or phases, compare $report with the previous report"
+    Assert-Story ($fingerprint -ceq '2CD3907B92ABB57C46782D27CAFB5E488341B5EC558DA62BE0D1195B331C5751') "changed journal IDs or phases, compare $report with the previous report"
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

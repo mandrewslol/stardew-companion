@@ -4,7 +4,7 @@ internal sealed partial class Scanner
 {
     // Keep puzzle solutions outside the ordinary live journal page. The
     // filtered guide drops these links until the player opts into spoilers.
-    private void StorySolution(string id)
+    private void StorySolution(string id, bool done)
     {
         var links = new List<string> { "quest:" + id };
         var details = new List<string>();
@@ -17,27 +17,8 @@ internal sealed partial class Scanner
         switch (id)
         {
             case "130":
-                title = "Birdie's keepsake • Trading sequence";
-                details.Add("Start with Birdie on western Ginger Island. Give each item to the named person. Each trade provides the next item.");
-                string? next = null;
-                int count = 0;
-                for (int i = 864; i <= 870; i++)
-                {
-                    string item = i.ToString();
-                    string who = StoryRules.TradeRecipient(item)!;
-                    string step = Name(item) + " to " + who;
-                    if (stock.Count(item) > 0)
-                    {
-                        count++;
-                        next = step + ".\n" + stock.Summary(item);
-                    }
-                    details.Add((i - 863) + ". " + step);
-                    links.Add("person:" + who);
-                    links.AddRange(ItemLinks(item));
-                }
-                if (count == 1) details.Insert(0, "Item found • " + next);
-                else if (count > 1) details.Insert(0, "Several trade items were found. Check your journal before choosing one.");
-                break;
+                Try("island exchanges", () => ReadIslandTrade(done));
+                return;
             case "27":
                 title = "Swamp passage • The guard";
                 details.Add("Bring Void Mayonnaise to the henchman blocking the passage in the Witch's Swamp.");

@@ -3,7 +3,7 @@
 # Optionally supply the two local story-ids.tsv files produced by Build.ps1.
 # From v1.2.7, also check order-choices.tsv. From v1.2.8, check harvest-evidence.tsv.
 param([ValidateRange(1,31)][int]$Rounds = 9,
-    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11','v1.2.12','v1.2.13','v1.2.14','v1.2.15','v1.2.16','v1.2.17','v1.2.18')][string]$Baseline = 'v1.2.18',
+    [ValidateSet('v1.1.1','v1.2.0','v1.2.1','v1.2.2','v1.2.3','v1.2.4','v1.2.5','v1.2.6','v1.2.7','v1.2.8','v1.2.9','v1.2.10','v1.2.11','v1.2.12','v1.2.13','v1.2.14','v1.2.15','v1.2.16','v1.2.17','v1.2.18','v1.2.19')][string]$Baseline = 'v1.2.19',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -26,6 +26,7 @@ $journalHashes = @{
     'v1.2.16' = 'A23B215D43D246BD396C93C4097695C8749A459937492DC83B5F3773CBF17685'
     'v1.2.17' = 'A23B215D43D246BD396C93C4097695C8749A459937492DC83B5F3773CBF17685'
     'v1.2.18' = '1A5192A7B5891D88C2C9FD0A6DD5FFFD3DE6C5D5D5047D1B4C241F7C60405051'
+    'v1.2.19' = '08BBED1F83155CDB4FED6E2F0D62B5B61822598E811E791269559F3E57538709'
 }
 $reportHashes = @{
     'v1.2.8' = '4D9B3B4E008AB7154D271B27CB02F1335CB2675A28F28C66288781D3709312AF'
@@ -39,6 +40,7 @@ $reportHashes = @{
     'v1.2.16' = '0E521034A27D3E180B600AA357F5D0F9BC534328B54AA49118E6716BA478B903'
     'v1.2.17' = 'C955CE74618E0F66D34B6BC115AB9091FE841CAF9141BBC7D6CDBC2640767E32'
     'v1.2.18' = 'DA505B914274A056D8030841E0790D1AB9C6FE97B71B7F887CFC1A0EC668D87A'
+    'v1.2.19' = '26D58BF67B55055E8CDA55E1BE226E9C1B8CA6FC0DAE84EE2CCF1DC27354D15B'
 }
 if ($PriorJournal -and !$journalHashes.ContainsKey($Baseline)) {
     throw "No journal phase fingerprint for $Baseline. Omit both journal paths for this baseline."
@@ -147,6 +149,11 @@ function Compare-JournalReports($Before, $After) {
             $changes++
             # The release audit pins the final result. The comparison can also
             # run against an identical report or an intermediate candidate.
+            if ($key -ceq 'Quest/130' -and $from -ceq 'Manual' -and $to -ceq 'FixtureTrade') { continue }
+            if ($Baseline -eq 'v1.2.19') {
+                $lost.Add($change)
+                continue
+            }
             if ($to -ceq 'FixtureGift' -and (($key -ceq 'Quest/25' -and $from -ceq 'Manual') -or
                 ($key -ceq 'Order/QiChallenge7' -and $from -ceq 'OpenOther'))) { continue }
             if ($Baseline -eq 'v1.2.18') {
@@ -290,6 +297,7 @@ $expectedCommit = switch ($Baseline) {
     'v1.2.16' { '6dab4dce2b0a06708558760f346d45b9e3995d97' }
     'v1.2.17' { 'e4513a23db679d10053619545372ab067e4c6621' }
     'v1.2.18' { '891239ce410fd9c2ba1f361a7506fc1e0a041b67' }
+    'v1.2.19' { 'e9cb85039b0cc00580d28bf7d3646f8c4a006c13' }
 }
 $commit = git -C $root rev-parse "$Baseline^{commit}"
 if ($LASTEXITCODE -or $commit -ne $expectedCommit) { throw 'Unrecognized baseline' }

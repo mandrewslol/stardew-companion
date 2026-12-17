@@ -1,4 +1,4 @@
-# Coverage of 1.2.19
+# Coverage of 1.2.20
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -34,11 +34,13 @@ The [journal audit](../Tests/JournalRouteAudit.cs) gives each eligible example a
 
 | Installed definitions | Paired example | Further work |
 | --- | --- | --- |
-| 130 quests | 54 destination or story examples and 71 action examples | 2 manual and 3 inactive |
+| 130 quests | 54 destination or story examples and 72 action examples | 1 manual and 3 inactive |
 | 83 orders | 62 counter examples, 9 partial pickup cases and 5 later handoffs with earlier requirements assumed complete | 3 unresolved and 4 inactive |
 | Posting for those same 83 orders | 54 board reviews | 22 script starts, 3 unresolved festival postings and 4 inactive |
 
-The two manual examples are the island trading sequence and a Ridgeside shrine puzzle. The three open orders involve an arcade score, shipment value and a scripted collection. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+The remaining manual quest example is a Ridgeside shrine puzzle. The three open orders involve an arcade score, shipment value and a scripted collection. The report retains a result for each variant when a patch changes an order. Both tested versions of the same order count as one ID.
+
+The [island trade checks](../Tests/IslandTradeChecks.cs) schedule the opening conversation and all seven exchanges separately. They use the installed recipient keys and invented presence windows. The walkthrough cannot infer ownership of an item in shared storage or assume a boat or bus trip. A connecting journey may be necessary before the next step appears.
 
 The [gift tests](../Tests/GiftVisitChecks.cs) use personal favorites, plausible schedules and invented supplies. The first gift and an accepted loved-gift order can share a birthday visit. The guide can also use a personal like for the first gift alone. The planner needs a selected recipient and available supplies. It cannot infer every modded taste, special exchange or future encounter, or guarantee 50 gifts by the deadline.
 

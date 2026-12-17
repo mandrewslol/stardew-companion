@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.19 (`dist/StardewCompanion-1.2.19-77EAB027.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `77EAB0276039CFBCB8416FC80751D075A9A1887B5298E573DD63904BC0EB0550` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.20. Check the island trading quest at each handoff, including the return and missing items. Continue the Ridgeside shrine and collection, remaining orders, postings and event variants. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.20 (`dist/StardewCompanion-1.2.20-C75FDBAF.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `C75FDBAFA959906DAB6CA3272D32300302154BE68E28737C93F4593EB73E171D` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.21. Trace the Ridgeside shrine and follow-up collection in the installed code, including host and access restrictions. Continue remaining orders, postings and event variants. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.20 • Island exchanges
+
+The [island reader](../Providers/IslandTrade.cs) and [route checks](../Core/IslandTrade.cs) cover an opening conversation and seven exchanges. The solution stays behind Secrets. Only the player's observed quest item can advance the suggested handoff. The ordinary journal record remains separate.
+
+The [release checks](TESTS.md#1220-island-exchanges) passed 7,351 checks, 287 lifecycle assertions including 22 interruptions, 132 event cases, preference and compiled safety checks, both HUD previews and T16 with zero warnings or errors. No game launch, deployment or save access. Co-op item ownership, skipped dialogue and live NPC movement still need owner checks.
+
+Seven synthetic pairs per profile against v1.2.19 matched task IDs and order. Median final times in ms were 75.549 to 75.920 for the panel, 104.793 to 104.295 for the guide and 117.992 to 117.542 with all categories. These exclude farm loading. Only quest 130 changed among 1,116 IDs. There are paired examples for 126 of 130 quests, 76 of 83 orders and 815 of 896 events. Postings, 76 target slots and 42 harvest inputs were retained. See [coverage limits](COVERAGE.md#journal-pairings).
 
 ## 1.2.19 • Gift visits
 

@@ -21,6 +21,8 @@ If nothing changes, the guide sets the step aside and looks for another. A new q
 
 ## What to do together
 
+**Trading visits.** With Secrets enabled, the island trading quest can share a stop with another errand. Carry the current quest item and let the conversation finish. The next recipient appears when the guide sees the new item and a reachable visit. If the route pauses, check the trading sequence in the guide. You may need to travel to another region first.
+
 **Gift visits.** Choose people under Relationships in **F8**. If you have a gift someone loves, the same visit can count toward a birthday, the first gift quest and an accepted gift order. The checklist asks you to bring one copy. After you give it, the guide uses the updated counter and gift limits to plan the next visit. If two people want the last copy of an item, the guide looks for another favorite for one of them.
 
 **Museum donations.** A single donation can complete Archaeology and fill a collection slot. When both are enabled, the walkthrough asks you to pack just one copy. Among items you can bring on the same trip, it prefers one you have extras of. The guide checks the available displays and the counter on the loaded museum map.
