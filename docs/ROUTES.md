@@ -9,6 +9,8 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 3. Play normally. Companion updates the remaining stops when the game reports progress. When you’re finished, the next group appears in Active. If there’s only one useful stop, the guide can pick that too.
 
 If a Ridgeside visit lists a particular doorway, leave through that door during the indicated window. Walking to the same spot from elsewhere can miss the scene. Routes can put a delivery inside the house just before you leave.
+
+On a first trip to Ridgeside, Routes can pair a Bus Stop visit with a ride up to the village. Some later scenes have a waiting period that depends on your Ridgeside settings. The guide shows how many days remain. Check the other requirements again when that date arrives.
 4. Click the minus beside a stop to skip it for the rest of today or until you reload. If you skip a Help Wanted posting and then accept the job yourself, the new assignment can still appear. Turn Routes off to see your manual tasks in their original order.
 
 In Stardew Valley Expanded, a short boat trip can share a group with a task at the dock. A long trip through the cavern ends the itinerary so you have time to get back. With Secrets enabled, the steps tell you when bringing an item on the first visit can save a second crossing.

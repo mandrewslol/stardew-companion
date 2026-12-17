@@ -32,11 +32,12 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
 
     // Only a verified side trip may extend a visit to its approach map.
     // An entry scene on the return journey is a separate appointment.
-    internal static bool SameOuting(Trip first, Trip second, int gap)
+    internal static bool SameOuting(Trip first, Trip second, int gap, TravelAccess access=default)
     {
         if (second.Landing is { } landing) return first.Map==landing.Via && gap is >=20 and <=30;
         if (first.Map == second.Map) return !second.Entry && second.Choice is not (HighlandKey.Choice or FieldHunt.Choice or SeedRun.Choice) &&
             gap is >= 0 and <= 10;
+        if (RidgeCalendar.Together(first,second,gap,access)) return true;
         if (first.Map == Highlands.Field && second.Map == Highlands.Post && !second.Entry && gap is >=20 and <=30) return true;
         if (Pondwood.Together(first,second,gap)) return true;
         if (second.Map==Reef.Map && second.Entry)

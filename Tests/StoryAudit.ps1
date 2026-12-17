@@ -235,6 +235,10 @@ try {
     Assert-VolcanoMethods $game
     Assert-SendMail $game
     Assert-QueryMethods $game
+    $preconditions=$game.MainModule.GetType('StardewValley.Preconditions')
+    Assert-MethodEvidence $preconditions 'DaysPlayed' @('call StardewValley.Game1::get_stats','callvirt StardewValley.Stats::get_DaysPlayed')
+    $dayOps=($preconditions.Methods | Where-Object Name -ceq 'DaysPlayed').Body.Instructions
+    Assert-Story (($dayOps -join ' ') -match '::get_DaysPlayed.{0,110}: cgt IL_....: ret') 'strict day threshold'
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Preconditions')) 'Tile' @(
         'ldsfld StardewValley.Game1::xLocationAfterWarp','ldsfld StardewValley.Game1::yLocationAfterWarp')
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.SpecialOrders.Objectives.DonateObjective')) 'GetDropboxLocationName' @(

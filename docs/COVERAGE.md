@@ -1,4 +1,4 @@
-# Coverage of 1.2.53
+# Coverage of 1.2.54
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -43,7 +43,9 @@ This tests scheduling for all 845 indexed entry examples. Actual trigger variant
 
 The [script audit](../Tests/ScriptEvidence.ps1) checks these 51 IDs separately and records the seven unmatched hooks. All 13 distinct scene IDs referenced by those hooks were absent from the inspected event definitions. Other packs and runtime additions can change that result.
 
-The [event checks](../Tests/ExpansionEvents.ps1) exercise Marlon's town board prerequisite, two variants after the Wizard's letter and the Trout Derby restrictions on Penny's forest visit. They also test selected dialogue branches, topics and note combinations. Five Ridgeside arrival variants now have separate access tests and synthetic entrances in the raw fixture. Nine Ridgeside keys use dynamic tokens. Three theater rows have separate admission checks. The raw fixture measures a single set of facts and cannot establish how many actual visits remain.
+The [event checks](../Tests/ExpansionEvents.ps1) exercise Marlon's town board prerequisite, two variants after the Wizard's letter and the Trout Derby restrictions on Penny's forest visit. They also test selected dialogue branches, topics and note combinations. The raw expansion check includes five Ridgeside arrival variants, nine substituted keys and three theater alternatives. It uses invented dates, entrances and admission. The distinct theater branches share a trigger. This check does not establish that every patch is active or every scene can be suggested.
+
+The [Ridgeside calendar](../Core/RidgeCalendar.cs) recognizes the village introduction and eight day thresholds, plus Irene's current spring and fall windows. The older 7 am Irene variant is commented out in the installed version. The legacy rainy Hike branch still requires the older introduction. It is optional and mutually exclusive with the other rain scene.
 
 The summit example pairs an entrance floor task with a verified open gate. A first climb can include the active Ridgeside ring search and the Guild's Magma Sprite and Magma Sparker goal. The planner checks the island entrance, weapon, pickaxe and ten units of water for the climb. Food is a reminder. The six-hour allowance decreases on floors 1 through 9. Each floor needs a verified exit and consistent gate state. Switch order uses tile distances. Obstacles, time to fight, chest contents and actual floor layouts still need live testing.
 

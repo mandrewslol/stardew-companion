@@ -71,6 +71,8 @@ Run `dotnet run --project Tests/Lifecycle/Lifecycle.csproj -c Release` or use th
 
 ## Owner testing
 
+For 1.2.54 check the host's first dry trip north from the Bus Stop into Ridgeside. Check the second and later visits after the introduction. Compare displayed waits on a farm where Ridgeside was installed later. With Irene selected, check spring and fall at the mansion and confirm the summer and winter exclusions.
+
 For 1.2.53 enable Secrets, Events and the individual relationship. On a sunny day compare a generic village arrival with leaving Bert's, Faye's or Ezekiel's house. Check the clock before exiting. For Sean compare coming north from the Bus Stop with riding in from the cliff. Recheck after seeing the scene.
 
 For 1.2.52 check Marlon's milestone during a hunt as the host, then after any one farmer reaches 1,000 and after the host visits town. Confirm that the board is allowed to rotate independently. Check both event filters, the Wizard's visit after reading his letter and Penny's forest scene around the derby.
@@ -213,6 +215,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 7. Disable the candidate through Vortex and reopen the disposable farm. Confirm no missing dependency, progression change or migration is required. If unexpected save or progression behavior occurs, stop using the candidate and investigate before further release.
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
+
+## 1.2.54 Ridgeside dates
+
+[Ridgeside calendar checks](../Tests/RidgeCalendarChecks.cs) cover mismatched keys, day boundaries, exact windows, simultaneous visits, cart and cable alternatives and missing crossings. [Installed keys](../Tests/ExpansionEvents.ps1) exercise eight thresholds with three invented start dates, all 112 dates for Irene, the village introduction and each theater variant with and without admission. Metadata checks pin the strict greater-than comparison and the expansion's potentially mutating token. The calendar tests never call it.
 
 ## 1.2.53 Ridgeside arrivals
 

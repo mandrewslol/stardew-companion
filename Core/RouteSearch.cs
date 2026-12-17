@@ -52,12 +52,13 @@ internal static partial class RoutePlanner
         // during a visit already in progress. Keep unrelated outings stable.
         if (current.Path.Order.Length < 5 && current.Path.Order[^1].Trip is { } last &&
             (Pondwood.Local(trip.Map) || trip.Map is Badlands.Post or Badlands.Rail ||
+                trip.Landing?.Via==last.Map || trip.Entry && trip.Map is RidgeVisits.Village or RidgeVisits.Hike ||
                 trip.Entry && Trip.Approaches(last.Map,trip.Map) ||
                 last.Entry && !trip.Entry && Trip.Approaches(trip.Map,last.Map)))
         {
             int walk = RouteTravel.Approach(last.Map, trip, state.Access);
             int gap = StartMinute(trip, current.Path.Finish, walk) - Minutes(current.Path.Finish);
-            if (Trip.SameOuting(last, trip, gap) && Fits(trip, current.Path.Finish, state.Gold, walk)) return true;
+            if (Trip.SameOuting(last, trip, gap, state.Access) && Fits(trip, current.Path.Finish, state.Gold, walk)) return true;
         }
         // Add a newly observed pickup while still visiting this map.
         if (other.Harvest is { LocalWalk: true } spot && current.Path.Order.Length < 5 &&

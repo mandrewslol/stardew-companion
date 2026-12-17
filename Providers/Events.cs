@@ -122,6 +122,8 @@ internal sealed partial class Scanner
                 bool viaFarm = winter && key == TownVisit.WinterKey && WinterLanding();
                 var route = rsv && RidgeLanding.For(id) is { } landing
                     ? RidgeLanding.Read(facts,map,key,rain,LandingAccess(landing))
+                    : rsv && RidgeCalendar.Visits.ContainsKey(id)
+                    ? RidgeCalendar.Read(facts,map,key,rain,ShrineInstalled())
                     : EventRules.ReadParsed(facts, map, viaFarm ? entry.Conditions[1..] : entry.Conditions, rain);
                 if (route == null) return;
                 if (viaFarm) route = route with { Description = TownVisit.Approach + "\n" + route.Description };
@@ -209,7 +211,7 @@ internal sealed partial class Scanner
                     if (rsv && (RidgeVisits.Scene(map) != null || RidgeVisits.Directions(id) != null) &&
                         (!ShrineInstalled() || !RidgeVisits.Matches(map, id, key)))
                         route = EventEntry.Check(route with { Safe = false }, "Confirm the changed Ridgeside event and entrance.");
-                    if (route.Landing!=null && route.State is State.Now or State.Today)
+                    if ((route.Landing!=null || rsv && RidgeCalendar.Visits.ContainsKey(id)) && route.State is State.Now or State.Today)
                         route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
                     if (Game1.eventsSeenSinceLastLocationChange.Contains(id) && route.State is State.Now or State.Today)
                         route = EventEntry.Check(route, "Leave the area before checking this scene again.");
@@ -239,6 +241,8 @@ internal sealed partial class Scanner
             StorySources.Events.TryGetValue(id, out var scene);
             Func<string, bool> access = id == "0" ? map => map == TownVisit.Museum && MuseumEntrance() :
                 rsv && RidgeLanding.For(id) is { } landing ? map=>map==landing.Map && (seen || LandingAccess(landing)) :
+                rsv && RidgeCalendar.Visits.TryGetValue(id,out var calendar) && calendar.Map is RidgeVisits.Village or RidgeVisits.Hike
+                    ? map=>map==calendar.Map && (seen || Visited(map) || CableVisit(map)) :
                 sve && id==Volcano.Scene ? map=>map==Volcano.Map && (seen || summit!=null) :
                 sve && id==Cinema.Scene ? map=>map==Cinema.Map && (seen || admission?.Stop!=null) :
                 sve && Reef.Place(id)!=null ? map=>map==Reef.Place(id) && (seen || ReefAccess(map)) :
@@ -318,6 +322,15 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (rsv && RidgeCalendar.Visits.ContainsKey(id))
+            {
+                if (id==RidgeCalendar.Irene) steps.Add(RidgeCalendar.Calendar);
+                if (RidgeCalendar.Approach(best.Map) is { } approach && !Visited(best.Map) && CableVisit(best.Map))
+                {
+                    steps.Add(approach);
+                    body.Append("\n\n").Append(approach);
+                }
+            }
             if (sve && id==MarlonSupplies.Scene && task && !review)
             {
                 action="Unlock Marlon's board request";
@@ -617,7 +630,7 @@ internal sealed partial class Scanner
             {
                 "75160186" => "Ridgeside introduction",
                 "75160187" => "Ridge Forest introduction",
-                "75160189" => "Yuuma's minecart request",
+                _ when RidgeCalendar.Visits.TryGetValue(id,out var visit) => visit.Title,
                 "75160190" => "Minecart repairs",
                 "75160191" => "Minecart follow-up",
                 "75160207" => "Village order board",

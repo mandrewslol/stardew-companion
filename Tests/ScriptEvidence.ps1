@@ -63,6 +63,13 @@ function Register-Script($data,$pack,$target,[string]$key,[string]$body,$when) {
 
 function Assert-ScriptModule($data,$pack,$asm,$dir) {
     if ($pack -ceq 'RSV') {
+        $tokens=$asm.MainModule.GetType('RidgesideVillage.CustomCPTokens')
+        Assert-MethodEvidence $tokens 'RegisterTokens' @('ldstr RSVInstallDay','ldftn RidgesideVillage.CustomCPTokens::<RegisterTokens>b__7_5')
+        Assert-MethodEvidence $tokens '<RegisterTokens>b__7_5' @('ldfld RidgesideVillage.ModConfig::ProgressiveStory',
+            'ldstr RSVInstallDay','ldstr 0','ldstr 75160186','call StardewValley.Game1::get_MasterPlayer',
+            'callvirt StardewValley.Character::get_modData','callvirt StardewValley.Stats::get_DaysPlayed')
+        $tokenOps=($tokens.Methods | Where-Object Name -ceq '<RegisterTokens>b__7_5').Body.Instructions
+        Assert-Story (($tokenOps -join ' ') -match '::set_Item') 'installation token can write to the host'
         $type=$asm.MainModule.GetType('RidgesideVillage.ModEntry')
         Assert-MethodEvidence $type 'OnDayStarted' @('call RidgesideVillage.ModEntry::forgetRepeatableEvents')
         Assert-MethodEvidence $type 'forgetRepeatableEvents' @('ldstr assets/RepeatableEvents.json','ldfld StardewValley.Farmer::eventsSeen')

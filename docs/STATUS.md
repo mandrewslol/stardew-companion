@@ -5,11 +5,19 @@
 | Mode | **P34 implementation authorized**. The owner restarted the goal after 1.2.11 for quest, special order and event coverage, beginning with combat and mining. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.53 (`dist/StardewCompanion-1.2.53-31FEFE6B.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
-| SHA-256 | `31FEFE6B4DEF9B20A00EE46C5DAB40AB225594DCAFB5E3871EEFB420AF60A3C8` |
-| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.54. Resolve the Ridgeside dynamic keys, check the two Irene definitions and verify the theater's outer conditions. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
+| Release | Stardew Companion 1.2.54 (`dist/StardewCompanion-1.2.54-FB9E75AA.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. No deployment. |
+| SHA-256 | `FB9E75AA976DB5C2D37E3B51BCCE6BDCA019C7843493385A243FC38A6AC07BCE` |
+| Next action | [P34](PLAN.md#p34--continuous-route-optimization) continues with 1.2.55. Audit nine vanilla keys with unparsed conditions, then distinguish suppressed time-only visits from quest-owned steps and patch gates. T17 [owner tests](TESTS.md#owner-testing) remain separate. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.54 • First visit and Ridgeside dates
+
+The [calendar](../Core/RidgeCalendar.cs) checks the loaded village introduction, eight day thresholds and Irene's season. The [scanner](../Providers/Events.cs) and [route planner](../Core/RouteSearch.cs) check the cable crossing and can combine village or Hike scenes with stops along the way. Added tests of three theater branches with synthetic admission.
+
+[Tests](TESTS.md#1254-ridgeside-dates) passed 105,135 checks, 287 lifecycle checks including 22 interruptions, 572 event cases, 1,953 portal paths, installed evidence and both previews. No warnings or errors. Safety retained 231 roots, 358 bodies or signatures and 50 review points. Identical hashes across all 1,116 audit rows and the separate 58 script and hook rows. All 845 structural pairs remain.
+
+Seven synthetic pairs against v1.2.53 matched IDs and order. Median final ms were 77.180 to 77.308 for the panel, 110.708 to 110.394 for the guide and 122.858 to 123.162 for all. No game, saves, deployment or live timing. The event fixtures supply example doors, dates and theater access. Check actual timing, content refresh and alternate scripts in game.
 
 ## 1.2.53 • Ridgeside arrival tiles
 

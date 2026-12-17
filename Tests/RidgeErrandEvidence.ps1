@@ -123,6 +123,14 @@ function Assert-RidgeWalks([string]$root) {
     }
     $maps = Join-Path $root 'Assets/Maps'
     Assert-RidgeVisitMaps $root $maps $warps
+    $crossing=$dll.GetType('StardewCompanion.RidgeCalendar').GetMethod('Connected',[Reflection.BindingFlags]'Static,NonPublic')
+    $canWarp=[Func[string,int,int,string,int,int,bool]]{
+        param($from,$x,$y,$to,$tx,$ty)
+        return $warps.Contains("Maps/$from $x $y $to $tx $ty")
+    }
+    foreach ($site in 'Custom_Ridgeside_RidgesideVillage','Custom_Ridgeside_RSVTheHike') {
+        Assert-Story ($crossing.Invoke($null,[object[]]@($site,$canWarp))) "cable car and cliff crossings for $site"
+    }
     [xml]$villageMap=[IO.File]::ReadAllText((Join-Path $maps 'OutdoorMaps/Custom_Ridgeside_RidgesideVillage.tmx'))
     foreach ($person in 'Bert','Ezekiel','Faye','Sean') {
         $path=$dll.GetType('StardewCompanion.RidgeLanding').GetField($person,'NonPublic,Static').GetValue($null)

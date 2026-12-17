@@ -10,6 +10,12 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Ridgeside calendar for 1.2.54
+
+Ridgeside 2.5.17 uses offsets of 20, 30, 40 and 111 days. The anchor can be zero or the host's recorded installation day. The game compares days played strictly above the substituted threshold. The [calendar](../Core/RidgeCalendar.cs) reads the result, retains the original host, weather, prior event and exclusion conditions and checks the two active seasons for Irene. Only the 12:10 pm version of her event is enabled. See [save safety](SAFETY.md#1254-ridgeside-dates) before touching token logic.
+
+Scene 75160086 is required for 75160189, 75160249 and 75160251. The cable route from the Bus Stop uses the station and the cliff. The Hike and the village take different west exits. A cart can shorten the village trip. Limit shared visits to one extra tick of waiting.
+
 ## Ridgeside arrivals for 1.2.53
 
 The game's Tile precondition uses the landing coordinates. The installed Ridgeside 2.5.17 village map and MapWarps patch connect 75160065, 75160070 and both 75160319 alternatives to house exits. The houses open at 8 am. A 20 minute allowance for leaving makes 8:20 the first planned arrival for the latter two. Scene 75160353 requires the north Bus Stop exit. Allow a handoff at the approach followed by the crossing, with at most one tick of waiting. The [reader](../Core/RidgeLanding.cs) rechecks the exact keys and exits.

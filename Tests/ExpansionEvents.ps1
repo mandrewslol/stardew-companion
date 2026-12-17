@@ -17,6 +17,12 @@ $read = $rules.GetMethod('Read')
 $suggest = $rules.GetMethod('Suggest')
 $apply = $dll.GetType('StardewCompanion.EventEntry').GetMethod('Apply')
 $landing = $dll.GetType('StardewCompanion.RidgeLanding').GetMethod('Read')
+$calendar = $dll.GetType('StardewCompanion.RidgeCalendar').GetMethod('Read')
+$scheduled = $dll.GetType('StardewCompanion.RidgeCalendar').GetField('Visits','NonPublic,Static').GetValue($null)
+$admission = $factType.GetProperty('Admission',[Reflection.BindingFlags]'NonPublic,Instance')
+$cinema = $dll.GetType('StardewCompanion.Cinema')
+$office = $cinema.GetField('Buy','NonPublic,Static').GetValue($null)
+$buy = $cinema.GetConstructors()[0].Invoke([object[]]@($office,$null,'',$false))
 $isEntry = $rules.GetMethod('IsEntryKey')
 $roots = [ordered]@{
     AGE = "[CP] Adventurer's Guild Expanded for 1.6"
@@ -76,7 +82,33 @@ $rows = foreach ($pack in $roots.Keys) {
     }
 }
 
+# Resolve the installed templates with invented numbers only. Never ask CP
+# or the expansion to initialize its clock or to evaluate an expression.
+if ($installed.RSV) {
+    $contentPath=Join-Path $GamePath ('Mods\'+$roots.RSV+'\content.json')
+    $packDoc=Read-CompanionPackJson ([IO.File]::ReadAllText($contentPath)) 'content.json'
+    $seasonKeys=@{}
+    foreach ($token in $packDoc['DynamicTokens']) {
+        if ([string]$token['Name'] -ceq 'IreneFreeDaysForEvent') {
+            $seasonKeys.Add([string]$token['When']['Season'],[string]$token['Value'])
+        }
+    }
+    if ($seasonKeys.Count -ne 4) { throw 'Check the four Irene calendar options' }
+}
+function Resolve-RidgeFixture($row,[int]$anchor,[string]$season) {
+    if ($row.When -or $row.Pack -cne 'RSV' -or !$scheduled.ContainsKey($row.Id)) { throw "Unknown dynamic visit $($row.Id)" }
+    $key=$row.Key
+    if ($row.Id -eq '75160324') { $key=$key.Replace('{{IreneFreeDaysForEvent}}',$seasonKeys[$season]) }
+    else {
+        $offset=$scheduled[$row.Id].Offset
+        $pattern='{{Query: {{Rafseazz.RidgesideVillage/RSVInstallDay}} + '+$offset+'}}'
+        $key=$key.Replace($pattern,[string]($anchor+$offset))
+    }
+    if ($key.Contains('{{')) { throw "Check dynamic event $($row.Id)" }
+    return [pscustomobject]@{Map=$row.Map;Id=$row.Id;Key=$key}
+}
 function Reset-EventFixture {
+    $script:rain=$false
     $script:arrival = $true
     $script:seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $script:flags = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
@@ -115,12 +147,15 @@ function Reset-EventFixture {
     $facts.Dialogue = [Func[string,bool]]{param($id) $script:topics.Contains($id)}
     $facts.Note = [Func[int,bool]]{param($id) $script:notes.Contains($id)}
     $facts.WednesdayShopping = $false
+    $admission.SetValue($facts,$buy)
 }
 function Read-EventFixture($row) {
     $conditions = [string[]]@([StardewValley.Event]::SplitPreconditions($row.Key) | Select-Object -Skip 1)
     $route = if ($row.Id -cin '75160065','75160070','75160353','75160319') {
         $landing.Invoke($null,[object[]]@($facts,$row.Map,$row.Key,$green,$script:arrival))
-    } else { $read.Invoke($null, [object[]]@($facts, $row.Map, $conditions, $green)) }
+    } elseif ($scheduled.ContainsKey($row.Id)) {
+        $calendar.Invoke($null,[object[]]@($facts,$row.Map,$row.Key,$rain,$true))
+    } else { $read.Invoke($null, [object[]]@($facts, $row.Map, $conditions, ($green -or $rain))) }
     if ($null -ne $route) {
         $apply.Invoke($null, [object[]]@($facts, $row.Id, $route, $green, $installed.SVE, $installed.RSV, $installed.AGE))
     }
@@ -140,13 +175,14 @@ foreach ($pack in $roots.Keys) {
     $items = @($rows | Where-Object Pack -eq $pack)
     if (!$items.Count) { throw "Missing $pack event keys" }
     $external = 0
-    $counts = [ordered]@{ Dynamic=0; Excluded=0; Unverified=0; Blocked=0; Guide=0; Eligible=0 }
+    $counts = [ordered]@{ Excluded=0; Unverified=0; Blocked=0; Guide=0; Eligible=0 }
+    $resolved=0
     foreach ($item in $items) {
         if ($item.When) { $external++ }
         if ($item.Key.Contains('{{')) {
             if ($TraceConditions) { Write-Output "Dynamic $($item.Key)" }
-            $counts.Dynamic++
-            continue
+            $item=Resolve-RidgeFixture $item 100 $facts.Season
+            $resolved++
         }
         if ($item.Key -match 'InexistentMailFlag|RSVnonexistentMailFlag' -or
             $item.Id -in '75160193','75160403','75160060','75160404','75160175','75160176') { $counts.Excluded++; continue }
@@ -161,7 +197,7 @@ foreach ($pack in $roots.Keys) {
         else { $counts.Guide++ }
     }
     $summary = ($counts.Keys | ForEach-Object { "$_=$($counts[$_])" }) -join ', '
-    Write-Output "$pack raw event alternatives $($items.Count) ($external with outer conditions). Synthetic snapshot $summary."
+    Write-Output "$pack raw event alternatives $($items.Count) ($external with outer conditions, $resolved substituted). Synthetic snapshot with example doors and ticket purchase $summary."
 }
 
 # Assert exact transitions separately, including known When gates. An all-off
@@ -205,6 +241,60 @@ if ($installed.AGE) {
     Confirm-Event 9280008 $false Now
 }
 if ($installed.RSV) {
+    $dynamic=@($rows | Where-Object Key -Like '*{{*')
+    if ($dynamic.Count -ne 9) { throw 'Recheck dynamic event coverage' }
+    Reset-EventFixture
+    Confirm-Event 75160086 $true Now
+    $rain=$true
+    Confirm-Event 75160086 $false Blocked
+    foreach ($raw in $dynamic) {
+        if ($raw.Id -eq '75160324') {
+            foreach ($season in 'spring','summer','fall','winter') {
+                Reset-EventFixture
+                $facts.Season=$season
+                $seen.UnionWith([string[]]@('75160323','75160338'))
+                $points.Irene=2000
+                $visit=Resolve-RidgeFixture $raw 0 $season
+                for ($day=1;$day -le 28;$day++) {
+                    $facts.Day=$day
+                    $eligible=($season -eq 'spring' -and $day -in 14..18) -or ($season -eq 'fall' -and $day -in 1..4)
+                    $result=if ($eligible) {'Now'} else {'Blocked'}
+                    Confirm-EventRow $visit $eligible $result
+                }
+            }
+            continue
+        }
+        foreach ($anchor in 0,125,1456) {
+            Reset-EventFixture
+            $visit=Resolve-RidgeFixture $raw $anchor 'summer'
+            $rain=$visit.Key.Contains('/w rainy')
+            $points.Yuuma=1
+            foreach ($prior in [regex]::Matches($visit.Key,'/e (\d+)')) { [void]$seen.Add($prior.Groups[1].Value) }
+            $facts.Played=$anchor+$scheduled[$raw.Id].Offset
+            $preview=$visit.Id -in '75160252','75160253'
+            Confirm-EventRow $visit $preview Blocked
+            $facts.Played++
+            Confirm-EventRow $visit $true Now
+            if ($visit.Key.Contains('/H/')) {
+                $facts.Host=$false
+                Confirm-EventRow $visit $false Blocked
+                $facts.Host=$true
+            }
+            if ($visit.Key.Contains('/w ')) {
+                $rain=!$rain
+                Confirm-EventRow $visit $false Blocked
+                $rain=!$rain
+            }
+            if ($visit.Key -match '/k (\d+)') {
+                [void]$seen.Add($Matches[1])
+                Confirm-EventRow $visit $false Blocked
+            }
+            if ($visit.Key.Contains('/e ')) {
+                $seen.Clear()
+                Confirm-EventRow $visit $false Blocked
+            }
+        }
+    }
     $arrivals=@($rows | Where-Object Id -in '75160065','75160070','75160353','75160319')
     if ($arrivals.Count -ne 5) { throw 'Recheck Ridgeside arrival alternatives' }
     foreach ($visit in $arrivals) {
@@ -371,6 +461,14 @@ if ($installed.RSV) {
     Confirm-Event 75160110 $true Now
 }
 if ($installed.SVE) {
+    foreach ($theater in @($rows | Where-Object Id -eq '015305930')) {
+        Reset-EventFixture
+        if ($theater.When -match '191393":true') { [void]$seen.Add('191393') }
+        if ($theater.When -match 'Claire":true') { $facts.Spouse='Claire' }
+        Confirm-EventRow $theater $true Now
+        $admission.SetValue($facts,$null)
+        Confirm-EventRow $theater $false Check
+    }
     Reset-EventFixture
     [void]$bag.Add('724')
     Confirm-Event 2120303 $false Blocked

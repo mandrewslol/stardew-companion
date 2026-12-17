@@ -64,6 +64,8 @@ internal sealed partial class Scanner
         var host = Game1.MasterPlayer;
         bool HasAccess(string map, string id, bool visited) => map switch
         {
+            RidgeVisits.Village or RidgeVisits.Hike when id.StartsWith("event:",StringComparison.Ordinal) &&
+                RidgeCalendar.Visits.TryGetValue(id[6..],out var calendar) && calendar.Map==map => visited || CableVisit(map),
             Cinema.Map => id==Cinema.Id && admission?.Stop!=null && !TheaterChanged(),
             Reef.Map or Reef.Room => Reef.Task(id) && ReefAccess(map),
             "JojaMart" when id=="event:"+Townhouse.Start => TownhouseStore(),
