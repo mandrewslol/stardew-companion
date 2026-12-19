@@ -192,6 +192,7 @@ internal sealed partial class Scanner
 
     private IEnumerable<int> People()
     {
+        if (full && ShrineInstalled()) kiarraScan = ReadKiarra();
         bool mapMarkers = Mod("Bouhm.NPCMapLocations");
         var farmers = Game1.getAllFarmers().ToArray();
         bool AnySeen(string id) => farmers.Any(farmer => farmer.eventsSeen.Contains(id));
@@ -213,15 +214,15 @@ internal sealed partial class Scanner
                 bool acceptsGifts = social != false && data.CanReceiveGifts && hasTastes;
                 string title = Label(data.DisplayName, Place(key));
                 bool birthday = data.BirthSeason == Game1.season && data.BirthDay == day;
-                int cap = WorldCompletion.HeartCap(npc?.datable.Value ?? data.CanBeRomanced,
-                    f?.IsDating() == true, f?.IsMarried() == true);
                 int points = f?.Points ?? 0;
-                bool capped = points >= cap * 250;
+                var meter = FriendshipMeter.Read(points, data.CanBeRomanced, npc?.datable.Value,
+                    f?.IsDating() == true, f?.IsMarried() == true);
+                bool capped = meter.Complete || meter.Recheck;
                 bool talk = f?.TalkedToToday == true;
                 bool canGive = met && acceptsGifts && !f!.IsDivorced() && Conditions.CanGive(f.GiftsToday, f.GiftsThisWeek,
                     birthday && npc?.Birthday_Day == day && npc.Birthday_Season == season, p.spouse == key);
-                string info = met ? $"{points / 250}/{cap} hearts  -  {points} points\n{f!.Status}. " +
-                    (talk ? "Already spoke today." : capped ? "At the current heart limit." :
+                string info = met ? $"{Math.Min(points / 250, meter.Hearts)}/{meter.Hearts} hearts  -  {points} points\n{f!.Status}. " +
+                    (meter.Recheck ? FriendshipMeter.Refresh : talk ? "Already spoke today." : capped ? "At the current heart limit." :
                         gate == ("", "") ? "Talk today." : "") : "No friendship record yet.";
                 if (!capped) info += $"\n{250 - points % 250} points to the next heart.";
                 if (data.BirthSeason != null && data.BirthDay > 0)
@@ -286,13 +287,14 @@ internal sealed partial class Scanner
                     Try("gift availability", () => ObserveGifts(key, title, npc!, loc, endVisit, birthday, tastes));
                 if (endVisit > 0 && !capped && (offerGift || !talk))
                     RouteHint("person:" + key, MeetingTrip(key, new(loc, Close: endVisit, Choice: "social:" + key, Note: RouteFacts.Moving)));
-                Add("person:" + key, Subject.People, title, info, capped ? State.Reference : state,
-                    capped ? History.Complete : History.Incomplete, loc, !met, links.ToArray(),
+                Add("person:" + key, Subject.People, title, info, meter.Recheck ? State.Check : capped ? State.Reference : state,
+                    meter.History, loc, !met, links.ToArray(),
                     action: capped ? "" : action, hint: capped ? "" : hint,
                     days: !capped && state == State.Today ? 0 : null, steps: capped ? null : steps.ToArray(),
-                    distance: DistanceTo(key, loc), needs: offerGift ? new[] { ForTask(gift!, 1) } : null,
+                    distance: DistanceTo(key, loc), needs: offerGift && !capped ? new[] { ForTask(gift!, 1) } : null,
                     guideOnly: !TaskAccess.FriendshipGoal(met, capped, talk, canGive, gift != null),
-                    locked: gate.Locked, uncertain: gate.Uncertain);
+                    locked: gate.Locked, uncertain: meter.Recheck ? FriendshipMeter.Refresh : gate.Uncertain,
+                    current: met ? points : null, target: meter.Recheck ? null : meter.Target);
                 if (data.BirthSeason is not { } born || data.BirthDay is < 1 or > 28) return;
                 int? until = EventRules.DaysUntil((int)Game1.season, day, (int)born, data.BirthDay);
                 if (born != Game1.season && until == null && !Tracked("birthday:" + key)) return;

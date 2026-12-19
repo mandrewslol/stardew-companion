@@ -53,6 +53,8 @@ Buying seeds at either shop leaves the storyline open. [Membership](https://star
 
 Locally, `JojaMart.answerDialogue` queues silent `JojaMember` mail for all farmers and removes quest 26. The exact spelling matters for a direct set lookup. `JojaCDMenu` checks pending and received flags across farmers. `Utility.hasFinishedJojaRoute` checks the host's membership and five repair or purchase pairs. The Town event keys separately check host, weather and progression. `Stats.checkForCommunityCenterOrJojaAchievements` uses the two distinct scene IDs. See [the assembly checks](../../Tests/StoryAudit.ps1) and [the decision tests](../../Tests/CommunityChecks.cs).
 
+Robin's community upgrade menu is a useful counterexample to a general ceremony rule. In 1.6.15 `GameLocation.carpenters` IL_00ea–0125 accepts the host's `ccIsComplete`, `JojaMember` or positive `hasCompletedCommunityCenter()` result for the story check. Other conditions such as the house upgrade and work in progress still apply. The membership test here is weaker than the project and event tests above.
+
 | Center room | Joja development | Result to check independently |
 | --- | ---: | --- |
 | Boiler Room | 15,000g | Minecarts |

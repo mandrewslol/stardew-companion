@@ -351,6 +351,8 @@ internal sealed partial class Scanner
                             communityBranch, applesScan.GetValueOrDefault(), sceneOrigin, ReadTravelAccess());
                     if (sve && VictorStory.Known(id))
                         route = VictorStory.Arrival(route, id, key, victorPoints.HasValue, facts, sceneOrigin, ReadTravelAccess());
+                    if (rsv && KiarraStory.Find(id) != null)
+                        route = EventEntry.Window(route with { Safe = false }, sceneOrigin, time, ReadTravelAccess());
                     if (claire != null && ClaireStory.Title(id) != null)
                         route = EventEntry.Window(route, sceneOrigin, time, ReadTravelAccess());
                     if (FirstYear.Known(id))
@@ -403,8 +405,10 @@ internal sealed partial class Scanner
             foreach (var route in variants)
                 if (!route.Safe || !Visited(route.Map)) { safe = false; break; }
             StorySources.Events.TryGetValue(id, out var scene);
+            var kiarra = rsv ? KiarraStory.Find(id) : null;
             bool? hostOnly = EventRules.HostOnlyForGuest(facts.Host, variants, Partial || unparsed?.Contains(id) == true);
             Func<string, bool> access = id == "0" ? map => map == TownVisit.Museum && MuseumEntrance() :
+                kiarra != null ? map => map == kiarra.Map && (seen || KiarraDoor(map)) :
                 !seen && firstYear.HasValue && id is FirstYear.Sam or FirstYear.Andy or FirstYear.Lewis
                     ? map => scene?.Map == map && FirstPublicVisit(map) :
                 sve && VictorStory.Known(id) && scene?.Map is ExpandedFish.Bridge or CellarOrder.House
@@ -427,6 +431,10 @@ internal sealed partial class Scanner
                     (seen || Visited("Town") && ReadTravelAccess().EmporiumDoor) :
                 scene is { Script: false } && Interiors.Known(scene.Map) ? FirstVisit(scene.Map) : visited;
             var best = EventRules.Best(variants, access, (int)Game1.season);
+            bool verifiedKiarra = kiarra != null && kiarraScan.HasValue && KiarraStory.Confirmed(kiarra, best.Map,
+                variants.Count, unparsed?.Contains(id) == true, eventCache.GetValueOrDefault(best.Map));
+            if (kiarra != null && !seen)
+                best = KiarraStory.Verify(best, verifiedKiarra, access(best.Map));
             if (!seen && FirstYear.Known(id))
             {
                 best = FirstYear.Verify(best, variants.Count, unparsed?.Contains(id) == true, access(best.Map));
@@ -574,6 +582,8 @@ internal sealed partial class Scanner
                     source: pack, guideOnly: true, relationships: best.Relationships,
                     pack: pack, catalogue: scene?.Script != true, optionalGoal: hostOnly == true,
                     locked: seen ? "" : hostNote);
+                if (kiarra != null)
+                    Pages[^1] = KiarraStory.Guide(Pages[^1], id, kiarraScan, verifiedKiarra, facts.Seen);
                 return;
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
@@ -807,6 +817,8 @@ internal sealed partial class Scanner
                 pack: pack, catalogue: scene?.Script != true && farm == null, entryBlocks: best.EntryBlocks,
                 requiresEvent: history == History.Incomplete && scene is { Script: false } && !optional
                     ? StoryImpact.Required(id, variants) : null);
+            if (kiarra != null)
+                Pages[^1] = KiarraStory.Guide(Pages[^1], id, kiarraScan, verifiedKiarra, facts.Seen);
             if (best.YearOne)
                 Pages[^1] = FirstYear.Guide(Pages[^1], id, facts.Year, season, day, time, facts.JojaClose, facts.Seen,
                     facts.Points, morrisClosed: facts.MorrisSocialClosed);
@@ -859,6 +871,10 @@ internal sealed partial class Scanner
     {
         "Custom_GE_MonsterResearchWing" => "Monster Research Wing",
         "Custom_Ridgeside_RidgesideVillage" => "Ridgeside Village",
+        KiarraDoors.Office => "Ridgeside Village Administration",
+        KiarraDoors.Store => "Heaps Store",
+        KiarraDoors.Upstairs => "Heaps Store upstairs",
+        RidgeLanding.Station => "Cable car station",
         "Custom_Ridgeside_RSVNinjaHouse" => "Ninja House",
         "Custom_Ridgeside_RidgeForest" => "Ridge Forest",
         RidgeVisits.House => "Cliff house",
@@ -926,6 +942,7 @@ internal sealed partial class Scanner
                 "9280020" => "True Slime Energy",
                 _ => null
             }, "AGE");
+        if (rsv && KiarraStory.Find(id) is { } kiarra) return (kiarra.Title, "RSV");
         if (rsv && (id.StartsWith("7516") || id.StartsWith("9462")))
             return (id switch
             {

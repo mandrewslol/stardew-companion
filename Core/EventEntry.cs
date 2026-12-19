@@ -443,6 +443,7 @@ internal static class EventEntry
                     : $"The entrance requires {door.Required / 250} hearts with {door.Person} outside winter.");
         }
         if (!facts.Mail("HasTownKey") || RidgeVisits.Scene(route.Map) != null || id==StoryEntrance.Boat ||
+            rsv && KiarraStory.Find(id) != null ||
             route.Map == Emporium.Map || sve && route.Map == "JojaMart")
         {
             if (route.Map is "SeedShop" or "Sunroom" && target % 7 == 3 && facts.WednesdayShopping != true)

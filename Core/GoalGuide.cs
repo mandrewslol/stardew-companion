@@ -146,7 +146,7 @@ internal sealed partial class TaskBoard
                 Id: "event:69069247" or "event:1054932", Hint.Length: > 0 } && prefs.SecretsEnabled)
                 reason = p.Hint + " Check again when the scene is available.";
             if (p is { Subject: Subject.Events, Hint.Length: > 0, Locked: "", Uncertain: "" } &&
-                (FirstYear.Reference(p) || ClaireStory.Reference(p) ||
+                (FirstYear.Reference(p) || ClaireStory.Reference(p) || KiarraStory.Reference(p) ||
                     p is { Id: MorrisStory.ShopPage, GuideOnly: true, OptionalGoal: true, Pack: "SVE" }))
                 reason ??= p.Hint;
             if (p.GuideOnly && p.Id.StartsWith("pack:", StringComparison.Ordinal) && p.Hint != "")

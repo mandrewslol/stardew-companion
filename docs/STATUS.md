@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.25 (`dist/StardewCompanion-1.3.25-CB79BF99.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `CB79BF999FF5830A09C71F9865D572E3F8AF839C259AC3A3B199D937ECFA1C53` |
-| Next action | Continue P34 with 1.3.26. Check Ridgeside 75160326, personal response 751603262, actual friendship scoring and the separate host 502261 proposal check. Keep 75160327–28 and the trade at 2,000 points independent of romance. See docs/research/RIDGESIDE.md. |
+| Release | Stardew Companion 1.3.26 (`dist/StardewCompanion-1.3.26-4024B862.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `4024B86248ABF8586CB95DF20C03FEB966C28D16CDA784C0D0B5E0912F07F286` |
+| Next action | Continue P34 with 1.3.27. Verify Expanded 5553213 friendship loss before Skip, including unrelated Town crossings, first arrivals, pickups, explicit choices and both town paths. Follow up on the Emporium 6665291 dead end, ceremony redirects and Kiwi access in docs/research/README.md. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.26 • Ridgeside friendship on both town paths
+
+Verified [Kiarra's two Joja decisions](research/RIDGESIDE.md#kiarra-and-the-two-joja-decisions) and [Robin's community upgrade check](research/BASE.md) against installed data and method metadata. [Seven visits](../Core/KiarraStory.cs) now distinguish the personal answer, host ceremony, actual relationships, friendship and separate trade. Follow can trace the earlier visits. The [personal meter](../Core/FriendshipMeter.cs) holds an unconfirmed gift near the cap and the [walkthrough](../Core/Walkthrough.cs) can reopen verified lost progress on the same day. The scanner checks changed answers and entrances before publishing. Perfection still follows the character definition.
+
+[Verification](TESTS.md#1326-ridgeside-friendship-and-town-choices) passed 163,553 checks, 851 lifecycle assertions with 22 interrupted scans, 664 event cases, 1,953 paths, installed pack, door and assembly comparisons, the read-only audit (237 roots, 364 bodies), both previews and packaging. A test initially failed converting an installed warp token. The corrected reader passed the isolated audit and the entire suite. All 1,116 report rows and 845 grouped or linked examples stayed stable. The seven paired runs per profile matched task IDs and order against 1.3.25. Median panel, guide and full times were 83.31 → 83.33, 123.52 → 123.05 and 136.88 → 137.40 ms using a substitute scanner.
+
+No game, save or deployment test. Co-op refresh, proposal behavior, live doors, accurate walking times and timing of patch application need owner testing. The [next cross-path checks](research/README.md#cross-path-cases-found-during-the-1326-review) prioritize an unrelated Town crossing that can trigger friendship loss in Expanded, followed by an Emporium Follow dead end.
 
 ## 1.3.25 • Friendship visits on both town paths
 

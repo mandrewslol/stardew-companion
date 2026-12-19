@@ -244,6 +244,9 @@ internal sealed class Session : IDisposable
         stamp.Add(Game1.MasterPlayer.eventsSeen.Contains("502261"));
         stamp.Add(player.eventsSeen.Contains("191393"));
         stamp.Add(player.eventsSeen.Contains("502261"));
+        foreach (string id in KiarraStory.Personal) stamp.Add(player.eventsSeen.Contains(id));
+        stamp.Add(player.DialogueQuestionsAnswered.Contains(KiarraStory.Oppose));
+        stamp.Add(player.DialogueQuestionsAnswered.Contains(KiarraStory.Support));
         stamp.Add(player.eventsSeen.Contains("6665290"));
         stamp.Add(player.eventsSeen.Contains("6665291"));
         stamp.Add(player.eventsSeen.Contains("6665292"));
@@ -617,7 +620,7 @@ internal sealed class Session : IDisposable
         if (scanner.HarvestChanged() || scanner.GuildChanged() || scanner.RidgePathsChanged() ||
             scanner.EmporiumChanged() || scanner.VineyardChanged() || scanner.StoreChanged() || scanner.LedgerChanged() ||
             scanner.StarfruitChanged() || scanner.ApplesChanged() || scanner.VictorChanged() ||
-            scanner.FirstYearChanged() || scanner.FirstVineyardChanged())
+            scanner.FirstYearChanged() || scanner.FirstVineyardChanged() || scanner.KiarraChanged())
         {
             dirty = true;
             yield break;

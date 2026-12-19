@@ -1,4 +1,6 @@
-# Coverage of 1.3.25
+# Coverage of 1.3.26
+
+Seven Ridgeside friendship scenes now have individual instructions. The planner distinguishes the farmer's dialogue, the host's town ceremony, current friendship and recorded visits. The guide explains a related recipe and a conditional trade. It does not claim a shop is stocked or predict a proposal will succeed. See the [research notes with spoilers](research/RIDGESIDE.md#kiarra-and-the-two-joja-decisions).
 
 Ten first-year visits have individual deadlines across the base game and Expanded. The planner checks the current farmer, effective event conditions, weather, entrance order and estimated arrival. Missed visits leave the route without counting as completed. A later store visit can survive its predecessor’s deadline when the farmer saw that earlier scene. On the final day, Routes requires the friendship points already in hand. It cannot forecast the next dry day or promise a last-minute gift will work. Other festivals and changed event keys may leave a visit unconfirmed.
 

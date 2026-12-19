@@ -226,6 +226,8 @@ internal static class RouteFacts
         }
         else if (!scene && Interiors.LobbyFor(map) != null && !RidgeShrine.Staircase(id, trip)) return null;
         if (scene) atMap = false;
+        if (scene && id.StartsWith("event:", StringComparison.Ordinal) && KiarraStory.Find(id[6..]) is { } visit &&
+            (!restrictedAccess || map != visit.Map)) return null;
         if (festival && map is not ("Farm" or "FarmHouse")) return null;
         if (map is "SeedShop" or "Sunroom" && day % 7 == 3 && !shoppingWednesday) return null;
         if (!atMap && Interiors.Known(map) && !restrictedAccess) return null;

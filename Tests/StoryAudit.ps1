@@ -58,6 +58,9 @@ $directOrders = New-StringSet
 . "$PSScriptRoot\ShrineEvidence.ps1"
 . "$PSScriptRoot\GuideEvidence.ps1"
 . "$PSScriptRoot\MachineEvidence.ps1"
+. "$PSScriptRoot\FriendshipEvidence.ps1"
+. "$PSScriptRoot\KiarraEvidence.ps1"
+. "$PSScriptRoot\KiarraDoors.ps1"
 . "$PSScriptRoot\HuntEvidence.ps1"
 . "$PSScriptRoot\CellarEvidence.ps1"
 . "$PSScriptRoot\LolaEvidence.ps1"
@@ -265,6 +268,7 @@ foreach ($pair in $cm.Load[System.Collections.Generic.Dictionary[string,StardewV
 $game = [Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $GamePath 'Stardew Valley.dll'))
 try {
     Assert-MachineMethods $game
+    Assert-FriendshipEvidence $game
     Assert-HuntMethods $game
     Assert-CastMethods $game
     # Compare personal collections with local fields. In particular, never
@@ -865,6 +869,10 @@ if ($known['SVE']) {
 Assert-RidgeForageEvidence $known['RSV'] $baseObjects
 if ($known['RSV']) { Assert-RidgeWalks $known['RSV'] }
 if ($known['RSV']) { Assert-RidgeSlotRewards $known['RSV'] }
+if ($known['RSV']) {
+    Assert-Kiarra $known['RSV']
+    Assert-KiarraDoors $known['RSV']
+}
 if ($known['RSV']) { Assert-RidgePond $known['RSV'] }
 if ($known['RSV']) { Assert-LinkedFish $known['RSV'] }
 if ($known['SVE']) {
@@ -1030,7 +1038,10 @@ foreach ($pack in 'SVE','RSV') {
         Assert-ScriptModule $scriptIndex $pack $asm $file.DirectoryName
         Assert-GuideEvidence $pack $asm $known[$pack]
         if ($pack -ceq 'SVE') { Assert-ShadowConditions $asm }
-        if ($pack -ceq 'RSV') { Assert-ShrineEvidence $asm $known['RSV'] $file.DirectoryName }
+        if ($pack -ceq 'RSV') {
+            Assert-ShrineEvidence $asm $known['RSV'] $file.DirectoryName
+            Assert-ProposalEvidence $asm
+        }
         foreach ($type in $asm.MainModule.Types) {
             foreach ($method in $type.Methods) {
                 if (!$method.HasBody) { continue }

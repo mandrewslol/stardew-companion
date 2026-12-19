@@ -54,6 +54,16 @@ For guests, only the current parsed alternatives inform the host check. A person
 
 The 1.3.15–17 review checked [Ridgeside transport and donation counters](RIDGESIDE.md#ten-independent-donations) and [Expanded's Town visits](EXPANDED.md#host-town-visits-and-personal-entry). Both cases demonstrate why the grouping check needs separate story evidence. An existing warp can lead to a blocked crossing. A task can also require repeated visits to the same map on different days, even when the event keys have no date clauses.
 
+## Cross-path cases found during the 1.3.26 review
+
+These are open checks. The presence of a page in the catalogue proves neither a reachable action nor a safe journey.
+
+1. The [Expanded election aftermath](EXPANDED.md) can affect three friendships on Town entry. The guide warns locally. Test an unrelated errand from the farm, a pickup before the route, a stop reached through Town, the last unsafe entry and the first safe one. Only a host with verified keys, prerequisites and opted-in warnings should change the plan. Preserve explicit choices and a way to pursue the visit.
+2. Follow a later Emporium goal back through 6665291 on an early Joja farm. The guide currently stops there. Trace the theater, personal 6665290, host 6663406, actual MorrisTod2 delivery and reward 6663408. Test with only one unfinished prerequisite. Never force the optional 6666291 or 3409. Check every step on a guest with opposite history, after a queued payment and on the Center branch.
+3. A town ceremony already has a task in the community guide. Verify that following the corresponding event can reach that exact task on the correct branch. Check the movie theater achievement separately with each construction path. A shared destination is insufficient evidence.
+4. Check Kiwi after a pre-scroll switch to Joja. Compare 75160188, the live social gate and actual friendship points for 75160177–80. A player with enough points can still satisfy a key. Preserve completed visits, other ways to recover social access and the game's own Great Friends calculation.
+5. Revisit the rainy-day Lola scenes 75160091–93, the rings order and the 2,500 point trade in Ridgeside. Separate an earlier scene occupying a door from a condition actually required by the next visit.
+
 ## Regression scenarios in priority order
 
 These are review targets. [Verification notes](../TESTS.md) describe automated checks and [current results](../STATUS.md) identify shipped changes.

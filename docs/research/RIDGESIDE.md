@@ -233,6 +233,24 @@ Direct inspection of the installed `RidgesideVillage.dll`, `Dateables.NPC_engage
 
 [PerfectionRules](../../Core/PerfectionRules.cs#L45) and [Perfection](../../Providers/Perfection.cs#L91) model the best individual score per category. Do not pool two partial friendship lists. The active character data gives 2,000 points for romance candidates and 2,500 for other counted characters. A dynamic social gate can still contribute when an NPC cannot presently be met. Respect explicit exclusions and keep uncertain conditions unknown. A blocked Kiwi introduction can therefore affect official friendship even if a personal story entry becomes optional. Never remove a person from the official denominator simply to make the optional story total attainable.
 
+### Kiarra and the two Joja decisions
+
+The [Kiarra guide](https://ridgesidevillage.wiki.gg/wiki/Kiarra) describes the proposal refusal and the mailed recipe. In 2.5.17 three mechanisms matter independently. Test the following with a guest whose choices differ from the host's.
+
+* The first question in E1430 records one personal answer. Opposing Joja (751603261) gives 50 points. Supporting it (751603262) loses 100. The second question gives 20, 20 or 0 and shares one response ID. D3559–3563 applies the romance change on location or time updates. A seen event or a missing answer cannot establish which response was chosen. Neither answer buys membership.
+* In the installed code, `Dateables.ApplyPatch` registers `NPC_engagementResponse_Prefix`. After the Kiarra name check at IL_0070 the refusal reads **the host's** 502261. A guest's ceremony, Joja membership alone, a completed repair or a changed romance flag cannot stand in for this check. The refusal does not undo existing relationships.
+* Stardew Valley 1.6.15 `Utility.getMaxedFriendshipPercent` IL_0062–0073 uses the loaded character definition for the 8 or 10 heart threshold. `Utility.GetMaximumHeartsForCharacter` IL_0005–004f uses the live NPC and relationship for a personal limit of 8, 10 or 14. `Farmer.changeFriendship` IL_0096 onward caps gains using that personal limit. If the two sources disagree at 2,000–2,499 points for a friend, wait for fresh evidence before scheduling a gift. The [Perfection](https://stardewvalleywiki.com/Perfection) tally keeps the definition-based test. Companion never calls a friendship mutator or refreshes an NPC.
+
+| Visit | Actual entry and consequences |
+| --- | --- |
+| E1282, 75160325 | 500 points, upstairs at Heaps. All replies give zero. Check the village door, store stairs and returns. |
+| E1430, 75160326 | After 325, 1,000, dry station 06:00–18:00. An earlier station entry can win. Sean's landing tile is not part of this key. |
+| E1531 and E1534, 75160327–28 | After 326 and 327 respectively, 1,500 then 2,000. Two separate dry entries at Administration, 09:00–14:00 and 09:00–18:00. Check the original square and its replacement. The second visit gives +30 for helping or −50 for errands. Its shared answer ID does not identify the choice. |
+| E1273, 75160365 | After 328, current dating test, 2,500, dry through noon at Heaps. The ordinary door opens at 09:00. |
+| E1804 and E1807, 75160366–67 | Upgraded farmhouse level 2, spouse, 3,500 and 16:00–20:00 for 366. No 365 requirement. For 367 only 366 and dry 06:00–12:00 remain. |
+
+The recipe definition in `Data/Objects/Recipes.json` requires eight hearts. It has no event prerequisite. In `Data/Shops.json`, the Free Lance trade needs personal 75160328 **and** 2,000 current points, and costs 50 Spiritual Essence. A loss at the threshold may close that trade while the visit stays complete. The shop's location and stock still need independent confirmation. Keep both rewards out of the event dependency chain. See the [pack checks](../../Tests/KiarraEvidence.ps1), [map checks](../../Tests/KiarraDoors.ps1) and [assembly checks](../../Tests/FriendshipEvidence.ps1).
+
 ## Twelve event-created orders
 
 [StoryOrders](../../Core/StoryOrders.cs) checks the host's received rewards and follow-up scenes. O37–628 has eleven one-time rewards for the cart, two greenhouse projects, Daia and seven distinct crystals. The first greenhouse has no matching end scene in the order table. The seven colors share a follow-up, but an individual reward covers only one color. The final flame project at O2463–2485 has an empty reward list. Its scripted host follow-up provides the closure signal. A guest's record cannot substitute for the host's.

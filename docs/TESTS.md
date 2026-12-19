@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.26 Ridgeside friendship and town choices
+
+1. Compare the installed [response and reward rules](../Tests/KiarraEvidence.ps1), [two square layouts and indoor returns](../Tests/KiarraDoors.ps1) and [game and expansion method branches](../Tests/FriendshipEvidence.ps1). Check both the CP and code versions. Keep the runtime independent of assembly inspection.
+2. [Exercise seven visits](../Tests/KiarraChecks.cs) across town paths with independent host and personal histories, missing or conflicting answers, rain, competing entrances, changed keys, early and late arrivals, an existing relationship and a later point loss. Follow the eight-heart goal back to the station. Remove personal focus and hide secrets.
+3. [Check same-day reopening](../Tests/FriendReopenChecks.cs) with higher caps, lower points, shared visits, repeated and incomplete snapshots, filters and skips. Interrupt a scan at each personal answer, event and entrance change. Compare official and personal targets before and after refresh.
+4. Pending owner test on disposable copies only. Check the host and guest separately during a location change, verify the displayed heart limit against the social menu and compare the first actual station and Administration visits with the route. No existing relationship needs to be changed for testing.
+
 ## 1.3.25 Claire and the last donation
 
 - Compare the [sixteen installed event entries](../Tests/ClaireEvidence.ps1), answer order, effects, schedule overrides and the game's overnight repair command. Inspect the two new predecessor fields and compare the entire 1,116-row report with the preceding release.

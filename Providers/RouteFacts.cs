@@ -64,6 +64,8 @@ internal sealed partial class Scanner
         var host = Game1.MasterPlayer;
         bool HasAccess(string map, string id, bool visited) => map switch
         {
+            _ when id.StartsWith("event:", StringComparison.Ordinal) && KiarraStory.Find(id[6..]) is { } visit =>
+                map == visit.Map && KiarraDoor(map),
             _ when StoryEntrance.First(id) => OpeningDoor(id[6..],map),
             RidgeVisits.Village or RidgeVisits.Hike when id.StartsWith("event:",StringComparison.Ordinal) &&
                 RidgeCalendar.Visits.TryGetValue(id[6..],out var calendar) && calendar.Map==map => visited || CableVisit(map),

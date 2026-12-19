@@ -205,8 +205,8 @@ internal static partial class RouteTravel
             Door(trail.Via, trail.Map, trail.Label, trail.Walk);
         Door(r + "Ridge", r + "RSVNinjaHouse", "Ninja House", 20);
         Door(r + "RSVCliff", r + "KennethHouse", "Kenneth's house");
-        Door(village, r + "3Bros", "Three Brothers", 20);
-        Door(r + "3Bros", r + "3Bros2ndFloor", "Three Brothers upstairs");
+        Door(village, KiarraDoors.Store, "Heaps Store", 20);
+        Door(KiarraDoors.Store, KiarraDoors.Upstairs, "Heaps Store upstairs");
         Door(village, r + "AguarLab", "Aguar's lab", 20);
         Door(r + "AguarLab", r + "AguarBasement", "Lab basement");
         Door(village, r + "LogCabinHotelLobby", "Hotel lobby", 20);
@@ -219,7 +219,7 @@ internal static partial class RouteTravel
         Door(village, r + "LolaShed", "Lola's shed", 20);
         Door(village, r + "AlissaShed", "Alissa's shed", 20);
         foreach (string who in new[] { "Alissa", "Bert", "Blair", "Ezekiel", "Faye", "Freddie", "Ian", "Jeric", "Lenny", "Maddie", "Pika", "Shiro" })
-            Door(village, r + who + "House", who + "'s house", 20);
+            Door(village, r + who + "House", who == "Lenny" ? "Ridgeside Village Administration" : who + "'s house", 20);
         Door(r + "LogCabinHotelLobby", r + "LogCabinHotel2ndFloor", "Hotel second floor");
         Door(r + "LogCabinHotel2ndFloor", r + "LogCabinHotel3rdFloor", "Hotel third floor");
 

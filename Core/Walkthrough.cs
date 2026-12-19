@@ -12,6 +12,8 @@ internal sealed partial class TaskBoard
     private readonly HashSet<string> skipped = new(StringComparer.Ordinal);
     private readonly HashSet<string> skippedOffers = new(StringComparer.Ordinal);
     private readonly HashSet<string> completed = new(StringComparer.Ordinal);
+    private readonly HashSet<string> cappedFriends = new(StringComparer.Ordinal);
+    private readonly HashSet<(string Id, int Points, int Target)> resumedFriends = new();
     private readonly GuideProgress progress = new();
     private readonly SharedActions sharedActions = new();
     private bool preparing, dayOrder, changedPath;
@@ -197,6 +199,8 @@ internal sealed partial class TaskBoard
         {
             routeIds.Clear();
             completed.Clear();
+            cappedFriends.Clear();
+            resumedFriends.Clear();
             skipped.Clear();
             skippedOffers.Clear();
             progress.Reset();
@@ -405,9 +409,9 @@ internal sealed partial class TaskBoard
 
     private void Reconcile()
     {
-        if (travel == null || !HasTrip || travel.Partial) return;
+        if (travel == null || travel.Partial) return;
         // A disappearing offer or quest is not evidence of completion.
-        routeIds.RemoveAll(id =>
+        if (HasTrip) routeIds.RemoveAll(id =>
         {
             if (!book!.Pages.TryGetValue(id, out var page)) return true;
             if (page.History == History.Complete)
@@ -417,6 +421,25 @@ internal sealed partial class TaskBoard
             }
             return !Consider(page) || (preparing ? !Preparatory(page) : !Timed(page));
         });
+        // Include completed companions of a shared gift even if the lead vanished.
+        if (completed.Count != 0) completed.RemoveWhere(ReopenFriendship);
+    }
+
+    private bool ReopenFriendship(string id)
+    {
+        if (!id.StartsWith("person:", StringComparison.Ordinal) ||
+            !book!.Pages.TryGetValue(id, out var p) ||
+            p is not { Subject: Subject.People, Hidden: false, Excluded: false, Uncertain: "",
+                Current: int points, Target: int target } || points < 0 || target is not (2000 or 2500 or 3500))
+            return false;
+        // A verified crossing from at/above to below the limit requires
+        // either lost points or a higher cap. Ignore conflicting readings.
+        if (p.History == History.Complete && points >= target) cappedFriends.Add(id);
+        if (p.History != History.Incomplete || points >= target || !cappedFriends.Contains(id) ||
+            !Allowed(p) || !IsCandidate(p) || !Timed(p) || skipped.Contains(id) ||
+            !resumedFriends.Add((id, points, target))) return false;
+        // Don't loop if two snapshots keep alternating during this day.
+        return cappedFriends.Remove(id);
     }
 
     private void UpdateTrip(RoutePlan? justPlanned)

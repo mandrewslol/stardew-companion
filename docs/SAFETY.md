@@ -1,4 +1,6 @@
-# Save safety and mod compatibility for 1.3.25
+# Save safety and mod compatibility for 1.3.26
+
+The Ridgeside visit checks compare existing answer IDs, event history, point totals, relationship state, character definitions, doors and warps. Any changed observation at publication discards that scan. The same-day reminder history lives in the task board. No change to a relationship, map, character, answer, shop, item, recipe or save is needed.
 
 The new friendship checks read existing personal records, mail, world flags and event keys. For a known unfinished bundle at the abandoned store, the scanner copies its donation flags and compares them again before publishing and during routine refreshes. This uses the existing bundle dictionary and avoids the initializing BundleData getter. The warning and item limit affect only Companion's instructions. They cannot reserve an item, submit a donation, change a scene or prevent another farmer from finishing a bundle.
 

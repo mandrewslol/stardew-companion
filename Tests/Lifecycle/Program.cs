@@ -429,6 +429,7 @@ foreach (string gate in new[] { "69069247", "1056732", "75160260", "75160264", "
     "6665292", "6665293", "6665294", "6665295", "6665296", "6665297", "5553210", "5553213", "5553214",
     "746153081", "908091", "8050109", "908072", "6663408", "Island_Resort", "ccMovieTheaterJoja", "191393",
     "502261", "ccMovieTheater", "3219871", "3219872", "3219873", "3219874", "3219875", "3219876", "3219890",
+    "75160325", "75160326", "75160327", "75160328", "75160365", "75160366", "75160367",
     "7776001", "7776002", "7776003", "7776004", "7776005", "7776006", "7776007", "77760017", "7776008", "7776009",
     "2000000", "2000050", "2000001", "2000002", "2000003", "2000004", "4000001", "2000008", "2000009",
     "733330", "5000000", "1111101", "1001234", "1000036", "3219870", "8185290",
@@ -484,7 +485,7 @@ foreach (bool seen in new[] { false, true })
         "a teammate's fourth donation refreshes the last slot without mail or local inventory changes");
 }
 foreach (string door in new[] { "path", "store", "ledger", "emporium", "vineyard", "plaque", "apples", "east",
-    "first-year", "blue-moon" })
+    "first-year", "blue-moon", "kiarra" })
 {
     var store = Reset();
     store.Value = new() { Walkthrough = true };
@@ -503,6 +504,8 @@ foreach (string door in new[] { "path", "store", "ledger", "emporium", "vineyard
         "stable map crossings restore publication");
 }
 foreach (var change in new Action<Farmer>[] {
+    f => f.DialogueQuestionsAnswered[0] = "751603261",
+    f => f.DialogueQuestionsAnswered[0] = "751603262",
     f => f.questLog[0].completed.Value = true,
     f => f.questLog[0].destroy.Value = true,
     f => f.questLog[0].daysLeft.Value--,
@@ -575,6 +578,7 @@ foreach (var change in new Action<Farmer>[] {
     Game1.player.questLog.Add(new SlayMonsterQuest());
     Game1.player.questLog.Add(new GoSomewhereQuest());
     Game1.player.questLog.Add(new LostItemQuest());
+    Game1.player.DialogueQuestionsAnswered.Add("other");
     Game1.player.mailReceived.Add("other");
     Game1.player.queued.Add("unrelated");
     Game1.player.mailbox.Add("unrelated");
@@ -837,6 +841,7 @@ namespace StardewValley
         public List<SpecialOrder> availableSpecialOrders = new(), specialOrders = new();
         public List<string> acceptedSpecialOrderTypes = new(), completedSpecialOrders = new();
         public List<string> eventsSeen = new(), mailReceived = new(), queued = new(), mailbox = new();
+        public List<string> DialogueQuestionsAnswered = new();
         public List<string> mailForTomorrow => queued;
         public bool hasSkullKey = false;
         public bool hasOrWillReceiveMail(string key) => mailReceived.Contains(key) || queued.Contains(key);
@@ -895,6 +900,7 @@ namespace StardewCompanion
         public bool VictorChanged() => StaleAccess == "east";
         public bool FirstYearChanged() => StaleAccess == "first-year";
         public bool FirstVineyardChanged() => StaleAccess == "blue-moon";
+        public bool KiarraChanged() => StaleAccess == "kiarra";
         public static bool StaleDoor;
         public static bool StaleMeeting;
         public bool ReviewMeetings(Page[] snapshot)
