@@ -139,6 +139,12 @@ internal sealed partial class Scanner
             if (string.IsNullOrWhiteSpace(title) || title.Contains('{')) title = null;
             string pack = StoryRules.OrderPack(key, data?.OrderType);
             journalOrders[key] = "finished:" + key;
+            if ((data == null || data.OrderType == MonsterCrops.Type) && FarmOrder.ByKey.TryGetValue(key, out var farm))
+            {
+                FarmReference(journalOrders[key], farm, FarmDefinition(farm, data), false, true);
+                yield return 0;
+                continue;
+            }
             Add("finished:" + key, Subject.Journal, "Order record • " + (title ?? Place(key)),
                 "The team has completed this order." + (data == null ? " Its definition is no longer loaded." : ""),
                 history: History.Complete, hidden: title == null, source: pack, guideOnly: true, pack: pack, catalogue: true);
@@ -621,6 +627,21 @@ internal sealed partial class Scanner
         string place = board ? OrderVisits.BoardMap(type) : "";
         DataLoader.SpecialOrders(Game1.content).TryGetValue(key, out var data);
         var links = new HashSet<string>();
+        FarmOrder? farm = null;
+        if ((type == MonsterCrops.Type || data?.OrderType == MonsterCrops.Type) && FarmOrder.ByKey.TryGetValue(key, out farm))
+        {
+            if (board) return;
+            bool verified = FarmDefinition(farm, data);
+            if (!verified || !FarmHandoff(farm, order))
+            {
+                string id = journalOrders[key] = "order:" + key + "." + order.generationSeed.Value;
+                FarmReference(id, farm, verified, order.questState.Value == SpecialOrderStatus.InProgress,
+                    p.team.completedSpecialOrders.Contains(key));
+                return;
+            }
+            links.Add("event:" + farm.Start);
+            links.Add("event:" + farm.End);
+        }
         string? Selected(string name)
         {
             if (!order.selectedRandomElements.TryGetValue(name, out var choice) || choice < 0 ||
@@ -1152,9 +1173,10 @@ internal sealed partial class Scanner
             orderVisits[taskId] = new(handoffs, catches, missingRecipient, shipment);
             foreach (var fish in catches) RequestOrderFish(fish.Id);
         }
+        if (farm != null) text += "\n\n" + farm.Guide;
         Add(taskId, Subject.Journal,
             (board ? "Board • " : "") + (title ?? "Special order"), text, queuedOnly ? State.Blocked : state,
-            history, place, links: links.ToArray(), source: pack,
+            history, place, hidden: farm != null, links: links.ToArray(), source: pack,
             action: queuedOnly ? "" : board ? "Review " + (title ?? "the offer") : title ?? "Special order",
             hint: queuedOnly ? "Awaiting overnight credit" : board ? boardName : done || failed ? "Order record" : duration,
             days: !board && !queuedOnly && days == 1 ? 0 : null,

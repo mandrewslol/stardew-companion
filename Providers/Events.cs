@@ -232,9 +232,11 @@ internal sealed partial class Scanner
                         route=EventEntry.Check(route with {Safe=false,HasProgressGate=false},"Confirm the changed entrance condition.");
                     if (ExpandedFollowUp.Visits.TryGetValue(id, out var followUp) &&
                         (!sve || !ExpandedRoutesInstalled() || !followUp.Matches(map, key, season)))
-                        route = EventEntry.Check(route with { Safe = false, HasProgressGate = false, ScheduleSlot = false },
+                        route = EventEntry.Check(route with { Safe = false, HasProgressGate = false, ReserveSlot = false, RequiredScene = null },
                             "Confirm the installed Expanded visit and season.");
-                    if ((route.Landing!=null || homeVisit!=null || opening!=null || followUp!=null ||
+                    if (full && sve && FarmOrder.Scene(id) && FarmVisit(facts, id, map, key) is { } farm)
+                        route = route with { FarmVisit = farm, Safe = false, HasProgressGate = true };
+                    if ((route.Landing!=null || homeVisit!=null || opening!=null || followUp!=null || route.FarmVisit!=null ||
                         rsv && RidgeCalendar.Visits.ContainsKey(id)) && route.State is State.Now or State.Today)
                         route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
                     if (Game1.eventsSeenSinceLastLocationChange.Contains(id) && route.State is State.Now or State.Today)
@@ -287,6 +289,10 @@ internal sealed partial class Scanner
         void Publish(string id, List<Route> variants)
         {
             bool seen = p.eventsSeen.Contains(id);
+            // Leave all candidates in the engine's entry queue, even when a
+            // different layout, setting or changed key prevents a suggestion.
+            if (sve && FarmOrder.Scene(id) && variants.Any(v => v.FarmVisit == null)) return;
+            var farm = variants[0].FarmVisit;
             if (ScriptEvents.Reference(id, seen) is { } note)
             {
                 Pages.Add(note);
@@ -297,6 +303,7 @@ internal sealed partial class Scanner
                 if (!route.Safe || !Visited(route.Map)) { safe = false; break; }
             StorySources.Events.TryGetValue(id, out var scene);
             Func<string, bool> access = id == "0" ? map => map == TownVisit.Museum && MuseumEntrance() :
+                farm != null ? map => UniqueLocation(map) && Confirmed(map) :
                 StoryEntrance.Visits.ContainsKey(id) ? map=>seen || OpeningDoor(id,map) :
                 sve && ExpandedFollowUp.Visits.ContainsKey(id) ? map => seen || UniqueLocation(map) && Confirmed(map) :
                 rsv && RidgeLanding.For(id) is { } landing ? map=>map==landing.Map && (seen || LandingAccess(landing)) :
@@ -324,8 +331,13 @@ internal sealed partial class Scanner
             if (task && JournalRoutes.Duplicates(id, activeQuest)) task = false;
             var state = seen ? State.Reference : best.State;
             var (name, origin) = EventName(id, sve, rsv, age);
+            if (farm != null)
+            {
+                name = farm.Title;
+                origin = "SVE";
+            }
             string pack = scene?.Pack ?? origin ?? StoryRules.EventPack(id);
-            bool optional = scene?.Optional == true;
+            bool optional = scene?.Optional == true || farm != null;
             bool uncertainRoute = scene == null || optional || best.State == State.Check ||
                 best.Uncertain != "" || !best.HasProgressGate && !task;
             History history = seen ? History.Complete : uncertainRoute ? History.Unknown : History.Incomplete;
@@ -388,6 +400,13 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (farm != null)
+            {
+                action = farm.Step(id) + " • " + farm.Title;
+                steps.Add(farm.Step(id) + ".");
+                body.Append("\n\n").Append(farm.Guide);
+                links = links.Append(journalOrders.GetValueOrDefault(farm.Key) ?? "order-guide:" + farm.Key).Distinct().ToArray();
+            }
             if (followUp != null)
             {
                 action = followUp.Title;
@@ -500,6 +519,8 @@ internal sealed partial class Scanner
                 }
                 if (Highlands.Place(id) != null && !facts.Seen(Highlands.Boat))
                     links = links.Append("event:" + Highlands.Boat).ToArray();
+                if (id == Highlands.Reward)
+                    links = links.Append("event:" + ExpandedFollowUp.Wand).Distinct().ToArray();
                 if (id is Highlands.Meet or Highlands.Free)
                     links = links.Append("stock:(O)" + Highlands.Key).Distinct().ToArray();
             }
@@ -605,7 +626,7 @@ internal sealed partial class Scanner
                 seasonal: EventRules.Seasonal(variants, best, (int)Game1.season, day),
                 guideOnly: !task, relationships: best.Relationships,
                 uncertain: best.Uncertain, locked: best.Locked,
-                pack: pack, catalogue: scene?.Script != true, entryBlocks: best.EntryBlocks,
+                pack: pack, catalogue: scene?.Script != true && farm == null, entryBlocks: best.EntryBlocks,
                 requiresEvent: history == History.Incomplete && scene is { Script: false } && !optional
                     ? StoryImpact.Required(id, variants) : null);
         }
@@ -770,7 +791,8 @@ internal sealed partial class Scanner
             LegendaryTrio.Return => "Legendary Trio follow-up",
             Badlands.Arrival => "Meet the guards",
             Badlands.Treasure => "Cross the Badlands",
-            Badlands.WeaponMarker or Badlands.ScheduleMarker or Highlands.Chest => "Chest spawn record",
+            Badlands.WeaponMarker or Badlands.ScheduleMarker => "Chest spawn record",
+            Highlands.Chest => "Highlands outpost record",
             Highlands.Intro => "Board Marlon's boat",
             Highlands.Crops => "Start Monster Crops",
             Highlands.Reward => "Advance the Monster Crops reward",

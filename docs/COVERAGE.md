@@ -1,4 +1,4 @@
-# Coverage of 1.2.68
+# Coverage of 1.2.69
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -10,7 +10,7 @@ For accepted [special orders](ROUTES.md), the planner can choose a different val
 
 Five supply letters in the installed Expanded pack test the original `Marlon` friendship record. The social character uses `MarlonFay`. Companion keeps those records separate and labels both in F8 if both are known and have the same name. Reaching the necessary friendship on an ordinary Expanded farm remains unverified.
 
-Read the [Completion and Traveling Cart notes](COMPLETION.md) for the quest, order, recipe and secret inventories. Read [Routes](ROUTES.md) for grouping requirements. The installed definition audit has 130 quest IDs and 83 order IDs. Seven more scripted hooks had no matching definition. A found definition is not proof of a reachable or completed path. Exclusive choices, dynamic patches and private quest data limit any claim of complete coverage.
+Read the [Completion and Traveling Cart notes](COMPLETION.md) for the quest, order, recipe and secret inventories. Read [Routes](ROUTES.md) for grouping requirements. The installed definition audit has 130 quest IDs and 83 order IDs. [Seven additional orders](SCRIPT-AUDIT.md) belong to two optional Expanded maps. They stay outside the shared checklist. Exclusive choices, dynamic patches and private quest data limit any claim of complete coverage.
 
 The optional [walkthrough](ROUTES.md) uses currently enabled actions. It can group an accepted order, a nearby donation or a time-sensitive visit together. It uses these same checks for expansion content. A completion record, never-seen event or map name alone cannot establish a visit. Some rewards have no reliable completion signal. See [the research](GROUPING-RESOURCES.md) for supported examples and limits.
 
@@ -61,7 +61,7 @@ The separate [trigger audit](../Tests/DayMailEvidence.ps1) checks 65 actions and
 | RSV legacy gate | 1 | The old entry requires a sentinel mail flag. The alternate visit has its own checks. A private trigger is unverified. |
 | AGE cleanup | 1 | The pack removes a stuck journal item. No additional errand. |
 
-The [script audit](SCRIPT-AUDIT.md) checks 62 variants across these 51 IDs. The 32 letters keep their own delivery checks. The other 19 records have concealed guide entries. Their presence alone never sends you to a door. All 13 distinct scene IDs referenced by the seven unmatched hooks were absent from the inspected event definitions. Other packs and runtime additions can change that result.
+The [script audit](SCRIPT-AUDIT.md) checks 62 variants across these 51 IDs. The 32 letters keep their own delivery checks. The other 19 records have concealed guide entries. Their presence alone never sends you to a door. All 13 distinct start and end IDs for the seven map orders were absent from the installed definitions. The separate map checks cover 21 scene IDs including introductions and follow-ups. Neither optional map was available for live testing.
 
 The [event checks](../Tests/ExpansionEvents.ps1) exercise Marlon's town board prerequisite, two variants after the Wizard's letter and the Trout Derby restrictions on Penny's forest visit. They also test selected dialogue branches, topics and note combinations. The raw expansion check includes five Ridgeside arrival variants, nine substituted keys and three theater alternatives. It uses invented dates, entrances and admission. The distinct theater branches share a trigger. This check does not establish that every patch is active or every scene can be suggested.
 

@@ -224,6 +224,14 @@ internal sealed partial class Scanner
             Try("special order catalogue", () =>
             {
                 string type = data.OrderType ?? "";
+                if (type == MonsterCrops.Type && FarmOrder.ByKey.TryGetValue(key, out var farm))
+                {
+                    if (!journalOrders.ContainsKey(key) && FarmDefinition(farm, data) &&
+                        farm.Branch(Game1.MasterPlayer.eventsSeen.Contains))
+                        FarmReference("order-guide:" + key, farm, true, team.Contains(key),
+                            p.team.completedSpecialOrders.Contains(key));
+                    return;
+                }
                 string pack = StoryRules.OrderPack(key, type);
                 var links = new List<string>();
                 string info = StoryOrderStart(key, type, data.RequiredTags, data.Condition, links);
@@ -318,6 +326,11 @@ internal sealed partial class Scanner
         }
         var conditions = (tags ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         string? finish = StoryRules.OrderEnd(key);
+        if (key == MonsterCrops.Key && type == MonsterCrops.Type && ExpandedRoutesInstalled())
+        {
+            links.Add("event:" + ExpandedFollowUp.Wand);
+            steps.Add("After the deliveries, enter the farmhouse. Then step onto the farm with a free backpack slot for Lance's reward.");
+        }
         if (finish != null) Scene(finish, conditions.Contains("!event_" + finish)
             ? "Follow-up scene (must be unseen for this offer)" : "Follow-up scene");
         foreach (string tag in conditions)

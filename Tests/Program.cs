@@ -180,6 +180,7 @@ HomeVisitChecks.Run(Check);
 DayLetterChecks.Run(Check);
 StoryEntranceChecks.Run(Check);
 ExpandedFollowUpChecks.Run(Check);
+FarmOrderChecks.Run(Check);
 RidgeErrandChecks.Run(Check);
 CellarChecks.Run(Check);
 SwampChecks.Run(Check);

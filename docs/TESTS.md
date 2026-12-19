@@ -226,6 +226,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.2.69 Optional farms and reward delivery
+
+[Farm tests](../Tests/FarmOrderChecks.cs) cover the 21 distinct scenes, all 15 objective counters, the two deed paths, early and late offers, layout mismatches, team evidence, box identifiers, hidden references and combined handoffs. The [script evidence](../Tests/ScriptEvidence.ps1) matches each start and end to the installed expansion module. [Reward evidence](../Tests/HighlandsEvidence.ps1) checks the two scripts, the separate marker, spawn data and compiled item references. [Visit tests](../Tests/ExpandedFollowUpChecks.cs) check slot reservation, retirement and grouping. Compare the local journal with 1.2.68 and expect the seven classifications in the separate script report to change.
+
+For a live check use an existing backed-up farm with the appropriate map. Check the offer before and after a choice, the separate visit before a donation box appears, and the effect of a full backpack on the reward trip. Verify the task retires after the scene. The offline checks do not exercise live Content Patcher timing, cooperative play or the actual item grant.
+
 ## 1.2.68 Expansion scripts
 
 The [script audit](SCRIPT-AUDIT.md) covers all 51 indexed scripts, their 62 variants and seven unmatched order hooks. [Script event checks](../Tests/ScriptEventChecks.cs) test the 19 concealed references before and after recording, the 32 separate mail paths, patched gates, scene priority and a stale Guild journal. Compare both story reports with 1.2.67 and check the installed spawn conditions. In play, verify that a pending journal cleanup cannot reactivate the conversation and that reading tomorrow's mail still advances the actual task.

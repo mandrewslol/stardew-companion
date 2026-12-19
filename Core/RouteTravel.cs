@@ -463,7 +463,7 @@ internal static class RouteTravel
 
     private readonly record struct VisitInfo(int Map, int Open, int Close, int Duration, bool Entry, int Via);
 
-    // The morning scene gives an item. Preserve the observed slot through
+    // A farm handoff gives an item. Preserve the observed slot through
     // entry, then allow only conversations and handoffs using carried items.
     internal static bool AfterSchedule(Page page) =>
         page.Subject is Subject.People or Subject.Journal &&

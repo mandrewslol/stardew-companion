@@ -176,6 +176,7 @@ function Assert-ScriptModule($data,$pack,$asm,$dir) {
         Assert-Story ($data.Repeat.Count -eq 11) 'repeat event count'
     }
     if ($pack -ceq 'SVE') {
+        Assert-WandModule $asm
         Assert-MethodEvidence ($asm.MainModule.GetType('StardewValleyExpanded.AddSpecialOrdersAfterEvents')) 'UpdateSpecialOrders' @(
             'callvirt StardewValleyExpanded.AddSpecialOrdersAfterEvents/SpecialOrderConditions::get_HasSeenEvents',
             'callvirt StardewValleyExpanded.AddSpecialOrdersAfterEvents/SpecialOrderConditions::get_HasNotSeenEvents',
@@ -217,14 +218,16 @@ function Assert-ScriptInventory($data,$index,$known,$modules,$entries,$records,$
         $absent=New-StringSet
         foreach ($id in $unmatched.Keys) {
             $row=$records["UnmatchedHook/$id"]
+            $owner=if ($id -cin 'Robin4','Clint3','Lewis2','Morris') { 'GrandpasFarm' } else { 'FrontierFarm' }
             Assert-Story ($row.Pack -ceq 'SVE' -and !$records.ContainsKey("Order/$id") -and
+                (Read-Rule FarmHook $id) -ceq ($owner+'/'+$unmatched[$id]) -and
                 !(Read-Rule OrderStart $id) -and !(Read-Rule OrderEnd $id) -and
                 $missing.Contains($id) -and (($row.Starts -join ',')+','+($row.Ends -join ',')) -ceq $unmatched[$id]) "standalone hook $id"
             foreach ($scene in $unmatched[$id].Split(',')) {
                 Assert-Story (!$entries.Contains($scene) -and !$index.ContainsKey($scene)) "review newly supplied hook scene $scene"
                 [void]$absent.Add($scene)
             }
-            $data.Rows.Add($id,"SVE`t$id`tUnmatchedHook`t"+$unmatched[$id])
+            $data.Rows.Add($id,"SVE`t$id`t$owner`t"+$unmatched[$id])
         }
         Assert-Story ($absent.Count -eq 13) 'absent hook scene IDs'
     }

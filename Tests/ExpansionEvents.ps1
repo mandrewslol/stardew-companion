@@ -540,6 +540,7 @@ if ($installed.SVE) {
     $followUps = $dll.GetType('StardewCompanion.ExpandedFollowUp').GetField('Visits','Static,NonPublic').GetValue($null)
     $branches = @{
         '6951321' = '{"HasSeenEvent |contains=6951319":true}'
+        '65360188' = '{"HasSeenEvent":"65360187"}'
         '65360182' = @(
             '{"Hearts:Lance":"{{Range: 2, 14}}","HasSeenEvent |contains=6951321":true}'
             '{"HasSeenEvent |contains=6951321":true,"HasFlag |contains=galaxySword":true,"HasFlag":"ccMovieTheater, ccMovieTheaterJoja","HasWalletItem":"SkullKey"}'
@@ -576,6 +577,15 @@ if ($installed.SVE) {
             switch ($id) {
                 '6951321' {
                     [void]$seen.Add('6951319')
+                    $facts.FreeSlots = 0
+                    Confirm-EventRow $visit $false Blocked
+                    $facts.FreeSlots = 1
+                }
+                '65360188' {
+                    [void]$seen.Add('67363138')
+                    Confirm-EventRow $visit $false Blocked
+                    [void]$seen.Remove('67363138')
+                    [void]$seen.Add('65360187')
                     $facts.FreeSlots = 0
                     Confirm-EventRow $visit $false Blocked
                     $facts.FreeSlots = 1

@@ -45,7 +45,7 @@ internal sealed record Route(string Map, State State, string Description, string
     internal string? RequiredScene { get; init; }
     internal RidgeLanding? Landing { get; init; }
     internal EntryBlocks? EntryBlocks { get; init; }
-    internal bool ScheduleSlot { get; init; }
+    internal bool ReserveSlot { get; init; }
     public int Opens { get; init; } = 600;
     public int Closes { get; init; } = 2600;
     public bool RequiresPresence { get; init; }
@@ -56,6 +56,7 @@ internal sealed record Route(string Map, State State, string Description, string
     public int? Days { get; init; }
     public int SeasonMask { get; init; } = 15;
     public bool HasProgressGate { get; init; }
+    internal FarmOrder? FarmVisit { get; init; }
     public bool WaitingForDate { get; init; }
     public bool RequiresFestival { get; init; }
     public string[]? Relationships { get; init; }
@@ -242,6 +243,7 @@ internal static class EventRules
         // Even if another patch adds a conventional gate to a silent or
         // repeatable key, only its own handler can establish a real task.
         if (StorySources.Events.TryGetValue(id, out var source) && source.Script) return false;
+        if (FarmOrder.Scene(id)) return sve && route.FarmVisit != null && route.HasProgressGate;
 
         // Content Patcher When clauses live outside the key. Recheck selected
         // installed pack gates even if the corresponding asset is still cached.

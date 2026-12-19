@@ -14,7 +14,9 @@ One reason appears per item. Active goals and other available needs are checked 
 
 ## 0.8.0 quest audit
 
-The build runs [StoryAudit](../Tests/StoryAudit.ps1) against local assets and code metadata. It found 66 base quest IDs, 40 RSV additions, 24 AGE additions and an SVE edit to an existing quest. Orders comprised 33 base, 35 RSV and 15 SVE. The audit identified 22 scripted order hooks with definitions and 7 without, 30 mail starts, 17 direct continuations and 64 event commands including 5 branch commands. It distinguished 52 placeholders and 3 event removals. These are definition counts. Settings, choices and private scripts affect which can run.
+The build runs [StoryAudit](../Tests/StoryAudit.ps1) against local assets and code metadata. It found 66 base quest IDs, 40 RSV additions, 24 AGE additions and an SVE edit to an existing quest. Orders comprised 33 base, 35 RSV and 15 SVE. The audit identified 22 scripted order hooks with installed definitions, [7 optional map hooks](SCRIPT-AUDIT.md), 30 mail starts, 17 direct continuations and 64 event commands including 5 branch commands. It distinguished 52 placeholders and 3 event removals. These are definition counts. Settings, choices and private scripts affect which can run.
+
+Grandpa's Farm has four conditional orders. Frontier Farm has three. Neither map is required for the shared completion total. A choice between two orders can lead to the same scene. Only the team's record for the specific order confirms its completion. A past reward scene also cannot prove that an item is still in your inventory.
 
 Additional pages cover forest family requests, town upgrades, challenge shrines, 11 island projects, Field Office donations, the Ridgeside shrine and Summit Farm renovations, the SVE network and two guild expansion shop unlocks. Unknown or unvisitable records stay out of automatic suggestions.
 

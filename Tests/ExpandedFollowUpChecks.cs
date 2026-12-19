@@ -12,6 +12,7 @@ internal static class ExpandedFollowUpChecks
         foreach (var (key, season) in new[]
         {
             ("6951321/w sunny/c 1/t 600 1000", "spring"),
+            ("65360188/c 1", "spring"),
             ("65360182/t 600 1100", "spring"),
             ("5407916/w sunny/t 1000 1700", "spring"),
             ("5407917/w sunny/z winter/z fall/z summer/t 600 1700", "spring"),
@@ -27,6 +28,7 @@ internal static class ExpandedFollowUpChecks
             var clauses = StoryCache.Tokenize(parts, 1);
             var f = facts with { Season = season, Time = id switch { "1090507" => 2000, "5407916" => 1000, _ => 800 } };
             if (id == "65360182") f = f with { Seen = k => k == "6951321", Points = k => k == "Lance" ? 500 : null };
+            if (id == ExpandedFollowUp.Wand) f = f with { Seen = k => k == Highlands.Reward };
             Route Read(EventFacts data, bool rain = false, bool green = false) => EventEntry.Apply(data, id,
                 EventRules.ReadParsed(data, visit.Map, clauses, rain)!, green, true, true, true);
             bool Can(EventFacts data) => EventRules.Suggest(data, id, Read(data), true, true, true, true);
@@ -81,11 +83,28 @@ internal static class ExpandedFollowUpChecks
             switch (id)
             {
                 case "6951321":
-                    check(r.ScheduleSlot && !Can(f with { FreeSlots = 0 }) && !Can(f with { FreeSlots = null }) &&
-                        !Read(f with { FreeSlots = 0 }).ScheduleSlot && ExpandedFollowUp.ReservesSlot(pageId) &&
-                        GroupHints.Scene(r with { ScheduleSlot = false }, clauses, (_, _, end) => end, _ => 0, out _) == null &&
+                case ExpandedFollowUp.Wand:
+                    check(r.ReserveSlot && !Can(f with { FreeSlots = 0 }) && !Can(f with { FreeSlots = null }) &&
+                        !Read(f with { FreeSlots = 0 }).ReserveSlot && ExpandedFollowUp.ReservesSlot(pageId) &&
+                        GroupHints.Scene(r with { ReserveSlot = false }, clauses, (_, _, end) => end, _ => 0, out _) == null &&
                         GroupHints.Scene(r, StoryCache.Tokenize(["c 2"]), (_, _, end) => end, _ => 0, out _) == null,
-                        "only the verified free schedule slot is routable");
+                        "only the verified free handoff slot is routable " + id);
+                    if (id == ExpandedFollowUp.Wand)
+                    {
+                        var marker = f with { Seen = k => k == Highlands.Chest };
+                        check(!Can(marker) && Read(marker).RequiredScene == Highlands.Reward &&
+                            Read(marker with { FreeSlots = 0 }).RequiredScene == null &&
+                            r.Relationships == null && r.State == State.Now && Read(f, rain: true).State == State.Now &&
+                            !visit.Matches("Farm", id + "/c 2", season) &&
+                            StoryRules.OrderEnd("Lance") == Highlands.Reward &&
+                            ScriptEvents.Reference(Highlands.Chest, true) is { Trip: null, History: History.Unknown } note &&
+                            note.Links!.Contains(pageId), "silent outpost marker never grants or gates the reward");
+                        board.SetWalkthrough(true);
+                        board.ToggleSubject(Subject.Secrets);
+                        board.Publish(new Index([page with { State = State.Reference, History = History.Complete },
+                            ScriptEvents.Reference(Highlands.Chest, false)!], false), state);
+                        check(board.Rows.Length == 0, "recorded farm visit retires even with no outpost marker");
+                    }
                     var errand = after with { Place = from, Trip = new(from) };
                     check(RouteTravel.Plan(from, f.Time, [errand, page], [], preserveOrder: true) == null &&
                         RouteTravel.Plan(from, f.Time, [page, errand], [], preserveOrder: true) != null &&

@@ -72,7 +72,7 @@ internal static class Highlands
         if (id == Reward)
         {
             yield return "Enter the farmhouse after completing Monster Crops. This advances the reward silently.";
-            yield return "Leave one backpack slot free and step onto the farm for Lance's follow-up.";
+            yield return "Leave one backpack slot free for Lance's visit on the farm. If the scene hasn't loaded yet, check again tomorrow.";
             yield break;
         }
         if (id == Intro)

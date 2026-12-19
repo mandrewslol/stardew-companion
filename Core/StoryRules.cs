@@ -305,8 +305,12 @@ internal static class StoryRules
         _ => null
     };
 
+    public static string? FarmHook(string id) => FarmOrder.ByKey.TryGetValue(id, out var farm)
+        ? farm.Module + "/" + farm.Start + "," + farm.End : null;
+
     public static bool OptionalOrder(string id, string? type, string? tags, bool repeatable) =>
         repeatable || id is "Apples" or "MorrisTod2" or "MorrisTod3" ||
+        type == MonsterCrops.Type && FarmOrder.ByKey.ContainsKey(id) ||
         type is "Qi" or "DesertFestivalMarlon" || OrderPack(id, type) == "Other" ||
         tags?.Contains("NOT_IMPLEMENTED", StringComparison.Ordinal) == true;
 }

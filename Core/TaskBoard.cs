@@ -340,8 +340,11 @@ internal sealed partial class TaskBoard
         if (book == null) return;
         Hidden = Review().OrderBy(r => r.Action).ToArray();
         var visibleIds = GuidePaused ? prefs.TaskIds : Selected;
+        // A scoped guide reveal can restore a selected visit. A former
+        // task that is now only a concealed reference stays in the guide.
         Active = visibleIds.Distinct().Where(id => !string.IsNullOrEmpty(id) && book.Pages.ContainsKey(id) &&
-            !prefs.Dismissed.Contains(id) && !prefs.Snoozed.Contains(id) && Allowed(book.Pages[id])).Select(id =>
+            !prefs.Dismissed.Contains(id) && !prefs.Snoozed.Contains(id) && Allowed(book.Pages[id]) &&
+            book.Pages[id] is not { Hidden: true, GuideOnly: true }).Select(id =>
             {
                 var page = book.Pages[id];
                 if (page.Needs is not { Length: > 0 }) return Suggestion.From(page);

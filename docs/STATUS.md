@@ -2,14 +2,24 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Planning only**. The owner's P34 authorization ends at 1.2.68. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
+| Mode | **Planning only**. P34 was authorized through 1.2.69. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.68 (`dist/StardewCompanion-1.2.68-188382BB.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `188382BB2A06CC3FC1B233DD8118E80EAECB207ED1014D17D78374521AC6AB6D` |
-| Next action | Stop at 1.2.68. No further patch authorized. |
+| Release | Stardew Companion 1.2.69 (`dist/StardewCompanion-1.2.69-4E5D9161.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `4E5D91618768904CA92AB0EDC5C7D659F782530CBFFD7299A5BF56ED4235AA81` |
+| Next action | Stop after the 1.2.69 push. No further implementation is authorized. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.69 • Optional farm orders and the Highlands reward
+
+[The source audit](SCRIPT-AUDIT.md) located all seven hooks in the author's 1.15.11 map packs. Neither is installed here. [The farm rules](../Core/FarmOrder.cs) and [reader](../Providers/FarmOrders.cs) match four orders on Grandpa's Farm and three on Frontier Farm. The event, journal and catalogue readers check 21 related scenes, 15 counters, the active layout and the specific team record. The map orders stay outside shared totals. Two ledger listings now have conditional directions in the farm guides. A stale pin cannot reactivate a concealed reference.
+
+[Follow-up rules](../Core/ExpandedFollowUp.cs) and [scene routing](../Core/GroupHints.cs) protect an empty slot for the direct reward after Monster Crops. The installed script, weapon entry, code module and spawn data agree. Only the farm scene gives the reward. Its record cannot prove the item is still held.
+
+The file-based release suite ran `Build.ps1 -Package`, both `Tests/Preview.ps1` checks and seven paired runs per profile with `Tests/CompareLoading.ps1` against v1.2.68. All 155,017 assertions, 287 lifecycle assertions, 644 event eligibility cases, 1,953 paths, preference checks and previews passed. The compiled review covered 235 roots, 362 method bodies or signatures, 40 delegate references and 50 review points. No compiler warnings or errors. All 1,116 journal rows matched byte for byte. Only the seven farm classifications changed in the script report. All 845 grouped or linked examples and synthetic task IDs and order were retained. Median final times in milliseconds went from 80.357 to 80.243 for the panel, 121.245 to 120.213 for the guide and 132.167 to 132.282 for all categories.
+
+No game launch, save changes or deployment. [The checks](TESTS.md#1269-optional-farms-and-reward-delivery) use synthetic states for the optional farms. Live layout edits, Content Patcher refresh timing, settings, multiplayer synchronization and actual reward collection remain unverified.
 
 ## 1.2.68 • Expansion scripts
 

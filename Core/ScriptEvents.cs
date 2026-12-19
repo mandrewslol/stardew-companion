@@ -49,8 +49,9 @@ internal static class ScriptEvents
                 "Carrying the key into the farmhouse, Highlands or cavern can register it automatically. Freeing the prisoner is a separate step.",
                 HighlandKey.Id, HighlandKey.Register, "event:" + Highlands.Free),
             "HighlandsChest" => Note("Highlands outpost record",
-                "This silent marker follows the reward scene. It cannot confirm whether a chest appeared or what you collected.",
-                "event:" + Highlands.Reward),
+                "This silent marker gives no item. In Expanded 1.15.11, Lance hands over the Diamond Wand on the farm. " +
+                "Follow the farmhouse step and keep one backpack slot free. This record cannot confirm possession.",
+                "event:" + Highlands.Reward, "event:" + ExpandedFollowUp.Wand),
             "OutpostChest" => Note("Outpost weapon chests",
                 "This marker affects chest spawns. Check the two weapon chests at Castle Village Outpost at [27, 37] and [29, 37] separately.",
                 "secret:SVE:shield", "secret:SVE:splitter"),

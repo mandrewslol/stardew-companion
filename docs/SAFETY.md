@@ -1,4 +1,4 @@
-# Save safety and mod compatibility for 1.2.68
+# Save safety and mod compatibility for 1.2.69
 
 **Scope** — Windows, Stardew Valley 1.6.15 and SMAPI 4.5.2. See the [current candidate and hash](STATUS.md) for the latest verified build. The review uses compiled code, installed assembly metadata and isolated tests. Live behavior still needs checking in the owner's game.
 
@@ -12,6 +12,10 @@
 | Outside the game | The separate [developer replay](../Tests/SaveAudit.ps1) reads selected XML and content locally. The replay, its inputs and the audit tools are excluded from the ZIP. No runtime save-file parsing, external services or keys are involved. |
 
 SMAPI distinguishes JSON files relative to a mod from data attached to a save. Companion uses the former. See the [SMAPI data documentation](https://stardewvalleywiki.com/Modding%3AModder_Guide/APIs/Data). Keep an independent [save backup](https://stardewvalleywiki.com/Saves) outside the active save directory. Use normal mod and preference directories, with no links redirecting preferences to game files.
+
+## 1.2.69 Optional map orders and the farm reward
+
+The [order reader](../Providers/FarmOrders.cs) checks installed versions, effective order data, counters, existing event and mail flags, participants, box ownership and tile actions. It never calls the expansion's order handler or a tile action. A reserved backpack slot is a restriction on the proposed itinerary. Companion never moves an item, awards a reward or changes backpack capacity. The existing preference format and write path are unchanged.
 
 ## What the checks establish
 

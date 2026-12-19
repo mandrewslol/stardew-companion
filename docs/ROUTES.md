@@ -73,6 +73,10 @@ On floors 1 through 9, check the directions for the next passage and any switche
 
 When Monster Crops is active, the guide checks each crop separately. If Lance is nearby, it packs as many deliveries as you can make before he moves. Otherwise it looks for a ripe crop you still need. The guide lists planting dates at base speed. The optional seed sources page appears under Secrets.
 
+After the deliveries, enable Events and Secrets for the reward visits. The guide checks the farmhouse step and keeps a free backpack slot for the farm visit. A trip that would use the slot first must wait. You can leave Lance unchecked in the relationship settings.
+
+On Grandpa’s Farm or Frontier Farm, enable Quests, Events and Secrets to include the map’s optional projects. Introductions and handoffs have separate requirements. The route checks the current map, order terms, player participation and donation site before planning a deposit. Some settings replace a project with an immediate unlock. [See the map guide](SCRIPT-AUDIT.md) for the individual requirements and story spoilers.
+
 If you have seeds and no ready handoff or harvest, check the route for planting coordinates. You can plant several kinds in one greenhouse visit. If an outdoor crop will die at the season change, the route can suggest a replacement in an empty, watered plot. It also checks eligible farmhouse Garden Pots and island soil while you're there. Keep watering and give the harvested crops to Lance for credit.
 
 With Secrets enabled, Monster Crops can suggest a single Highlands search for up to three kinds of seed. Routes checks which sightings fit your backpack and return time. Identical-looking enemies can have different loot, so the guide names species and areas. If a Legendary Trio hunt already passes a possible source, the guide can suggest a fight along the way. Keep a slot free for the trophy and skip extra fights if you fall behind.

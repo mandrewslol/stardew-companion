@@ -109,6 +109,9 @@ internal sealed partial class Scanner
             {
                 if (++rows % 60 == 0) yield return 0;
                 if (sale == null) { SkippedRecords = true; continue; }
+                // SVE registers the shops even on farms without either ledger.
+                // Only describe them in the relevant farm expansion guide.
+                if (FarmOrder.Ledger(key, sale.ItemId)) continue;
                 if (!full && !RequiredInPanel(sale.ItemId)) continue;
                 if (full)
                 {

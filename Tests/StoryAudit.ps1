@@ -858,7 +858,7 @@ foreach ($id in $verified) { [void]$records["Order/$id"].Flags.Add('verified-hoo
 foreach ($key in $deletions) {
     if ($records.ContainsKey($key)) { [void]$records[$key].Flags.Add('removal-row') }
 }
-Write-Output "Story code hooks with definitions $($verified.Count), standalone hooks excluded $($missing.Count)"
+Write-Output "Story code hooks with local definitions $($verified.Count), optional farm hooks checked separately $($missing.Count)"
 # Check other installed mod folders for additional direct patches. They are
 # reported separately, never evaluated as enabled content or copied to disk.
 foreach ($dir in Get-ChildItem -LiteralPath $mods -Directory) {
@@ -1017,5 +1017,5 @@ Assert-Story ($expectedIds.Count -eq 0) 'missing ID after TSV round trip'
 if ($known.Count -eq 3) {
     Assert-Story ($fingerprint -ceq 'F448AED5490443728668B3D512E98CF1410AD2D3DCB99ADFFD0A9E163CD08CCB') "changed journal IDs or phases, compare $report with the previous report"
 }
-Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) unmatched hooks"
+Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) hooks from optional farm packs"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'

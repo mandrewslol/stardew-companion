@@ -5,7 +5,7 @@ namespace StardewCompanion;
 internal sealed record ExpandedFollowUp(string Id, string Map, string Title, string Advice, params string[] Links)
 {
     internal const string Schedule = "6951321", Boat = "65360182", Reception = "5407916",
-        Fertilizer = "5407917", Evening = "1090507", Deed = "746153084";
+        Fertilizer = "5407917", Evening = "1090507", Deed = "746153084", Wand = "65360188";
 
     internal static readonly IReadOnlyDictionary<string, ExpandedFollowUp> Visits =
         new Dictionary<string, ExpandedFollowUp>(StringComparer.Ordinal)
@@ -16,6 +16,9 @@ internal sealed record ExpandedFollowUp(string Id, string Map, string Title, str
             [Boat] = new(Boat, "Farm", "Meet Marlon on the farm",
                 "After receiving Lance's schedule, enter the farm by 11 am. Then go to the Adventurer's Guild.",
                 "event:" + Schedule, "event:65360183", "order-guide:MarlonFay2"),
+            [Wand] = new(Wand, "Farm", "Collect Lance's reward",
+                "After the Monster Crops farmhouse visit, leave one backpack slot free and step onto the farm. Lance gives you the Diamond Wand directly.",
+                "event:" + Highlands.Reward, "order-guide:Lance"),
             [Reception] = new(Reception, "Town", "Attend Olivia's reception",
                 "After finishing Olivia's order, enter Pelican Town on a dry day between 10 am and 5 pm in years 1–20.",
                 "order-guide:Olivia"),
@@ -30,7 +33,7 @@ internal sealed record ExpandedFollowUp(string Id, string Map, string Title, str
                 "order-guide:MorrisTod3", "event:746153085")
         };
 
-    internal static bool ReservesSlot(string pageId) => pageId == "event:" + Schedule;
+    internal static bool ReservesSlot(string pageId) => pageId is "event:" + Schedule or "event:" + Wand;
 
     // A missing patch can leave only the catalogue visible. Explain both
     // unlock paths there without lengthening the steps of an eligible trip.
@@ -42,6 +45,7 @@ internal sealed record ExpandedFollowUp(string Id, string Map, string Title, str
     public bool Matches(string map, string key, string season) => Map == map && Id switch
     {
         Schedule => key == Schedule + "/w sunny/c 1/t 600 1000",
+        Wand => key == Wand + "/c 1",
         Boat => key == Boat + "/t 600 1100",
         Reception => key == Reception + "/w sunny/t 1000 1700",
         Fertilizer => season switch
@@ -65,6 +69,8 @@ internal sealed record ExpandedFollowUp(string Id, string Map, string Title, str
     {
         Schedule when !f.Seen(Volcano.Scene) => "Meet Lance at the volcano summit first.",
         Schedule when f.FreeSlots is not > 0 => "Leave one free backpack slot for Lance's schedule.",
+        Wand when !f.Seen(Highlands.Reward) => "Enter the farmhouse after finishing Monster Crops first.",
+        Wand when f.FreeSlots is not > 0 => "Leave one free backpack slot for the reward.",
         Boat when !f.Seen(Schedule) => "Receive Lance's schedule on the farm first.",
         Boat when f.Points("Lance") is not (>= 500 and < 3750) && !AlternateBoat(f) => BoatUnlock,
         Reception when !f.Mail("OliviaReception") => "Complete Olivia's order and wait for the reception notice.",

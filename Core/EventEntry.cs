@@ -24,7 +24,6 @@ internal static class EventEntry
         ["5407921"] = new("Camilla's request follow-up", "CompletedCamillaTask", true),
         ["55134263"] = new("Highlands Dwarf follow-up", "55134259"),
         ["65360184"] = new("Marlon's boat follow-up", "marlonsBoat", true),
-        ["65360188"] = new("Lance's farm visit", "65360187", Person: "Lance"),
         ["65360192"] = new("Lance story follow-up", "65360191", Person: "Lance"),
         [Townhouse.Update] = new("Morris's townhouse update", Townhouse.Built, true),
         ["6665293"] = new("Morris's town meeting", "6665292"),
@@ -164,8 +163,15 @@ internal static class EventEntry
             if (id == ExpandedFollowUp.Boat && !ExpandedFollowUp.AlternateBoat(f)) r = Focus("Lance");
             if (id == ExpandedFollowUp.Evening) r = Focus("Krobus");
             var visit = r with { Safe = false, HasProgressGate = true };
-            if (visitData.Gate(f) is { } reason) return Wait(visit, reason);
-            return id == ExpandedFollowUp.Schedule ? visit with { ScheduleSlot = true } : visit;
+            if (visitData.Gate(f) is { } reason)
+            {
+                var blocked = Wait(visit, reason);
+                return id == ExpandedFollowUp.Wand && f.FreeSlots > 0 && r.Uncertain == "" &&
+                    r.Locked == "" && r.State is State.Now or State.Today
+                    ? blocked with { RequiredScene = Highlands.Reward } : blocked;
+            }
+            return id is ExpandedFollowUp.Schedule or ExpandedFollowUp.Wand
+                ? visit with { ReserveSlot = true } : visit;
         }
         if (id==MarlonSupplies.Scene)
         {
