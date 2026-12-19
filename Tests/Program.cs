@@ -224,6 +224,7 @@ ForageBreakChecks.Run(Check);
 AcquisitionChoiceChecks.Run(Check);
 CrowdedRouteChecks.Run(Check);
 StoryImpactChecks.Run(Check);
+OutlookChecks.Run(Check);
 RouteModeChecks.Run(Check);
 GuideProgressChecks.Run(Check);
 ExpansionWalkthroughChecks.Run(Check);

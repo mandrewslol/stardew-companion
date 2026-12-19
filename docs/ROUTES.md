@@ -25,6 +25,12 @@ Suppose a fish is available in town this morning and at the beach later. If you 
 
 Each fishing stop allows half an hour for an attempt. Check the journal before leaving. Several catches may still be needed. Skipping a shared stop sets aside the other tasks shown with it while that same attempt remains available. A later reporting step can still appear. Turning Routes off restores your manual pins.
 
+### Looking ahead
+
+Expand the first stop for reminders about planting, next-day mail and shipping. The guide can show one upcoming opportunity on each of the next three relevant dates within your **Days to look ahead** setting. Recheck the morning of the visit. Weather, access and your supplies may change.
+
+A four-day crop planted on Spring 24 can be ready on Spring 28. If it cannot grow in summer, that's the last outdoor start at base speed. A suitable greenhouse removes the seasonal cutoff, but a delivery deadline can still make today your last chance. Confirm that you have enough seeds and space. Watering, growth bonuses and actual yield can affect the result.
+
 ### When to enter
 
 Two scenes can use the same entrance. Companion checks which one has priority at your estimated arrival, including stops and supply pickups along the way. If the entrance clears at 11 am, you may see **Wait outside** or an errand that fits before 11. A filtered scene can affect the time without revealing its name.

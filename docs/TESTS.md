@@ -226,6 +226,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.2.67 Seasonal planning
+
+[Outlook checks](../Tests/OutlookChecks.cs) compare 896 calendar offsets and 11,760 combinations of dates, growth times and season masks, each outdoors and protected. Exercise deadline arithmetic, the three-day season preview, year rollover, suppressed forecasts, selections, mailing and shipping rules, last-day planting, a flexible errand and a closing appointment. In play, inspect the lead stop on both sides of a season change and after watering or harvesting.
+
 ## 1.2.66 Story prerequisites
 
 [Story impact checks](../Tests/StoryImpactChecks.cs) independently compare 250 pairs of visits selected from three possible stops. Vary the number of dependent scenes and input order. Check conflicting entrances, mail, unknown conditions, deadlines, completion, dismissals, relationships and revoking a secret reveal. In play, compare the predicted follow-ups with a fresh scan after the scene.

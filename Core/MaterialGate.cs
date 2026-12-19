@@ -8,6 +8,7 @@ internal readonly record struct SupplyRoute(string Check = "", string Locked = "
     public bool Proven => string.IsNullOrEmpty(Check) && string.IsNullOrEmpty(Locked);
     public int Finish => Math.Max(Wait, Window?.Finish ?? 0);
     public int EarliestYield => Math.Max(Finish, Duration);
+    internal PlantStart? PlantingStart { get; init; } = null;
     public static SupplyRoute Unknown => new("No verified source for the missing supplies.");
 }
 
@@ -86,7 +87,7 @@ internal sealed class MaterialGate
             }
             // A recipe's ingredients can grow wild. Its finished product
             // does not inherit any of their search areas.
-            var route = All(parts) with { ForageMaps = null };
+            var route = All(parts) with { ForageMaps = null, PlantingStart = null };
             if (route.Proven && (!best.Proven || route.EarliestYield < best.EarliestYield ||
                 route.EarliestYield == best.EarliestYield && route.Finish < best.Finish)) best = route;
             if (best.Proven && best.EarliestYield == 0) break;
@@ -98,7 +99,8 @@ internal sealed class MaterialGate
     public Page Apply(Page page, bool posted, int? deadline, out bool resolved)
     {
         resolved = false;
-        if (page.GatherToday != null) page = page with { GatherToday = null };
+        if (page.GatherToday != null || page.PlantingStart != null)
+            page = page with { GatherToday = null, PlantingStart = null };
         // A preselected field visit already has a checked ripe source.
         // A synthetic counter like "gold vegetables" is not a craftable ID.
         if (!posted && page.Harvest != null && HarvestRoute.Attempt(page))
@@ -157,7 +159,14 @@ internal sealed class MaterialGate
             if (planting.Length > 0)
                 page = page with { Steps = planting.Concat(page.Steps ?? Array.Empty<string>()).ToArray(),
                     Body = string.Join("\n", planting) + "\n\n" + page.Body };
-            return page with { GatherToday = today.Select(r => Gathering(page, r.Need, r.Route)).ToArray() };
+            // The sowing date belongs to one specific input. An optional
+            // bundle slot or a composite recipe is not a forced planting.
+            PlantStart? start = null;
+            if (today.Length == 1 && (!choices || routes.Count == 1) &&
+                today[0].Need is { Quality: 0, LotLabel: "" } && today[0].Route.PlantingStart is { } seed)
+                start = seed.Limit(deadline);
+            return page with { GatherToday = today.Select(r => Gathering(page, r.Need, r.Route)).ToArray(),
+                PlantingStart = start };
         }
         return page;
     }

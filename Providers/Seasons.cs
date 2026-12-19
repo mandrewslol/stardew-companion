@@ -251,9 +251,23 @@ internal sealed partial class Scanner
             foreach (var (seed, crop) in seeds)
             {
                 if (stock.Count(seed) <= 0 || CatalogInput.GrowthDays(crop.DaysInPhase) is not int growth) continue;
-                var route = GrowSite.Source(PlantingRule(seed, crop), HoeFound, CropWindow(crop),
-                    ProtectedSite(seed, crop, requireTools: true), Name(seed), growth, crop.NeedsWatering);
-                if (route.Proven && (!best.Proven || route.EarliestYield < best.EarliestYield)) best = route;
+                var rule = PlantingRule(seed, crop);
+                var site = ProtectedSite(seed, crop, requireTools: true);
+                string label = Name(seed);
+                var route = GrowSite.Source(rule, HoeFound, CropWindow(crop), site, label, growth, crop.NeedsWatering);
+                if (!route.Proven) continue;
+                if (route.Finish == 0)
+                {
+                    int seasons = 0;
+                    foreach (Season season in crop.Seasons) seasons |= 1 << (int)season;
+                    string? sheltered = site != null && site.Allows(rule) && (site.Pot || HoeFound) ? site.Place : null;
+                    route = route with { PlantingStart = PlantStart.Observe(label, growth, seasons, seasonNumber, day, sheltered) };
+                }
+                if (!best.Proven || route.EarliestYield < best.EarliestYield ||
+                    route.EarliestYield == best.EarliestYield && route.Finish < best.Finish ||
+                    route.EarliestYield == best.EarliestYield && route.Finish == best.Finish &&
+                    (route.PlantingStart?.Latest ?? int.MaxValue) > (best.PlantingStart?.Latest ?? int.MaxValue))
+                    best = route;
             }
             return best;
         }

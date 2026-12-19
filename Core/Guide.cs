@@ -22,6 +22,7 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     // Only inputs with a verified way to start gathering today. This is
     // independent of whether the final handoff is ready or its venue is open.
     public Requirement[]? GatherToday { get; init; }
+    internal PlantStart? PlantingStart { get; init; }
     internal HarvestSpot? Harvest { get; init; }
     internal FieldHunt? Hunt { get; init; }
     internal SeedRun? Seeds { get; init; }

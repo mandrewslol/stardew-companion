@@ -5,11 +5,17 @@
 | Mode | **P34 implementation authorized through 1.2.68**. The owner requested six sequential patches covering gathering detours, acquisition choices, crowded days, prerequisite impact, seasonal lookahead and an expansion script audit. Verify, archive and push each patch, then stop after 1.2.68. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.66 (`dist/StardewCompanion-1.2.66-CB52778A.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `CB52778A7170847117DC84C66649FBB86CC11D0FD81AC6B8D616B9CF9A788A2C` |
-| Next action | P34 1.2.67. Seasonal planning and overnight progress. |
+| Release | Stardew Companion 1.2.67 (`dist/StardewCompanion-1.2.67-A9F47C95.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `A9F47C95CA6712D24A9D260631A1912724BB41324D1F121B8D03D6AD3FE4685F` |
+| Next action | P34 1.2.68. Audit expansion scripts and stop after verification and push. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.67 • Looking ahead
+
+[Season evidence](../Providers/Seasons.cs) and [material checks](../Core/MaterialGate.cs) preserve last planting dates for supported single inputs. [The outlook](../Core/RouteOutlook.cs) annotates the first stop with planting, shipping, mail and up to three forecast dates. [The walkthrough](../Core/Walkthrough.cs) favors a last start before flexible errands at home and uses overnight work to break ties. Protected spaces remove seasonal cutoffs, never growth time. Actual seed quantity, space, watering, yield and future access still require checks in play.
+
+After explicitly initializing the new field for the game's C# compiler, the series checks passed 154,827 assertions including [calendar, crop and itinerary checks](../Tests/OutlookChecks.cs), plus 287 lifecycle assertions, 641 eligibility cases and 1,953 paths. The safety audit retained 235 roots, 362 bodies or signatures and 50 review points. Both previews, the journal and all 845 grouped or linked examples matched. Seven pairs per profile against 1.2.66 preserved IDs and order. Median final panel time was 79.090 ms against 79.359 ms.
 
 ## 1.2.66 • Story prerequisites
 

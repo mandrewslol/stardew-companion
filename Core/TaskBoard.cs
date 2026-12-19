@@ -357,6 +357,7 @@ internal sealed partial class TaskBoard
         else
             guided = Walkthrough ? Active.Take(CurrentTrip?.Path.Order.Length ?? CurrentPrep?.Order.Length ?? 0).ToArray()
                 : Array.Empty<Suggestion>();
+        ShowOutlook();
         if (Expanded != null) Expanded = ActiveRows.FirstOrDefault(t => t.Id == Expanded.Id);
         Revision++;
     }
