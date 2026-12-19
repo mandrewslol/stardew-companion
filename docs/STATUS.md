@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.16 (`dist/StardewCompanion-1.3.16-24F43350.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `24F4335094B0C88EB479C3F3B72F0575FB1243B415623FE0DF05A4E91D79CF4E` |
-| Next action | Continue P34 with 1.3.17. Check the four host Town transitions and personal store introduction on the Expanded Joja route. Verify each live patch, entrance and downstream dependency, including farmhands and the Community Center exclusion. |
+| Release | Stardew Companion 1.3.17 (`dist/StardewCompanion-1.3.17-884B349E.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `884B349E2F19414DF7CFBB52B168B723AB898B344351F3E71ED5D972A2ECCA98` |
+| Next action | Continue P34 with 1.3.18. Check the independent vineyard choices, evidence of consent, weather-only and silent visits, the location of the ledger and order timing. Keep purchases and optional endings out of required progress. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.17 • Host progress and personal visits
+
+The [Expanded story review](research/EXPANDED.md#host-town-visits-and-personal-entry) found four silent Town visits, a personal introduction and a separate scene with friendship consequences. Reproduced the host stall. The [guide](../Core/Emporium.cs) now checks the live event, farm path, earlier personal scenes and regular front doors. F8 follows the current step through dormant references. [Warp goals](../Core/PackGoals.cs) retain shared lights without choosing a storyline from one guest's mail, a pending switch or an undecided farm. The later vineyard offer needs all four gates and remains a separate decision.
+
+The first structural example gave its delivery the store event ID. The corrected case pairs the entrance with a separate Town delivery. Independent review caught a scoped F8 reveal dropping prerequisites and a potential retry loop if another travel lookup failed. The final [verification](TESTS.md#1317-expanded-town-visits) passed 160,220 offline checks, 431 lifecycle assertions, 664 event checks, 1,953 paths, the read-only audit (237 roots and 364 bodies), installed evidence, both previews and packaging. Preserved 1,116 records, phases and postings, 430 earlier-scene references and 845 grouped or linked examples. Seven pairs per profile matched 1.3.16 on benchmark task IDs and order. Median panel, guide and full times were 81.63 → 80.08, 120.39 → 119.92 and 135.48 → 134.62 ms.
+
+No live game, save, deployment or Vortex test. Day-start refreshes, actual map collisions, friendship effects per player, provider exceptions and late joins still need in-game confirmation. The guide cannot warn about every unrelated trip into Town. Review the optional vineyard branches next.
 
 ## 1.3.16 • Independent donations
 

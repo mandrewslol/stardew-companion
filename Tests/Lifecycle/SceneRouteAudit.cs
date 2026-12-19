@@ -7,6 +7,9 @@ namespace StardewCompanion;
 internal static class SceneRouteAudit
 {
     private static readonly TravelAccess Access = new(CableCar: true, RidgeCarts: true,
+#if STARTUP || EMPORIUM
+        EmporiumDoor: true,
+#endif
 #if STARTUP || RIDGEPOND
         FallsBridge: true,
 #endif
@@ -94,6 +97,9 @@ internal static class SceneRouteAudit
         var entry = new Page("event:" + id, Subject.Events, "Visit", "", State.Today, History.Incomplete,
             Place: map, Action: "Enter", Trip: scene, Pack: source.Pack);
         if (reef || summit) entry=entry with { Hidden=true };
+#if STARTUP || EMPORIUM
+        if (map == Emporium.Map) entry = entry with { Hidden = true, History = History.Unknown };
+#endif
 #if STARTUP || LANDING
         if (landing!=null) entry=entry with { Hidden=true, Relationships=new[]{landing.Person} };
 #endif
@@ -139,6 +145,15 @@ internal static class SceneRouteAudit
             approach=true;
             partner=partner with { Place=delivery, Trip=RouteFacts.Access(new(delivery,Open:landing.Open),
                 true,false,true,false,false,true,1,true,partner.Id) };
+        }
+#endif
+#if STARTUP || EMPORIUM
+        if (map == Emporium.Map)
+        {
+            delivery = "Town";
+            approach = true;
+            partner = partner with { Place = delivery, Trip = RouteFacts.Access(new(delivery, Open: scene.Open),
+                true, false, true, false, false, true, 1, true, partner.Id) };
         }
 #endif
         // Keep the comparison harness compilable against pre-portal tags.

@@ -144,6 +144,10 @@ internal static class RouteFacts
                 (trip==Cinema.Admit || trip==Cinema.Buy) ? trip : null;
         if (map==Townhouse.Map && (!expanded || festival || !restrictedAccess || !scene || trip.Cost!=0 ||
             trip.Minutes!=SceneMinutes || id!="event:"+Townhouse.Visit)) return null;
+        if ((map == Emporium.Map || id == "event:" + ExpandedFish.Store) &&
+            (!expanded || festival || !restrictedAccess || map != Emporium.Map ||
+             (scene || id == "event:" + ExpandedFish.Store) &&
+             (!scene || id != "event:" + ExpandedFish.Store || trip.Minutes != SceneMinutes || trip.Cost != 0))) return null;
         if (id=="event:"+Townhouse.Start && scene && (map!="JojaMart" || !expanded || !restrictedAccess || festival))
             return null;
         if (trip.Choice==MonsterPlanting.Choice)
@@ -325,7 +329,7 @@ internal static class RouteFacts
             Reef.Room => (600,2150),
             "LeahHouse" or "ElliottHouse" => (1000, 1800),
             "Custom_SusanHouse" => (700, 2100),
-            "Custom_AndyHouse" or "Custom_JojaEmporium" => (800, 2200),
+            "Custom_AndyHouse" or Emporium.Map => (800, 2200),
             "Custom_SophiaHouse" => (800, 2100),
             "Custom_JenkinsHouse" => (900, 2200),
             "Custom_MarnieShed" => (900, 1800),

@@ -50,6 +50,8 @@ The 1.3.10 comparison adds one confirmed local Expanded predecessor, bringing th
 
 For guests, only the current parsed alternatives inform the host check. A personal viewing is recorded even when the guest cannot initiate the same visit. Ambiguous live definitions may stay under review. Missing patches, scripted entrances and keys discarded before the bounded parser runs can still hide alternatives. A literal broadcast cannot prove that anyone attended.
 
+The 1.3.15–17 review checked [Ridgeside transport and donation counters](RIDGESIDE.md#ten-independent-donations) and [Expanded's Town visits](EXPANDED.md#host-town-visits-and-personal-entry). Both cases demonstrate why the grouping check needs separate story evidence. An existing warp can lead to a blocked crossing. A task can also require repeated visits to the same map on different days, even when the event keys have no date clauses.
+
 ## Regression scenarios in priority order
 
 These are review targets. [Verification notes](../TESTS.md) describe automated checks and [current results](../STATUS.md) identify shipped changes.

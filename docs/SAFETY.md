@@ -1,4 +1,6 @@
-# Save safety and mod compatibility for 1.3.16
+# Save safety and mod compatibility for 1.3.17
+
+Expanded’s store check reads existing event and mail flags, two loaded map layers and the return warps. It checks the entrance again before publication. The guide never invokes the door action, edits friendship, runs an event or decides a purchase. An in-game visit can still have the usual story consequences.
 
 The Ridgeside order check reads the existing counters and the first active order using the box. It never opens the donation menu, submits an item, claims a reward or changes a deadline. If another player is using a chest, the guide can still suggest confirmed donations but waits for a complete inventory check before suggesting another catch.
 

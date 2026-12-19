@@ -233,6 +233,26 @@ internal sealed class Session : IDisposable
         stamp.Add(player.eventsSeen.Contains(ExpandedFish.Beach));
         stamp.Add(player.eventsSeen.Contains(ExpandedFish.Election));
         stamp.Add(player.eventsSeen.Contains(ExpandedFish.Store));
+        stamp.Add(Game1.MasterPlayer.eventsSeen.Contains(ExpandedFish.Election));
+        stamp.Add(Game1.MasterPlayer.eventsSeen.Contains("191393"));
+        stamp.Add(Game1.MasterPlayer.eventsSeen.Contains("502261"));
+        stamp.Add(player.eventsSeen.Contains("191393"));
+        stamp.Add(player.eventsSeen.Contains("6665290"));
+        stamp.Add(player.eventsSeen.Contains("6665291"));
+        stamp.Add(player.eventsSeen.Contains("6665292"));
+        stamp.Add(player.eventsSeen.Contains("6665293"));
+        stamp.Add(player.eventsSeen.Contains("6665294"));
+        stamp.Add(player.eventsSeen.Contains("6665295"));
+        stamp.Add(player.eventsSeen.Contains("6665296"));
+        stamp.Add(player.eventsSeen.Contains("6665297"));
+        stamp.Add(player.eventsSeen.Contains(Emporium.Meeting));
+        stamp.Add(player.eventsSeen.Contains(Emporium.Offer));
+        stamp.Add(player.eventsSeen.Contains(Emporium.Connection));
+        stamp.Add(player.eventsSeen.Contains("8050109"));
+        stamp.Add(player.eventsSeen.Contains("908072"));
+        stamp.Add(player.eventsSeen.Contains(Townhouse.Update));
+        stamp.Add(player.mailReceived.Contains(Townhouse.Theater));
+        stamp.Add(player.mailReceived.Contains("Island_Resort"));
         stamp.Add(Game1.MasterPlayer.eventsSeen.Contains(RidgePond.Bridge));
         stamp.Add(Game1.MasterPlayer.mailReceived.Contains(RidgePond.Letter));
         stamp.Add(player.eventsSeen.Contains(RidgePond.Intro));
@@ -524,7 +544,7 @@ internal sealed class Session : IDisposable
         var next = PrepareIndex();
         yield return 0;
         if (Stale() || revision != visibilityRevision) yield break;
-        if (scanner.HarvestChanged() || scanner.GuildChanged() || scanner.RidgePathsChanged())
+        if (scanner.HarvestChanged() || scanner.GuildChanged() || scanner.RidgePathsChanged() || scanner.EmporiumChanged())
         {
             dirty = true;
             yield break;

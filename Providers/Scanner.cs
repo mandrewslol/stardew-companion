@@ -194,6 +194,8 @@ internal sealed partial class Scanner
             if (!ExpandedRoutesInstalled()) yield break;
             var host = Game1.MasterPlayer;
             bool center = communityBranch == CommunityBranch.Open && Utility.HasAnyPlayerSeenEvent("191393");
+            bool layoutUnlocked = host.eventsSeen.Contains(ExpandedFish.Election);
+            Func<string, bool> seen = p.eventsSeen.Contains;
             var path = new ExpandedPath(center, communityBranch == CommunityBranch.Joja,
                 p.eventsSeen.Contains("191393"),
                 p.eventsSeen.Contains("7775927") || host.eventsSeen.Contains("7775927"),
@@ -202,7 +204,8 @@ internal sealed partial class Scanner
                 !Context.IsMainPlayer, p.mailReceived.Contains(CommunityProgress.Membership));
             for (int i = 0; i < Pages.Count; i++)
                 if (Pages[i].Subject is Subject.Events or Subject.People or Subject.Calendar)
-                    Pages[i] = path.Review(Pages[i]);
+                    Pages[i] = Emporium.Guide(path.Review(Pages[i]), communityBranch, !path.Farmhand,
+                        layoutUnlocked, path.PersonalJoja, seen);
         }
         var providers = full
             ? new Func<IEnumerable<int>>[] { World, Journal, Calendar, People, Bundles, Buildings, Collections, Recipes,

@@ -38,16 +38,17 @@ internal static class PackGoalChecks
         check(Upgrade(1).History == History.Complete && Upgrade(2).History == History.Incomplete,
             "completion of one renovation does not complete its siblings");
 
-        seen.UnionWith(new[] { "908072", "908073", "908074", "908076", "908078" });
-        var grove = PackGoals.Nexus(false, seen.Contains);
+        seen.UnionWith(new[] { "908072", "908073", "908074", "908076", "908078", "191393" });
+        var grove = PackGoals.Nexus(CommunityBranch.Open, false, seen.Contains);
         check(grove is { Current: 5, Target: 7, History: History.Incomplete } &&
             grove.Links!.Contains("event:908077"), "SVE late farm scene alone cannot imply all connections");
+        seen.Remove("191393");
         seen.UnionWith(new[] { "908090", "908091" });
-        check(PackGoals.Nexus(true, seen.Contains) is { History: History.Complete, Current: 7 } &&
-            PackGoals.Nexus(false, seen.Contains).Current == 6, "SVE Joja vineyard light needs membership");
+        check(PackGoals.Nexus(CommunityBranch.Joja, true, seen.Contains) is { History: History.Complete, Current: 7 } &&
+            PackGoals.Nexus(CommunityBranch.Open, false, seen.Contains).Current == 6, "SVE Joja vineyard light needs membership");
         seen.ExceptWith(new[] { "908090", "908091" });
         seen.UnionWith(new[] { "7776012", "908075", "908077" });
-        check(PackGoals.Nexus(false, seen.Contains) is { History: History.Complete, Current: 7 },
+        check(PackGoals.Nexus(CommunityBranch.Open, false, seen.Contains) is { History: History.Complete, Current: 7 },
             "alternative vineyard lights count exactly once");
 
         const string item = "supert_SlimeHeartSeeds";
@@ -67,7 +68,57 @@ internal static class PackGoalChecks
         check(pages.All(p => p.Catalogue && p.GuideOnly && p.Hidden && p.Weight == null && p.Action.Length == 0) &&
             !new Index(pages, false).Pages.Any() && new Index(pages, true).Pages.Count == pages.Length,
             "all pack goals are distinct opt-in catalogue references and never official score rows");
+        NexusBranches(check);
         Paths(check);
+    }
+
+    private static void NexusBranches(Action<bool, string> check)
+    {
+        var team = new HashSet<string> { "908072", "908073", "908074", "908076", "908078" };
+        var player = new PackGoals.Personal(team.Contains, _ => false, _ => false);
+        var member = player with { Mail = id => id == CommunityProgress.Membership };
+        var guestOnly = CommunityProgress.Branch(false, true, false, false, false);
+        var joining = CommunityProgress.Branch(false, false, true, false, false);
+        var conflict = CommunityProgress.Branch(true, true, false, true, false);
+        bool NeutralLinks(Page p) => !p.Links!.Any(id => id is "event:908075" or "event:7776012" or "event:908090"
+            or "event:908077" or "event:908091" or "event:5553214" or "event:1000037");
+        var pending = PackGoals.Nexus(joining, false, team.Contains, player);
+        var undecided = PackGoals.Nexus(CommunityBranch.Open, false, team.Contains, player);
+        check(NeutralLinks(undecided) && undecided.GoalSteps is { Length: 0 } && undecided.Hint.Contains("chooses"),
+            "an undecided farm is not proof of Community completion");
+        var unclear = PackGoals.Nexus(conflict, true, team.Contains, member);
+        foreach (var p in new[] { pending, unclear, PackGoals.Nexus(guestOnly, true, team.Contains, member),
+            PackGoals.Nexus(guestOnly, true, team.Contains, player), PackGoals.Nexus(CommunityBranch.Joja, true, team.Contains, player) })
+            check(p is { Hidden: true, Current: 5, GoalSteps.Length: 0 } && NeutralLinks(p) &&
+                !p.Body.Contains("Joja Emporium") && !p.Body.Contains("Junimo Woods") &&
+                !p.Body.Contains("Apples") && !p.Body.Contains("refurbished"),
+                "Nexus hides branch directions on guest-only, pending, conflicting and personal membership mismatches");
+        check(pending.Hint.Contains("Wait") && unclear.Hint.Contains("host"),
+            "Nexus distinguishes pending membership from contradictory farm records");
+
+        team.UnionWith(["908090", "908077"]);
+        var shared = PackGoals.Nexus(guestOnly, true, team.Contains, player);
+        check(shared is { Current: 7, History: History.Complete, GoalSteps: null } && NeutralLinks(shared) &&
+            shared.Body.Contains("Junimo Woods") && !shared.Body.Contains("Joja Emporium"),
+            "a farmhand's membership lights the shared vineyard without renaming the existing Woods light");
+        team.Remove("908077");
+        team.Add("908091");
+        var store = PackGoals.Nexus(joining, false, team.Contains, player);
+        check(store.Current == 6 && NeutralLinks(store) && store.Body.Contains("Joja Emporium") && !store.Body.Contains("Junimo Woods"),
+            "pending membership does not light the vineyard or relabel the existing Emporium light");
+        team.Add("908077");
+        var both = PackGoals.Nexus(conflict, true, team.Contains, member);
+        check(both.Current == 7 && NeutralLinks(both) && !both.Body.Contains("Junimo Woods") && !both.Body.Contains("Joja Emporium"),
+            "competing destination records count once without claiming which destination is active");
+
+        team.ExceptWith(["908077", "908090", "908091", "908078", "908073"]);
+        var common = PackGoals.Nexus(joining, false, team.Contains, player);
+        check(common.GoalSteps!.ToHashSet().SetEquals(["event:908073", "event:1337098"]),
+            "unresolved routes keep shared and personal requirements common to both paths");
+        team.UnionWith(["908073", "1337098"]);
+        check(PackGoals.Nexus(joining, false, team.Contains, player).GoalSteps is { Length: 0 } &&
+            PackGoals.Nexus(joining, false, team.Contains, player with { BadlandsDate = true }).GoalSteps is ["event:908078"],
+            "common prerequisites alone cannot open the Badlands on an unresolved route, but the date fallback still works");
     }
 
     private static void Paths(Action<bool, string> check)
@@ -84,7 +135,7 @@ internal static class PackGoalChecks
         Page Trip(string id, Subject subject = Subject.Events) => new(id, subject, id, "", State.Today,
             History.Incomplete, "Town", Hidden: true, Action: "Visit", Trip: new("Town"));
         void Show(params Page[] pages) => board.Publish(new Index(pages, true, dayOfMonth: 7), travel);
-        Page Grove(bool joja = false) => PackGoals.Nexus(joja, seen.Contains, player);
+        Page Grove(bool joja = false) => PackGoals.Nexus(joja ? CommunityBranch.Joja : CommunityBranch.Open, joja, seen.Contains, player);
         bool Steps(Page p, params string[] ids) => p.GoalSteps != null && ids.ToHashSet().SetEquals(p.GoalSteps);
 
         // Three introduction milestones, then tower, Backwoods and individual destinations.
@@ -102,7 +153,7 @@ internal static class PackGoalChecks
             "follow advances to the tower after the invitation");
         seen.Add("908071");
         check(Steps(Grove(), "event:908072"), "Backwoods scene follows tower");
-        seen.UnionWith(["908072", "908073", "908074", "908078"]);
+        seen.UnionWith(["908072", "908073", "908074", "908078", "191393"]);
         check(Steps(Grove(), "event:908075", "event:1111200", "event:1000037"),
             "community branch first visits exclude vineyard decision and Joja");
         seen.UnionWith(["1111200", "1000037", "7776012"]);
@@ -111,8 +162,11 @@ internal static class PackGoalChecks
         Show(Grove(), Trip("event:908090"));
         check(board.FollowedGoalId == null && Grove().GoalSteps == null, "all seven lights retire the followed milestone");
         board.SetWalkthrough(false);
-        seen.ExceptWith(["908077", "7776012"]);
+        seen.ExceptWith(["908077", "7776012", "191393"]);
         check(Steps(Grove(true)), "farm membership alone does not establish a personal Joja route");
+        var pending = PackGoals.Nexus(CommunityBranch.Joining, false, seen.Contains, player);
+        Show(pending, Trip("event:908090"), Trip("event:5553214"), Trip("event:908075"), Trip("event:908077"));
+        check(board.NextStep(pending.Id).StepId == null, "pending farm membership suppresses reachable alternatives in the Nexus guide");
         mail.Add("JojaMember");
         check(Steps(Grove(true), "event:908090", "event:5553214"),
             "the town connection requires this farmer's first Emporium visit");
@@ -121,12 +175,12 @@ internal static class PackGoalChecks
         seen.UnionWith(["908090", "908091"]);
         seen.Remove("908078");
         check(Steps(Grove(true), "event:1337098") &&
-            Steps(PackGoals.Nexus(true, seen.Contains, player with { BadlandsDate = true }), "event:908078"),
+            Steps(PackGoals.Nexus(CommunityBranch.Joja, true, seen.Contains, player with { BadlandsDate = true }), "event:908078"),
             "day 28 fallback avoids unnecessary personal Badlands visits");
         var team = new HashSet<string>(seen) { "908078" };
         team.Remove("908074");
         seen.Clear();
-        check(Steps(PackGoals.Nexus(true, team.Contains, player), "event:908074"),
+        check(Steps(PackGoals.Nexus(CommunityBranch.Joja, true, team.Contains, player), "event:908074"),
             "shared Backwoods progress is enough for the farmhouse light");
 
         mail.Clear();

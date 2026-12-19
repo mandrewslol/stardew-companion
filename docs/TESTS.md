@@ -226,6 +226,14 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.17 Expanded town visits
+
+- Compare [the installed story](../Tests/EmporiumEvidence.ps1) and [both Town layouts](../Tests/EmporiumDoorEvidence.ps1). Check the personal and host conditions, variant order, entry and return tiles, silent transitions and friendship effects. An untimed action with no verified path from the street cannot extend the hours.
+- Run [the visit checks](../Tests/EmporiumChecks.cs) for each silent stage with an earlier competing scene, a missing patch, a changed key, the wrong farmer and every membership state. Test the regular doors from inside and outside, across closing time and with the Key to the Town. Check all 16 combinations of the four prerequisites for the later offer and both weather variants of the independent Town scene.
+- Follow a shared connection through a scoped Unlocks reveal, then disable event tasks or task spoilers. Check [the warp guide](../Tests/PackGoalChecks.cs) with an undecided farm, a pending change, contradictory records, guest-only membership and two recorded versions of the same light. Shared evidence can count once while personal directions wait.
+- Replace host and personal prerequisites at unchanged list sizes. Withdraw unpublished directions if the door changes. Check map asset names separately from ordinary data updates. A travel-data exception and live patch timing still need integration testing.
+- **Pending owner test** on a backed-up farm. Check the morning after each host visit, a late guest's first entry, the actual event order when arriving in Town and changes to the loaded doors. Review the friendship warning before entering.
+
 ## 1.3.16 Independent donations
 
 - Compare the [installed order and both fish data variants](../Tests/LinkedFishEvidence.ps1), the timer patch, board interaction and reward against the ten separate donation counters. Check 13 ordinary locations and ten separate reward-area alternatives.

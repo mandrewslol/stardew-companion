@@ -184,8 +184,27 @@ internal static class PackGoals
 
     // SVE EnchantedGrove.json illuminates each point from any farmer's
     // history. Alternative map patches can represent the same connection.
-    public static Page Nexus(bool joja, Func<string, bool> seen, Personal? player = null)
+    public static Page Nexus(CommunityBranch branch, bool anyMember, Func<string, bool> seen, Personal? player = null)
     {
+        // The vineyard map checks any farmer's membership. Choosing a route
+        // requires agreement between the farm's decision and this farmer.
+        bool joja = branch == CommunityBranch.Joja;
+        bool center = seen("191393");
+        // Open includes new farms that can still join Joja. The community
+        // entrance requires the ceremony, not merely a lack of membership.
+        bool decided = joja ? anyMember && !center : branch == CommunityBranch.Open && !anyMember && center;
+        bool sameBranch = decided && (player == null || joja == player.Mail(CommunityProgress.Membership));
+        string hold = branch switch
+        {
+            CommunityBranch.Joining => "Wait for the farm's membership change to take effect.",
+            CommunityBranch.Check => "The farm's route is unclear. Check the host's progress.",
+            CommunityBranch.Open when !center => "Check again after the farm chooses a town route.",
+            _ => "Check your own Joja membership against the farm's route."
+        };
+        bool communityVineyard = seen("908075") || seen("7776012");
+        bool jojaVineyard = anyMember && seen("908090");
+        bool vineyard = communityVineyard || jojaVineyard;
+        bool woods = seen("908077"), emporium = seen("908091");
         var links = new List<string> { "sve:grove", "event:908070", "event:908071" };
         var rows = new List<string>();
         int lit = 0;
@@ -198,16 +217,20 @@ internal static class PackGoals
         Point("Wizard's Tower", seen("908072"), "After the Wizard's invitation, visit his tower, then the Backwoods.", "908072");
         Point("Adventurer Summit", seen("908073"), "After the Backwoods scene, enter the Adventurer's Guild.", "908073");
         Point("Farm", seen("908074"), "Return to the farmhouse after the Backwoods scene. The destination can vary by farm configuration.", "908074");
-        Point("Aurora Vineyard", seen("908075") || seen("7776012") || joja && seen("908090"),
-            joja ? "Visit the refurbished vineyard after the Backwoods scene." :
-                "Meet Apples and revisit Aurora Vineyard after the Backwoods scene.",
-            joja ? new[] { "908090" } : new[] { "908075", "7776012" });
+        if (!sameBranch || (joja ? communityVineyard : jojaVineyard))
+            Point("Aurora Vineyard", vineyard, hold);
+        else if (joja)
+            Point("Aurora Vineyard", vineyard, "Visit the refurbished vineyard after the Backwoods scene.", "908090");
+        else
+            Point("Aurora Vineyard", vineyard, "Meet Apples and revisit Aurora Vineyard after the Backwoods scene.", "908075", "7776012");
         Point("Sprite Spring", seen("908076"), "Explore Sprite Spring, then revisit the inner spring after the Backwoods scene.",
             "1111200", "908076");
-        Point(joja ? "Joja Emporium" : "Junimo Woods", seen("908091") || seen("908077"),
-            joja ? "After the Emporium milestone and Backwoods scene, enter town." :
-                "Follow the Junimo story and revisit Junimo Woods after the Backwoods scene.",
-            joja ? new[] { "5553214", "908091" } : new[] { "1000037", "908077" });
+        if (!sameBranch || (joja ? woods : emporium))
+            Point(woods == emporium ? "Town connection" : woods ? "Junimo Woods" : "Joja Emporium", woods || emporium, hold);
+        else if (joja)
+            Point("Joja Emporium", emporium, "After the Emporium milestone and Backwoods scene, enter town.", "5553214", "908091");
+        else
+            Point("Junimo Woods", woods, "Follow the Junimo story and revisit Junimo Woods after the Backwoods scene.", "1000037", "908077");
         Point("Crimson Badlands", seen("908078"), "Enter the farm from 6 AM to midnight. Confirm your own visits, including Marlon's story. Day 28 in years 3 through 35 also works after your Backwoods scene.", "908078","1337098");
         rows.Insert(0, $"{lit}/7 warp lights confirmed across the farm. Each connection counts once. " +
             "Different farmers may have seen different scenes. Follow the linked scene guides for personal prerequisites.");
@@ -245,12 +268,11 @@ internal static class PackGoals
 
         if (!seen("908073")) Scene("908073");
         if (!seen("908076")) Scene(seen(ForestVisits.FirstSpring) ? "908076" : ForestVisits.FirstSpring);
-        bool sameBranch = joja == player.Mail(CommunityProgress.Membership);
         if (sameBranch)
         {
-            if (!seen("908075") && !seen("7776012") && !(joja && seen("908090")))
+            if (!vineyard)
                 Scene(joja ? "908090" : "908075");
-            if (!seen("908091") && !seen("908077"))
+            if (!emporium && !woods)
             {
                 string introduction = joja ? "5553214" : ForestVisits.FirstWoods;
                 Scene(!player.Seen(introduction) ? introduction : joja ? "908091" : "908077");
@@ -260,9 +282,11 @@ internal static class PackGoals
         {
             // A late-season fallback supersedes the normal personal chain.
             // A teammate's light alone cannot satisfy that chain.
-            var required = Badlands.Required(joja);
+            // The shorter list is common to both routes. On an unresolved
+            // farm those visits alone cannot establish access.
+            var required = Badlands.Required(joja || !sameBranch);
             if (player.BadlandsDate || sameBranch && required.All(player.Seen)) Scene(Badlands.Unlock);
-            else if (sameBranch)
+            else
                 foreach (string id in required)
                     Scene(id switch
                     {
@@ -271,7 +295,7 @@ internal static class PackGoals
                         _ => id
                     });
         }
-        return Via(page, !sameBranch ? "Check your own Joja membership against the farm's route." :
+        return Via(page, !sameBranch ? hold :
             "Check the remaining lights and your personal story scenes. The Badlands also have a day 28 route in years 3 through 35.",
             next.Distinct().ToArray());
     }

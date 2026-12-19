@@ -28,6 +28,10 @@ internal static class EventEntry
         [Townhouse.Update] = new("Morris's townhouse update", Townhouse.Built, true),
         ["6665293"] = new("Morris's town meeting", "6665292"),
         ["6665294"] = new("Morris's farm visit", "6665293"),
+        ["6665295"] = new("Morris • Town visit 1 of 4", "6665294"),
+        ["6665296"] = new("Morris • Town visit 2 of 4", "6665295"),
+        ["6665297"] = new("Morris • Town visit 3 of 4", "6665296"),
+        [ExpandedFish.Election] = new("Morris • Town visit 4 of 4", "6665297"),
         ["7776002"] = new("Apples follow-up", "7776001", Person: "Apples"),
         ["7776010"] = new("Apples story at home", "7776009", Person: "Apples"),
         ["7776012"] = new("Aurora Vineyard decision", "PlayerWantsAuroraVineyard", true),
@@ -438,7 +442,8 @@ internal static class EventEntry
                     ? "The entrance requires friendship outside winter."
                     : $"The entrance requires {door.Required / 250} hearts with {door.Person} outside winter.");
         }
-        if (!facts.Mail("HasTownKey") || RidgeVisits.Scene(route.Map) != null || id==StoryEntrance.Boat)
+        if (!facts.Mail("HasTownKey") || RidgeVisits.Scene(route.Map) != null || id==StoryEntrance.Boat ||
+            route.Map == Emporium.Map)
         {
             if (route.Map is "SeedShop" or "Sunroom" && target % 7 == 3 && facts.WednesdayShopping != true)
                 return facts.WednesdayShopping == false

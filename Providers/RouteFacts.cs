@@ -71,6 +71,8 @@ internal sealed partial class Scanner
             Reef.Map or Reef.Room => Reef.Task(id) && ReefAccess(map),
             "JojaMart" when id=="event:"+Townhouse.Start => TownhouseStore(),
             Townhouse.Map => Utility.hasFinishedJojaRoute() && InteriorAccess(map),
+            Emporium.Map => ReadTravelAccess().EmporiumDoor &&
+                (visited || id == "event:" + ExpandedFish.Store && JournalVisited("Town")),
             SpiritRoute.Map => id == SpiritRoute.Guide && here == SpiritRoute.Map || SpiritEntrance(),
             // The catalogue only registers an unfamiliar water on hidden pages.
             RidgePond.Map => RidgeWater(map, true),

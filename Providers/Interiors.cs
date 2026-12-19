@@ -75,6 +75,34 @@ internal sealed partial class Scanner
         UniqueLocation("JojaMart") && JournalVisited("Town") &&
         Townhouse.Store((x,y)=>InteriorTile("Town",x,y,false),MatchingWarp);
 
+    private bool EmporiumEntrance()
+    {
+        bool Clear(string name, int x, int y)
+        {
+            var map = firstLocation[name].map;
+            return map?.GetLayer("Buildings") is { } walls && map.GetLayer("Back") is { } floor &&
+                x < walls.LayerWidth && y < walls.LayerHeight && x < floor.LayerWidth && y < floor.LayerHeight &&
+                walls.Tiles[x,y] == null && floor.Tiles[x,y] != null;
+        }
+        // A journal request may initialize travel before the bundle scan.
+        // The Joja case in CommunityProgress.Branch needs both of these facts.
+        var host = Game1.MasterPlayer;
+        return host.eventsSeen.Contains(ExpandedFish.Election) &&
+            host.mailReceived.Contains(CommunityProgress.Membership) && !Utility.HasAnyPlayerSeenEvent("191393") &&
+            ExpandedRoutesInstalled() && !JournalFestival && UniqueLocation("Town") && UniqueLocation(Emporium.Map) &&
+            Emporium.Front(InteriorTile, MatchingWarp, Clear);
+    }
+
+    // A later minecart read can fail and reset the whole travel profile.
+    // Compare the door with its own successful observation, never that fallback.
+    private bool? observedEmporium;
+    internal bool EmporiumChanged()
+    {
+        if (observedEmporium is not { } before) return false;
+        try { return before != EmporiumEntrance(); }
+        catch (Exception ex) { Error("Emporium entrance", ex); return before; }
+    }
+
     private bool CableVisit(string map)
     {
         if (!ShrineInstalled() || JournalFestival || !UniqueLocation(map) || !UniqueLocation("BusStop") ||

@@ -41,9 +41,12 @@ internal sealed partial class Scanner
                 InteriorAccess(SwampRoute.Swamp);
             var paths = RidgePaths();
             observedRidge = paths;
+            bool emporium = EmporiumEntrance();
+            observedEmporium = emporium;
             var access = new TravelAccess(CableCar: cable, SummitShortcut: ladder, OriginalMine: original,
                 DirectSwamp: direct, HutExit: HutExit(), ReefEntrance: ReefEntrance(),
                 FallsBridge: paths.Bridge, PondEntrance: paths.Pond,
+                EmporiumDoor: emporium,
                 VolcanoGate: SummitGate(Game1.currentLocation?.Name ?? ""));
 
             bool valley = HostMail("ccBoilerRoom");

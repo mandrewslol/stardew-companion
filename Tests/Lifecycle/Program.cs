@@ -379,7 +379,7 @@ foreach (bool fail in new[] { false, true })
     Check(session.Board.Upcoming.Single().Id == "test", "fresh observation recovers the list");
 }
 #if STARTUP
-foreach (string gate in new[] { "LinkedFishesLetter", "75160259" })
+foreach (string gate in new[] { "LinkedFishesLetter", "75160259", "5553210", "191393", "502261" })
 foreach (bool seen in new[] { false, true })
 {
     var store = Reset();
@@ -405,39 +405,45 @@ foreach (bool seen in new[] { false, true })
 }
 // A personal fishing prerequisite can change without changing the number
 // of events. A host who has already seen it cannot validate the farmhand.
-foreach (string gate in new[] { "69069247", "1056732", "75160260", "75160264" })
+foreach (string gate in new[] { "69069247", "1056732", "75160260", "75160264", "6665290", "6665291",
+    "6665292", "6665293", "6665294", "6665295", "6665296", "6665297", "5553210", "5553213", "5553214",
+    "746153081", "908091", "8050109", "908072", "6663408", "Island_Resort", "ccMovieTheaterJoja", "191393" })
 foreach (bool seen in new[] { false, true })
 {
     var store = Reset();
     store.Value = new() { Walkthrough = true };
     Game1.Host = new() { UniqueMultiplayerID = 99 };
-    Game1.Host.eventsSeen.Add(gate);
-    Game1.player.eventsSeen.Add(seen ? gate : "example");
+    bool mail = gate is "Island_Resort" or "ccMovieTheaterJoja";
+    var personal = mail ? Game1.player.mailReceived : Game1.player.eventsSeen;
+    (mail ? Game1.Host.mailReceived : Game1.Host.eventsSeen).Add(gate);
+    personal.Add(seen ? gate : "example");
     using var session = new Session(store, new());
     var before = session.Book;
     Scanner.Finish = () =>
     {
-        Game1.player.eventsSeen[0] = seen ? "example" : gate;
+        personal[0] = seen ? "example" : gate;
         Scanner.Finish = null;
     };
     for (uint tick = 1; tick < 20 && Scanner.Finish != null; tick++) session.Tick(tick);
-    Check(Game1.player.eventsSeen.Count == 1 && Game1.player.eventsSeen.Contains(gate) != seen &&
+    Check(personal.Count == 1 && personal.Contains(gate) != seen &&
         session.RouteOutdated && ReferenceEquals(session.Book, before) && !session.Board.HasTrip,
-        $"a personal fishing event changed before publication ({gate}, previously seen {seen})");
+        $"a personal prerequisite changed before publication ({gate}, previously seen {seen})");
     for (uint tick = 20; tick < 40; tick++) session.Tick(tick);
     Check(session.RouteReady && session.Board.HasTrip && store.Writes == 0,
-        $"stable personal fishing evidence restores routing ({gate}, previously seen {seen})");
+        $"stable personal evidence restores routing ({gate}, previously seen {seen})");
 }
+foreach (bool door in new[] { false, true })
 {
     var store = Reset();
     store.Value = new() { Walkthrough = true };
     using var session = new Session(store, new());
     var before = session.Book;
-    Scanner.StalePath = true;
+    Scanner.StalePath = !door;
+    Scanner.StaleDoor = door;
     for (uint i = 1; i < 12; i++) session.Tick(i);
     Check(Scanner.Releases > 0 && ReferenceEquals(before, session.Book) && store.Writes == 0,
         "a changed map crossing invalidates unpublished directions");
-    Scanner.StalePath = false;
+    Scanner.StalePath = Scanner.StaleDoor = false;
     for (uint i = 12; i < 50; i++) session.Tick(i);
     Check(!ReferenceEquals(before, session.Book) && session.RouteReady && store.Writes == 0,
         "stable map crossings restore publication");
@@ -796,7 +802,7 @@ namespace StardewCompanion
             Reads = Releases = 0;
             First = Finish = Probe = Release = null;
             Funds = 100;
-            Fault = SkipOptional = Omit = Early = Pickup = StalePickup = StaleGuild = StalePath = Machine = StaleMeeting = false;
+            Fault = SkipOptional = Omit = Early = Pickup = StalePickup = StaleGuild = StalePath = StaleDoor = Machine = StaleMeeting = false;
             AfterEarly = null;
         }
         public List<Page> Pages { get; } = new();
@@ -808,6 +814,8 @@ namespace StardewCompanion
         public bool GuildChanged() => StaleGuild;
         public static bool StalePath;
         public bool RidgePathsChanged() => StalePath;
+        public bool EmporiumChanged() => StaleDoor;
+        public static bool StaleDoor;
         public static bool StaleMeeting;
         public bool ReviewMeetings(Page[] snapshot)
         {

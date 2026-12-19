@@ -43,7 +43,7 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
         : Minutes is > 0 and <= 120;
 
     private static string? ApproachMap(string map) => map == Highlands.Field ? Highlands.Summit :
-        map is Townhouse.Map or Cinema.Map ? "Town" :
+        map is Townhouse.Map or Cinema.Map or Emporium.Map ? "Town" :
         RidgeVisits.Parent(map) ?? ForestVisits.Parent(map);
     internal static bool Approaches(string from,string map) => ApproachMap(map)==from ||
         map=="Mine" && from is "Mountain" or StoryEntrance.Summit ||
@@ -56,6 +56,7 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
     // An entry scene on the return journey is a separate appointment.
     internal static bool SameOuting(Trip first, Trip second, int gap, TravelAccess access=default)
     {
+        if ((first.Map == Emporium.Map || second.Map == Emporium.Map) && !access.EmporiumDoor) return false;
         if (second.Landing is { } landing) return first.Map==landing.Via && gap is >=20 and <=30;
         if (first.Map == second.Map) return !second.Entry && second.Choice is not (HighlandKey.Choice or FieldHunt.Choice or SeedRun.Choice) &&
             gap is >= 0 and <= 10;

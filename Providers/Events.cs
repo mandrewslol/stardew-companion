@@ -70,7 +70,7 @@ internal sealed partial class Scanner
         HashSet<string>? unparsed = null;
         void SkipVariant(string key)
         {
-            if (!full || facts.Host) return;
+            if (!full || facts.Host && !sve) return;
             int slash = key.IndexOf('/');
             (unparsed ??= new(StringComparer.Ordinal)).Add((slash < 0 ? key : key[..slash]).Trim());
         }
@@ -280,6 +280,9 @@ internal sealed partial class Scanner
                                 : blocks.Arrival(route, time, sceneOrigin, access, viaFarm, special, ready);
                         }
                     }
+                    if (sve && Emporium.Known(id))
+                        route = Emporium.Arrival(route, facts, id, key, ExpandedRoutesInstalled(),
+                            communityBranch, sceneOrigin, ReadTravelAccess());
                     if (route.State is State.Now or State.Today)
                         triggers[route] = viaFarm || entry.HasRouteGate || route.RequiresPresence
                             ? entry.Conditions : Array.Empty<StoryCache.Clause>();
@@ -333,8 +336,13 @@ internal sealed partial class Scanner
                 sve && id==Cinema.Scene ? map=>map==Cinema.Map && (seen || admission?.Stop!=null) :
                 sve && Reef.Place(id)!=null ? map=>map==Reef.Place(id) && (seen || ReefAccess(map)) :
                 sve && id==Townhouse.Start ? map=>map=="JojaMart" && TownhouseStore() :
+                sve && id == ExpandedFish.Store ? map => map == Emporium.Map &&
+                    (seen || Visited("Town") && ReadTravelAccess().EmporiumDoor) :
                 scene is { Script: false } && Interiors.Known(scene.Map) ? FirstVisit(scene.Map) : visited;
             var best = EventRules.Best(variants, access, (int)Game1.season);
+            if (!seen && sve && Emporium.Known(id) && (unparsed?.Contains(id) == true ||
+                variants.Count != (id == Emporium.Meeting ? 2 : 1) || variants.Any(Emporium.ChangedKey)))
+                best = Emporium.Unverified(best);
             if (sve && id == ExpandedFish.Beach)
                 singleTroutVisit = variants.Count == 1 && best.Map == "Beach" && unparsed?.Contains(id) != true;
             // The pack's town token lives outside the key. Check the same
@@ -748,6 +756,7 @@ internal sealed partial class Scanner
         Highlands.Post => "Highlands Outpost",
         Highlands.Prison => "Highlands Prison",
         Townhouse.Map => "Morris's property",
+        Emporium.Map => "Joja Emporium",
         Cinema.Map => "Movie Theater",
         Reef.Map => "Fable Reef",
         Reef.Room => "First Slash guest room",
@@ -827,6 +836,10 @@ internal sealed partial class Scanner
             Townhouse.Offer => "Morris's plans",
             Townhouse.Start => "Start Morris's Iron Bar order",
             Townhouse.Visit => "Visit the finished townhouse",
+            Emporium.Meeting => "Town visit • friendship loss",
+            ExpandedFish.Store => "First Emporium visit",
+            Emporium.Connection => "Emporium connection",
+            Emporium.Offer => "Vineyard offer",
             Cinema.Scene => "First theater visit",
             Reef.Intro => "Lance's island visit",
             Reef.Reminder => "Lance's optional reminder",

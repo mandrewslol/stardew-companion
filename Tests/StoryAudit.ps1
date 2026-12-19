@@ -65,6 +65,8 @@ $directOrders = New-StringSet
 . "$PSScriptRoot\GuildRecipeEvidence.ps1"
 . "$PSScriptRoot\FishEvidence.ps1"
 . "$PSScriptRoot\ExpandedFishEvidence.ps1"
+. "$PSScriptRoot\EmporiumEvidence.ps1"
+. "$PSScriptRoot\EmporiumDoorEvidence.ps1"
 # Preserve exact case and leading zeros. Patches can reuse an ID across
 # multiple maps or replace a base row, so collect their evidence together.
 $records = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -739,7 +741,11 @@ foreach ($pack in $roots.Keys) {
 $baseFish = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Fish')
 Assert-PotEvidence $baseOrders $baseObjects $baseFish ($known.ContainsKey('RSV'))
 if ($known['RSV']) { Assert-RidgeFish $known['RSV'] }
-if ($known['SVE']) { Assert-ExpandedFish $known['SVE'] }
+if ($known['SVE']) {
+    Assert-ExpandedFish $known['SVE']
+    Assert-Emporium $known['SVE']
+    Assert-EmporiumDoor $known['SVE']
+}
 Assert-RidgeForageEvidence $known['RSV'] $baseObjects
 if ($known['RSV']) { Assert-RidgeWalks $known['RSV'] }
 if ($known['RSV']) { Assert-RidgePond $known['RSV'] }

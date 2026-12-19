@@ -11,6 +11,10 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 
 ### One stop, several goals
 
+Some Expanded locations change with the host’s town story. If you’ve enabled spoilers, the guide can identify a quiet visit that advances the story. Check again the next morning before making another trip. Once the new entrance is open, each player can pair a personal visit with a nearby Town errand. The host’s guide flags a separate visit that can cost friendship.
+
+When the town decision is pending or players’ records disagree, the warp guide keeps confirmed shared progress. It waits for the farm’s choice before suggesting a particular branch. You can still work on the connections the paths have in common.
+
 For a Ridgeside order that asks for ten different fish, you can work across seasons. The checklist groups donations you already have, including reachable supplies from storage. When a delivery has to wait, it can suggest a missing fish at a familiar spot. You can catch a fish for your collection and save it for the order on the same trip. Bring it to the box to advance the order.
 
 In Ridgeside, an old visit alone can’t confirm a path is open today. The guide checks the current crossings before combining two nearby fishing stops. If a scene can play on the way through, the route accounts for that arrival first. A request for fish from other waters keeps its reward area out of the suggestions while the request is active.

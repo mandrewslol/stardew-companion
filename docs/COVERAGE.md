@@ -1,4 +1,6 @@
-# Coverage of 1.3.16
+# Coverage of 1.3.17
+
+Expanded’s town route distinguishes host-only visits from personal entry and shared connections. F8 can follow four quiet transitions in sequence when their live events are present. The guide checks the regular entrance and distinguishes a separate scene with friendship consequences. The warning applies to the related story tasks. It does not intercept unrelated trips into Town.
 
 The ten-fish Ridgeside request can guide the next donation or fishing stop from an accepted order. It checks matching counters, supplies and known fishing areas individually. F8 keeps the full checklist. The guide waits for the team’s actual posting and a usable board. Repeats after the first completion are optional.
 
