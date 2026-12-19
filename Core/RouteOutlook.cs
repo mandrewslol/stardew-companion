@@ -58,8 +58,11 @@ internal sealed partial class TaskBoard
     private bool StartsToday(Page page) => page.PlantingStart is { Latest: 0 } &&
         OutlookReady && MaterialGate.Sowings(page).Any(s => s.Latest == 0);
 
+    private bool LastFishingDay(Page page) => page.CatchSeason is { } season && OutlookReady &&
+        (!page.Hidden || prefs.SecretsEnabled) && season.Matches(page, travel!);
+
     // A tie preference only. Today's windows, budget and deadlines still apply.
-    private Page OutlookScore(Page page) => RouteOutlook.Overnight(page) != null && OutlookReady
+    private Page OutlookScore(Page page) => LastFishingDay(page) || RouteOutlook.Overnight(page) != null && OutlookReady
         ? page with { RouteValue = page.RouteValue + 1 } : page;
 
     private int PreviewOffset(Page page, int horizon)

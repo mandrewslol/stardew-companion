@@ -9,12 +9,21 @@ internal sealed partial class Scanner
         bool IgnoreFishData, bool MagicBait, string Area, int CatchLimit, bool? CanUseTrainingRod, string AreaId);
     private readonly Dictionary<string, List<string>> offers = new(), recipeShops = new(), forage = new(), geodes = new();
     private readonly Dictionary<string, List<FishingSpot>> spawns = new();
+    private HashSet<string>? specialCatches;
     private readonly Dictionary<string, SeasonWindow> fishWindows = new();
     private readonly Dictionary<string, (string Locked, string Uncertain)> fishGates = new();
     private bool IsFish(string id) => fishGates.ContainsKey(Rules.ObjectId(id));
     private (string Locked, string Uncertain) FishGate(string id) =>
         fishGates.GetValueOrDefault(Rules.ObjectId(id), ("", ""));
     private SeasonWindow? FishWindow(string id) => fishWindows.GetValueOrDefault(Rules.ObjectId(id));
+    private void MarkSpecialCatch(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return;
+        // A named alternative can veto urgency. Never resolve an item query.
+        specialCatches ??= new(StringComparer.Ordinal);
+        foreach (var token in raw.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            specialCatches.Add(Rules.ObjectId(token));
+    }
     private readonly Dictionary<string, List<string>> products = new();
     private readonly List<(string Key, bool Cooking, string Id, string[] Fields)> recipeRows = new();
     private readonly Dictionary<string, List<ShopEstimate>> shopEstimates = new();
@@ -25,7 +34,7 @@ internal sealed partial class Scanner
         var counts = totals.GetValueOrDefault(group);
         totals[group] = (counts.done + (done ? 1 : 0), counts.total + 1);
     }
-    private static void Record<T>(Dictionary<string, List<T>> index, string item, T value)
+    private static void Record<T>(Dictionary<string, List<T>> index, string? item, T value)
     {
         if (string.IsNullOrWhiteSpace(item) || item.Contains(' ')) return;
         string id = Rules.ObjectId(item);
@@ -186,6 +195,15 @@ internal sealed partial class Scanner
             foreach (var spawn in l.Fish)
             {
                 if (spawn == null) { Partial = true; continue; }
+                if (full && day == 28 && (key is "Default" or "Temp" or "fishingGame" or "Mine" ||
+                    spawn.IgnoreFishDataRequirements || spawn.RequireMagicBait || spawn.IsBossFish ||
+                    spawn.RandomItemId is { Count: > 0 } || spawn.ChanceModifiers is { Count: > 0 } ||
+                    !(spawn.Chance > 0 && spawn.Chance <= 1) || spawn.ItemId?.Contains(' ') == true))
+                {
+                    MarkSpecialCatch(spawn.ItemId);
+                    if (spawn.RandomItemId != null)
+                        foreach (string choice in spawn.RandomItemId) MarkSpecialCatch(choice);
+                }
                 if (spawn.Chance <= 0 || key is "Default" or "Temp" or "fishingGame") continue;
                 if (!full && !RequiredInPanel(spawn.ItemId) && spawn.RandomItemId?.Any(RequiredInPanel) != true) continue;
                 string area = spawn.FishAreaId is "Lake" or "River" or "Ocean" or "Freshwater" ? " • " + spawn.FishAreaId : "";
@@ -443,7 +461,7 @@ internal sealed partial class Scanner
             // Also collect routes for previously caught species. A catch record
             // doesn't prove a fresh request can be filled today.
             string[] fields = (fish ?? "").Split('/');
-            var result = FishingWindows(id, fields, hidden, catchCount.GetValueOrDefault());
+            var result = FishingWindows(id, fields, hidden, catchCount.GetValueOrDefault(), out var ending);
             var gate = FishGate(id);
             fishingSupply = result.State is State.Now or State.Today && gate.Locked == "" && gate.Uncertain == "";
             if (!obj.ExcludeFromFishingCollection)
@@ -465,7 +483,7 @@ internal sealed partial class Scanner
                     hint: trap ? "Check tomorrow" : Place(result.Maps.Split('|')[0]) + (result.State == State.Today ? " • later today" : ""),
                     steps: caught ? null : result.Steps, seasonal: caught ? null : FishWindow(id),
                     locked: caught ? "" : gate.Locked, uncertain: caught ? "" : gate.Uncertain,
-                    pack: pack, current: caught ? 1 : 0, target: 1, catalogue: true);
+                    pack: pack, current: caught ? 1 : 0, target: 1, catalogue: true, catchSeason: ending);
                 if (!caught && state is State.Now or State.Today && reason == "")
                 {
                     if (trap) PotAttempt("fish:" + key, fields[4]);
@@ -549,8 +567,10 @@ internal sealed partial class Scanner
             forageMaps[id] = maps.ToArray();
     }
 
-    private (State State, string Detail, string Maps, string[]? Steps) FishingWindows(string id, string[] f, bool hidden, int caught)
+    private (State State, string Detail, string Maps, string[]? Steps) FishingWindows(string id, string[] f, bool hidden,
+        int caught, out CatchSeason? ending)
     {
+        ending = null;
         if (CatalogInput.IncompleteTrap(f))
         {
             SkippedRecords = true;
@@ -639,6 +659,12 @@ internal sealed partial class Scanner
         string[]? steps = null;
         if (best is State.Now or State.Today)
         {
+            // Account for every distinct spawn, including unfamiliar maps
+            // omitted above. A missing alternative prevents a seasonal claim.
+            if (full && day == 28 && caught == 0 && spots != null && casts.ContainsKey(id) &&
+                !Partial && stock.Complete && gear == ("", ""))
+                ending = CatchSeason.Observe(id, seasonNumber, day, spots.Count, routes.Select(r => r.Dates),
+                    alternateRod || stock.Count(CatchSeason.Bait) > 0 || specialCatches?.Contains(id) == true);
             int carried = routes.FindIndex(r => r.State == best && r.Rod?.Carried == true);
             var first = carried < 0 ? routes.First(r => r.State == best) : routes[carried];
             if (carried > 0) maps = maps.Prepend(first.Map).Distinct();

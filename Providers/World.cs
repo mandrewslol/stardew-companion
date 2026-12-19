@@ -15,6 +15,7 @@ internal sealed partial class Scanner
 {
     private readonly Dictionary<string, int> toolLevels = new();
     private readonly List<Lot> observedRods = new();
+    private bool alternateRod;
     private RodKit rods;
     private bool hasRod => rods.Found;
     private bool StandardRodCarried => rods.Standard?.Carried == true;
@@ -132,7 +133,19 @@ internal sealed partial class Scanner
                     juice.preservedParentSheetIndex.Value : null
             };
             stock.Observe(item, lot);
-            if (item is StardewValley.Tools.FishingRod) observedRods.Add(lot);
+            if (item is StardewValley.Tools.FishingRod rod)
+            {
+                observedRods.Add(lot);
+                // FishingRod.GetBait reads slot zero. It is absent from loose
+                // stock. Don't invoke the getter or enumerate attachments.
+                if (full && day == 28 && !alternateRod)
+                {
+                    if (rod.GetType() == typeof(StardewValley.Tools.FishingRod))
+                        alternateRod = rod.attachments.Length > 0 && rod.attachments[0] is { } bait &&
+                            (!IsPlainObject(bait) || ExistingId(bait) is null or CatchSeason.Bait);
+                    else alternateRod = true;
+                }
+            }
             if (item is Tool t) toolLevels.TryAdd(id, t.UpgradeLevel);
         }
     }

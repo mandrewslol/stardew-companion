@@ -61,6 +61,7 @@ $directOrders = New-StringSet
 . "$PSScriptRoot\LolaEvidence.ps1"
 . "$PSScriptRoot\SwampEvidence.ps1"
 . "$PSScriptRoot\GuildRecipeEvidence.ps1"
+. "$PSScriptRoot\FishEvidence.ps1"
 # Preserve exact case and leading zeros. Patches can reuse an ID across
 # multiple maps or replace a base row, so collect their evidence together.
 $records = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -243,6 +244,7 @@ $game = [Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $GamePath 'Star
 try {
     Assert-MachineMethods $game
     Assert-HuntMethods $game
+    Assert-CastMethods $game
     # Compare personal collections with local fields. In particular, never
     # call the game's shipping percentage helper to obtain a count.
     $awards = $game.MainModule.GetType('StardewValley.Stats')
@@ -733,6 +735,7 @@ foreach ($pack in $roots.Keys) {
 }
 $baseFish = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Fish')
 Assert-PotEvidence $baseOrders $baseObjects $baseFish ($known.ContainsKey('RSV'))
+if ($known['RSV']) { Assert-RidgeFish $known['RSV'] }
 Assert-RidgeForageEvidence $known['RSV'] $baseObjects
 if ($known['RSV']) { Assert-RidgeWalks $known['RSV'] }
 if ($known['SVE']) {

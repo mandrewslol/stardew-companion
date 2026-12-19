@@ -24,6 +24,7 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     public Requirement[]? GatherToday { get; init; }
     internal PlantStart? PlantingStart { get; init; }
     internal PlantStart[]? PlantingStarts { get; init; }
+    internal CatchSeason? CatchSeason { get; init; }
     internal int? DueIn { get; init; }
     internal HarvestSpot? Harvest { get; init; }
     internal FieldHunt? Hunt { get; init; }

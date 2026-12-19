@@ -1,6 +1,8 @@
-# Save safety and mod compatibility for 1.3.12
+# Save safety and mod compatibility for 1.3.13
 
 The current walkthrough goal exists only on the session's task board. Previewing it uses the filtered guide and current travel snapshot. Enabling Routes uses the same preference as the existing checkbox. No goal, secret or search history is saved.
+
+On day 28, a full scan checks the existing first attachment slot of an ordinary rod for Magic Bait. It checks the slot count first and reads the stored item ID. An unfamiliar rod, attachment type or missing ID prevents the seasonal preference. Companion does not invoke the rod's bait getter, execute item queries, equip an item or roll a catch.
 
 The personal award guide reuses collection scans. It never runs achievement checks, grants a recipe, resolves an order or executes an event script. The shipping helper that writes shared state remains outside the mod. Failed attempts and closed stories only affect Companion's session views.
 

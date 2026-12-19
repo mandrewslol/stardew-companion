@@ -183,7 +183,24 @@ internal sealed partial class TaskBoard
                 return new(choices[p.Id] + "\n\n" + prep.Reason + "\n" +
                     string.Join("\n", p.GatherToday!.Where(n => n.Missing > 0).Select(n => n.Action).Take(5)), p.Id, true);
             if (Timed(p) && RoutePlanner.Search(travel, new[] { p }) is { } trip)
-                return new(choices[p.Id] + "\n\n" + p.Action + "\n" + string.Join("\n", trip.Leg(0).Concat(trip.PackingFor(0))), p.Id, true);
+            {
+                // When two fish compete, let the route planner try both
+                // orders and later windows before favoring the seasonal one.
+                if (travel.Day == 28 && p.Id != root.Id && p.Subject == Subject.Fishing &&
+                    p.Trip!.Choice.StartsWith("cast:", StringComparison.Ordinal))
+                {
+                    var fish = VisibleTasks.Where(q => q.Subject == Subject.Fishing && choices.ContainsKey(q.Id) &&
+                        q.Trip?.Choice.StartsWith("cast:", StringComparison.Ordinal) == true && Timed(q)).Take(64).ToArray();
+                    if (fish.Length > 1 && fish.Any(LastFishingDay) &&
+                        RoutePlanner.Search(travel, fish.Select(OutlookScore)) is { } plan &&
+                        RoutePlanner.Plan(travel, new[] { plan.Path.Order[0] }) is { } first)
+                        trip = first;
+                }
+                var stop = trip.Path.Order[0];
+                return new(choices[stop.Id] + "\n\n" + stop.Action + "\n" +
+                    (LastFishingDay(stop) ? CatchSeason.Note + "\n" : "") +
+                    string.Join("\n", trip.Leg(0).Concat(trip.PackingFor(0))), stop.Id, true);
+            }
         }
         string blocker = wait ?? reason ?? (choices.Count > 0 ? "No confirmed trip fits the remaining time and available supplies." :
             packHint ?? "No next step is confirmed. Check the goal's requirements in the guide.");

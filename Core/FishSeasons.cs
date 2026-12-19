@@ -96,3 +96,45 @@ internal readonly record struct FishSeasons(int Mask, bool Preview)
         return (window with { Preview = false }, fallback);
     }
 }
+
+// Only a reason to prefer one feasible first catch over another. We never
+// predict tomorrow's weather, declare a quest due or infer a catch.
+internal sealed record CatchSeason
+{
+    internal const string Bait = "(O)908";
+    internal const string Note = "The usual fishing season ends today. Special bait and other sources can differ.";
+    private readonly string item;
+    private readonly int season;
+
+    private CatchSeason(string item, int season) => (this.item, this.season) = (item, season);
+
+    // Count every loaded location row, even ones withheld from today's
+    // directions. A missed row, an unknown condition, a special picker or a
+    // possible alternative next season is enough to withhold the preference.
+    internal static CatchSeason? Observe(string item, int season, int day, int expected,
+        IEnumerable<FishSeasons> routes, bool bypass)
+    {
+        if (day != 28 || season is < 0 or > 3 || bypass || expected <= 0 ||
+            !item.StartsWith("(O)", StringComparison.Ordinal) || item.Length < 4 || item[3] == '-' ||
+            item is "(O)158" or "(O)161" or "(O)162") return null;
+        int next = 1 << ((season + 1) % 4);
+        int union = 0, seen = 0;
+        foreach (var route in routes)
+        {
+            if (!route.Preview || route.Mask is < 1 or > 15 || (route.Mask & next) != 0) return null;
+            union |= route.Mask;
+            seen++;
+        }
+        return seen == expected && (union & (1 << season)) != 0 ? new(item, season) : null;
+    }
+
+    internal bool Matches(Page page, TravelState state) =>
+        state.Day == 28 && !state.Partial && state.Items.Complete && state.Items.Count(Bait) == 0 &&
+        string.Equals(state.Season, season switch { 0 => "spring", 1 => "summer", 2 => "fall", _ => "winter" },
+            StringComparison.OrdinalIgnoreCase) &&
+        page is { Subject: Subject.Fishing, Active: true, History: History.Incomplete, Catalogue: true,
+            Current: 0, Target: 1, Days: null, Seasonal: null, PriorCompletion: false, GuideOnly: false,
+            Needs: null, GatherToday: null, Trip: { Minutes: 30, Cost: 0, Via: null, BeforeLeaving: false } cast } &&
+        page.Item == item && page.Id == "fish:" + item[3..] && cast.Choice == "cast:" + item &&
+        page.Casts?.MultipleSpecies != true && RouteFacts.Candidate(page);
+}

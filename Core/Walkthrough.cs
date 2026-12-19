@@ -517,6 +517,10 @@ internal sealed partial class TaskBoard
                         .Select(s => book!.Pages[s.Id]);
                 others = sharedActions.Attach(page, trip.Path.Arrival[i], peers, p => Timed(p) && Consider(p));
             }
+            // A time-limited journal request can lead the same cast. Show
+            // the note only for the actual species matched at arrival.
+            if ((LastFishingDay(page) ? page : others?.FirstOrDefault(LastFishingDay)) is { } ending)
+                steps = steps.Append(ending.Title + " • " + CatchSeason.Note);
             if (page.Hunt is { Index:1 } && prefs.SecretsEnabled &&
                 VisibleTasks.FirstOrDefault(p=>p.Id==SeedRun.Id && Consider(p) && Timed(p)) is { } seeds &&
                 SeedRun.Alongside(page,seeds,trip.Path.Arrival[i]) is { Length:>0 } extra)

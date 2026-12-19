@@ -104,7 +104,7 @@ internal sealed partial class Scanner
         string[]? relationships = null, string uncertain = "", string locked = "", bool recipeAccess = true,
         string pack = "", int? current = null, int? target = null, int? weight = null, bool catalogue = false,
         EntryBlocks? entryBlocks = null, string? requiresEvent = null,
-        string[]? goalSteps = null, string? bundleRoom = null, bool optionalGoal = false)
+        string[]? goalSteps = null, string? bundleRoom = null, bool optionalGoal = false, CatchSeason? catchSeason = null)
     {
         if (string.IsNullOrWhiteSpace(title)) return;
         Pages.Add(new(id, subject, Clean(title), Clean(body), state, history, place, source ?? Origin(id.Split(':', 2).Last()),
@@ -113,7 +113,7 @@ internal sealed partial class Scanner
             pack, current, target, weight, catalogue)
         {
             EntryBlocks = entryBlocks, RequiresEvent = requiresEvent, GoalSteps = goalSteps, BundleRoom = bundleRoom,
-            OptionalGoal = optionalGoal
+            OptionalGoal = optionalGoal, CatchSeason = catchSeason
         });
     }
     public TravelState Travel(string origin)

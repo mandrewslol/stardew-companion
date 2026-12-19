@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.12 (`dist/StardewCompanion-1.3.12-2653D3ED.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `2653D3ED3A966B8176AD89E7F23ABF1E3016DEA1F18870DC98609F612D67D6A1` |
-| Next action | Continue P34 with 1.3.13. Review last-day seasonal fishing, remaining catch conditions and multi-objective deadlines. Check conflicting story and weather restrictions independently before activating new route advice. |
+| Release | Stardew Companion 1.3.13 (`dist/StardewCompanion-1.3.13-74ABC9FD.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `74ABC9FD828EF57F0438BF5A01F26CAB16B955DFEDC86E19A6E441B6CBBDFA93` |
+| Next action | Continue P34 with 1.3.14. Verify and implement Expanded personal fishing gates and alternatives, with other-player, story and alternate spawn checks. Keep the Ridge Pond entrance separate from its donation order. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.13 • Seasonal fishing windows
+
+The [fishing review](research/RIDGESIDE.md) found year-round alternatives for several seasonal catches. Routes checks ordinary windows across locations before preferring a first catch on day 28. F8 compares alternative casts and visit order. A shared attempt can carry one warning when a journal request leads the stop. A catch still requires the farmer's own record.
+
+Reproduced the missed last-day opportunity before changing the planner. The first safety audit rejected an attachment enumerator and an unreviewed comparison. Replaced them with the installed rod's bounded slot-zero read and an existing type check. The audit rules are unchanged. The final [release checks](TESTS.md#1313-seasonal-catches) passed 158,773 offline checks, 311 lifecycle assertions, 646 event checks, 1,953 paths, the read-only audit (237 roots and 364 bodies), installed definitions, both previews and packaging. The 1,116 records, phases and postings, 430 earlier-scene references and 845 grouped or linked event examples were retained. Seven paired runs per profile matched task IDs and order against 1.3.12. Median panel, guide and full times were 80.32 → 80.42, 121.02 → 120.97 and 133.51 → 133.48 ms.
+
+No game, save, deployment or Vortex test. Live patch changes, unusual gear and actual catches remain unverified. The Expanded review found a missing personal story check for a fish available on either town path and a separate Joja opportunity outside both official collections.
 
 ## 1.3.12 • Timed deliveries
 

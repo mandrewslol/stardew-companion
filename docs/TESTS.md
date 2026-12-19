@@ -226,6 +226,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.13 Seasonal catches
+
+- [FishSeasonChecks](../Tests/FishSeasonChecks.cs) checks all 1,792 combinations of day, season and ordinary calendar. Compare two mutually exclusive attempts, a two-stop afternoon, a second window, a distant evening opening and a conflicting delivery deadline. Check both Routes and F8, with manual Upcoming in effort order.
+- Require one note for a shared attempt led by a journal request. Reject mismatched areas, disabled categories, hidden fish, closed windows, unknown conditions, observed bait, partial scans and completed catches. [FishEvidence](../Tests/FishEvidence.ps1) checks installed picker and rod references, five Ridgeside trout sites and ten pond alternatives.
+- **Pending owner test** on a disposable copy. Compare an ordinary seasonal first catch with and without equipped or stored Magic Bait. Try a shared request, confirm the two real counters independently and check the next morning for stale advice.
+
 ## 1.3.12 Timed deliveries
 
 Run [OrderVisitChecks](../Tests/OrderVisitChecks.cs) with the full release checks. Compare an independent 64-position walk grid, two and three recipients, repeated visits to one person, a disappearing middle recipient, a pickup and the final Fish Shop window. In the three-person example the original order would finish at 10:20. Keeping the nearby pair together finishes by 10:00. Check the reverse orientation when a later appointment needs the opposite endpoint.

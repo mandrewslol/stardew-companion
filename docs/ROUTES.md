@@ -11,6 +11,10 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 
 ### One stop, several goals
 
+With **Fishing** enabled, the guide can flag a missing catch on the last day of its ordinary season. When there’s only time for one attempt, this can break a tie. If a local window closes first and the other fish is still available later, the guide can fit in both. A shared catch can also advance a journal request. Each goal keeps its own counter.
+
+The warning requires a confirmed route and no known ordinary option next season. Unchecked locations, unusual spawns or observed Magic Bait can suppress the warning. A thirty-minute fishing stop is time to try. Catching the fish and delivering it are separate steps.
+
 For an accepted delivery with several recipients in the same area, open the task to see the visit order. A time beside an item allows for the next walk and any earlier closing time. Hand the items directly to each named person. Check the map again if someone moves. When the guide can confirm only part of an order, it keeps the remaining counters for a later trip.
 
 **Choose a goal in F8.** Open Completion and inspect an individual entry. The next step can be an earlier quest, an event prerequisite, a Community Center room, an ingredient search or an unfinished collection entry. Routes checks observed inventory and travel windows again before offering a trip. A deadline today can take priority. This choice lasts for the current farm session. Turning off Routes also clears it.

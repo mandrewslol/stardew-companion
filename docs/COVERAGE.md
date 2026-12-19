@@ -1,4 +1,4 @@
-# Coverage of 1.3.12
+# Coverage of 1.3.13
 
 [Goal tracking](../Core/GoalGuide.cs) follows verified dependencies only. A missing page, ambiguous start, unsupported script, out-of-date scan or unavailable prerequisite can leave a goal without a current step. The planner checks at most 2,048 distinct dependency IDs and 64 eligible candidate trips per goal lookup.
 
@@ -27,6 +27,8 @@ Eligible journal milestones can suggest the next mine elevator checkpoint. A des
 [Entry timing](ROUTES.md#when-to-enter) uses eligible earlier keys in the loaded map order. This covers ordinary scenes, supported journal and Community visits, and letters triggered by entering a map. The planner can use gaps between earlier scenes. A negated time clause in the target key itself still prevents a timed group. Random triggers, unrecognized conditions, custom scripts and future changes to the player’s inventory or relationships can change the outcome.
 
 Fishing checks compare reachable time windows using observed transport. If the early window is too short to get there and fish, a later window may still work. Weather checks follow loaded parent locations. Missing context or a parent cycle leaves weather unknown. Entry scenes require access to the door even when the player is already inside. Fish pond deliveries require a full pond and a matching open request.
+
+On day 28, Routes and F8 check whether a first catch's ordinary season is ending. The [season rules](../Core/FishSeasons.cs) combine all recognized location entries. This follows the [fish data format](https://stardewvalleywiki.com/Modding:Fish_data) and [location rules](https://stardewvalleywiki.com/Modding:Location_data). Observed [Magic Bait](https://stardewvalleywiki.com/Magic_Bait) suppresses the preference, even if stored. The guide does not plan off-season bait use or predict future patches, weather, temporary buffs or scripted catches.
 
 **Together** joins consecutive compatible visits on the same map, including expansion stops. Foraging groups with different items currently cover eligible seasonal sources in Cindersap Forest, Pelican Town, the Mountain, the Beach, the Bus Stop and the Backwoods. They require an observed, accessible area. Unknown custom maps, hidden sources, quality requirements and recipe ingredients cannot establish a shared forage area. Spawns vary. The compact scan also checks passive festival dates for substituted fishing maps. A custom condition can suppress an actual festival while Companion still conservatively withholds ordinary fishing there.
 
