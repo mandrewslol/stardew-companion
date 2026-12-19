@@ -20,6 +20,7 @@ internal sealed partial class Scanner
     private bool hasRod => rods.Found;
     private bool StandardRodCarried => rods.Standard?.Carried == true;
     private bool placedCookoutKit;
+    private Trip? starterGift;
     // The normal ItemId getter can migrate a legacy net field. Skip unresolved items instead.
     private static string? ExistingId(Item item) =>
         item.itemId.Value is { Length: > 0 } id ? item.TypeDefinitionId + id : null;
@@ -59,6 +60,14 @@ internal sealed partial class Scanner
             yield return 0;
         }
         rods = RodKit.Read(stock, observedRods);
+        if (starterGift is { } gift && UniqueLocation(gift.Map))
+        {
+            const string id = "farm:starter";
+            const string directions = "Open the wrapped package inside your farmhouse to collect your starting supplies.";
+            RouteHint(id, gift);
+            Add(id, Subject.Farm, "Starting supplies", directions, State.Today, History.Incomplete, gift.Map,
+                action: "Open your starting package", hint: "Farmhouse", steps: new[] { directions }, unlocks: true);
+        }
         int i = 0;
         // Pond requests depend on storage that may be in a later location.
         foreach (var site in sites)
@@ -226,26 +235,50 @@ internal sealed partial class Scanner
                 guideOnly: true);
 
         // Group like crops before formatting advice on large farms.
-        var groups = new Dictionary<(string Id, int? Days, bool Ripe, bool Dry, int Regrow, bool Ends, bool Scythe), (int Count, Vector2 First)>();
+        var groups = new Dictionary<(string Id, int? Days, bool Ripe, bool Dry, int Regrow, bool Ends, bool Scythe),
+            (int Count, Vector2 First, bool Observed)>();
         bool protectedArea = !l.IsOutdoors || l.SeedsIgnoreSeasonsHere();
+        bool watchSupplies = prefs.SelectedCategory == GuideCategory.Progress;
         void InspectCrop(HoeDirt dirt, Vector2 tile, bool pot = false)
         {
             var c = dirt.crop;
             if (c==null && plantingBeds!=null) ObserveBed(l,tile,dirt,pot);
-            if (watchHarvests && c != null) ObserveCrop(l, tile, dirt, c, pot);
-            if (c == null || c.dead.Value || c.forageCrop.Value || string.IsNullOrEmpty(c.indexOfHarvest.Value)) return;
+            if (c == null || c.dead.Value) return;
+            if (c.forageCrop.Value)
+            {
+                if (watchHarvests) ObserveCrop(l, tile, dirt, c, pot);
+                return;
+            }
+            if (string.IsNullOrEmpty(c.indexOfHarvest.Value)) return;
             var data = c.GetData();
             bool ends = !protectedArea && data?.Seasons != null && data.Seasons.Contains(Game1.season)
                 && !data.Seasons.Contains((Season)(((int)Game1.season + 1) % 4));
             int? days = WorldRules.GrowingDays(c.phaseDays, c.currentPhase.Value, c.dayOfCurrentPhase.Value, c.fullyGrown.Value);
-            var key = (c.indexOfHarvest.Value, days, dirt.readyForHarvest(), !dirt.isWatered() && data?.NeedsWatering == true,
+            bool ripe = dirt.readyForHarvest();
+            var key = (c.indexOfHarvest.Value, days, ripe, !dirt.isWatered() && data?.NeedsWatering == true,
                 data?.RegrowDays ?? 0, ends, data?.HarvestMethod == HarvestMethod.Scythe);
-            groups[key] = groups.TryGetValue(key, out var group) ? (group.Count + 1, group.First) : (1, tile);
+            if (!groups.TryGetValue(key, out var group)) group = (0, tile, false);
+            // Bundle and delivery requirements are read later. Retain a
+            // representative ripe tile without a second pass over the field.
+            bool supply = watchSupplies && !group.Observed;
+            if (ripe && (watchHarvests || supply))
+                group.Observed |= ObserveCrop(l, tile, dirt, c, pot, supply);
+            group.Count++;
+            groups[key] = group;
         }
 
         Dictionary<(string Machine, string Product), List<(string Tile, int Count)>>? ready = null;
         foreach (var (tile, obj) in l.objects.Pairs)
         {
+            // The unopened gift starts the farm's actual journal assignment.
+            // Its contents are unavailable until the player opens it.
+            if (obj is Chest box && box.giftbox.Value)
+            {
+                if (l is FarmHouse)
+                    starterGift ??= WorldCompletion.StarterGift(loc, p.homeLocation.Value, Game1.IsMasterGame,
+                        box.giftboxIsStarterGift.Value);
+                continue;
+            }
             if (placedKarts != null && obj.bigCraftable.Value && obj.itemId.Value == "159" && IsPlainObject(obj) &&
                 (loc == "FarmHouse" || ReferenceEquals(l, Game1.currentLocation)))
                 placedKarts.Add(new(loc, (int)tile.X, (int)tile.Y, true));
@@ -470,7 +503,8 @@ internal sealed partial class Scanner
                 (gated || builderUnknown) && !owned && !pending.Contains(key), links.ToArray(),
                 action: candidate ? "Build " + BuildingLabel(key) : "", hint: $"{d.Builder} • {d.BuildCost:N0}g",
                 steps: candidate ? steps.ToArray() : null,
-                needs: candidate ? needs.ToArray() : null, guideOnly: !candidate, uncertain: check);
+                needs: candidate ? needs.ToArray() : null, guideOnly: !candidate, uncertain: check,
+                startsProcess: WorldCompletion.StartsConstruction(state, d.BuildDays, d.MagicalConstruction));
             yield return 0;
         }
         int level = p.HouseUpgradeLevel;
@@ -499,6 +533,6 @@ internal sealed partial class Scanner
                 home == State.Today ? new[] { quantity > 0 ? $"Bring {Name(item)} x{quantity}." : "Visit Robin in the mountains.",
                     $"Request the {cost:N0}g upgrade." } : null,
             needs: home == State.Today && quantity > 0 ? new[] { ForTask(item, quantity) } : null,
-            guideOnly: home != State.Today);
+            guideOnly: home != State.Today, startsProcess: home == State.Today);
     }
 }

@@ -92,5 +92,29 @@ internal static class RouteBudgetChecks
         check(Plan(int.MaxValue, vault, buy with { Trip = new("Forest", Cost: int.MaxValue) }) == null &&
             !Fits(buy with { Trip = new("Forest", Cost: -1) }),
             "invalid or overflowing prices cannot evade the combined budget");
+
+        stock = new Stock();
+        stock.Add(new("(O)Bean", 5, 0, -75, "Bean", "Farm", "Blue chest", false));
+        stock.Add(new("(O)Pear", 1, 0, -79, "Pear", "", "Backpack", true));
+        stock.Add(new("(O)Fig", 1, 0, -79, "Fig", "", "Backpack", true));
+        var beans = Need("Bean", 5) with { UnitValue = 30 };
+        var pear = Need("Pear") with { UnitValue = 100 };
+        var fig = Need("Fig") with { UnitValue = 55 };
+        var choice = Bundle("Offer", 1, pear, beans);
+        check(Plan(0, choice) is { Packing.Length: 1, Path.Pickups.Length: 1 } offer &&
+            offer.PackingFor(0).Any(l => l.Contains("Blue chest") && l.Contains("5 x Bean for Offer")),
+            "choose five stored items worth 30 each over one carried item worth 100 and name the chosen stack");
+        check(Plan(0, Bundle("Pair", 2, pear, fig, beans))?.Packing is { Length: 2 } pair &&
+            pair.Any(l => l.Contains("5 x Bean for Pair")) && pair.Any(l => l.Contains("1 x Fig for Pair")) &&
+            Plan(0, Bundle("Single", 1, pear, fig))?.Packing.Single().Contains("Fig for Single") == true,
+            "optional donations fill only the remaining slots in ascending unit value, including backpack choices");
+        check(Plan(0, Bundle("Unknown", 1, pear, beans with { UnitValue = null })) is { Path.Pickups.Length: 0 } &&
+            Plan(0, Bundle("Equal", 1, beans with { UnitValue = 100 }, pear)) is { Path.Pickups.Length: 0 } &&
+            RoutePlanner.Plan(new("Farm", 600, 1, stock, 0) { FreeSlots = 0 }, new[] { choice }) is
+                { Path.Pickups.Length: 0 },
+            "equal or unknown values and a full bag preserve a valid carried donation");
+        check(Plan(0, choice, Stop("Keep", beans))?.Packing is { Length: 2 } shared &&
+            shared.Any(l => l.Contains("1 x Pear for Offer")) && shared.Any(l => l.Contains("5 x Bean for Keep")),
+            "a cheaper option cannot spend a stack already required by a delivery");
     }
 }

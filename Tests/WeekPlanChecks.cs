@@ -70,9 +70,9 @@ internal static class WeekPlanChecks
             Text(planted).Contains("Spring 6, Year 3 • Due"),
             "a crop may need to start before a nearer non-growing request, including under cover");
         var trip = lead with { Days = null, DueIn = 1 };
-        check(Plan(trip).CurrentTrip?.Path.Order.Single().RouteValue == 2 && trip.RouteValue == 0 &&
+        check(Plan(trip).CurrentTrip?.Path.Order.Single().RouteValue == 0 && trip.RouteValue == 0 &&
             Plan(lead, crop).CurrentTrip?.Ids.Single() == lead.Id,
-            "deadline scoring uses copied visits and preserves today's urgent stop");
+            "a later date is a reminder while a quest expiring today still leads");
         state = state with { Origin = "Farm" };
         var flexible = lead with { Days = null };
         check(Plan(flexible, first, last).CurrentPrep?.Order.Length == 2 &&

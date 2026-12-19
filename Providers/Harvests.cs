@@ -14,9 +14,9 @@ namespace StardewCompanion;
 
 internal sealed partial class Scanner
 {
-    // World runs before Journal. Collect only potential sources requested
-    // by existing counters, in the ordinary location pass. The later journal
-    // checks, including synchronized choices, decide whether to use them.
+    // World runs before Journal and Bundles. The ordinary location pass
+    // retains requested counters and representative ripe crops. The later
+    // requirement and access checks decide whether to use them.
     private bool watchHarvests, watchEggs, watchTrash, watchFreshwater, watchVegetables;
     private HashSet<string>? watchedItems;
     private readonly Dictionary<string, (IReadOnlyList<Requirement> Counters, string LaterBox)> harvestTargets = new(StringComparer.Ordinal);
@@ -110,18 +110,19 @@ internal sealed partial class Scanner
         };
     }
 
-    private void ObserveCrop(GameLocation location, Vector2 tile, HoeDirt dirt, Crop crop, bool pot)
+    private bool ObserveCrop(GameLocation location, Vector2 tile, HoeDirt dirt, Crop crop, bool pot, bool supply = false)
     {
-        if (watchedItems == null && !watchVegetables) return;
+        if (!supply && watchedItems == null && !watchVegetables) return false;
         string? raw = crop.forageCrop.Value ? "829" : crop.indexOfHarvest.Value;
-        if (string.IsNullOrEmpty(raw)) return;
+        if (string.IsNullOrEmpty(raw)) return false;
         string item = Rules.ObjectId(raw);
         bool exact = watchedItems?.Contains(item) == true;
-        if (!exact && (!watchVegetables || !Vegetable(item))) return;
-        if (Ripe(dirt, crop, item, pot) is not { } kind) return;
+        if (!supply && !exact && (!watchVegetables || !Vegetable(item))) return false;
+        if (Ripe(dirt, crop, item, pot) is not { } kind) return false;
         double rank = watchVegetables ? CropRank(dirt, crop, item) : 0;
-        if (exact || rank > 0)
-            Remember(location, tile, crop, pot, kind, item, rank > 0 ? -75 : 0, rank: rank, shared: exact && rank > 0);
+        if (!supply && !exact && rank <= 0) return false;
+        Remember(location, tile, crop, pot, kind, item, rank > 0 ? -75 : 0, rank: rank, shared: exact && rank > 0);
+        return true;
     }
 
     private SObject? Product(SObject obj)
@@ -279,6 +280,12 @@ internal sealed partial class Scanner
 
     private bool ScytheCarried() => p.Items.OfType<MeleeWeapon>().Any(tool =>
         ExistingId(tool) is { } id && id is "(W)47" or "(W)53" or "(W)66" && stock.Bag(id) > 0);
+
+    private Page? CropHarvest(Requirement need)
+    {
+        if (!stock.Complete || HarvestRoute.Crop(need) is not { } page) return null;
+        return HarvestVisit(page, page.Needs!, "") is { Harvest: not null } pickup ? pickup : null;
+    }
 
     private Page? HarvestVisit(Page page, IReadOnlyList<Requirement> counters, string laterBox,
         Func<Trip, Trip?>? limit = null)

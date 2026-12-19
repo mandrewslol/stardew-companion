@@ -2,6 +2,9 @@ using static StardewCompanion.RouteFacts;
 
 namespace StardewCompanion;
 
+// Compare the strongest actionable step before counting convenient additions.
+internal enum StepPriority { Ordinary, Seasonal, Continue, Unlock, Start, LocalPlanting, LastPlanting, Expiring }
+
 // A possible sequence of appointments isn't necessarily a useful group.
 // Each row needs a reason to go with at least one other row. With at most
 // three rows, that also guarantees one connected group.
@@ -13,6 +16,30 @@ internal static class Outing
     internal static bool Expiring(Page page) => !page.Posting && RoutePlanner.Due(page) &&
         (page.Subject == Subject.Journal || page.Subject == Subject.Secrets &&
             page.Id.StartsWith("quest:", StringComparison.Ordinal));
+
+    internal static StepPriority Priority(Page page, TravelState state)
+    {
+        if (Expiring(page)) return StepPriority.Expiring;
+        if (page.Posting || page.CartFor != "") return StepPriority.Ordinary;
+        if (page.Trip is { } visit && page.StartsProcess && visit.Open <= state.Time)
+        {
+            if (page.PlantingStart?.Latest == 0) return StepPriority.LastPlanting;
+            if (page.PlantingStart != null && !CropSteps.Buying(page) && RouteTravel.SameArea(state.Origin, visit.Map))
+                return StepPriority.LocalPlanting;
+            return StepPriority.Start;
+        }
+        return Progress(page);
+    }
+
+    internal static StepPriority Progress(Page page)
+    {
+        if (page.Unlocks || page.Subject == Subject.Unlocks) return StepPriority.Unlock;
+        // Friendship points persist between visits. They don't mean the
+        // player has already started today's interaction.
+        if (page.InProgress || page.Subject != Subject.People && page.Current is > 0 && page.Current < page.Target)
+            return StepPriority.Continue;
+        return page.SeasonalPriority ? StepPriority.Seasonal : StepPriority.Ordinary;
+    }
 
     private static int Gap(Journey path, int i) => Minutes(path.Arrival[i]) -
         Minutes(path.Arrival[i - 1]) - path.Order[i - 1].Trip!.Minutes;

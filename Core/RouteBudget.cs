@@ -5,7 +5,7 @@ namespace StardewCompanion;
 internal sealed class RouteBudget
 {
     private sealed record Claim(Page Page, Requirement Need, int[] Slots, int TaskBit);
-    private sealed record Bundle(int Limit, Claim[] Ready);
+    private sealed record Bundle(int Limit, Claim[] Ready, bool PreferPickup);
     // These task masks describe work already finished on arrival at each
     // chest. The same bounds apply when moving an earlier allocation to
     // free up a stack for an alias, or adding another bundle donation.
@@ -59,7 +59,7 @@ internal sealed class RouteBudget
         {
             var page = pages[i];
             var trip = page.Trip!;
-            if (page.Search != null || page.Harvest != null || trip.Choice.StartsWith("cast:", StringComparison.Ordinal) ||
+            if (page.Search != null || page.Harvest != null || CropSteps.Buying(page) || trip.Choice.StartsWith("cast:", StringComparison.Ordinal) ||
                 page.CartFor != "" || ExpandedFollowUp.ReservesSlot(page.Id) || FreshOrder.Cooking(page) ||
                 page.Subject == Subject.Cooking || trip.Choice.StartsWith("craft:", StringComparison.Ordinal) ||
                 trip == Cinema.Buy || trip == StoryLetter.Box)
@@ -83,6 +83,28 @@ internal sealed class RouteBudget
         if (state.FutureStock is { Count: > 0 } held && state.Items.Complete && !state.Partial &&
             budget.lots.Exists(held.ContainsKey))
             budget.later = budget.lots.Select(lot => held.GetValueOrDefault(lot)).ToArray();
+        // The normal allocator stops at a feasible backpack load. Try the cheaper
+        // set once first if it needs a pickup. Keep the flexible proposal for
+        // conflicts, inaccessible chests, tight windows or limited bag space.
+        if (budget.later == null && pickupCapacity > 0 && budget.bundles.Exists(b => b.PreferPickup))
+        {
+            var preferred = new RouteBudget { pickupSlots = pickupCapacity, cost = budget.cost };
+            preferred.lots.AddRange(budget.lots);
+            preferred.claims.AddRange(budget.claims);
+            foreach (var bundle in budget.bundles)
+                if (bundle.PreferPickup) preferred.claims.AddRange(bundle.Ready.Take(bundle.Limit));
+                else preferred.bundles.Add(bundle);
+            if (PackTrip(preferred, state, pages, preserveOrder, out packing, out pickupLines, timingGoals, false)
+                is { } cheaper) return cheaper;
+        }
+        return PackTrip(budget, state, pages, preserveOrder, out packing, out pickupLines, timingGoals, canMakeRoom);
+    }
+
+    private static Journey? PackTrip(RouteBudget budget, TravelState state, IReadOnlyList<Page> pages,
+        bool preserveOrder, out string[] packing, out int[] pickupLines, SharedGoals? timingGoals, bool canMakeRoom)
+    {
+        packing = Array.Empty<string>();
+        pickupLines = Array.Empty<int>();
         if (budget.lots.TrueForAll(lot => lot.Carried))
         {
             if (!budget.Select(0, out var carried)) return null;
@@ -331,7 +353,17 @@ internal sealed class RouteBudget
                 if (ready.Count != needs.Length) return false;
                 claims.AddRange(ready);
             }
-            else bundles.Add(new(page.Options, ready.OrderBy(c => c.Need.Collect).ToArray()));
+            else
+            {
+                // Compare units only when the player has a real choice and every
+                // option has a known price. Quantity remains a stock constraint.
+                bool compare = page.Options < ready.Count && ready.All(c => c.Need.UnitValue > 0);
+                var ordered = ready.OrderBy(c => compare ? c.Need.UnitValue : null)
+                    .ThenBy(c => c.Need.Collect).ToArray();
+                bool pickup = compare && ordered.Take(page.Options).Any(c =>
+                    c.Need.Collect > 0 && c.Need.UnitValue < ordered[^1].Need.UnitValue);
+                bundles.Add(new(page.Options, ordered, pickup));
+            }
         }
         return true;
     }

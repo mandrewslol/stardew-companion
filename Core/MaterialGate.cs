@@ -183,11 +183,11 @@ internal sealed class MaterialGate
         return page;
     }
 
-    private static bool Current(Page page) => page.History == History.Incomplete && !page.PriorCompletion &&
+    internal static bool Current(Page page) => page.History == History.Incomplete && !page.PriorCompletion &&
         !page.GuideOnly && !page.Posting && page.Trip == null && page.State != State.Check &&
         page.Uncertain == "" && page.Locked == "" && page.Days is not > 0 && page.Seasonal is not { Wait: > 0 };
 
-    private static bool Exact(Requirement need) => need is { Missing: > 0, Quality: 0, LotLabel: "", Pool: null,
+    internal static bool Exact(Requirement need) => need is { Missing: > 0, Quality: 0, LotLabel: "", Pool: null,
         ShipmentLeft: null, Bag: >= 0, Stored: >= 0 } && need.Id.StartsWith("(O)", StringComparison.Ordinal) &&
         need.Id.Length > 3 && need.Id[3] != '-' && (!need.Fresh || need.Bag == 0 && need.Stored == 0);
 

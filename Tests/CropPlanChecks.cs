@@ -52,8 +52,8 @@ internal static class CropPlanChecks
             "a last-day root outranks shared wood while both wood claims remain in the weekly forecast");
         var tomorrow = gate.Apply(request with { Needs = [wood, berry], DueIn = 7 }, false, null, out _);
         check(WithWood(tomorrow).CurrentPrep?.Reason.StartsWith("Gather Berry", StringComparison.Ordinal) == true &&
-            WithWood(tomorrow, flexible).CurrentTrip?.Ids.Single() == flexible.Id,
-            "a berry cutoff tomorrow applies only to the berry and cannot make wood preempt a flexible departure");
+            WithWood(tomorrow, flexible).CurrentPrep?.CropItem == berry.Id,
+            "start growing the berry at home before a flexible departure without prioritizing unrelated wood");
         var home = new TravelState("Farm", 900, 24, new Stock(), 0, Season: "spring");
         TaskBoard Refresh(string origin, Page stop, params Page[] additions)
         {
@@ -73,11 +73,11 @@ internal static class CropPlanChecks
         check(skipped && refreshed.CurrentTrip?.Ids.Single() == flexible.Id && refreshed.CurrentPrep == null,
             "skipping the last-day crop keeps it out of the next refresh");
         var early = another with { Id = "quest:early", DueIn = 1 };
-        check(Refresh("Farm", flexible, early, another).CurrentPrep?.Order.Length == 2 &&
+        check(Refresh("Farm", flexible, early, another).CurrentTrip != null &&
             Refresh("Farm", flexible, early with { DueIn = 0 }).CurrentPrep?.Order.Single().Id == early.Id &&
             Refresh("Farm", flexible, early).CurrentTrip != null &&
             Refresh("Farm", flexible, tomorrow, another).CurrentTrip != null,
-            "only a due request or compatible near-term batch interrupts a flexible departure on refresh");
+            "only a due request interrupts a valid outing when ordinary materials become available");
         check(Refresh("Town", flexible, plan).CurrentPrep?.CropItem == root.Id &&
             Refresh("Farm", flexible with { Days = 0 }, plan).CurrentTrip != null &&
             Refresh("Farm", flexible with { Trip = new("Town", Close: 1400) }, plan).CurrentPrep?.CropItem == root.Id &&

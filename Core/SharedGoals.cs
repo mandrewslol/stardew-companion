@@ -2,11 +2,21 @@ namespace StardewCompanion;
 
 // Counts additional objectives attempted at one stop. This never changes
 // a task's progress, resources or completion status.
-internal readonly record struct Benefit(int Due, int Steps, int Goals) : IComparable<Benefit>
+internal readonly record struct Benefit(int Due, int Steps, int Goals,
+    int Expiring = 0, int Unlocks = 0, int Continuing = 0, int Seasonal = 0) : IComparable<Benefit>
 {
-    public int CompareTo(Benefit other) => (Due, Steps, Goals).CompareTo((other.Due, other.Steps, other.Goals));
-    public static Benefit operator +(Benefit a, Benefit b) => new(a.Due + b.Due, a.Steps + b.Steps, a.Goals + b.Goals);
-    public static Benefit operator -(Benefit a, Benefit b) => new(a.Due - b.Due, a.Steps - b.Steps, a.Goals - b.Goals);
+    // Keep counts so losing a timed companion reveals the strongest one
+    // still achievable, even when several peers have the same priority.
+    internal StepPriority Priority => Expiring > 0 ? StepPriority.Expiring :
+        Unlocks > 0 ? StepPriority.Unlock : Continuing > 0 ? StepPriority.Continue :
+        Seasonal > 0 ? StepPriority.Seasonal : StepPriority.Ordinary;
+
+    public int CompareTo(Benefit other) => (Expiring, Priority, Due, Steps, Goals)
+        .CompareTo((other.Expiring, other.Priority, other.Due, other.Steps, other.Goals));
+    public static Benefit operator +(Benefit a, Benefit b) => new(a.Due + b.Due, a.Steps + b.Steps, a.Goals + b.Goals,
+        a.Expiring + b.Expiring, a.Unlocks + b.Unlocks, a.Continuing + b.Continuing, a.Seasonal + b.Seasonal);
+    public static Benefit operator -(Benefit a, Benefit b) => new(a.Due - b.Due, a.Steps - b.Steps, a.Goals - b.Goals,
+        a.Expiring - b.Expiring, a.Unlocks - b.Unlocks, a.Continuing - b.Continuing, a.Seasonal - b.Seasonal);
 }
 
 // Build once from the filtered, feasible candidates. Only compare stops
@@ -125,7 +135,10 @@ internal sealed class SharedGoals
             // A verified longer expedition can instead include the deadline.
             bool urgent = RoutePlanner.Due(peer) && (RoutePlanner.Due(lead) || encounter ||
                 lead.Mine != null || peer.Mine != null || Volcano.Run(lead));
-            Benefit value = new(urgent ? 1 : 0, 1, RoutePlanner.GoalScore(peer, linked));
+            var priority = Outing.Progress(peer);
+            Benefit value = new(urgent ? 1 : 0, 1, RoutePlanner.GoalScore(peer, linked),
+                urgent && Outing.Expiring(peer) ? 1 : 0, priority == StepPriority.Unlock ? 1 : 0,
+                priority == StepPriority.Continue ? 1 : 0, priority == StepPriority.Seasonal ? 1 : 0);
             if (peer.Casts is { MultipleSpecies: true })
             {
                 result.mixed ??= new(StringComparer.Ordinal);

@@ -4,6 +4,20 @@ internal static class WorldCompletionChecks
 {
     public static void Run(Action<bool, string> check)
     {
+        var gift = WorldCompletion.StarterGift("FarmHouse", "FarmHouse", true, true);
+        check(gift != null && RouteFacts.Access(gift, false, false, true, false, false, true, 15, false, "farm:starter") != null,
+            "the owner's unopened starter package can be reached from outside the farmhouse");
+        check(WorldCompletion.StarterGift("FarmHouse", "FarmHouse", true, false) == null &&
+            WorldCompletion.StarterGift("Cabin", "FarmHouse", true, true) == null &&
+            WorldCompletion.StarterGift("FarmHouse", "Cabin", true, true) == null &&
+            WorldCompletion.StarterGift("FarmHouse", "FarmHouse", false, true) == null,
+            "ordinary gifts and a different farmer's packages never start a tutorial");
+        check(WorldCompletion.StartsConstruction(State.Today, 2, false) &&
+            !WorldCompletion.StartsConstruction(State.Today, 0, false) &&
+            !WorldCompletion.StartsConstruction(State.Today, 2, true) &&
+            !WorldCompletion.StartsConstruction(State.Check, 2, false) &&
+            !WorldCompletion.StartsConstruction(State.Blocked, 2, false),
+            "only a confirmed construction with a wait can start work now");
         var upgrades = new Dictionary<string, string>
         {
             ["Deluxe Barn"] = "Big Barn", ["Big Barn"] = "Barn", ["Big Coop"] = "Coop",

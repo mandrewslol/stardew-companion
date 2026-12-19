@@ -39,7 +39,8 @@ internal sealed partial class Scanner
             step is CommunityStep.Wizard or CommunityStep.MailTomorrow or CommunityStep.Mailbox
             ? CommunityProgress.PersonalWizard : step is CommunityStep.Celebration or CommunityStep.JojaCelebration or CommunityStep.Store
             ? "community:" + step : "community:next";
-        if (state is State.Now or State.Today)
+        bool available = state is State.Now or State.Today;
+        if (available)
         {
             Trip visit = step switch
             {
@@ -54,7 +55,7 @@ internal sealed partial class Scanner
         }
         Add(key, Subject.Bundles, action, directions, state, History.Incomplete, place,
             links: link == "" ? null : new[] { link }, action: action, hint: hint, days: waiting ? 1 : null,
-            steps: directions.Split('\n'), guideOnly: state == State.Blocked);
+            steps: directions.Split('\n'), guideOnly: state == State.Blocked, unlocks: available);
     }
 
     private IEnumerable<int> Bundles()
@@ -148,7 +149,7 @@ internal sealed partial class Scanner
                     status.history, "JojaMart",
                     links: link == "" ? null : new[] { link },
                     action: name, hint: $"JojaMart / {price:N0}g", steps: new[] { advice, $"Base cost {price:N0}g." },
-                    guideOnly: !available);
+                    guideOnly: !available, unlocks: available);
                 yield return 0;
             }
             // Expanded replaces the desk action until this farmer has seen
@@ -168,7 +169,7 @@ internal sealed partial class Scanner
                 Add("project:theater", Subject.Bundles, "Movie theater", detail,
                     !available && cinema.state == State.Today ? State.Blocked : cinema.state, cinema.history,
                     available ? "JojaMart" : "", action: available ? "Fund the movie theater" : "",
-                    hint: available ? "JojaMart / 500,000g" : "", guideOnly: !available,
+                    hint: available ? "JojaMart / 500,000g" : "", guideOnly: !available, unlocks: available,
                     links: prerequisite, goalSteps: prerequisite,
                     locked: !available && prerequisite == null && cinema.history == History.Incomplete ? detail : "");
             }
@@ -246,8 +247,16 @@ internal sealed partial class Scanner
                         }
                         else
                         {
-                            if (stock.Count(id, quality) >= quantity) ready++;
-                            needs.Add(ForTask(id, quantity, quality));
+                            var option = ForTask(id, quantity, quality);
+                            if (option.Missing == 0) ready++;
+                            // Only exact objects have a comparable value. Never invoke a live selling method.
+                            if (option.Id.StartsWith("(O)", StringComparison.Ordinal) &&
+                                Game1.objectData.TryGetValue(option.Id[3..], out var data) && data != null)
+                            {
+                                int unit = FreshOrder.Value(data.Price, quality, 1f);
+                                if (unit > 0) option = option with { UnitValue = unit };
+                            }
+                            needs.Add(option);
                             body += "\n\n" + Need(id, quantity, quality);
                             links.AddRange(ItemLinks(id));
                         }
@@ -270,7 +279,7 @@ internal sealed partial class Scanner
                     action: (complete ? "Completed " : ready > 0 ? "Donate to " : "Prepare ") + fields[0],
                     hint: $"{parts[0]} / {done} of {need}", steps: steps.ToArray(), needs: needs.ToArray(),
                     options: Math.Max(0, need - done), guideOnly: !accessible || complete || (needs.Count == 0 && ready == 0),
-                    current: known && extra ? Math.Min(done, need) : null, target: known && extra ? need : null,
+                    current: known ? Math.Min(done, need) : null, target: known ? need : null,
                     goalSteps: goalSteps, bundleRoom: known && (extra || threshold != null) ? parts[0].Replace(" ", "") : null);
             });
             yield return 0;

@@ -5,6 +5,8 @@ internal sealed record Requirement(string Id, string Label, int Quantity, int Ba
 {
     // An NPC checks the offered stack before accepting a multi-item handoff.
     public bool OneStack { get; init; }
+    // Standard value of one item at the minimum required quality, independent of stack size.
+    internal int? UnitValue { get; init; }
     internal string? Habitat { get; init; }
     // The next load can be smaller than the remaining shipping counter.
     internal int? ShipmentLeft { get; init; }

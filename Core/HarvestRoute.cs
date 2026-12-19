@@ -82,13 +82,26 @@ internal static class HarvestRoute
 
     internal static bool Interior(string map) => GrowSite.Greenhouse(map) || map is "Coop" or "Barn" or "Shed" or "FarmCave";
 
-    private const string PickupNote = "Leave room in your backpack. Check the journal after pickup.";
+    private const string CropNote = "Leave room in your backpack.";
+    private const string PickupNote = CropNote + " Check the journal after pickup.";
+
+    // This step is just the missing harvest. Keep the original stock and
+    // delivery requirement on the parent task until a later scan sees it.
+    internal static Page? Crop(Requirement need)
+    {
+        if (!MaterialGate.Exact(need) || need.Fresh || need.Habitat != null) return null;
+        var pickup = new Requirement(need.Id, need.Label, need.Missing, 0, 0, "", Fresh: true);
+        string action = "Harvest " + need.Label;
+        return new Page("farm:harvest:" + need.Id, Subject.Farm, action, "", State.Today, History.Incomplete,
+            Item: need.Id, Action: action, Needs: new[] { pickup }) { InProgress = true };
+    }
 
     internal static bool GreenhousePickup(Trip trip, string id) =>
         ExpansionGreenhouse(trip.Map) && trip.Choice.StartsWith("harvest:(O)", StringComparison.Ordinal) &&
         trip.Choice.Length > "harvest:(O)".Length && trip.Choice["harvest:(O)".Length] != '-' &&
-        (id.StartsWith("order:", StringComparison.Ordinal) || id.StartsWith("quest:", StringComparison.Ordinal)) &&
-        trip is { Open: 600, Close: 2600, Minutes: 10, Cost: 0, Note: PickupNote };
+        trip is { Open: 600, Close: 2600, Minutes: 10, Cost: 0 } &&
+        (id.StartsWith("order:", StringComparison.Ordinal) || id.StartsWith("quest:", StringComparison.Ordinal)
+            ? trip.Note == PickupNote : id == "farm:" + trip.Choice && trip.Note == CropNote);
 
     // Only the journal reader can isolate a future box warning. If the
     // warning changes, preserve the original check instead of bypassing it.
@@ -100,8 +113,9 @@ internal static class HarvestRoute
         return page with { Uncertain = "", State = State.Today };
     }
 
-    private static bool Eligible(Page page) => page.Subject == Subject.Journal &&
-        (page.Id.StartsWith("quest:", StringComparison.Ordinal) || page.Id.StartsWith("order:", StringComparison.Ordinal)) &&
+    private static bool Eligible(Page page) => (page.Subject == Subject.Journal &&
+        (page.Id.StartsWith("quest:", StringComparison.Ordinal) || page.Id.StartsWith("order:", StringComparison.Ordinal)) ||
+        page.Subject == Subject.Farm && page.InProgress && page.Id == "farm:harvest:" + page.Item) &&
         !page.Title.StartsWith("Board •", StringComparison.Ordinal) && page.Active && page.Action != "" &&
         !page.GuideOnly && !page.PriorCompletion && page.History == History.Incomplete && page.Remaining == 0 &&
         !(page.Current >= page.Target) && page.Seasonal is not { Wait: > 0 } && page.Days is not > 0 &&
@@ -115,6 +129,8 @@ internal static class HarvestRoute
 
     private static bool ValidCounter(Page page, HarvestSpot spot, Requirement need) => spot.Kind switch
     {
+        _ when page.Subject == Subject.Farm => spot.Kind is HarvestKind.Grab or HarvestKind.Scythe &&
+            page.Item == spot.Item && need.Id == spot.Item,
         _ when need.Id == VegetableOrder.Counter => VegetableOrder.Valid(page, need),
         HarvestKind.CrabPot => PotOrders.ForOrder(page, need),
         HarvestKind.Machine => MachinePickup.ForOrder(page, need),
@@ -134,7 +150,8 @@ internal static class HarvestRoute
             if (spot.Kind == HarvestKind.Scythe && !scythe || spot.Kind == HarvestKind.Ginger && !hoe) continue;
             var need = counters.FirstOrDefault(n => spot.Matches(n) && page.Needs!.Contains(n));
             if (need == null || !ValidCounter(page, spot, need)) continue;
-            var hint = new Trip(spot.Map, Minutes: spot.Minutes, Choice: spot.Choice, Note: PickupNote);
+            var hint = new Trip(spot.Map, Minutes: spot.Minutes, Choice: spot.Choice,
+                Note: page.Subject == Subject.Farm ? CropNote : PickupNote);
             var trip = permit(hint);
             if (trip == null || trip.Map != hint.Map || trip.Minutes != hint.Minutes ||
                 trip.Choice != hint.Choice || trip.Cost != 0 || trip.Open < hint.Open || trip.Close > hint.Close) continue;
@@ -150,8 +167,9 @@ internal static class HarvestRoute
         if (best == null || counter == null || visit == null) return null;
         string address = best.Building != "" ? best.Building : RouteTravel.Label(best.Map);
         string verb = best.Kind is HarvestKind.Grab or HarvestKind.Scythe ? "Harvest" : "Collect";
-        var steps = new List<string> { $"{address} • [{best.X}, {best.Y}]. {best.Step}",
-            $"Still needed for {page.Title} • {counter.Quantity} {counter.Label}. Check progress before moving on." };
+        var steps = new List<string> { $"{address} • [{best.X}, {best.Y}]. {best.Step}" };
+        if (page.Subject == Subject.Journal)
+            steps.Add($"Still needed for {page.Title} • {counter.Quantity} {counter.Label}. Check progress before moving on.");
         if (page.Id.StartsWith("order:", StringComparison.Ordinal))
             steps.Add("Keep what you collect for any later donation or shipment.");
         return page with { Needs = new[] { counter }, Action = $"{verb} {counter.Label}",

@@ -42,6 +42,10 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     internal string? BundleRoom { get; init; }
     internal bool OptionalGoal { get; init; }
     internal bool Excluded { get; init; }
+    // These describe observed work on this save, independent of its calendar year.
+    internal bool Unlocks { get; init; }
+    internal bool StartsProcess { get; init; }
+    internal bool InProgress { get; init; }
     internal int RouteValue { get; init; }
     internal int Counters => Handoffs?.Count(this) ?? 1;
     internal EntryBlocks? EntryBlocks { get; init; }

@@ -23,10 +23,55 @@ internal static class HarvestChecks
     {
         Access(check);
         Eligibility(check);
+        Supply(check);
         Planning(check);
         Capacity(check);
         Sharing(check);
         Progress(check);
+    }
+
+    private static void Supply(Action<bool, string> check)
+    {
+        var state = Morning() with { Year = 3, Season = "spring", FreeSlots = 1 };
+        var need = new Requirement(Crop, "Parsnip", 4, 1, 1, "Box");
+        var page = HarvestRoute.Crop(need)!;
+        var counter = page.Needs!.Single();
+        var pickup = Visit(page, counter, Field, state)!;
+        check(pickup is { Subject: Subject.Farm, InProgress: true, Steps.Length: 1 } &&
+            pickup.Id == "farm:harvest:" + Crop && HarvestRoute.Attempt(pickup) &&
+            counter is { Quantity: 2, Bag: 0, Stored: 0 } && need.Missing == 2 &&
+            !HarvestRoute.Attempt(pickup with { InProgress = false }) &&
+            !HarvestRoute.Attempt(pickup with { Id = "farm:harvest:(O)25" }),
+            "a ripe field can supply a shortfall without awarding stock or completing a hand-in");
+        var board = new TaskBoard(new() { Walkthrough = true, SelectedCategory = GuideCategory.Progress });
+        board.Publish(new Index(new[] { pickup }, dayOfMonth: state.Day), state);
+        string directions = string.Join(" ", board.Rows.SelectMany(r => r.Directions()));
+        check(board.Rows.Length == 1 && directions.Contains("[11, 18]") &&
+            !directions.Contains("journal", StringComparison.OrdinalIgnoreCase) &&
+            !directions.Contains("accepting") && !directions.Contains("Still needed") &&
+            RoutePlanner.Plan(state with { FreeSlots = 0 }, new[] { pickup }) == null,
+            "an established farm shows only the current harvest action and needs room for the pickup");
+        check(HarvestRoute.Crop(need with { Bag = 3 }) == null &&
+            HarvestRoute.Crop(need with { Fresh = true }) == null &&
+            HarvestRoute.Crop(need with { Quality = 2 }) == null &&
+            HarvestRoute.Crop(need with { Id = "(O)-75" }) == null &&
+            HarvestRoute.Crop(need with { LotLabel = "Variant" }) == null,
+            "stocked, fresh, quality, category and variant requests do not become ordinary crop pickups");
+        var grain = Field with { Kind = HarvestKind.Scythe };
+        check(Visit(page, counter, grain, state, scythe: true)?.Harvest == grain &&
+            Visit(page, counter, grain, state) == null && Visit(page, counter, Field, state, permit: _ => null) == null &&
+            Visit(page, counter, Field, state with { Partial = true }) == null &&
+            Visit(page, counter, Field with { Kind = HarvestKind.Forage }, state) == null &&
+            Visit(page, counter, Field with { Item = "(O)25" }, state) == null,
+            "direct crop pickups still require the right tool, access and an exact crop observation");
+        var indoor = pickup.Trip! with { Map = GrowSite.Loft };
+        var fresh = Fresh(Crop);
+        var journal = Visit(Quest(fresh), fresh, Field, state)!;
+        check(HarvestRoute.GreenhousePickup(indoor, pickup.Id) &&
+            !HarvestRoute.GreenhousePickup(indoor, "farm:harvest:(O)25") &&
+            !HarvestRoute.GreenhousePickup(indoor, journal.Id) && journal.Trip!.Note.Contains("journal") &&
+            HarvestRoute.GreenhousePickup(journal.Trip! with { Map = GrowSite.Loft }, journal.Id),
+            "an expansion greenhouse distinguishes an exact crop step from a fresh journal counter");
     }
 
     private static void Access(Action<bool, string> check)

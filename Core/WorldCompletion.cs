@@ -2,6 +2,13 @@ namespace StardewCompanion;
 
 internal static class WorldCompletion
 {
+    // A gift in another cabin belongs to its owner, even on a solo farm.
+    internal static Trip? StarterGift(string map, string? home, bool host, bool starter) =>
+        starter && host && map == "FarmHouse" && home == map ? new(map) : null;
+
+    internal static bool StartsConstruction(State state, int days, bool magical) =>
+        state == State.Today && days > 0 && !magical;
+
     // Upgrades replace the building's type on the farm. Keep this separate from
     // the exact buildings which can still be selected for another upgrade.
     public static HashSet<string> CompletedPlans(IEnumerable<string> built, Func<string, string?> previous)

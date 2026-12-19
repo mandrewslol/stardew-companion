@@ -13,7 +13,8 @@ internal static partial class RoutePlanner
 
     internal static bool Due(Page p) => p.Subject == Subject.Events
         ? p.DueIn == 0 && FirstYearVisit(p)
-        : p.Days == 0 && p.Subject is Subject.Journal or Subject.Calendar or Subject.Secrets &&
+        : (p.Days == 0 && p.Subject is Subject.Journal or Subject.Calendar or Subject.Secrets ||
+            p.Subject == Subject.Journal && p.DueIn == 0 && !p.Posting) &&
             !ReviewOnly(p) && p.CartFor == "";
     private static bool ReviewOnly(Page p) => p.Trip?.Choice.StartsWith("board:", StringComparison.Ordinal) == true;
     private static bool Advances(Page p) => !ReviewOnly(p) && p.CartFor == "" &&
@@ -24,8 +25,8 @@ internal static partial class RoutePlanner
             (p.DueIn is >= 1 and <= 3 && FirstYearVisit(p) ? 1 : 0);
 
     private readonly record struct Window(string Map, int From, int Until, int Duration, int Cost,
-        string Choice, string? Source, bool Deadline, bool Step, int Goal);
-    private static Window VisitWindow(Page p, HashSet<string>? linked, SharedGoals? shared)
+        string Choice, string? Source, StepPriority Priority, bool Deadline, bool Step, int Goal);
+    private static Window VisitWindow(Page p, TravelState state, HashSet<string>? linked, SharedGoals? shared)
     {
         var t = p.Trip!;
         return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice,
@@ -34,20 +35,20 @@ internal static partial class RoutePlanner
             shared?.For(p) != null ? p.Id :
             t.Via ?? p.Harvest?.Building ?? p.Mine?.Key ??
             (t.Choice == "mine:descent" ? t.Note : null),
-            Due(p), Advances(p), GoalScore(p, linked));
+            Outing.Priority(p, state), Due(p), Advances(p), GoalScore(p, linked));
     }
 
     private readonly record struct TrialKey(Window Window, string Item, int Quality, int Quantity,
         string Variant, int Bag, int Stored, bool OneStack, string Unique, int Handoff, int Cast);
 
-    private static TrialKey Trial(Page p, HashSet<string>? linked, SharedGoals? sharing)
+    private static TrialKey Trial(Page p, TravelState state, HashSet<string>? linked, SharedGoals? sharing)
     {
         // Multiple ingredients and flexible donations can have different
         // substitutions. Keep them separate even at the same location.
         var item = p.Needs is { Length: 1 } needs ? needs[0] : null;
         string unique = p.Handoffs != null || p.Options != 0 || p.Needs is { Length: > 1 } || item?.Pool != null ||
             p.Trip!.ReturnBox.Length > 0 ? p.Id : "";
-        return new(VisitWindow(p, linked, sharing), item?.Id ?? "", item?.Quality ?? 0, item?.Quantity ?? 0,
+        return new(VisitWindow(p, state, linked, sharing), item?.Id ?? "", item?.Quality ?? 0, item?.Quantity ?? 0,
             item?.LotLabel ?? "", item?.Bag ?? 0, item?.Stored ?? 0, item?.OneStack == true, unique, p.HandoffIndex, p.CastIndex);
     }
 
@@ -97,12 +98,12 @@ internal static partial class RoutePlanner
     // Hundreds of errands can have the same appointment and claim. Keep
     // real pages for the directions, but consider each attainable count
     // once. Retain at most one checklist worth of each kind.
-    private static Page[]? RepeatedVisits(Page[] pages, HashSet<string>? linked, SharedGoals? sharing)
+    private static Page[]? RepeatedVisits(Page[] pages, TravelState state, HashSet<string>? linked, SharedGoals? sharing)
     {
         var kinds = new Dictionary<TrialKey, List<Page>>();
         foreach (var page in pages)
         {
-            var key = Trial(page, linked, sharing);
+            var key = Trial(page, state, linked, sharing);
             if (!kinds.TryGetValue(key, out var copies))
             {
                 if (kinds.Count == 6) return null;
@@ -260,43 +261,34 @@ internal static partial class RoutePlanner
             return needs.Length == 1 || needs.Any(n => n.Stored > 0) ||
                 RouteBudget.FitsBag(new[] { p }, state.Items, state.Gold);
         }
-        // Hand-ins are a convenient batch after deadlines and seasonal
-        // opportunities. Owning an item doesn't create a deadline.
+        // One useful next step anchors an outing. Adding errands cannot
+        // outweigh a stronger step, even when a map has many candidates.
         SharedGoals? sharing;
-        (int Expiring, int Due, int Seasonal, int Steps, int Goals, int Batch, int Shared, int Size) Priority(IReadOnlyList<Page> rows, int[]? times = null)
+        StepPriority Focus(Page row) => Outing.Priority(row, state);
+        (int Expiring, int Lead, int Due, int Steps, int Goals, int Batch, int Shared, int Size) Priority(IReadOnlyList<Page> rows, int[]? times = null)
         {
-            int expiring = 0, deadlines = 0, supplied = 0, urgent = 0, progress = 0, goals = 0, shared = 0;
+            int expiring = 0, deadlines = 0, supplied = 0, lead = 0, progress = 0, goals = 0;
+            Benefit shared = default;
             for (int i = 0; i < rows.Count; i++)
             {
                 var row = rows[i];
                 if (Outing.Expiring(row)) expiring++;
                 if (Due(row)) deadlines++;
                 if (Outing.HandIn(row)) supplied++;
-                if (row.SeasonalPriority) urgent++;
+                lead = Math.Max(lead, (int)Focus(row));
                 if (Advances(row)) progress += row.Counters;
                 goals += GoalScore(row, linked);
                 if (sharing?.For(row) is { } stop)
                 {
                     // While enumerating, assume all peers fit. A completed
                     // proposal earns only those still possible on arrival.
-                    var extra = times == null ? stop.Maximum : stop.Maximum - stop.Missed(Minutes(times[i]));
-                    expiring += extra.Due;
-                    deadlines += extra.Due;
-                    progress += extra.Steps;
-                    shared += extra.Steps;
-                    goals += extra.Goals;
+                    shared += times == null || !stop.Timed ? stop.Maximum : stop.Maximum - stop.Missed(Minutes(times[i]));
                 }
             }
-            if (sharing is { Variable: true })
-            {
-                var extra = sharing.Extra(rows, times);
-                expiring += extra.Due;
-                deadlines += extra.Due;
-                progress += extra.Steps;
-                shared += extra.Steps;
-                goals += extra.Goals;
-            }
-            return (-expiring, -deadlines, -urgent, -progress, -goals, supplied >= 2 ? -supplied : 0, -shared, -rows.Count);
+            if (sharing is { Variable: true }) shared += sharing.Extra(rows, times);
+            lead = Math.Max(lead, (int)shared.Priority);
+            return (-expiring - shared.Expiring, -lead, -deadlines - shared.Due, -progress - shared.Steps,
+                -goals - shared.Goals, supplied >= 2 ? -supplied : 0, -shared.Steps, -rows.Count);
         }
         ((int, int, int, int, int, int, int, int) Priority, int ReducedLoad, int First, int Second, int Third) Rank(RoutePlan plan)
         {
@@ -314,10 +306,9 @@ internal static partial class RoutePlanner
         var ready = Visits(state, tasks).Where(p => p.Trip != null && (!MineRun.IsRun(p) || MineRun.Verified(p)))
             .Where(p => Earliest(state, p) != int.MaxValue && HasSupplies(p))
             .DistinctBy(p => (p.Id, p.HandoffIndex, p.CastIndex))
-            .OrderByDescending(Outing.Expiring)
+            .OrderByDescending(Focus)
             .ThenByDescending(Due)
             .ThenByDescending(Advances)
-            .ThenByDescending(x => x.SeasonalPriority)
             .ThenByDescending(Outing.HandIn)
             .ThenByDescending(x => x.Counters)
             .ThenByDescending(x => GoalScore(x, linked))
@@ -380,14 +371,14 @@ internal static partial class RoutePlanner
                 }
                 return true;
             }
-            var exact = Small(pool) ? pool : RepeatedVisits(pool, linked, sharing);
+            var exact = Small(pool) ? pool : RepeatedVisits(pool, state, linked, sharing);
             if (exact != null)
             {
                 pool = exact;
                 // Only try peers of the best feasible priority once it is known.
                 var tiers = new List<((int, int, int, int, int, int, int, int) Key, Page[] Pages)>();
                 var prior = new int[pool.Length];
-                var types = pool.Select(p => Trial(p, linked, sharing)).ToArray();
+                var types = pool.Select(p => Trial(p, state, linked, sharing)).ToArray();
                 for (int i = 0; i < pool.Length; i++)
                     for (int j = 0; j < i; j++)
                         if (types[i] == types[j]) prior[i] = j + 1;
@@ -428,7 +419,7 @@ internal static partial class RoutePlanner
             // comparison budget a hundred times. Sample one *per round* so
             // a second matching delivery can still join if the stock fits.
             var tried = new HashSet<TrialKey>();
-            bool Novel(Page p) => tried.Add(Trial(p, linked, sharing));
+            bool Novel(Page p) => tried.Add(Trial(p, state, linked, sharing));
             // Every mandatory claim competes for stock, even across unrelated
             // quests. Only count claims whose acceptable lots are a subset
             // of this one. Aliases require proof of physical overlap.
@@ -482,8 +473,8 @@ internal static partial class RoutePlanner
                 bool shortJobs = extraStart && ReferenceEquals(seed, quick);
                 var neighbors = pool.OrderByDescending(p => Outing.Related(seed, p))
                     .ThenBy(p => conserve ? Demand(p) : default)
+                    .ThenByDescending(Focus)
                     .ThenByDescending(Due)
-                    .ThenByDescending(p => p.SeasonalPriority)
                     .ThenByDescending(p => Outing.HandIn(p))
                     .ThenBy(p => shortJobs ? p.Trip!.Minutes : 0)
                     .ThenByDescending(Advances)

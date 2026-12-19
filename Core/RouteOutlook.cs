@@ -67,14 +67,6 @@ internal sealed partial class TaskBoard
         season.Matches(page, travel!);
     private string FishingSeasonNote => travel?.Day == 28 ? CatchSeason.Note : CatchSeason.SeasonNote;
 
-    // Favor seasonal opportunities after actual deadlines. Check today's windows and available supplies.
-    private Page OutlookScore(Page page)
-    {
-        if (SeasonalCatch(page)) return page with { SeasonalPriority = true, RouteValue = page.RouteValue + 1 };
-        return RouteOutlook.Overnight(page) != null && OutlookReady
-            ? page with { RouteValue = page.RouteValue + 1 } : page;
-    }
-
     private int PreviewOffset(Page page, int horizon)
     {
         int day = Math.Max(page.Days ?? 0, page.Seasonal?.Wait ?? 0);

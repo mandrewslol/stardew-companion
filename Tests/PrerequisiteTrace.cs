@@ -123,7 +123,7 @@ internal sealed partial class TaskBoard
                     if (fish.Length > 64)
                         fish = fish.OrderByDescending(q => q.Id == p.Id).ThenByDescending(SeasonalCatch).Take(64).ToArray();
                     if (fish.Length > 1 && fish.Any(SeasonalCatch) &&
-                        RoutePlanner.Search(travel, fish.Select(OutlookScore)) is { } plan &&
+                        RoutePlanner.Search(travel, fish.Select(q => q with { SeasonalPriority = SeasonalCatch(q) })) is { } plan &&
                         RoutePlanner.Plan(travel, new[] { plan.Path.Order[0] }) is { } first)
                         trip = first;
                 }

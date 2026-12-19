@@ -215,6 +215,8 @@ SpiritChecks.Run(Check);
 KartChecks.Run(Check);
 SearchAttemptChecks.Run(Check);
 ChecklistChecks.Run(Check);
+SeedShopChecks.Run(Check);
+ProgressionChecks.Run(Check);
 GuideCategoryChecks.Run(Check);
 FreshChecks.Run(Check);
 FestivalChecks.Run(Check);

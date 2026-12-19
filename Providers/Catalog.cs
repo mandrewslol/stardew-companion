@@ -1,5 +1,7 @@
 using StardewValley;
+using StardewValley.GameData;
 using StardewValley.GameData.Objects;
+using StardewValley.GameData.Shops;
 
 namespace StardewCompanion;
 
@@ -51,6 +53,33 @@ internal sealed partial class Scanner
     private bool FamiliarShop(string key) => key is "SeedShop" or "FishShop" or "AnimalShop" or "Blacksmith" or "Saloon" or "Carpenter"
         || key == "Sandy" && Has("ccVault") || key == "ShadowShop" && Has("OpenedSewer")
         || key == "AdventureShop" && Has("guildMember");
+
+    private readonly Dictionary<string, int> seedPrices = new(StringComparer.Ordinal);
+
+    private void ReadSeedPrice(ShopData shop, ShopItemData sale)
+    {
+        if (sale is not { ItemId: string id, AvailableStock: -1, AvoidRepeat: false, TradeItemId: null } ||
+            !id.StartsWith("(O)", StringComparison.Ordinal) || !SingleListing.OrdinaryItem(sale) ||
+            !Game1.objectData.TryGetValue(id[3..], out var item) || item is not { Type: "Seeds", Category: -74 })
+            return;
+        bool markup = !sale.IgnoreShopPriceModifiers && shop.PriceModifiers is { Count: > 0 };
+        if (markup && (shop.PriceModifiers.Count != 1 || shop.PriceModifiers[0] is not
+            { Modification: QuantityModifier.ModificationType.Multiply, Amount: 2, RandomAmount: null, Condition: null }))
+            return;
+        int unit = SeedShop.UnitPrice(sale.Condition, season, Game1.year, sale.Price, item.Price,
+            Game1.MasterPlayer.difficultyModifier, markup);
+        if (unit > 0 && !seedPrices.TryAdd(id, unit)) seedPrices[id] = 0;
+    }
+
+    private Trip? SeedPurchase(string seed, int count)
+    {
+        const string map = "SeedShop";
+        if (!seedPrices.TryGetValue(Rules.ObjectId(seed), out int unit) || Partial || !stock.Complete ||
+            p.Items.Count(item => item != null) >= p.MaxItems ||
+            JournalFestival || day % 7 == 3 && !Utility.HasAnyPlayerSeenEvent("191393") ||
+            InteriorTile(map, 4, 18, false) != "Buy General") return null;
+        return SeedShop.Purchase(unit, count, funds, time, PersonWindow("Pierre", map, 1700), TrackedMeeting("Pierre", map));
+    }
 
     // Work out the complete ingredient closure before visiting shop stock,
     // forage and fishing spawns. Hold the parsed rows only for this scanner.
@@ -120,11 +149,16 @@ internal sealed partial class Scanner
             if (shop == null) { SkippedRecords = true; continue; }
             bool familiar = FamiliarShop(key);
             if (shop.Items == null || !full && (!familiar || shop.Currency != 0)) continue;
+            bool seeds = key == "SeedShop" && shop is { Currency: 0, ApplyProfitMargins: null, Owners.Count: 2 } &&
+                shop.Owners[0] is { Type: ShopOwnerType.None } &&
+                shop.Owners[1] is { Type: ShopOwnerType.NamedNpc, Name: "Pierre", Condition: null, ClosedMessage: null };
             int rows = 0;
             foreach (var sale in shop.Items)
             {
                 if (++rows % 60 == 0) yield return 0;
                 if (sale == null) { SkippedRecords = true; continue; }
+                // Compact scans request the harvest item, which differs from the seed ID.
+                if (seeds) ReadSeedPrice(shop, sale);
                 // SVE registers the shops even on farms without either ledger.
                 // Only describe them in the relevant farm expansion guide.
                 if (FarmOrder.Ledger(key, sale.ItemId) || Vineyard.Listing(key, sale.ItemId)) continue;

@@ -253,18 +253,8 @@ internal sealed partial class Scanner
             foreach (var (seed, crop) in seeds)
             {
                 if (stock.Count(seed) <= 0 || CatalogInput.GrowthDays(crop.DaysInPhase) is not int growth) continue;
-                var rule = PlantingRule(seed, crop);
-                var site = ProtectedSite(seed, crop, requireTools: true);
-                string label = Name(seed);
-                var route = GrowSite.Source(rule, HoeFound, CropWindow(crop), site, label, growth, crop.NeedsWatering);
+                var route = PlantingSource(seed, crop, growth, out _);
                 if (!route.Proven) continue;
-                if (route.Finish == 0)
-                {
-                    int seasons = 0;
-                    foreach (Season season in crop.Seasons) seasons |= 1 << (int)season;
-                    string? sheltered = site != null && site.Allows(rule) && (site.Pot || HoeFound) ? site.Place : null;
-                    route = route with { PlantingStart = PlantStart.Observe(label, growth, seasons, seasonNumber, day, sheltered) };
-                }
                 if (!best.Proven || route.EarliestYield < best.EarliestYield ||
                     route.EarliestYield == best.EarliestYield && route.Finish < best.Finish ||
                     route.EarliestYield == best.EarliestYield && route.Finish == best.Finish &&
@@ -276,6 +266,60 @@ internal sealed partial class Scanner
         // A catalogue listing, a shipment record or a season match alone
         // doesn't prove shop access, a learned recipe or an obtainable item.
         return SupplyRoute.Unknown;
+    }
+
+    private SupplyRoute PlantingSource(string seed, CropData crop, int growth, out GrowSite? site)
+    {
+        var rule = PlantingRule(seed, crop);
+        site = ProtectedSite(seed, crop, requireTools: true);
+        string label = Name(seed);
+        var route = GrowSite.Source(rule, HoeFound, CropWindow(crop), site, label, growth, crop.NeedsWatering);
+        if (!route.Proven || route.Finish != 0) return route;
+        int seasons = 0;
+        foreach (Season season in crop.Seasons) seasons |= 1 << (int)season;
+        var start = PlantStart.Observe(label, growth, seasons, seasonNumber, day, site?.Place);
+        if (route.Planting == null) site = new("Farm", "a farm plot");
+        return route with { PlantingStart = start };
+    }
+
+    private (Page? Action, bool Growing) CropAction(Requirement need, int deadline)
+    {
+        if (!harvests.TryGetValue(need.Id, out var seeds)) return default;
+        int missing = need.Missing;
+        if (crops.TryGetValue(need.Id[3..], out var plots) && CropGroup.Existing(plots) is { } plot)
+        {
+            if (plot.Verb == "Harvest") return (CropHarvest(need), false);
+            if (!plot.YieldDays.HasValue) return default;
+            missing = CropSteps.Unplanted(missing, seeds.Min(s => s.Crop.HarvestMinStack), plots, deadline);
+            if (missing == 0) return (null, true);
+        }
+        if (!need.Fresh && readyOutputs.GetValueOrDefault(need.Id) >= missing ||
+            forageMaps.ContainsKey(need.Id)) return default;
+        Page? buy = null;
+        foreach (var (seed, crop) in seeds)
+        {
+            if (CatalogInput.GrowthDays(crop.DaysInPhase) is not int days ||
+                PlantingSource(seed, crop, days, out var site).PlantingStart?.Limit(deadline) is not { } start ||
+                site == null) continue;
+            int count = CropSteps.Packets(missing, crop.HarvestMinStack);
+            if (count == 0) continue;
+            var packets = ForTask(seed, count);
+            if (packets.Missing == packets.Quantity && starterGift != null) continue;
+            var action = CropSteps.Start(packets, start, site, crop.NeedsWatering, SeedPurchase);
+            if (action == null) continue;
+            if (!CropSteps.Buying(action)) return (action, false);
+            if (buy == null || action.Trip!.Cost < buy.Trip!.Cost) buy = action;
+        }
+        return (buy, false);
+    }
+
+    private bool DirectCropRequest(Page page)
+    {
+        if (Partial || !stock.Complete || page.CartFor != "" || page.Needs is not { Length: > 0 } needs)
+            return false;
+        if (page.Subject == Subject.Bundles) return needs.Any(n => n.Missing > 0 && harvests.ContainsKey(n.Id));
+        return page.Subject == Subject.Journal && needs.Length == 1 && requests.ContainsKey(page.Id) &&
+            (!needs[0].Fresh || harvestTargets.ContainsKey(page.Id)) && harvests.ContainsKey(needs[0].Id);
     }
 
     private IEnumerable<int> ApplySeasons()
@@ -292,6 +336,7 @@ internal sealed partial class Scanner
             seeds.Add((seed, crop));
         }
         var gate = new MaterialGate(Pages, Source);
+        var cropTasks = new Dictionary<string, Page>(StringComparer.Ordinal);
         for (int i = 0; i < Pages.Count; i++)
         {
             if (i % 80 == 79) yield return 0;
@@ -339,6 +384,15 @@ internal sealed partial class Scanner
                 // The mine search has its own time, gear and access checks in
                 // Routes. Never turn it into an untimed gathering suggestion.
                 if (!posted && MineSupply(page) != null) continue;
+                if (!posted && DirectCropRequest(page))
+                {
+                    int left = limits.GetValueOrDefault(page.Id);
+                    var original = page;
+                    page = Pages[i] = CropSteps.Split(page, cropTasks, n => CropAction(n, left),
+                        n => Source(n) is { Proven: true, Finish: 0 });
+                    if (!ReferenceEquals(page, original)) ReviewCart(page);
+                    if (page.GuideOnly) continue;
+                }
                 if (posted && limits.TryGetValue(page.Id, out int deadline))
                     page = GrowSite.ReviewPosting(page, deadline, n => harvests.ContainsKey(n.Id) ? Source(n) : SupplyRoute.Unknown);
                 page = Pages[i] = gate.Apply(page, posted, limits.GetValueOrDefault(page.Id), out bool resolved);
@@ -368,5 +422,6 @@ internal sealed partial class Scanner
                     Pages[i] = page with { Uncertain = "Timing or material checks incomplete." };
             }
         }
+        Pages.AddRange(cropTasks.Values);
     }
 }

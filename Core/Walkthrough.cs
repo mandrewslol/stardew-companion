@@ -88,16 +88,14 @@ internal sealed partial class TaskBoard
         // A last planting day belongs to the exact crop, never an unrelated
         // item, special lot or foraging location on the same request.
         static string CropItem((string Id, string Name, string Map) key) => key.Name == "" ? key.Id : "";
-        var best = groups.OrderByDescending(g => g.Value.Any(p => p.Days == 0))
-            .ThenByDescending(g => g.Value.Any(p => StartsToday(p) && SowBy(p, CropItem(g.Key)) == 0))
+        var best = groups.OrderByDescending(g => g.Value.Max(p => PreparationPriority(p, CropItem(g.Key))))
             .ThenBy(g => g.Value.Min(p => PrepareBy(p, CropItem(g.Key))))
             .ThenByDescending(g => g.Value.Count)
             .ThenByDescending(g => g.Key.Map == "" ? 0 : g.Value.Sum(p => ForageNeeds(p, g.Key.Map).Count()))
             .ThenBy(g => Distance(g.Key.Map)).ThenBy(g => g.Key.Map, StringComparer.Ordinal).FirstOrDefault();
         if (best.Value == null) return null;
         string item = CropItem(best.Key);
-        var pages = best.Value.OrderByDescending(p => p.Days == 0)
-            .ThenByDescending(p => StartsToday(p) && SowBy(p, item) == 0)
+        var pages = best.Value.OrderByDescending(p => PreparationPriority(p, item))
             .ThenBy(p => PrepareBy(p, item)).Take(Outing.Limit).ToArray();
         var totals = SharedShortages(pages, best.Key);
         if (best.Key.Map != "")
@@ -172,8 +170,9 @@ internal sealed partial class TaskBoard
     {
         // The displayed stops are rechecked from the new map in UpdateTrip.
         // Walking toward them alone should not select a different group.
+        // UpdateTrip rechecks funds, room and stock. Buying supplies can change
+        // all three without invalidating the remaining steps at this stop.
         changedPath = travel != null && (travel.Access != state.Access ||
-            travel.Gold != state.Gold || travel.FreeSlots != state.FreeSlots ||
             travel.Items.Complete != state.Items.Complete || travel.Partial != state.Partial);
         if (travel != null && (travel.Day, travel.Season, travel.Year) != (state.Day, state.Season, state.Year))
         {
@@ -224,15 +223,14 @@ internal sealed partial class TaskBoard
         AdvanceGuide();
     }
 
-    private static bool FlexibleDeparture(RoutePlan plan) => plan.Origin is "Farm" or "FarmHouse" &&
-        plan.Path.Order.All(p => p.Trip is { Close: 2600, BeforeLeaving: false, Entry: false, Choice: "" });
-
-    // Test the actual winning group. A crop cutoff on a mixed request
-    // doesn't make a different ingredient urgent.
-    private bool PrepareFirst(Preparation prep, bool allowGather) =>
-        prep.Order.Any(p => StartsToday(p) && SowBy(p, prep.CropItem) == 0) ||
-        allowGather && prep.Order.Any(p => PrepareBy(p, prep.CropItem) <= 1) &&
-        (prep.Order.Any(p => RequestEnd(p) == 0) || prep.Order.Count(p => RequestEnd(p) <= prefs.ForecastDays) >= 2);
+    private StepPriority PreparationPriority(Page page, string item)
+    {
+        var priority = Outing.Priority(page, travel!);
+        if (priority == StepPriority.Expiring || !OutlookReady || Sowing(page, item) is not { } start)
+            return priority;
+        if (start.Latest == 0) return StepPriority.LastPlanting;
+        return travel!.Origin is "Farm" or "FarmHouse" ? StepPriority.LocalPlanting : StepPriority.Start;
+    }
 
     // An ordinary new errand or a moving NPC shouldn't reshuffle a group.
     // Track actual deadlines and actions with shared progress separately.
@@ -252,13 +250,8 @@ internal sealed partial class TaskBoard
 
     private bool KeepTrip(RoutePlan current)
     {
-        bool canPlant = OutlookReady && !(travel?.Year == 1 ? current.Path.Order.Any(Outing.Expiring) :
-            current.Path.Order.Any(RoutePlanner.Due));
-        bool flexible = canPlant && FlexibleDeparture(current);
-        // Check the same scan as new appointments. Only build preparation
-        // groups if a last start, expiring request or near-term pair is possible.
-        bool urgent = false, soon = false;
-        int requests = 0, seen = 0;
+        bool canPlant = OutlookReady && !current.Path.Order.Any(Outing.Expiring);
+        int seen = 0;
         foreach (var p in VisibleTasks)
         {
             if (Timed(p) && Watch(p) && Consider(p))
@@ -266,22 +259,10 @@ internal sealed partial class TaskBoard
                 if (!visits.TryGetValue(p.Id, out var prior) || prior != (p.Trip!, RoutePlanner.Due(p), p.Search)) return false;
                 seen++;
             }
-            if (!canPlant || urgent || !Preparatory(p) ||
-                p.PlantingStart == null && p.DueIn == null || !Consider(p)) continue;
-            if (travel?.Year == 1 && StartsToday(p)) return false;
-            if (!flexible) continue;
-            urgent = StartsToday(p);
-            if (urgent) continue;
-            int end = RequestEnd(p);
-            if (end <= prefs.ForecastDays) requests++;
-            soon |= PrepareBy(p) <= 1;
-            urgent = end == 0 || soon && requests >= 2;
+            if (!routeIds.Contains(p.Id) && (canPlant && StartsToday(p) ||
+                Preparatory(p) && Outing.Expiring(p)) && Consider(p)) return false;
         }
-        if (seen != visits.Count) return false;
-        if (urgent && Prepare(VisibleTasks.Where(p => Preparatory(p) && Consider(p))) is { } prep &&
-            PrepareFirst(prep, true))
-            SetGroup(null, prep);
-        return true;
+        return seen == visits.Count;
     }
 
     private void ChooseNext()
@@ -290,23 +271,20 @@ internal sealed partial class TaskBoard
         // Keep a working trip stable. Reconsider when an urgent new task
         // arrives, a timed step supersedes gathering, or a visit no longer fits.
         if (CurrentTrip is { } current && !changedPath && KeepTrip(current)) return;
-        var pool = VisibleTasks.Where(Consider).Select(ScoreVisit).Select(OutlookScore).Select(WeekScore).ToArray();
+        var pool = NextActions().ToArray();
         var plan = RoutePlanner.Search(travel, SearchVisits(pool), GoalLinks());
         if (plan != null) plan = SharedActions.CombineShipments(travel, plan, pool);
-        bool deadline = plan != null && plan.Path.Order.Any(RoutePlanner.Due);
-        // In year one an accepted deadline comes before the last sowing day.
-        // In later years keep the existing reminder before a flexible outing.
-        bool flexible = plan != null && !deadline && FlexibleDeparture(plan);
-        bool sow = (flexible || travel.Year == 1 && plan?.Path.Order.Any(Outing.Expiring) != true) &&
-            pool.Any(StartsToday);
-        bool gather = flexible && pool.Any(p => Preparatory(p) && PrepareBy(p) <= 1);
-        var prep = plan == null || sow || gather || plan.Path.Order.All(p => p.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal))
-            ? Prepare(pool) : null;
-        if ((sow || gather) && prep != null && PrepareFirst(prep, gather)) plan = null;
-        if (plan != null && prep is { Map: not null, Order.Length: > 1 } && !deadline)
-            plan = null;
-        if (plan != null) prep = null;
-        SetGroup(plan, prep);
+        var prep = pool.Any(Preparatory) ? Prepare(pool) : null;
+        if (prep != null && plan != null)
+        {
+            var lead = plan.Path.Order.Max(p => Outing.Priority(p, travel));
+            var next = PreparationPriority(prep.Order[0], prep.CropItem);
+            bool shared = prep.Order.Length > 1 && (prep.Map != null || travel.Origin is "Farm" or "FarmHouse") &&
+                plan.Path.Order.All(p => p.Trip is { Close: 2600, BeforeLeaving: false, Entry: false, Choice: "" });
+            if (next > lead || next == lead && (shared || plan.Path.Order.All(p => p.Posting)))
+                plan = null;
+        }
+        SetGroup(plan, plan == null ? prep : null);
     }
 
     private void SetGroup(RoutePlan? plan, Preparation? prep)

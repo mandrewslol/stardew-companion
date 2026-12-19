@@ -13,10 +13,9 @@ internal sealed partial class TaskBoard
     private static int CropSlots(Page page) => page.PlantingStart == null ? 0 :
         page.PlantingStarts?.Length ?? page.GatherToday!.Length;
 
-    private static int SowBy(Page page, string? item = null)
+    private static PlantStart? Sowing(Page page, string item)
     {
-        if (page.PlantingStart == null || item == "" || page.GatherToday == null) return int.MaxValue;
-        if (item == null) return MaterialGate.Sowings(page).FirstOrDefault()?.Latest ?? int.MaxValue;
+        if (page.PlantingStart == null || item == "" || page.GatherToday == null) return null;
         // Validate the slot against the current page. Invalidated sowings
         // can disappear from the sequence without moving their siblings.
         int count = Math.Min(CropSlots(page), page.GatherToday.Length);
@@ -24,26 +23,16 @@ internal sealed partial class TaskBoard
         {
             if (page.GatherToday[i].Id != item) continue;
             var start = page.PlantingStarts?[i] ?? page.PlantingStart;
-            if (start.Latest is int day && MaterialGate.Sowings(page).Any(s => ReferenceEquals(s, start))) return day;
+            if (MaterialGate.Sowings(page).Any(s => ReferenceEquals(s, start))) return start;
         }
-        return int.MaxValue;
-    }
-
-    // Called on the already checked pool. A small tie preference only touches
-    // feasible visits. RoutePlanner still owns packing, money and appointments.
-    private Page WeekScore(Page p)
-    {
-        int end = RequestEnd(p);
-        if (end < 1 || end > Math.Clamp(prefs.ForecastDays, 1, 7) || p.Trip == null ||
-            !p.Active || !OutlookReady) return p;
-        return p with { RouteValue = p.RouteValue + (end <= 2 ? 2 : 1) };
+        return null;
     }
 
     // Rank the whole shared preparation by its tightest real constraint. A
     // protected planting can still have a quest cutoff even with no season limit.
-    private int PrepareBy(Page page, string? item = null)
+    private int PrepareBy(Page page, string item)
     {
-        int day = Math.Min(RequestEnd(page), SowBy(page, item));
+        int day = Math.Min(RequestEnd(page), Sowing(page, item)?.Latest ?? int.MaxValue);
         return day <= Math.Clamp(prefs.ForecastDays, 1, 7) && OutlookReady ? day : int.MaxValue;
     }
 

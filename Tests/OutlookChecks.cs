@@ -76,7 +76,8 @@ internal static class OutlookChecks
         atHome.Publish(new Index(new[] { last, errand }, dayOfMonth: farm.Day), farm);
         check(atHome.CurrentPrep?.Order.Single().Id == last.Id, "plant before leaving home for a flexible errand");
         atHome.Publish(new Index(new[] { last, errand with { Trip = new("Town", 900, 1030) } }, dayOfMonth: farm.Day), farm);
-        check(atHome.CurrentTrip?.Ids.Single() == errand.Id, "keep the closing appointment ahead of planting");
+        check(atHome.CurrentPrep?.Order.Single().Id == last.Id,
+            "the last confirmed planting day still beats a routine appointment after year one");
 
         var later = request with { Id = "later", Action = "Find beans", Needs = null,
             Seasonal = new(1, 4, "Spring", true) };

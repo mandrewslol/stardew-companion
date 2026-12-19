@@ -112,6 +112,17 @@ internal sealed partial class Scanner
     // Some actions describe only one ready handoff. Keep the wider collection
     // goal private so buying evidence never grants access to a destination.
     private readonly Dictionary<string, Page> shopping = new(StringComparer.Ordinal);
+    private readonly List<(int Index, string Goal, string Item)> cartNeeds = new();
+
+    // Cart matches are made before crop steps. Keep alerts for other
+    // outstanding inputs, never a second purchase for the same supply.
+    private void ReviewCart(Page goal)
+    {
+        foreach (var (index, id, item) in cartNeeds)
+            if (id == goal.Id && (goal.GuideOnly || !goal.Needs!.Any(n => n.Id == item)))
+                Pages[index] = Pages[index] with { GuideOnly = true };
+    }
+
     private IEnumerable<int> TravelingCart()
     {
         if (!prefs.CartAlerts || time >= 2600) yield break;
@@ -162,6 +173,7 @@ internal sealed partial class Scanner
                 string where = site != null ? $" in {site.Place}" : "";
                 string reason = (match.Grow ? $"Grow {match.Need.Label}{where} ({days} days) for " :
                     match.IngredientFor != "" ? $"Make {match.IngredientFor} for " : "") + match.Goal.Title;
+                cartNeeds.Add((Pages.Count, match.Goal.Id, match.Need.Id));
                 Alert(reason, match.Goal.Subject, match.Goal.Id, match.Need.Missing);
             }
             else if (owned == 0 && obj.CanBeGivenAsGift && prefs.Uses(Subject.People) &&

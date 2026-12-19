@@ -87,6 +87,11 @@ internal static partial class RoutePlanner
             for (int j = 0; j < i; j++)
                 if (pages[j].Id == page.Id) return null;
             if (page.Trip is not { } trip || trip.Cost < 0) return null;
+            if (CropSteps.Buying(page))
+            {
+                if (state.Partial || !state.Items.Complete) return null;
+                checkSlots = true;
+            }
             if (SearchAttempt.IsSearch(page))
             {
                 if (!SearchAttempt.Valid(page) || !page.Search!.Needed(state)) return null;

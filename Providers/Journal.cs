@@ -274,6 +274,9 @@ internal sealed partial class Scanner
         if (board && !Posted(q, desc)) return;
         string place = "", item = "", target = "";
         bool locateTarget = true;
+        // Some quests retain only a remaining count. Only a credited counter
+        // or a recorded change of stage proves the player has begun the work.
+        bool inProgress = false, startsProcess = false, unlocks = false;
         int quantity = 0;
         long remaining = 0;
         int? mineDepth = null, mineTarget = null;
@@ -294,6 +297,7 @@ internal sealed partial class Scanner
                 detail = $"Bring {quantity} {Name(item)} to {target}.";
                 break;
             case FishingQuest f:
+                inProgress = f.numberToFish.Value > 0 && f.numberFished.Value > 0;
                 remaining = Math.Max(0, (long)f.numberToFish.Value - f.numberFished.Value);
                 if (f.numberFished.Value < f.numberToFish.Value) collect = f.ItemId.Value;
                 target = f.target.Value ?? "";
@@ -309,6 +313,7 @@ internal sealed partial class Scanner
                     uncertain = "Collection terms unconfirmed.";
                     break;
                 }
+                inProgress = r.numberCollected.Value > 0;
                 remaining = Math.Max(0, (long)r.number.Value - r.numberCollected.Value);
                 if (r.numberCollected.Value < r.number.Value) collect = r.ItemId.Value;
                 target = r.target.Value ?? "";
@@ -316,6 +321,7 @@ internal sealed partial class Scanner
                 links.AddRange(ItemLinks(r.ItemId.Value));
                 break;
             case SlayMonsterQuest m:
+                inProgress = m.numberToKill.Value > 0 && m.numberKilled.Value > 0;
                 remaining = Math.Max(0, (long)m.numberToKill.Value - m.numberKilled.Value);
                 if (remaining == 0 && m.target.Value is { Length: > 0 } and not "null")
                     target = m.target.Value;
@@ -353,6 +359,7 @@ internal sealed partial class Scanner
             case LostItemQuest lost:
                 if (lost.itemFound.Value)
                 {
+                    inProgress = true;
                     target = lost.npcName.Value ?? "";
                     item = lost.ItemId.Value ?? "";
                     quantity = 1;
@@ -395,12 +402,18 @@ internal sealed partial class Scanner
                 else
                 {
                     place = "ScienceHouse";
+                    materials = plan.BuildMaterials?.Select(m => ForTask(m.ItemId, m.Amount)).ToArray();
+                    bool covered = materials == null || materials.All(m => m.Missing == 0);
                     if (plan.BuildCost >= 0 && pending.Count == 0 && p.daysUntilHouseUpgrade.Value < 0 &&
                         !Game1.IsThereABuildingUnderConstruction("Robin"))
+                    {
                         BuilderTrip("quest:" + id, place, plan.BuildCost);
-                    materials = plan.BuildMaterials?.Select(m => ForTask(m.ItemId, m.Amount)).ToArray();
+                        startsProcess = !board && !q.completed.Value && covered && funds >= plan.BuildCost &&
+                            routeHints.ContainsKey("quest:" + id) &&
+                            WorldCompletion.StartsConstruction(state, plan.BuildDays, plan.MagicalConstruction);
+                    }
                     detail += $"\nRobin's price • {plan.BuildCost:N0}g. Balance • {Balance}.";
-                    if (funds < plan.BuildCost && (materials == null || materials.All(m => m.Missing == 0)))
+                    if (funds < plan.BuildCost && covered)
                         uncertain = "Earn the remaining construction funds first.";
                 }
                 break;
@@ -586,8 +599,11 @@ internal sealed partial class Scanner
                 JournalHint(key, Game1.year == 1 ? "94" : "95", new("SamHouse", 1800, RouteFacts.SceneDeadline(1950), RouteFacts.SceneMinutes,
                     "event:SamHouse", Note: RouteFacts.Scene));
             else if (id == "13" && !p.eventsSeen.Contains("739330"))
+            {
+                unlocks = stock.Complete && !hasRod;
                 JournalHint(key, "739330", new("Beach", 600, RouteFacts.SceneDeadline(1710), RouteFacts.SceneMinutes,
                     "event:Beach", Note: RouteFacts.Scene));
+            }
             else if (id == "134" && need != null) RouteHint(key, new("Forest", Minutes: 20));
             else if (id == "19" && place == "SkullCave")
                 RouteHint(key, new(place, Note: "Use the Skull Key on the locked door."));
@@ -627,7 +643,8 @@ internal sealed partial class Scanner
             remaining: materials == null ? remaining : 0,
             distance: board || !locateTarget || target == "" ? null : DistanceTo(target, place),
             guideOnly: !TaskAccess.Journal(board, id), uncertain: uncertain, locked: locked, pack: pack,
-            current: mineDepth, target: mineTarget,
+            current: mineDepth, target: mineTarget, unlocks: unlocks, startsProcess: startsProcess,
+            inProgress: !board && !q.completed.Value && inProgress,
             catalogue: carmen == null && !board && !q.dailyQuest.Value && !StoryRules.DailyQuest(id) && id.Length > 0);
     }
 
@@ -966,6 +983,7 @@ internal sealed partial class Scanner
         Requirement? shipment = null;
         MineRun? descent = null;
         int total = 0, finished = 0;
+        bool inProgress = false;
         var handoffs = new List<OrderHandIn>();
         var catches = new List<Requirement>();
         var collections = new List<Requirement>();
@@ -979,7 +997,13 @@ internal sealed partial class Scanner
             {
                 total++;
                 if (objective.maxCount.Value <= 0 || objective.currentCount.Value < 0) uncertain = true;
-                else if (objective.currentCount.Value >= objective.maxCount.Value) finished++;
+                else
+                {
+                    // A partially credited objective counts even before the first
+                    // whole objective is complete. Keep finished/total unchanged.
+                    inProgress |= objective.currentCount.Value > 0;
+                    if (objective.currentCount.Value >= objective.maxCount.Value) finished++;
+                }
             }
             if (!changed && !done && !failed && !objective.failOnCompletion.Value && objective.currentCount.Value >= 0 &&
                 objective.currentCount.Value < objective.maxCount.Value)
@@ -1304,6 +1328,7 @@ internal sealed partial class Scanner
             needs: needs.Count == 0 ? null : needs.ToArray(),
             guideOnly: failed || queuedOnly || pendingFruit, uncertain: done || failed ? "" : check, locked: done || failed ? "" : locked,
             pack: pack, catalogue: !optional || done || prior,
+            inProgress: !board && !uncertain && history == History.Incomplete && inProgress,
             current: starfruit ? order.objectives[0].currentCount.Value : board || total == 0 ? null : finished,
             target: starfruit ? StarfruitOrder.Goal : board || total == 0 ? null : total);
     }

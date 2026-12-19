@@ -42,9 +42,28 @@ internal sealed partial class TaskBoard
         follows = current;
     }
 
-    private Page ScoreVisit(Page page)
+    // Follow actual unmet requirements. A reward or a related page in Links
+    // is not a prerequisite. All actions still pass the normal access checks.
+    private IEnumerable<Page> NextActions()
     {
-        int value = follows?.GetValueOrDefault(page.Id) ?? 0;
-        return value == 0 ? page : page with { RouteValue = value };
+        HashSet<string>? steps = null;
+        if (Enabled(Subject.Unlocks))
+            foreach (var goal in book!.Ordered)
+            {
+                if (goal.Subject != Subject.Unlocks || goal.History != History.Incomplete ||
+                    goal.PriorCompletion || goal.Excluded || goal.Uncertain != "" || !Allowed(goal)) continue;
+                foreach (var id in GoalChildren(goal)) (steps ??= new(StringComparer.Ordinal)).Add(id);
+            }
+        foreach (var page in VisibleTasks.Where(Consider))
+        {
+            int later = follows?.GetValueOrDefault(page.Id) ?? 0;
+            bool unlocks = later > 0 || steps?.Contains(page.Id) == true;
+            bool seasonal = SeasonalCatch(page);
+            yield return unlocks || seasonal ? page with
+            {
+                Unlocks = page.Unlocks || unlocks, RouteValue = later,
+                SeasonalPriority = page.SeasonalPriority || seasonal
+            } : page;
+        }
     }
 }
