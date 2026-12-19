@@ -54,6 +54,35 @@ internal static class CropPlanChecks
         check(WithWood(tomorrow).CurrentPrep?.Reason.StartsWith("Gather Berry", StringComparison.Ordinal) == true &&
             WithWood(tomorrow, flexible).CurrentTrip?.Ids.Single() == flexible.Id,
             "a berry cutoff tomorrow applies only to the berry and cannot make wood preempt a flexible departure");
+        var home = new TravelState("Farm", 900, 24, new Stock(), 0, Season: "spring");
+        TaskBoard Refresh(string origin, Page stop, params Page[] additions)
+        {
+            var result = new TaskBoard(prefs);
+            var location = home with { Origin = origin };
+            result.Publish(new Index([stop], false, dayOfMonth: 24), location);
+            check(result.CurrentTrip?.Ids.Single() == stop.Id, "the first scan establishes a trip before new preparation appears");
+            result.Publish(new Index(additions.Prepend(stop), false, dayOfMonth: 24), location);
+            return result;
+        }
+        var refreshed = Refresh("Farm", flexible, plan, another);
+        check(refreshed.CurrentTrip == null && refreshed.CurrentPrep?.CropItem == root.Id &&
+            Refresh("FarmHouse", flexible, plan).CurrentPrep?.CropItem == root.Id,
+            "a later scan at home catches a newly available last planting day before leaving on an existing errand");
+        bool skipped = refreshed.SkipStop(plan.Id);
+        refreshed.Publish(new Index([flexible, plan, another], false, dayOfMonth: 24), home);
+        check(skipped && refreshed.CurrentTrip?.Ids.Single() == flexible.Id && refreshed.CurrentPrep == null,
+            "skipping the last-day crop keeps it out of the next refresh");
+        var early = another with { Id = "quest:early", DueIn = 1 };
+        check(Refresh("Farm", flexible, early, another).CurrentPrep?.Order.Length == 2 &&
+            Refresh("Farm", flexible, early with { DueIn = 0 }).CurrentPrep?.Order.Single().Id == early.Id &&
+            Refresh("Farm", flexible, early).CurrentTrip != null &&
+            Refresh("Farm", flexible, tomorrow, another).CurrentTrip != null,
+            "only a due request or compatible near-term batch interrupts a flexible departure on refresh");
+        check(Refresh("Town", flexible, plan).CurrentTrip != null &&
+            Refresh("Farm", flexible with { Days = 0 }, plan).CurrentTrip != null &&
+            Refresh("Farm", flexible with { Trip = new("Town", Close: 1400) }, plan).CurrentTrip != null &&
+            Refresh("Farm", flexible, plan with { Locked = "closed" }).CurrentTrip != null,
+            "the interrupt respects distance, existing deadlines, closing times and access");
         var tight = gate.Apply(request, false, 7, out _);
         check(MaterialGate.Sowings(tight).Count(s => s.Latest == 0) == 2 &&
             gate.Apply(request, false, 6, out _) is { GatherToday: null, PlantingStarts: null, State: State.Check } &&

@@ -58,5 +58,39 @@ internal static class FutureStockChecks
         prefs.Dismissed.Add(later.Id);
         check(!Pack(forced with { Needs = [first with { Quality = 2 }] }, later).Contains("Later"),
             "dismissal clears every advisory hold on refresh");
+
+        stock = new Stock();
+        var gold = bean with { Number = 1 };
+        var plainBean = gold with { Quality = 0, Carried = false, Location = "Farm", Container = "Green chest" };
+        stock.Add(gold);
+        stock.Add(plainBean);
+        state = state with { Origin = "Farm", Items = stock };
+        prefs.Dismissed.Clear();
+        board = new TaskBoard(prefs);
+        var flexible = first with { Bag = 1, Stored = 1 };
+        var stop = forced with { Needs = [flexible], Trip = new("Farm") };
+        var request = later with { Needs = [first with { Bag = 1, Quality = 2 }] };
+        string nearby = Pack(stop, request);
+        check(nearby.Contains("Green chest") && !nearby.Contains("Also needed"),
+            "a nearby pickup spares tomorrow's only gold bean even though the backpack covers today's task • " + nearby);
+        string urgent = Pack(stop with { Trip = new("Farm", Close: 910) }, request);
+        check(urgent.Contains("Also needed for Later") && !urgent.Contains("Green chest"),
+            "an advisory pickup cannot cost today's handoff • " + urgent);
+        check(!Pack(stop).Contains("Green chest"), "the extra pickup disappears once the later request clears");
+
+        var future = state with { FutureStock = new Dictionary<Lot, FutureUse>(ReferenceEqualityComparer.Instance)
+            { [gold] = new(1, "Later") } };
+        string TripList(TravelState travel, Page page, bool ordered = false) =>
+            string.Join("\n", RoutePlanner.Plan(travel, [page], preserveOrder: ordered)?.Packing ?? []);
+        check(TripList(future, stop, true).Contains("Also needed") &&
+            TripList(future, stop with { Trip = new("Farm", Open: 1000) }, true).Contains("Green chest"),
+            "a fixed day plan can use waiting time but must never delay the following stops");
+        check(!TripList(future with { Partial = true }, stop).Contains("Green chest") &&
+            TripList(future with { Origin = "Beach" }, stop with { Trip = new("Beach") }).Contains("Also needed"),
+            "skip advisory pickups on partial scans and long round trips");
+        stock.Add(plainBean with { Location = "FarmHouse", Container = "House chest" });
+        string both = TripList(future, stop with { Needs = [flexible with { Stored = 2, Quantity = 2 }] });
+        check(both.Contains("Green chest") && both.Contains("House chest") && !both.Contains("Also needed"),
+            "compare a protected pair with a faster single-chest conflict • " + both);
     }
 }

@@ -226,6 +226,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.6 Departure and pickup checks
+
+[CropPlanChecks](../Tests/CropPlanChecks.cs) refreshes an existing trip at home when a crop reaches its last planting day. It also checks compatible requests, skips, locks, departure away from home and existing appointments. [FutureStockChecks](../Tests/FutureStockChecks.cs) compares a carried gold item with regular stock at one or two pickup sites, including a tight closing window, a fixed route with and without slack, a distant pickup, partial data and a cleared request.
+
+For a live check, keep a flexible errand displayed at home while a scan reveals time-sensitive preparation. Confirm that skipping the preparation restores the errand. Compare a visible future request with and without an accessible spare item. Check the packing list again near closing.
+
 ## 1.3.5 Expansion guides
 
 The final pass adds regression cases for last-day crops sharing a request with wood, a required item conflict alongside spare donations, walking between villagers with a stop in between and reporting a catch only after the final fish.

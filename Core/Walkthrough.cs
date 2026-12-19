@@ -256,21 +256,53 @@ internal sealed partial class TaskBoard
         AdvanceGuide();
     }
 
+    private static bool FlexibleDeparture(RoutePlan plan) => plan.Origin is "Farm" or "FarmHouse" &&
+        plan.Path.Order.All(p => p.Trip is { Close: 2600, BeforeLeaving: false, Entry: false, Choice: "" });
+
+    // Test the actual winning group. A crop cutoff on a mixed request
+    // doesn't make a different ingredient urgent.
+    private bool PrepareFirst(Preparation prep, bool allowGather) =>
+        prep.Order.Any(p => StartsToday(p) && SowBy(p, prep.CropItem) == 0) ||
+        allowGather && prep.Order.Any(p => PrepareBy(p, prep.CropItem) <= 1) &&
+        (prep.Order.Any(p => RequestEnd(p) == 0) || prep.Order.Count(p => RequestEnd(p) <= prefs.ForecastDays) >= 2);
+
+    private bool KeepTrip(TravelState state, RoutePlan current, bool focused)
+    {
+        bool Extra(Page p) => !routeIds.Contains(p.Id) && Timed(p) && !sharedActions.Covered(p.Id) && Consider(p);
+        bool flexible = FlexibleDeparture(current) && !current.Path.Order.Any(RoutePlanner.Due) && OutlookReady;
+        // Check the same scan as new appointments. Only build preparation
+        // groups if a last start, expiring request or near-term pair is possible.
+        bool urgent = false, soon = false;
+        int requests = 0;
+        foreach (var p in VisibleTasks)
+        {
+            if (Extra(p) && RoutePlanner.Reconsider(state, current, p)) return false;
+            if (!flexible || urgent || !Preparatory(p) ||
+                p.PlantingStart == null && (focused || p.DueIn == null) || !Consider(p)) continue;
+            urgent = StartsToday(p);
+            if (urgent || focused) continue;
+            int end = RequestEnd(p);
+            if (end <= prefs.ForecastDays) requests++;
+            soon |= PrepareBy(p) <= 1;
+            urgent = end == 0 || soon && requests >= 2;
+        }
+        if (urgent && Prepare(VisibleTasks.Where(p => Preparatory(p) && Consider(p))) is { } prep &&
+            PrepareFirst(prep, !focused))
+            SetGroup(null, prep);
+        else if (RoutePlanner.FillWait(state, current, VisibleTasks.Where(Extra)) is { } filled)
+            SetGroup(filled, null);
+        return true;
+    }
+
     private void ChooseNext()
     {
         if (travel == null || book == null) return;
         var focus = FocusStep();
         // Keep a working trip stable. Reconsider when an urgent new task
         // arrives, a timed step supersedes gathering, or a visit no longer fits.
-        bool Extra(Page p) => !routeIds.Contains(p.Id) && Timed(p) && !sharedActions.Covered(p.Id) && Consider(p);
         if (CurrentTrip is { } current && (focus == null || routeIds.Contains(focus.Id)) &&
             !changedPath && !RoutePlanner.Waiting(current, travel) &&
-            !VisibleTasks.Any(p => Extra(p) && RoutePlanner.Reconsider(travel, current, p)))
-        {
-            if (RoutePlanner.FillWait(travel, current, VisibleTasks.Where(Extra)) is { } filled)
-                SetGroup(filled, null);
-            return;
-        }
+            KeepTrip(travel, current, focus != null)) return;
         var pool = VisibleTasks.Where(Consider).Select(ScoreVisit).Select(OutlookScore).Select(WeekScore).ToArray();
         var plan = RoutePlanner.Search(travel, pool.Where(Timed), GoalLinks());
         if (plan != null) plan = SharedActions.CombineShipments(travel, plan, pool);
@@ -278,16 +310,12 @@ internal sealed partial class TaskBoard
         bool waiting = plan != null && !deadline && RoutePlanner.Waiting(plan, travel);
         // Prefer a last planting morning to leaving the farm for untimed errands.
         // Preserve closing doors and tasks that must happen before departing.
-        bool flexible = plan != null && !deadline && !waiting && travel.Origin is "Farm" or "FarmHouse" &&
-            plan.Path.Order.All(p => p.Trip is { Close: 2600, BeforeLeaving: false, Entry: false, Choice: "" });
+        bool flexible = plan != null && !deadline && !waiting && FlexibleDeparture(plan);
         bool sow = flexible && pool.Any(StartsToday);
         bool gather = flexible && focus == null && pool.Any(p => Preparatory(p) && PrepareBy(p) <= 1);
         var prep = plan == null || waiting || sow || gather || plan.Path.Order.All(p => p.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal))
             ? Prepare(pool) : null;
-        if (sow && prep != null && prep.Order.Any(p => SowBy(p, prep.CropItem) == 0)) plan = null;
-        if (gather && prep != null && prep.Order.Any(p => PrepareBy(p, prep.CropItem) <= 1) &&
-            (prep.Order.Any(p => RequestEnd(p) == 0) || prep.Order.Count(p => RequestEnd(p) <= prefs.ForecastDays) >= 2))
-            plan = null;
+        if ((sow || gather) && prep != null && PrepareFirst(prep, gather)) plan = null;
         if (waiting && prep != null && SearchDuringWait(plan!, 0) != null) prep = null;
         if (waiting && prep != null) plan = null;
         if (plan != null && prep is { Map: not null, Order.Length: > 1 } && !deadline)

@@ -2,14 +2,20 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Planning only** after P34. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
+| Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.5 (`dist/StardewCompanion-1.3.5-6B581E1F.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `6B581E1FD128B005E1DEDFDF00C5A84A95C1B53D4CD1266F485BFA2F3044C422` |
-| Next action | Series complete. Await owner feedback on the packaged build. |
+| Release | Stardew Companion 1.3.6 (`dist/StardewCompanion-1.3.6-D50529A8.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `D50529A87CB29A658638721C31396C967570BF160A92D94A21251018B257D1FE` |
+| Next action | Continue P34 with 1.3.7 expansion milestones and verified next steps. Then check monster goals, personal completion and shared deliveries. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.6 • Last planting days and spare supplies
+
+[Routes](ROUTES.md) reconsider a flexible departure when new preparation appears at home. The packing list compares nearby pickups if the faster plan would spend scarce supplies needed by a later request. I chose a limit of one extra game hour and no delay for a fixed itinerary. A warning remains when the tradeoff is unavoidable.
+
+Both failures reproduced on the earlier logic. [Regression checks](TESTS.md#136-departure-and-pickup-checks) passed along with 155,440 offline checks in total, 287 lifecycle assertions, 644 event eligibility cases, 1,953 shortest paths, the read-only audit (235 roots and 362 bodies), package checks and both previews. All 896 earlier event IDs matched. Across seven paired runs per profile, task order matched 1.3.5. Median panel, guide and full scan times were 80.09 → 80.08, 120.36 → 121.10 and 134.54 → 133.95 ms. These are offline timings. Live routing, farm loading and interactions with deployed mods remain untested.
 
 ## 1.3.5 • Expansion directions and final route checks
 

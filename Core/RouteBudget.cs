@@ -89,6 +89,8 @@ internal sealed class RouteBudget
         Claim[]? bestDonations = null;
         Timing bestTiming = default;
         int rematches = 16;
+        int? protectUntil = null;
+        bool protectedTrip = false;
         void ResetClaims()
         {
             if (budget.claims.Count > mandatory)
@@ -101,7 +103,7 @@ internal sealed class RouteBudget
             if (first != null) allowed.Add(first);
             if (second != null) allowed.Add(second);
             ResetClaims();
-            if (!budget.Select(0, out var allocation, allowed)) return false;
+            if (!budget.Select(0, out var allocation, allowed, protectOnly: protectUntil.HasValue)) return false;
             string[] sitesForTrip = first == null ? Array.Empty<string>() :
                 second == null ? new[] { first } : new[] { first, second };
             var firstUse = budget.Dependencies(allocation, first, mandatory, allowed);
@@ -132,7 +134,7 @@ internal sealed class RouteBudget
                             if ((prior.First & ~beforeFirst) == 0 && (prior.Second & ~beforeSecond) == 0) return false;
                     rematches--;
                     ResetClaims();
-                    if (!budget.Select(0, out var replacement, allowed, bounds))
+                    if (!budget.Select(0, out var replacement, allowed, bounds, protectUntil.HasValue))
                     {
                         (failed ??= new()).Add((beforeFirst, beforeSecond));
                         return false;
@@ -146,12 +148,14 @@ internal sealed class RouteBudget
             bool flexible = firstUse.Used != firstUse.Required || secondUse.Used != secondUse.Required;
             var path = RouteTravel.Plan(state.Origin, state.Time, pages, sitesForTrip, state.Access, preserveOrder,
                 firstUse.Required, secondUse.Required, flexible || initial != null ? Reserve : null, timingGoals);
-            if (path == null) return true;
+            if (path == null || protectUntil is int limit && RouteFacts.Minutes(path.Finish) > limit) return true;
             int priority = best == null || timingGoals == null ? 0 :
                 timingGoals.Missed(path).CompareTo(timingGoals.Missed(best));
-            if (best == null || priority < 0 || priority == 0 && (path.Finish < best.Finish ||
+            if (best == null || priority < 0 || priority == 0 && (protectUntil.HasValue && !protectedTrip ||
+                path.Finish < best.Finish ||
                 path.Finish == best.Finish && path.TravelMinutes < best.TravelMinutes))
             {
+                protectedTrip = protectUntil.HasValue;
                 best = path;
                 bestUsed = used;
                 bestDonations = donations;
@@ -159,7 +163,7 @@ internal sealed class RouteBudget
             }
             return true;
         }
-        if (!TryAreas(null, null))
+        void TryPickups()
         {
             int sufficient = 0;
             for (int i = 0; i < sites.Count; i++)
@@ -170,6 +174,15 @@ internal sealed class RouteBudget
                 // delivery even when a later chest covers everything.
                 if (several || (sufficient & ((1 << i) | (1 << j))) == 0) TryAreas(sites[i], sites[j]);
         }
+        if (!TryAreas(null, null)) TryPickups();
+        // A successful backpack plan can still consume the only stack for a
+        // later delivery. Compare nearby alternatives without risking today's
+        // visits. A fixed prefix may have other appointments just after it.
+        if (best != null && sites.Count > 0 && budget.extraWork > 0 && budget.UsesHeld(bestUsed))
+        {
+            protectUntil = RouteFacts.Minutes(best.Finish) + (preserveOrder ? 0 : 60);
+            TryPickups();
+        }
         if (best == null) return null;
         if (bestDonations != null)
         {
@@ -179,11 +192,11 @@ internal sealed class RouteBudget
         budget.AddExtras(ref bestUsed, bestTiming);
         // Reassignment can eliminate an entire pickup. Drop only that area,
         // retaining the exact physical dependencies of the winning allocation.
-        if (best.Pickups.Length == 2)
+        if (best.Pickups.Length > 0)
         {
             int a = budget.Dependencies(bestUsed, best.Pickups[0]).Used;
-            int b = budget.Dependencies(bestUsed, best.Pickups[1]).Used;
-            if (a == 0 || b == 0)
+            int b = best.Pickups.Length > 1 ? budget.Dependencies(bestUsed, best.Pickups[1]).Used : 0;
+            if (a == 0 || best.Pickups.Length > 1 && b == 0)
             {
                 var actual = a == 0 && b == 0 ? Array.Empty<string>() : new[] { best.Pickups[a == 0 ? 1 : 0] };
                 best = RouteTravel.Plan(state.Origin, state.Time, pages, actual, state.Access, preserveOrder, a | b,
@@ -312,11 +325,25 @@ internal sealed class RouteBudget
         return false;
     }
 
-    private bool Select(int index, out int[,] used, HashSet<string>? allowed = null, Timing timing = default)
+    private bool UsesHeld(int[,] allocation)
+    {
+        if (later == null) return false;
+        for (int slot = 0; slot < later.Length; slot++)
+        {
+            if (later[slot] is not { } hold) continue;
+            int spare = lots[slot].Number - hold.Count;
+            for (int row = 0; row < allocation.GetLength(0); row++)
+                if ((spare -= allocation[row, slot]) < 0) return true;
+        }
+        return false;
+    }
+
+    private bool Select(int index, out int[,] used, HashSet<string>? allowed = null, Timing timing = default,
+        bool protectOnly = false)
     {
         // Prefer a spare stack or an alternate bundle slot within the same
-        // route. The advisory pass has its own small budget and cannot make a
-        // feasible trip fail. Always retry today's required work at full stock.
+        // route. Retry at full stock unless we already have a feasible route
+        // and are only checking alternatives that spare the later delivery.
         preserve = later != null && extraWork > 0;
         if (preserve)
         {
@@ -330,6 +357,7 @@ internal sealed class RouteBudget
             if (fits) return true;
             preserve = false;
         }
+        if (protectOnly) { used = None; return false; }
         return SelectRequired(index, out used, allowed, timing);
     }
 
