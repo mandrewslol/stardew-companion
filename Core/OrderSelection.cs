@@ -7,6 +7,18 @@ internal sealed class OrderSelection
     private readonly HashSet<string> active = new(StringComparer.Ordinal);
     private Dictionary<string, (string Key, string Pack, bool Failed)>? ended;
 
+    // A catalogue order gets a new ID when it enters the journal. Require
+    // the exact key and a single numeric generation, including negative seeds.
+    internal static bool Generation(ReadOnlySpan<char> suffix) =>
+        int.TryParse(suffix, out int seed) && suffix.SequenceEqual(seed.ToString());
+
+    internal static string? AttemptKey(string id)
+    {
+        if (!id.StartsWith("order:", StringComparison.Ordinal)) return null;
+        int dot = id.LastIndexOf('.');
+        return dot > 6 && Generation(id.AsSpan(dot + 1)) ? id[6..dot] : null;
+    }
+
     internal static bool Expired(bool timed, int due, int today) => timed && due > 0 && due <= today;
 
     internal void Active(string key) => active.Add(key);

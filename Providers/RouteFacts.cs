@@ -114,6 +114,10 @@ internal sealed partial class Scanner
             // observed market visits, but exclude pickups on the replaced map.
             if (RouteFacts.FishingSubstituted(hint, potMaterials.ContainsKey(id), nightMarket, desertFestival)) return null;
             bool atMap = here == hint.Map;
+            if (atMap && here == DaiaOrder.Map &&
+                (id == linkedRequest || hint.Choice == "board:" + LinkedFish.Type) &&
+                !(ninjaReturn ??= NinjaOutside()))
+                hint = hint with { BeforeLeaving = true };
             if (Pondwood.Local(hint.Map) && !Pondwood.Local(here))
             {
                 if (!hint.Entry || hint.Cost != 0) return null;

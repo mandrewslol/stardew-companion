@@ -124,6 +124,9 @@ function Assert-RidgePond([string]$root) {
     $board = $patches['RSV:Add Ninja Special Board']
     Assert-Story ([string]$board['Target'] -ceq 'Maps/Custom_Ridgeside_RSVNinjaHouse' -and
         [string]$board['When']['HasSeenEvent'] -ceq '75160264' -and
+        [string]$board['MapTiles'][0]['Layer'] -ceq 'Buildings' -and
+        [int]$board['MapTiles'][0]['Position']['X'] -eq 3 -and
+        [int]$board['MapTiles'][0]['Position']['Y'] -eq 4 -and
         [string]$board['MapTiles'][0]['SetProperties']['Action'] -ceq 'RSVSpecialOrderBoard RSVNinjaSO') 'personal Ninja board interaction'
     $events = Read-RidgePondData $root 'Data/Events/Events.json'
     $required = @{

@@ -304,6 +304,13 @@ internal sealed partial class Scanner
             try
             {
                 bool posted = offerIds.Contains(page.Id);
+                if (page.Id == linkedRequest)
+                {
+                    // The full demand was available to the cart. The next
+                    // action needs just one open counter or one feasible load.
+                    Pages[i] = LinkedVisit(page);
+                    continue;
+                }
                 if (page.Id==trioOrder)
                 {
                     Pages[i]=PlanTrio(page);

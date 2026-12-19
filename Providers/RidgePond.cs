@@ -33,9 +33,8 @@ internal sealed partial class Scanner
     // mail count, reward or remembered visit cannot stand in for the live tiles.
     internal bool RidgePathsChanged()
     {
-        if (observedRidge is not { } before) return false;
-        try { return before != RidgePaths(); }
-        catch (Exception ex) { Error("Ridge crossings", ex); return before != default; }
+        try { return NinjaChanged() || observedRidge is { } before && before != RidgePaths(); }
+        catch (Exception ex) { Error("Ridge crossings", ex); return true; }
     }
 
     private bool FallsLanding()

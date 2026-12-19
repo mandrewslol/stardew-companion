@@ -1,4 +1,6 @@
-# Save safety and mod compatibility for 1.3.15
+# Save safety and mod compatibility for 1.3.16
+
+The Ridgeside order check reads the existing counters and the first active order using the box. It never opens the donation menu, submits an item, claims a reward or changes a deadline. If another player is using a chest, the guide can still suggest confirmed donations but waits for a complete inventory check before suggesting another catch.
 
 Ridgeside crossings use existing host flags, personal scene history, loaded map layers and player warp records. The scan compares both crossings again before publishing. These checks never request a map reload, run a cutscene, move the farmer, or change an order. No new fields are stored in preferences or on the farm.
 

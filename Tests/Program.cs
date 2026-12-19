@@ -197,6 +197,7 @@ GiftVisitChecks.Run(Check);
 IslandTradeChecks.Run(Check);
 RidgeShrineChecks.Run(Check);
 RidgePondChecks.Run(Check);
+LinkedFishChecks.Run(Check);
 SpiritChecks.Run(Check);
 KartChecks.Run(Check);
 FreshChecks.Run(Check);

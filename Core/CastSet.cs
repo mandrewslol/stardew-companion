@@ -108,10 +108,26 @@ internal sealed class CastSet
     internal Page Resume(Page primary, Page prior, out bool changed)
     {
         changed = !Matches(primary) || prior.Casts is not { } old || !old.Matches(prior) ||
-            !stops.SequenceEqual(old.stops) || !(Evidence ?? Array.Empty<Requirement>())
-                .SequenceEqual(old.Evidence ?? Array.Empty<Requirement>());
+            !stops.SequenceEqual(old.stops) || !SameEvidence(Evidence, old.Evidence);
         if (changed || prior.CastIndex == 0) return primary;
         var (trip, need) = stops[prior.CastIndex];
         return Apply(primary, trip, need, prior.CastIndex);
+    }
+
+    // A stocked donation can be waiting for tomorrow's box. The next scan
+    // rebuilds its list of pickup sites even when no item has moved.
+    private static bool SameEvidence(Requirement[]? first, Requirement[]? second)
+    {
+        if (first == second) return true;
+        if (first == null || second == null || first.Length != second.Length) return false;
+        for (int i = 0; i < first.Length; i++)
+        {
+            var a = first[i];
+            var b = second[i];
+            if (a == b) continue;
+            if (a.Sites == null || b.Sites == null || !a.Sites.SequenceEqual(b.Sites) ||
+                a with { Sites = b.Sites } != b) return false;
+        }
+        return true;
     }
 }

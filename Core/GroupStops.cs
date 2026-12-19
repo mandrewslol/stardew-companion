@@ -29,7 +29,8 @@ internal static class GroupStops
 
     internal static bool CatchAttempt(Page page) =>
         page.Harvest == null && page.Subject == Subject.Journal && page.Active && page.History == History.Incomplete &&
-        page.Needs is { Length: 1 } needs && needs[0] is { Fresh: true, Quantity: > 0, Quality: 0 } need &&
+        page.Needs is { Length: 1 } needs && needs[0] is { Quantity: > 0, Quality: 0 } need &&
+        (need.Fresh || LinkedFish.Attempt(page, need)) &&
         need.Id.StartsWith("(O)", StringComparison.Ordinal) && need.Id.Length > 3 &&
         page.Trip?.Choice == "cast:" + need.Id;
 
@@ -42,6 +43,7 @@ internal static class GroupStops
             var routed = page with { Trip = visit };
             if (RouteFacts.Candidate(routed)) return routed;
         }
+        if (LinkedFish.Order(page)) return LinkedFish.Wait(page);
         return page.GatherToday == null && page.Trip == null && page.Casts == null ? page :
             page with { GatherToday = null, Trip = null, Casts = null, CastIndex = 0 };
     }

@@ -46,6 +46,12 @@ internal static class OrderVisits
         Func<Requirement, IEnumerable<Trip>> find, TravelState state)
     {
         if (!Eligible(order) || state.Partial || fish.Count is < 1 or > 12) return null;
+        if (OrderSelection.AttemptKey(order.Id) == RidgePond.Order)
+        {
+            if (!state.Items.Complete || !LinkedFish.Remaining(order, fish)) return null;
+            return SelectCast(order, fish.Where(n => n.Missing == 1 && state.Items.Count(n.Id) == 0),
+                n => find(n).Where(t => LinkedFish.Water(n, t.Map)), state, donation: true);
+        }
         return SelectCast(order, fish.Where(n => order.Needs!.Contains(n)), find, state);
     }
 
@@ -65,7 +71,7 @@ internal static class OrderVisits
     }
 
     private static Page? SelectCast(Page order, IEnumerable<Requirement> fish,
-        Func<Requirement, IEnumerable<Trip>> find, TravelState state, Requirement? habitat = null)
+        Func<Requirement, IEnumerable<Trip>> find, TravelState state, Requirement? habitat = null, bool donation = false)
     {
         var retained = new List<(Trip Trip, Requirement? Need)>();
         Requirement? catchNeed = null;
@@ -73,7 +79,7 @@ internal static class OrderVisits
         int bestStart = int.MaxValue;
         foreach (var need in fish)
         {
-            if (!need.Fresh || need.Quantity <= 0 || need.Quality != 0 || need.Bag != 0 || need.Stored != 0 ||
+            if (need.Fresh == donation || need.Quantity <= 0 || need.Quality != 0 || need.Bag != 0 || need.Stored != 0 ||
                 !need.Id.StartsWith("(O)", StringComparison.Ordinal) || need.Id.Length <= 3 || need.Id[3] == '-' ||
                 string.IsNullOrWhiteSpace(need.Label)) continue;
             var target = habitat == null ? need : need with { Habitat = habitat.Label };
@@ -95,11 +101,12 @@ internal static class OrderVisits
 
     internal static Page CastVisit(Page order, Trip trip, Requirement need)
     {
-        string goal = need.Habitat == null ? $"Try to catch {need.Label}. Still needed for this counter • {need.Quantity}." :
+        string goal = !need.Fresh ? $"Try to catch one {need.Label} for donation." :
+            need.Habitat == null ? $"Try to catch {need.Label}. Still needed for this counter • {need.Quantity}." :
             $"Try for {need.Label}. Any mix of {need.Habitat} counts • {need.Quantity} left.";
         return order with { Needs = new[] { need }, Place = trip.Map, Action = goal,
             Steps = new[] { $"{RouteTravel.Label(trip.Map)} • {Rules.Time(trip.Open)} to {Rules.Time(trip.Close)}.",
-                goal, "Check all counters in the journal before handing anything in." },
+                goal, need.Fresh ? "Check all counters in the journal before handing anything in." : LinkedFish.Credit },
             Trip = trip };
     }
 

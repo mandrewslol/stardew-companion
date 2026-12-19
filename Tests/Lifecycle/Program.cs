@@ -297,7 +297,7 @@ foreach (Action<Session> change in new Action<Session>[] {
     session => session.Refresh(),
     session => session.Invalidate(false),
     _ => Game1.player.questLog.Add(new()),
-    _ => Game1.player.acceptedSpecialOrderTypes.Add(1),
+    _ => Game1.player.acceptedSpecialOrderTypes.Add("example"),
     _ => Game1.player.eventsSeen.Add("example"),
     _ => Game1.currentSeason = Game1.currentSeason == "spring" ? "summer" : "spring",
     _ => Scanner.Funds++
@@ -405,7 +405,7 @@ foreach (bool seen in new[] { false, true })
 }
 // A personal fishing prerequisite can change without changing the number
 // of events. A host who has already seen it cannot validate the farmhand.
-foreach (string gate in new[] { "69069247", "1056732", "75160260" })
+foreach (string gate in new[] { "69069247", "1056732", "75160260", "75160264" })
 foreach (bool seen in new[] { false, true })
 {
     var store = Reset();
@@ -473,6 +473,8 @@ foreach (var change in new Action<Farmer>[] {
     f => f.specialOrders[0].preSelectedItems["Resource"] = "390",
     f => f.specialOrders[0].selectedRandomElements["Treasure"] = 1,
     f => f.specialOrders[0].participants.Add(f.UniqueMultiplayerID, true),
+    f => f.acceptedSpecialOrderTypes[0] = "RSVNinjaSO",
+    f => f.completedSpecialOrders[0] = "RSV.UntimedSpecialOrder.LinkedFishes",
     f => f.deepestMineLevel++,
     f => f.hasSkullKey = true,
     f => f.mailReceived[0] = "HasUnlockedSkullDoor",
@@ -504,6 +506,8 @@ foreach (var change in new Action<Farmer>[] {
     Game1.player.questLog.Add(new GoSomewhereQuest());
     Game1.player.questLog.Add(new LostItemQuest());
     Game1.player.mailReceived.Add("other");
+    Game1.player.acceptedSpecialOrderTypes.Add("other");
+    Game1.player.completedSpecialOrders.Add("other");
     Game1.Host = new();
     Game1.Host.queued.Add("unrelated");
     Game1.player.specialOrders.Add(new());
@@ -755,7 +759,7 @@ namespace StardewValley
         public bool Value => false;
         public List<Quest> questLog = new();
         public List<SpecialOrder> availableSpecialOrders = new(), specialOrders = new();
-        public List<int> acceptedSpecialOrderTypes = new();
+        public List<string> acceptedSpecialOrderTypes = new(), completedSpecialOrders = new();
         public List<string> eventsSeen = new(), mailReceived = new(), queued = new();
         public List<string> mailForTomorrow => queued;
         public bool hasSkullKey = false;

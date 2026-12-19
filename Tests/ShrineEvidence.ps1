@@ -9,7 +9,14 @@ function Assert-ShrineEvidence($assembly, [string]$root, [string]$moduleRoot) {
         'ldfld StardewValley.Farmer::eventsSeen','callvirt Netcode.NetHashSet`1<System.String>::Remove')
     Assert-MethodEvidence ($assembly.MainModule.GetType('RidgesideVillage.SpecialOrders')) 'OnEventFinished' @(
         'callvirt StardewValley.Farmer::get_IsMainPlayer', 'ldstr 75160254', 'ldstr RSV.UntimedSpecialOrder.DaiaQuest')
-    Assert-MethodEvidence ($assembly.MainModule.GetType('RidgesideVillage.UntimedSO')) 'SpecialOrders_HostHandleQuestEnd_postfix' @(
+    $timer = $assembly.MainModule.GetType('RidgesideVillage.UntimedSO')
+    Assert-MethodEvidence $timer 'ApplyPatch' @('ldstr IsTimedQuest', 'ldstr SpecialOrders_IsTimed_postfix',
+        'callvirt StardewModdingAPI.Events.IGameLoopEvents::add_DayEnding')
+    Assert-MethodEvidence $timer 'SpecialOrders_IsTimed_postfix' @('ldfld StardewValley.SpecialOrders.SpecialOrder::questKey',
+        'ldstr RSV.UntimedSpecialOrder', 'callvirt System.String::StartsWith')
+    Assert-MethodEvidence $timer 'OnDayEnd' @('ldstr RSV.UntimedSpecialOrder', 'callvirt System.String::StartsWith',
+        'ldfld StardewValley.SpecialOrders.SpecialOrder::dueDate', 'callvirt StardewValley.WorldDate::get_TotalDays')
+    Assert-MethodEvidence $timer 'SpecialOrders_HostHandleQuestEnd_postfix' @(
         'ldstr RSV.UntimedSpecialOrder.DaiaQuest', 'ldstr 72860005')
     $shrine = $assembly.MainModule.GetType('RidgesideVillage.SpiritShrine')
     Assert-MethodEvidence $shrine '.ctor' @('ldstr assets/PedestalInfo.json','ldstr RSV.Opened_Portal',

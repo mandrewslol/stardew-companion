@@ -149,6 +149,7 @@ internal sealed partial class Scanner
                 else if (Orders.Offer(type, slot, taken, completed, p.stats.DaysPlayed,
                     Game1.netWorldState.Value.GoldenWalnutsFound, p.eventsSeen.Contains)
                     && Orders.BoardReached(type, JournalVisited)
+                    && (type != LinkedFish.Type || (ninjaBoard ??= NinjaPosting()))
                     && (!type.StartsWith("RSV", StringComparison.Ordinal) ||
                         Mod("Rafseazz.RidgesideVillage") && Mod("Rafseazz.RSVCP")))
                     Try("boards", () => ReadOrder(order, true));
@@ -706,6 +707,7 @@ internal sealed partial class Scanner
             // Compare even completed counters. The later handoff can arrive
             // on a different network tick from its collection requirement.
             if (data?.Objectives == null || data.Objectives.Count != order.objectives.Count) return false;
+            if (key == RidgePond.Order) return LinkedDefinition(data) && LinkedCounters(order);
             if (key is "Olivia" or SwampRoute.Order)
             {
                 bool repair = key == SwampRoute.Order;
@@ -798,6 +800,8 @@ internal sealed partial class Scanner
         int days = done || failed || !timed ? 0 : order.dueDate.Value - WorldDate.GetDaysPlayed(Game1.year, Game1.season, day);
         string duration = timed ? Conditions.Duration(days) : "No time limit";
         bool changed = !done && !failed && !ChoicesAgree();
+        bool linked = key == RidgePond.Order && !changed && !done && !failed && !timed;
+        if (linked) links.UnionWith(LinkedPages());
         bool kitchen = key == FreshOrder.Key && !changed && !done && !failed &&
             order.questState.Value == SpecialOrderStatus.InProgress && data?.OrderType == type &&
             data.Duration.ToString() == "TwoWeeks" && data.SpecialRule == FreshOrder.Rule &&
@@ -1021,7 +1025,9 @@ internal sealed partial class Scanner
                     if (!board) place = "Farm";
                     routes.Add("Ship from the farm bin. Check the order after overnight processing.");
                 }
-                if (objective is DonateObjective donation)
+                if (linked)
+                    routes.Add("Donate one of each at the Ninja House box. Fish in storage count as supplies. Each donation is separate.");
+                else if (objective is DonateObjective donation)
                 {
                     if (!board && key == "Olivia" && needs.Count == begin + 1 &&
                         CellarOrder.Supply(OrderTag(donation), needs[begin].Missing) is { } supply)
@@ -1096,7 +1102,8 @@ internal sealed partial class Scanner
                     }
                 }
             }
-            string? instruction = changed ? null : ReadText(objective.description.Value);
+            string? instruction = changed ? null : linked ? "Donate " + Name(LinkedFish.Item(total - 1)) :
+                ReadText(objective.description.Value);
             if (instruction == null) uncertain = true;
             text += "\n" + Orders.Counter(objective.currentCount.Value, objective.maxCount.Value,
                 instruction ?? (board ? "Read the board for exact terms." : "Check the journal for exact terms."),
@@ -1206,6 +1213,13 @@ internal sealed partial class Scanner
         bool actionable = live && check == "";
         if (live && (actionable || laterBoxOnly) && collections.Count > 0) harvestTargets[taskId] = (collections, boxCheck);
         if (board && OrderVisits.Board(type) is { } posting) RouteHint(taskId, posting);
+        else if (actionable && linked)
+        {
+            linkedRequest = taskId;
+            linkedAttempt = order;
+            foreach (var fish in needs)
+                if (fish.Missing > 0) RequestOrderFish(fish.Id);
+        }
         else if (actionable && (shipment != null || handoffs.Count > 0 || catches.Count > 0))
         {
             orderVisits[taskId] = new(handoffs, catches, missingRecipient, shipment);

@@ -11,6 +11,8 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 
 ### One stop, several goals
 
+For a Ridgeside order that asks for ten different fish, you can work across seasons. The checklist groups donations you already have, including reachable supplies from storage. When a delivery has to wait, it can suggest a missing fish at a familiar spot. You can catch a fish for your collection and save it for the order on the same trip. Bring it to the box to advance the order.
+
 In Ridgeside, an old visit alone can’t confirm a path is open today. The guide checks the current crossings before combining two nearby fishing stops. If a scene can play on the way through, the route accounts for that arrival first. A request for fish from other waters keeps its reward area out of the suggestions while the request is active.
 
 With **Fishing** enabled, the guide can flag a missing catch on the last day of its ordinary season. When there’s only time for one attempt, this can break a tie. If a local window closes first and the other fish is still available later, the guide can fit in both. A shared catch can also advance a journal request. Each goal keeps its own counter.

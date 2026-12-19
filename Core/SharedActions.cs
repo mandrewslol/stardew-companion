@@ -266,6 +266,8 @@ internal sealed class SharedActions
                 ? $"{page.Title} • toward floor {page.Target ?? 120}"
                 : page.Subject == Subject.Fishing
                     ? $"Fishing collection • first {page.Title}"
+                    : LinkedFish.Order(page)
+                    ? $"{page.Title} • keep one {page.Needs![0].Label} for the Ninja House box. Credit follows donation"
                     : page.Needs![0].Habitat is { Length: > 0 } habitat
                     ? $"{page.Title} • catch {page.Needs[0].Quantity} more {habitat}"
                     : $"{page.Title} • catch {page.Needs![0].Quantity} more {page.Needs[0].Label}";

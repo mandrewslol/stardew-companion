@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.15 (`dist/StardewCompanion-1.3.15-E91B83DA.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `E91B83DAAD8C2942F9A85D6AC4ED73992B1486F19683EDA0F76782F7BF2425E8` |
-| Next action | Continue P34 with 1.3.16. Check the ten Ridgeside donations individually. Preserve the verified box visit, avoid requiring every species to be in season together and test an empty bag, stored fish, partial credit and repeat orders. |
+| Release | Stardew Companion 1.3.16 (`dist/StardewCompanion-1.3.16-24F43350.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `24F4335094B0C88EB479C3F3B72F0575FB1243B415623FE0DF05A4E91D79CF4E` |
+| Next action | Continue P34 with 1.3.17. Check the four host Town transitions and personal store introduction on the Expanded Joja route. Verify each live patch, entrance and downstream dependency, including farmhands and the Community Center exclusion. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.16 • Independent donations
+
+The [Ridgeside order review](research/RIDGESIDE.md#ten-independent-donations) verified the original timer patch and thirteen ordinary fishing spots. No single season covers every donation. Reproduced the empty-bag stall, then changed [the order planner](../Core/LinkedFish.cs) to suggest reachable deliveries and separate attempts. It preserves all ten counters, recognizes stored fish, and respects changed board and drop box access. F8 links to the available species pages. The review also caught a detour through a closed return door and a locked chest hiding unrelated carried fish.
+
+The [release checks](TESTS.md#1316-independent-donations) passed 160,035 offline checks including all 1,024 counter combinations, 341 lifecycle assertions, 656 event checks, 1,953 paths, the read-only audit (237 roots and 364 bodies), installed evidence, both previews and packaging. Preserved 1,116 records, phases and postings, 430 earlier-scene references and 845 grouped or linked event examples. Seven pairs per profile matched 1.3.15 on benchmark task IDs and order. Median panel, guide and full times were 81.30 → 80.68, 121.88 → 121.69 and 137.91 → 136.33 ms.
+
+No live game, save, deployment or Vortex test. Unfamiliar fishing areas, real casts, box confirmation and multiplayer access remain unverified. A separate Expanded review found host-only Town transitions and a personal store introduction outside ordinary event key checks.
 
 ## 1.3.15 • Ridgeside crossings
 

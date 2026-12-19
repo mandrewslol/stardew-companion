@@ -39,11 +39,14 @@ internal static class DaiaOrder
     internal static bool ForestGate(Func<string,int,int,string,int,int,bool> warp) =>
         warp(Ridge, 32, -1, Forest, 80, 143) && warp(Forest, 80, 146, Ridge, 32, 1);
 
+    internal static bool Door(bool inside, Func<string,int,int,bool,string?> tile,
+        Func<string,int,int,string,int,int,bool> warp) =>
+        inside || tile(Ridge, 89, 19, false) == "LockedDoorWarp 8 12 " + Map + " 800 2000" &&
+            warp(Map, 8, 14, Ridge, 89, 20);
+
     internal static bool BoxGate(bool inside, Func<string,int,int,bool,string?> tile,
         Func<string,int,int,string,int,int,bool> warp) =>
-        tile(Map, 13, 4, false) == "DropBox " + Box && (inside ||
-            tile(Ridge, 89, 19, false) == "LockedDoorWarp 8 12 " + Map + " 800 2000" &&
-            warp(Map, 8, 14, Ridge, 89, 20));
+        tile(Map, 13, 4, false) == "DropBox " + Box && Door(inside, tile, warp);
 
     internal sealed record Sight(int Index, int X, int Y, HarvestSpot? Spot = null)
     {

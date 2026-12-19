@@ -236,6 +236,9 @@ internal sealed class Session : IDisposable
         stamp.Add(Game1.MasterPlayer.eventsSeen.Contains(RidgePond.Bridge));
         stamp.Add(Game1.MasterPlayer.mailReceived.Contains(RidgePond.Letter));
         stamp.Add(player.eventsSeen.Contains(RidgePond.Intro));
+        stamp.Add(player.eventsSeen.Contains(LinkedFish.Intro));
+        stamp.Add(player.team.completedSpecialOrders.Contains(RidgePond.Order));
+        stamp.Add(player.team.acceptedSpecialOrderTypes.Contains(LinkedFish.Type));
         stamp.Add(Game1.MasterPlayer.mailReceived.Contains("ccCraftsRoom"));
         // Purchases queue silent mail for the farm, even with separate
         // wallets. A second project can replace a letter at the same count.

@@ -76,28 +76,16 @@ internal sealed partial class TaskBoard
         if (GoalPage("community:next") != null) yield return "community:next";
     }
 
-    // A catalogue order gets a new ID when it enters the journal. Follow
-    // only an exact key and a single numeric generation. Never jump between attempts.
-    private static bool Generation(ReadOnlySpan<char> suffix) =>
-        int.TryParse(suffix, out int seed) && suffix.SequenceEqual(seed.ToString());
-
-    private static string? AttemptKey(string id)
-    {
-        if (!id.StartsWith("order:", StringComparison.Ordinal)) return null;
-        int dot = id.LastIndexOf('.');
-        return dot > 6 && Generation(id.AsSpan(dot + 1)) ? id[6..dot] : null;
-    }
-
     private Page? Target(string id)
     {
         if (GoalPage(id) is { } current) return current;
-        if (AttemptKey(id) is { } attempt)
+        if (OrderSelection.AttemptKey(id) is { } attempt)
             return GoalPage("finished:" + attempt) is { Subject: Subject.Journal, History: History.Complete } team ? team : null;
         if (!id.StartsWith("order-guide:", StringComparison.Ordinal) || source == null) return null;
         string key = id[12..], prefix = "order:" + key + ".";
         if (GoalPage("finished:" + key) is { Subject: Subject.Journal, History: History.Complete } done) return done;
         var active = source.Ordered.Where(p => p.Id.StartsWith(prefix, StringComparison.Ordinal) &&
-            Generation(p.Id.AsSpan(prefix.Length)) && !p.Posting && !p.Excluded && p.Subject == Subject.Journal).Take(2).ToArray();
+            OrderSelection.Generation(p.Id.AsSpan(prefix.Length)) && !p.Posting && !p.Excluded && p.Subject == Subject.Journal).Take(2).ToArray();
         return active.Length == 1 ? GoalPage(active[0].Id) : null;
     }
 

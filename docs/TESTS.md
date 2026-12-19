@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.16 Independent donations
+
+- Compare the [installed order and both fish data variants](../Tests/LinkedFishEvidence.ps1), the timer patch, board interaction and reward against the ten separate donation counters. Check 13 ordinary locations and ten separate reward-area alternatives.
+- Run [the order checks](../Tests/LinkedFishChecks.cs) for all 1,024 combinations of counters, four separate seasons, an empty bag, a full bag, an unrelated locked chest, a failed return door and uncertain stock. Check attempts from a verified order only. Verify shared first catches, changing species after a rescan and withdrawn directions.
+- Replace the personal board introduction, accepted order type or completed team order without changing list lengths during a scan. Require a fresh read before publication.
+- **Pending owner test** on a backed-up farm. Confirm individual credit, local board access, co-op synchronization, real catches and the temporary door replacement.
+
 ## 1.3.15 Ridgeside crossings
 
 - Run [the installed map and order checks](../Tests/RidgePondEvidence.ps1) through StoryAudit. Check the host conditions, two replacement rectangles, original collision tiles, approach from the east, both animated tiles, both warp directions, order terms and entry priority.

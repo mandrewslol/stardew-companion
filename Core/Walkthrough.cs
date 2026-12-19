@@ -202,7 +202,7 @@ internal sealed partial class TaskBoard
         if (Walkthrough)
         {
             if (!state.Partial && FollowedGoalId is { } goal && (next.Excludes(goal) ||
-                AttemptKey(goal) is { } key && next.Excludes("order-guide:" + key) && !next.Pages.ContainsKey(goal)))
+                OrderSelection.AttemptKey(goal) is { } key && next.Excludes("order-guide:" + key) && !next.Pages.ContainsKey(goal)))
                 FollowedGoalId = null;
             var visible = next.ForTasks(prefs.SecretsEnabled);
             if (!state.Partial)

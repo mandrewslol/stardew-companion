@@ -398,7 +398,13 @@ internal sealed partial class Scanner
                     links.Add("person:" + data.Requester);
                 }
                 string goal = "";
-                if (!string.IsNullOrWhiteSpace(data.Text))
+                if (key == RidgePond.Order && LinkedDefinition(data))
+                {
+                    links.AddRange(LinkedPages());
+                    goal = "\n\nDonate one of each fish at the Ninja House box. You can bring stored fish and make several trips." +
+                        "\n\n" + string.Join("\n", Enumerable.Range(0, LinkedFish.Count).Select(i => "• " + Name(LinkedFish.Item(i))));
+                }
+                else if (!string.IsNullOrWhiteSpace(data.Text))
                 {
                     string? description = OrderText(data.Text);
                     if (!string.IsNullOrWhiteSpace(description) && !description.Contains('{') && !description.Contains('['))

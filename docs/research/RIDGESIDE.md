@@ -138,6 +138,14 @@ The [Ridge Pond guide](https://ridgesidevillage.wiki.gg/wiki/Ridge_Pond) describ
 
 The pond lists all ten fish without season clauses. Four also appear seasonally at the Falls. The others have seasonal alternatives in the village, Summit Farm, Ridge or Ridge Forest. The [fish records](../../Tests/FishEvidence.ps1) and live rows retain their own time, weather, rod and skill checks even where public descriptions say any time. [Installed evidence](../../Tests/RidgePondEvidence.ps1) checks five maps, including the two replacements. It verifies both approaches, grass animations, ten player warps, the personal board condition, story key priority, order and rewards. The [route checks](../../Tests/RidgePondChecks.cs) use invented fish and farmers. Patched collisions, casting positions, guest synchronization and actual travel times need live confirmation.
 
+### Ten independent donations
+
+The [Ridgeside quest list](https://ridgesidevillage.wiki.gg/wiki/Quests) identifies the request and its board. The installed order shows a Month duration, but `RidgesideVillage.UntimedSO` patches `IsTimedQuest` to return false for this prefix. Its day-end handler extends the due date to the current day plus 100. [The assembly checks](../../Tests/ShrineEvidence.ps1) verify the relevant methods without invoking them. An available board, a personal introduction and an accepted team order are three independent observations.
+
+[The installed data check](../../Tests/LinkedFishEvidence.ps1) joins each tag to an object name and to both variants of the fish data. The change after event `75160380` affects size. The thirteen ordinary map entries cover eight of the ten species in spring, seven in summer, seven in fall and eight in winter. No single season covers all ten. The [order planner](../../Core/LinkedFish.cs) checks carried and stored fish before selecting an attempt. It keeps the full counter history through changes of target. A missing species does not require a fresh catch if a qualifying item is already available.
+
+The board action at (3,4) uses the current player's introduction. The donation box at (13,4) checks which active order owns it first. A temporarily unavailable box can still leave useful fishing trips. When the player is inside and the return is unverified, a drop-off can use carried fish before leaving. The [scanner](../../Providers/LinkedFish.cs) checks every term including credited counters. It asks for a new cast on known waters only. Check the live journal after donating. The order remains open until the game reports completion.
+
 ## Cross-pack and missable stories
 
 ### Kiwi and the Wizard

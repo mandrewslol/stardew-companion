@@ -1,4 +1,6 @@
-# Coverage of 1.3.15
+# Coverage of 1.3.16
+
+The ten-fish Ridgeside request can guide the next donation or fishing stop from an accepted order. It checks matching counters, supplies and known fishing areas individually. F8 keeps the full checklist. The guide waits for the team’s actual posting and a usable board. Repeats after the first completion are optional.
 
 Ridgeside travel distinguishes two successive entrances, including a first visit with no conditions in its event key. The fishing guide checks both paths separately. Orders that ask for catches outside a reward area suppress that source for the team. A missing or modified map can leave directions unavailable. A route is an estimate and each donation still needs its own journal credit.
 
