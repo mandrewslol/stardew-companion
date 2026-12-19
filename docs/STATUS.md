@@ -5,11 +5,17 @@
 | Mode | **P34 implementation authorized through 1.3.5**. Verify against each previous patch, package locally and push each version in sequence. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.2 (`dist/StardewCompanion-1.3.2-A4A33180.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `A4A331802D318EF1C2550C415F60E74CC0DA5040FADF92E671DF6F192E688591` |
-| Next action | Continue with 1.3.3 resource allocation. Keep patch tags and publish the combined GitHub release with the 1.3.5 ZIP. |
+| Release | Stardew Companion 1.3.3 (`dist/StardewCompanion-1.3.3-89845F3D.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `89845F3D4FADCE7928481E25B0FF5F9ACE3A41E2553711D7826ECFDFA1AE9CD3` |
+| Next action | Continue with 1.3.4 NPC travel. Keep patch tags and publish the combined GitHub release with the 1.3.5 ZIP. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.3 • Preserve supplies and plan mixed crops
+
+[Future stock](../Core/FutureStock.cs) and [trip packing](../Core/RouteBudget.cs) try spare stacks and alternate donations before consuming exact supplies for visible accepted work still in preparation or coming up within the forecast. Conflicts warn on the packing list. [Crop guidance](../Core/MaterialGate.cs) tracks independent harvest mornings and planting locations for multiple direct inputs. Availability, space and yields remain conditional. Advisory quantities never change inventory.
+
+The package, previews and [resource tests](TESTS.md#133-shared-stock-and-sowing) passed with 155,141 assertions, 287 lifecycle assertions, 644 eligibility cases, 1,953 paths and 235 safety roots across 362 bodies or signatures. The journal comparison, 845 grouped or linked examples and synthetic task IDs and order held. Seven paired runs per profile against 1.3.2 gave median final milliseconds of 77.081 to 78.067 for the panel, 117.048 to 118.533 for the guide and 129.891 to 131.111 for all categories. No live farm test or deployment.
 
 ## 1.3.2 • Reconcile the completion checklist
 

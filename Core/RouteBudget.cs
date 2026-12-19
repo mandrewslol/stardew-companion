@@ -25,6 +25,9 @@ internal sealed class RouteBudget
     // unusually large modded bundles. Exhaustion skips a proposal safely.
     private int attempts = 64;
     private int work = 200_000;
+    private int extraWork = 20_000;
+    private FutureUse?[]? later;
+    private bool preserve;
     private int cost;
     private static readonly int[,] None = new int[0, 0];
 
@@ -55,6 +58,9 @@ internal sealed class RouteBudget
         pickupLines = Array.Empty<int>();
         var budget = new RouteBudget();
         if (!budget.Read(pages, state.Items, state.Gold, state.Origin)) return null;
+        if (state.FutureStock is { Count: > 0 } held && state.Items.Complete && !state.Partial &&
+            budget.lots.Exists(held.ContainsKey))
+            budget.later = budget.lots.Select(lot => held.GetValueOrDefault(lot)).ToArray();
         if (budget.lots.TrueForAll(lot => lot.Carried))
         {
             if (!budget.Select(0, out var carried)) return null;
@@ -307,6 +313,27 @@ internal sealed class RouteBudget
 
     private bool Select(int index, out int[,] used, HashSet<string>? allowed = null, Timing timing = default)
     {
+        // Prefer a spare stack or an alternate bundle slot within the same
+        // route. The advisory pass has its own small budget and cannot make a
+        // feasible trip fail. Always retry today's required work at full stock.
+        preserve = later != null && extraWork > 0;
+        if (preserve)
+        {
+            int remaining = work, tries = attempts;
+            work = extraWork;
+            attempts = 12;
+            bool fits = SelectRequired(index, out used, allowed, timing);
+            extraWork = work;
+            work = remaining;
+            attempts = tries;
+            if (fits) return true;
+            preserve = false;
+        }
+        return SelectRequired(index, out used, allowed, timing);
+    }
+
+    private bool SelectRequired(int index, out int[,] used, HashSet<string>? allowed, Timing timing)
+    {
         used = None;
         if (index == 0 && allowed != null)
             foreach (var claim in claims)
@@ -318,7 +345,7 @@ internal sealed class RouteBudget
             if (--attempts < 0) return false;
             claims.Add(claim);
             if (Assign(out used, allowed, timing) &&
-                (index + 1 == bundles.Count || Select(index + 1, out used, allowed, timing))) return true;
+                (index + 1 == bundles.Count || SelectRequired(index + 1, out used, allowed, timing))) return true;
             claims.RemoveAt(claims.Count - 1);
         }
         return false;
@@ -327,6 +354,7 @@ internal sealed class RouteBudget
     private void AddExtras(ref int[,] used, Timing timing = default)
     {
         if (!bundles.Any(b => b.Limit > 1 && b.Ready.Length > 1)) return;
+        preserve = later != null;
         // Extra donations must not force a detour that could spoil the trip.
         var allowed = new HashSet<string>(StringComparer.Ordinal);
         for (int row = 0; row < claims.Count; row++)
@@ -359,7 +387,7 @@ internal sealed class RouteBudget
         var free = new int[lots.Count];
         for (int i = 0; i < lots.Count; i++)
             if (lots[i].Carried || allowed == null || allowed.Contains(lots[i].Location))
-                free[i] = lots[i].Number;
+                free[i] = lots[i].Number - (preserve ? later![i]?.Count ?? 0 : 0);
         int[] seen = new int[claims.Count];
         int visit = 0;
         int Move(int row, int count, bool bagOnly)
@@ -477,6 +505,17 @@ internal sealed class RouteBudget
                 (lots[i].Id, lots[i].Label, lots[i].Quality, lots[i].Carried, lots[i].Location, lots[i].Container));
             foreach (var group in packed)
                 Pack(lots[group.First()], group.Sum(i => used[row, i]), title);
+        }
+        if (later != null)
+        {
+            for (int i = 0; i < lots.Count; i++)
+            {
+                if (later[i] is not { } use) continue;
+                int left = lots[i].Number;
+                for (int row = 0; row < claims.Count; row++) left -= used[row, i];
+                if (left < use.Count)
+                    lines.Add($"Also needed for {use.Task} • using this stack may leave you short by {use.Count - left} {lots[i].Label}.");
+            }
         }
         pickupLines = stops.Length == 0 ? Array.Empty<int>() : new int[stops.Length];
         for (int i = 0; i < stops.Length; i++)

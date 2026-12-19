@@ -226,6 +226,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.3 Shared stock and sowing
+
+[Stock tests](../Tests/FutureStockChecks.cs) exercise alternative bundle ingredients, shared aliases, surplus stacks, grade conflicts, optionals, dismissal and refresh. [Crop tests](../Tests/CropPlanChecks.cs) check mixed indoor and outdoor requests, harvest timing, setbacks, unknown mixtures and reminders. On a test farm, compare the packing suggestions before and after storing or donating a spare item.
+
 ## 1.3.2 Completion accuracy
 
 [Checklist tests](../Tests/CompletionChecks.cs) reconcile visible rows against each filter with optional, historical, unresolved, hidden and dismissed records. Compare the gold Review segment and the Optional filter with the guide on a backed-up farm. Partial scans must not turn a checklist green.

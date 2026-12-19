@@ -56,7 +56,7 @@ internal sealed partial class TaskBoard
         book?.DayOfMonth == travel.Day && RouteOutlook.Date(travel, 0) != null;
 
     private bool StartsToday(Page page) => page.PlantingStart is { Latest: 0 } &&
-        page.GatherToday is { Length: 1 } needs && needs[0].Missing > 0 && Preparatory(page) && OutlookReady;
+        OutlookReady && MaterialGate.Sowings(page).Any(s => s.Latest == 0);
 
     // A tie preference only. Today's windows, budget and deadlines still apply.
     private Page OutlookScore(Page page) => RouteOutlook.Overnight(page) != null && OutlookReady
@@ -82,7 +82,8 @@ internal sealed partial class TaskBoard
         var plant = StartsToday(first) ? first :
             VisibleTasks.FirstOrDefault(p => StartsToday(p) && Consider(p)) ??
             (Preparatory(first) ? first : null);
-        if (plant?.PlantingStart is { } start)
+        if (plant?.PlantingStart != null)
+        foreach (var start in MaterialGate.Sowings(plant))
         {
             string place = start.Shelter == null ? "outdoors" : "in " + start.Shelter;
             string timing = start.Latest == 0 ? "Last start today at base speed" : "If starting today";

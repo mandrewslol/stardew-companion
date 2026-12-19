@@ -85,9 +85,9 @@ internal sealed class MaterialGate
                 int count = (int)Math.Min(int.MaxValue, (long)ingredient.Quantity * batches);
                 parts.Add(Resolve(ingredient with { Quantity = count }, path, ref visits));
             }
-            // A recipe's ingredients can grow wild. Its finished product
-            // does not inherit any of their search areas.
-            var route = All(parts) with { ForageMaps = null, PlantingStart = null };
+            // A finished recipe cannot inherit a particular ingredient's
+            // search area, seed or last sowing day.
+            var route = All(parts) with { ForageMaps = null, PlantingStart = null, Planting = null };
             if (route.Proven && (!best.Proven || route.EarliestYield < best.EarliestYield ||
                 route.EarliestYield == best.EarliestYield && route.Finish < best.Finish)) best = route;
             if (best.Proven && best.EarliestYield == 0) break;
@@ -99,8 +99,8 @@ internal sealed class MaterialGate
     public Page Apply(Page page, bool posted, int? deadline, out bool resolved)
     {
         resolved = false;
-        if (page.GatherToday != null || page.PlantingStart != null)
-            page = page with { GatherToday = null, PlantingStart = null };
+        if (page.GatherToday != null || page.PlantingStart != null || page.PlantingStarts != null)
+            page = page with { GatherToday = null, PlantingStart = null, PlantingStarts = null };
         // A preselected field visit already has a checked ripe source.
         // A synthetic counter like "gold vegetables" is not a craftable ID.
         if (!posted && page.Harvest != null && HarvestRoute.Attempt(page))
@@ -113,6 +113,13 @@ internal sealed class MaterialGate
             page.Subject is not (Subject.Journal or Subject.Bundles or Subject.Farm or Subject.Secrets)
                 && page.Id != "unlock:boat") return page;
         bool choices = page.Subject == Subject.Bundles || page.Id == "unlock:boat";
+        // The live request clock counts sleeps. The material deadline includes
+        // today. Use the earlier limit if the two snapshots disagree.
+        if (page.Subject == Subject.Journal && page.DueIn is >= 0 and < int.MaxValue)
+        {
+            int remaining = page.DueIn.Value + 1;
+            deadline = deadline is > 0 ? Math.Min(deadline.Value, remaining) : remaining;
+        }
         var routes = new List<(Requirement Need, SupplyRoute Route)>();
         foreach (var need in needs)
         {
@@ -149,26 +156,99 @@ internal sealed class MaterialGate
                 Options = Math.Min(now.Length, remaining) };
         }
         if (evidence.Window != null) return page with { Seasonal = evidence.Window };
-        if (evidence.Wait > 0) return page with { State = State.Blocked, Days = evidence.Wait,
-            Hint = "Estimated harvest", Action = "Plan for " + page.Title };
         if (available.Any(r => r.Route.Finish == 0 && r.Need.Missing > 0) &&
             (!choices || !available.Any(r => r.Need.Missing == 0)))
         {
             var today = available.Where(r => r.Route.Finish == 0 && r.Need.Missing > 0).ToArray();
-            var planting = today.Select(r => r.Route.Planting).OfType<string>().Distinct().ToArray();
-            if (planting.Length > 0)
-                page = page with { Steps = planting.Concat(page.Steps ?? Array.Empty<string>()).ToArray(),
-                    Body = string.Join("\n", planting) + "\n\n" + page.Body };
-            // The sowing date belongs to one specific input. An optional
-            // bundle slot or a composite recipe is not a forced planting.
-            PlantStart? start = null;
-            if (today.Length == 1 && (!choices || routes.Count == 1) &&
-                today[0].Need is { Quality: 0, LotLabel: "" } && today[0].Route.PlantingStart is { } seed)
-                start = seed.Limit(deadline);
-            return page with { GatherToday = today.Select(r => Gathering(page, r.Need, r.Route)).ToArray(),
-                PlantingStart = start };
+            // Use the original slots, before narrowing a bundle to obtainable
+            // options. Money and item mixtures are not distinguishable here.
+            if (Current(page) && (!choices ? page.Options == 0 : routes.Count == 1) &&
+                today.Any(r => r.Route.PlantingStart != null || r.Route.Planting != null))
+            {
+                // A growing plot can mature later while another input must be
+                // sown now. Never bypass a later season, a lock or an unknown.
+                if (evidence.Wait == 0 || routes.All(r => r.Route.Window == null))
+                {
+                    var prepared = Planting(page, today, deadline, evidence.Wait);
+                    if (prepared != null) return prepared;
+                }
+            }
+            if (evidence.Wait == 0)
+                return page with { GatherToday = today.Select(r => Gathering(page, r.Need, r.Route)).ToArray() };
         }
+        if (evidence.Wait > 0) return page with { State = State.Blocked, Days = evidence.Wait,
+            Hint = "Estimated harvest", Action = "Plan for " + page.Title };
         return page;
+    }
+
+    private static bool Current(Page page) => page.History == History.Incomplete && !page.PriorCompletion &&
+        !page.GuideOnly && !page.Posting && page.Trip == null && page.State != State.Check &&
+        page.Uncertain == "" && page.Locked == "" && page.Days is not > 0 && page.Seasonal is not { Wait: > 0 };
+
+    private static bool Exact(Requirement need) => need is { Missing: > 0, Quality: 0, LotLabel: "", Pool: null,
+        ShipmentLeft: null, Bag: >= 0, Stored: >= 0 } && need.Id.StartsWith("(O)", StringComparison.Ordinal) &&
+        need.Id.Length > 3 && need.Id[3] != '-' && (!need.Fresh || need.Bag == 0 && need.Stored == 0);
+
+    // The first N GatherToday rows correspond to the N independent sowing
+    // windows. Preserve the original Needs array used for handoffs and stock.
+    private static Page? Planting(Page page, (Requirement Need, SupplyRoute Route)[] today, int? deadline, int wait)
+    {
+        var ordered = today.Select(r => (r.Need, r.Route,
+            Start: Exact(r.Need) && r.Route.PlantingStart is { Duration: > 0 } seed &&
+                seed.Duration == r.Route.Duration && seed.Latest is not < 0 && !string.IsNullOrWhiteSpace(seed.Seed)
+                ? seed.Limit(deadline) : null))
+            .OrderBy(r => r.Start == null).ThenBy(r => r.Start?.Latest ?? int.MaxValue)
+            .ThenByDescending(r => r.Start?.Duration).ToArray();
+        var starts = ordered.Select(r => r.Start).OfType<PlantStart>().ToArray();
+        if (wait > 0 && starts.Length == 0) return null;
+        var hints = new List<string>();
+        foreach (var (need, route, start) in ordered)
+        {
+            if (start == null)
+            {
+                if (route.PlantingStart == null && route.Planting != null && Exact(need)) hints.Add(route.Planting);
+                continue;
+            }
+            string site = start.Shelter == null ? "outdoors" : "in " + start.Shelter;
+            string timing = start.Latest switch
+            {
+                0 => "today", 1 => "today or tomorrow", int left => $"within {left} days", _ => "when ready"
+            };
+            hints.Add($"For {need.Missing} more {need.Label}, plant {start.Seed} {site} {timing} if space allows. " +
+                $"Allow {start.Duration} growing days at base speed.");
+        }
+        if (hints.Count == 0) return null;
+        if (starts.Length > 0)
+            hints.Add("Check seed quantities, space and watering. Actual yields may vary.");
+        if (wait > 0)
+        {
+            hints.Add($"Recheck the other harvest in about {wait} days before delivery.");
+            page = page with { State = State.Blocked, Action = "Prepare for " + page.Title, Hint = "Start planting" };
+        }
+        var steps = page.Steps is { Length: > 0 } ? page.Steps :
+            page.Body.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        return page with
+        {
+            GatherToday = ordered.Select(r => Gathering(page, r.Need, r.Route)).ToArray(),
+            PlantingStart = starts.FirstOrDefault(), PlantingStarts = starts.Length == 0 ? null : starts,
+            Steps = hints.Concat(steps).ToArray(), Body = string.Join("\n", hints) + "\n\n" + page.Body
+        };
+    }
+
+    internal static IEnumerable<PlantStart> Sowings(Page page)
+    {
+        if (page.PlantingStart is not { } first || page.GatherToday is not { Length: > 0 } needs ||
+            !Current(page)) yield break;
+        var starts = page.PlantingStarts;
+        if (starts == null && needs.Length != 1 || starts != null &&
+            (starts.Length == 0 || starts.Length > needs.Length || starts[0] != first)) yield break;
+        for (int i = 0; i < (starts?.Length ?? 1); i++)
+        {
+            var start = starts?[i] ?? first;
+            if (!Exact(needs[i]) || start.Duration <= 0 || start.Latest < 0 || string.IsNullOrWhiteSpace(start.Seed) ||
+                page.DueIn is int end && (long)(start.Latest ?? 0) + start.Duration > end) continue;
+            yield return start;
+        }
     }
 
     private static Requirement Gathering(Page page, Requirement need, SupplyRoute route)

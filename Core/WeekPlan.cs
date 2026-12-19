@@ -9,9 +9,8 @@ internal sealed partial class TaskBoard
         p.State != State.Check ? p.DueIn.GetValueOrDefault() : int.MaxValue;
 
     private static int SowBy(Page p) =>
-        p.PlantingStart is { Latest: int latest, Duration: > 0 } seed && latest >= 0 && Preparatory(p) &&
-        p.GatherToday is { Length: 1 } needs && needs[0].Missing > 0 &&
-        (long)latest + seed.Duration <= RequestEnd(p) ? latest : int.MaxValue;
+        p.PlantingStart == null ? int.MaxValue :
+        MaterialGate.Sowings(p).FirstOrDefault()?.Latest ?? int.MaxValue;
 
     // Called on the already checked pool. A small tie preference only touches
     // feasible visits. RoutePlanner still owns packing, money and appointments.
@@ -102,10 +101,10 @@ internal sealed partial class TaskBoard
             {
                 if ((end > horizon && page.PlantingStart == null) || !Consider(page) ||
                     page.State == State.Check || page.Posting || !(Preparatory(page) || Timed(page))) continue;
-                int sow = SowBy(page);
-                if (sow > 0 && sow <= horizon && page.PlantingStart is { } seed)
-                    Add(sow, new(page, $"Last start at base speed • plant {seed.Seed} " +
-                        (seed.Shelter == null ? "outdoors" : "in " + seed.Shelter) + " if space allows."));
+                foreach (var seed in MaterialGate.Sowings(page))
+                    if (seed.Latest is int sow && sow > 0 && sow <= horizon)
+                        Add(sow, new(page, $"Last start at base speed • plant {seed.Seed} " +
+                            (seed.Shelter == null ? "outdoors" : "in " + seed.Shelter) + " if space allows."));
                 if (end > 0 && end <= horizon && Preparatory(page)) jobs.Add((page, end));
             }
             if (end > 0 && end <= horizon)

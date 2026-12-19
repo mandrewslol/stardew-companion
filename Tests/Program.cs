@@ -228,6 +228,8 @@ CrowdedRouteChecks.Run(Check);
 StoryImpactChecks.Run(Check);
 OutlookChecks.Run(Check);
 WeekPlanChecks.Run(Check);
+CropPlanChecks.Run(Check);
+FutureStockChecks.Run(Check);
 ScriptEventChecks.Run(Check);
 RouteModeChecks.Run(Check);
 GuideProgressChecks.Run(Check);

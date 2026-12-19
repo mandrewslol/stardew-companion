@@ -354,6 +354,11 @@ internal sealed partial class TaskBoard
                     steps = example.Packing.Prepend("One possible mix for this order").Concat(steps);
                 return Suggestion.From(page with { Steps = steps.ToArray() });
             }).ToArray();
+        if (travel != null)
+        {
+            var future = PlanSupplies(travel);
+            if (future != null || travel.FutureStock != null) travel = travel with { FutureStock = future };
+        }
         UpdateTrip(justPlanned);
         if (Walkthrough && firstView)
             guided = Active.Concat(Upcoming).Where(s => !skipped.Contains(s.Id)).Take(1).ToArray();
