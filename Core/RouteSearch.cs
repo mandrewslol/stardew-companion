@@ -12,9 +12,122 @@ internal static partial class RoutePlanner
         // Multiple ingredients and flexible donations can have different
         // substitutions. Keep them separate even at the same location.
         var item = p.Needs is { Length: 1 } needs ? needs[0] : null;
-        string unique = p.Handoffs != null || p.Options != 0 || p.Needs is { Length: > 1 } || item?.Pool != null ? p.Id : "";
+        string unique = p.Handoffs != null || p.Options != 0 || p.Needs is { Length: > 1 } || item?.Pool != null ||
+            p.Trip!.ReturnBox.Length > 0 ? p.Id : "";
         return new(VisitWindow(p, linked, sharing), item?.Id ?? "", item?.Quality ?? 0, item?.Quantity ?? 0,
             item?.LotLabel ?? "", item?.Bag ?? 0, item?.Stored ?? 0, item?.OneStack == true, unique, p.HandoffIndex, p.CastIndex);
+    }
+
+    private const int BusyBudget = 110;
+
+    // Prove overlap by physical identity even when an exact requirement
+    // and a category both draw from several otherwise identical stacks.
+    // Large pools are left to the complete reservation check.
+    private struct SupplySet
+    {
+        internal long Count;
+        internal Lot? Only;
+        private List<Lot>? few;
+
+        internal void Add(Lot lot)
+        {
+            if (Count == 0) Only = lot;
+            else if (Only != null)
+            {
+                few = new(4) { Only, lot };
+                Only = null;
+            }
+            else if (few?.Count == 8) few = null;
+            else few?.Add(lot);
+            Count = checked(Count + lot.Number);
+        }
+
+        private bool Includes(Lot row)
+        {
+            if (Only != null) return ReferenceEquals(row, Only);
+            if (few != null)
+                foreach (var lot in few)
+                    if (ReferenceEquals(row, lot)) return true;
+            return false;
+        }
+
+        internal bool Covers(SupplySet other)
+        {
+            if (other.Only != null) return Includes(other.Only);
+            if (few == null || other.few == null || other.Count > Count) return false;
+            foreach (var row in other.few)
+                if (!Includes(row)) return false;
+            return true;
+        }
+    }
+
+    // Hundreds of errands can have the same appointment and claim. Keep
+    // real pages for the directions, but consider each attainable count
+    // once. The existing subset search never needs a sixth copy.
+    private static Page[]? RepeatedVisits(Page[] pages, HashSet<string>? linked, SharedGoals? sharing)
+    {
+        var kinds = new Dictionary<TrialKey, List<Page>>();
+        foreach (var page in pages)
+        {
+            var key = Trial(page, linked, sharing);
+            if (!kinds.TryGetValue(key, out var copies))
+            {
+                // Seven kinds with one visit apiece already allow 119 nonempty
+                // subsets of up to five. Use the bounded search for that case.
+                if (kinds.Count == 6) return null;
+                kinds[key] = copies = new();
+            }
+            if (copies.Count < 5 && (copies.Count == 0 || page.Trip!.Choice.Length == 0))
+                copies.Add(page);
+        }
+        // ways[k] counts combinations of k visits from the kinds processed
+        // so far. Add a new kind in descending order to avoid reusing it.
+        var ways = new int[6];
+        ways[0] = 1;
+        foreach (var copies in kinds.Values)
+            for (int size = 5; size > 0; size--)
+                for (int amount = 1; amount <= copies.Count && amount <= size; amount++)
+                    ways[size] += ways[size - amount];
+        // Keep copies adjacent. A different kind between two copies would
+        // otherwise permit the same combination in more than one order.
+        return ways.Sum() - 1 <= BusyBudget ? kinds.Values.SelectMany(copies => copies).ToArray() : null;
+    }
+
+    // Necessary conditions only. Ignore detours, entry restrictions and
+    // blockers so a visit which survives still needs the full travel solver.
+    private static bool MissesWindow(TravelState state, List<Page> group, Trip extra)
+    {
+        int now = Minutes(state.Time);
+        int Start(Trip t) => Math.Max(Minutes(t.Open), now +
+            RouteTravel.TravelMinutes(state.Origin, t.Map, state.Access));
+        static int End(Trip t) => Math.Min(Minutes(t.Close), 26 * 60 - 1);
+        bool Before(Trip first, Trip second) =>
+            Start(first) + first.Minutes + RouteTravel.TravelMinutes(first.Map, second.Map, state.Access)
+                + second.Minutes <= End(second);
+        foreach (var partner in group)
+        {
+            var other = partner.Trip!;
+            if (!Before(extra, other) && !Before(other, extra)) return true;
+        }
+        // Three appointments may fit pairwise yet miss a common closing.
+        // By each deadline, even zero walking must leave room for all work
+        // due by then. Only deadlines at or after the new job can change.
+        if (group.Count < 2) return false;
+        for (int i = 0; i <= group.Count; i++)
+        {
+            int deadline = i == group.Count ? End(extra) : End(group[i].Trip!);
+            if (deadline < End(extra)) continue;
+            int earliest = Math.Max(now, Minutes(extra.Open)), service = extra.Minutes;
+            foreach (var partner in group)
+            {
+                var other = partner.Trip!;
+                if (End(other) > deadline) continue;
+                earliest = Math.Min(earliest, Math.Max(now, Minutes(other.Open)));
+                service += other.Minutes;
+            }
+            if (earliest + service > deadline) return true;
+        }
+        return false;
     }
     internal static int IdleBefore(RoutePlan plan, TravelState state, int index)
     {
@@ -193,28 +306,43 @@ internal static partial class RoutePlanner
         // search. Joint feasibility is still checked against physical stacks.
         // Two claims for the same item can select different physical stacks
         // (for example regular and seasoned dishes). Keep those pools separate.
-        var totals = new Dictionary<(string Id, int Quality, string Label, DonationPool? Pool), long>();
-        long Supply(Requirement need)
+        var totals = new Dictionary<(string Id, int Quality, string Label, DonationPool? Pool), SupplySet>();
+        SupplySet Supply(Requirement need)
         {
             var key = (need.Id, need.Quality, need.LotLabel, need.Pool);
-            if (!totals.TryGetValue(key, out long total))
+            if (!totals.TryGetValue(key, out var total))
             {
-                total = state.Items.Get(need)
-                    .Where(l => RouteBudget.Usable(l, state.Origin, need.LotLabel) &&
-                        (l.Carried || RouteTravel.TravelMinutes(state.Origin, l.Location, state.Access) < RouteTravel.Unreachable))
-                    .Sum(l => (long)l.Number);
+                foreach (var lot in state.Items.Get(need))
+                {
+                    if (!RouteBudget.Usable(lot, state.Origin, need.LotLabel) || !lot.Carried &&
+                        RouteTravel.TravelMinutes(state.Origin, lot.Location, state.Access) >= RouteTravel.Unreachable) continue;
+                    total.Add(lot);
+                }
                 totals.Add(key, total);
             }
             return total;
         }
         bool Enough(Requirement need) => need.Quantity > 0 && !need.Fresh &&
             (need.OneStack && need.Quantity > 1 ? OrderVisits.HasStack(need, state.Items, state.Origin, state.Access) :
-                Supply(need) >= need.Quantity);
+                Supply(need).Count >= need.Quantity);
         bool HasSupplies(Page p)
         {
             if (p.Needs is not { Length: > 0 } needs || ReviewOnly(p) || GroupStops.FreshAttempt(p)) return true;
             if (p.Options > 0) return needs.Any(Enough);
             if (!needs.All(Enough)) return false;
+            // A required chest visit can make a door unreachable even when
+            // a direct walk fits. Charge just the single mandatory detour.
+            // A different lot, an optional donation or an entry scene still
+            // goes through the normal packing and scheduling checks.
+            if (p.Trip is { Entry: false, Via: null } trip)
+                foreach (var n in needs)
+                {
+                    if (n.Stored <= 0 || Supply(n).Only is not { Carried: false } lot) continue;
+                    int via = RouteTravel.TravelMinutes(state.Origin, lot.Location, state.Access) +
+                        RouteTravel.PickupMinutes + RouteTravel.TravelMinutes(lot.Location, trip.Map, state.Access);
+                    if (StartMinute(trip, state.Time, via) + trip.Minutes > Math.Min(Minutes(trip.Close), 26 * 60 - 1))
+                        return false;
+                }
             // Several individually available ingredients can be aliases of
             // just one item. Reject that conflict before spending search slots.
             return needs.Length == 1 || needs.Any(n => n.Stored > 0) ||
@@ -347,8 +475,10 @@ internal static partial class RoutePlanner
                 }
                 return true;
             }
-            if (Small(pool))
+            var exact = Small(pool) ? pool : RepeatedVisits(pool, linked, sharing);
+            if (exact != null)
             {
+                pool = exact;
                 // Rank subsets before allocating physical supplies. Once one tier
                 // works, only peers can win on finish time, walking or savings.
                 var tiers = new List<((int, int, int, int, int, int) Key, Page[] Pages)>();
@@ -385,7 +515,7 @@ internal static partial class RoutePlanner
             // Bound expensive supply allocations and permutation searches.
             // Compare starts on several maps and one low-cost, short visit
             // so heavy errands don't always consume the entire wallet.
-            int budget = 110, starts = 0;
+            int budget = BusyBudget, starts = 0;
             static (int Cost, int Minutes, long Units) Demand(Page p) =>
                 (p.Trip!.Cost, p.Trip.Minutes, p.Needs?.Sum(n => (long)n.Quantity) ?? 0);
             var light = pool.MinBy(Demand)!;
@@ -394,26 +524,28 @@ internal static partial class RoutePlanner
             // a second matching delivery can still join if the stock fits.
             var tried = new HashSet<TrialKey>();
             bool Novel(Page p) => tried.Add(Trial(p, linked, sharing));
-            // Avoid spending the bounded trial budget on a long series
-            // of loads that all need the same already-promised stack.
-            // Count only mandatory, matching claims. Aliases and flexible
-            // donations still go through the physical allocation solver.
+            // Every mandatory claim competes for stock, even across unrelated
+            // quests. Only count claims whose acceptable lots are a subset
+            // of this one. Aliases require proof of physical overlap.
+            // Flexible donations still go to the allocator.
             bool Short(Page p)
             {
                 if (p.Options != 0 || p.Needs == null || ReviewOnly(p) || GroupStops.FreshAttempt(p)) return false;
                 foreach (var need in p.Needs)
                 {
                     long claim = need.Quantity;
+                    var supply = Supply(need);
                     foreach (var partner in group)
                     {
-                        if (p.Handoffs == null && partner.Handoffs == null || partner.Options != 0 ||
-                            partner.Needs == null || ReviewOnly(partner) || GroupStops.FreshAttempt(partner)) continue;
+                        if (partner.Options != 0 || partner.Needs == null || ReviewOnly(partner) ||
+                            GroupStops.FreshAttempt(partner)) continue;
                         foreach (var other in partner.Needs)
-                            if (need.Id == other.Id && need.Pool == other.Pool && other.Quality >= need.Quality &&
-                                (need.LotLabel == "" || need.LotLabel == other.LotLabel))
+                            if ((need.Id == other.Id && need.Pool == other.Pool && other.Quality >= need.Quality &&
+                                (need.LotLabel == "" || need.LotLabel == other.LotLabel)) ||
+                                supply.Covers(Supply(other)))
                                 claim += other.Quantity;
                     }
-                    if (claim > need.Quantity && claim > Supply(need)) return true;
+                    if (claim > need.Quantity && claim > supply.Count) return true;
                 }
                 return false;
             }
@@ -422,13 +554,19 @@ internal static partial class RoutePlanner
             var sharedRun = sharing == null ? null : pool.Where(p => sharing.For(p) != null)
                 .MinBy(p => Priority(new[] { p }));
             var largest = pool.MaxBy(p => p.Counters)!;
-            bool compareLoads = largest.Counters > 1 || pool.Any(p => p.Handoffs is { Flexible: true });
+            // The cheapest errand can take the only slot for a cluster of
+            // short last-day jobs. Give those jobs their own start when
+            // distinct, within the same total comparison budget.
+            var quick = pool.Where(Due).MinBy(p => (p.Trip!.Minutes, p.Trip.Cost));
+            bool extraStart = quick != null && !ReferenceEquals(quick, pool[0]) && !ReferenceEquals(quick, light) &&
+                !ReferenceEquals(quick, sharedRun) && !(largest.Counters > 1 && ReferenceEquals(quick, largest));
             var seeds = pool.DistinctBy(p => p.Trip!.Map).Take(3).Prepend(light)
+                .Prepend(extraStart ? quick! : pool[0])
                 .Prepend(largest.Counters > 1 ? largest : pool[0]).Prepend(sharedRun ?? pool[0]).Prepend(pool[0])
                 .Concat(pool).DistinctBy(p => (p.Id, p.CastIndex)).Where(Novel).Take(budget).ToArray();
             foreach (var seed in seeds)
             {
-                if (budget <= 0 || starts >= 3) break;
+                if (budget <= 0 || starts >= (extraStart ? 4 : 3)) break;
                 group.Clear();
                 group.Add(seed);
                 budget--;
@@ -436,9 +574,11 @@ internal static partial class RoutePlanner
                 if (candidate == null) continue;
                 starts++;
                 bool conserve = ReferenceEquals(seed, light);
+                bool shortJobs = extraStart && ReferenceEquals(seed, quick);
                 var neighbors = pool.OrderBy(p => conserve ? Demand(p) : default)
                     .ThenByDescending(Due)
                     .ThenByDescending(p => closing.Contains(p))
+                    .ThenBy(p => shortJobs ? p.Trip!.Minutes : 0)
                     .ThenByDescending(Advances)
                     .ThenByDescending(p => p.Counters + (sharing?.For(p)?.Maximum.Steps ?? 0))
                     .ThenByDescending(p => GoalStep(p, linked))
@@ -454,7 +594,7 @@ internal static partial class RoutePlanner
                     foreach (var p in neighbors)
                     {
                         if (Pondwood.Charge(p.Trip!, ticket) > balance || !Compatible(p) || !Novel(p) ||
-                            compareLoads && Short(p)) continue;
+                            Short(p) || MissesWindow(state, group, p.Trip!)) continue;
                         group.Add(p);
                         var trial = Plan(state, group, timing: timing);
                         group.RemoveAt(group.Count - 1);

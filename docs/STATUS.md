@@ -5,11 +5,17 @@
 | Mode | **P34 implementation authorized through 1.2.68**. The owner requested six sequential patches covering gathering detours, acquisition choices, crowded days, prerequisite impact, seasonal lookahead and an expansion script audit. Verify, archive and push each patch, then stop after 1.2.68. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.64 (`dist/StardewCompanion-1.2.64-150656E7.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `150656E7E3C8D7A743757ABFA605C7762A38E1D6A2190D8937A99262584099B2` |
-| Next action | P34 1.2.65. Improve crowded days. |
+| Release | Stardew Companion 1.2.65 (`dist/StardewCompanion-1.2.65-6D3AD944.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `6D3AD944D0B3264EBD4C66D03D1AF1D328905894FDE396E6F2507006C15EBA85` |
+| Next action | P34 1.2.66. Prioritize verified prerequisites. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.65 • Crowded days
+
+[Route search](../Core/RouteSearch.cs) compares counts of repeated errands, rejects impossible combinations of closing times and pickup walks, and tries a short last-day job within the existing main search budget. The [independent checks](../Tests/CrowdedRouteChecks.cs) cover 192 schedules of 120 deliveries. A failing two-stack test led to physical identity comparisons for up to eight overlapping stacks before full allocation. Larger pools still require full allocation. The 900-delivery example took a median 2.291 ms over eleven runs. Busy days with many distinct tasks still use a bounded search.
+
+The series checks passed 154,533 assertions plus 287 lifecycle assertions, 641 eligibility cases and 1,953 paths. The safety audit retained 235 roots, 362 bodies or signatures and 50 review points. Both previews, the journal and all 845 grouped or linked examples matched. Seven pairs per profile against 1.2.64 preserved IDs and order. Median final panel time was 80.223 ms against 78.322 ms. Real inventory turnover and arrival times need owner tests.
 
 ## 1.2.64 • Acquisition choices
 

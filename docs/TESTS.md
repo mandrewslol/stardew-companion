@@ -226,6 +226,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.2.65 Crowded days
+
+[Crowded route checks](../Tests/CrowdedRouteChecks.cs) independently enumerate 192 schedules with 120 requests, repeated windows, changing deadlines, one chest and a shared wallet. Include overlapping category and exact claims, two identical physical stacks, impossibly late pickups, a cluster of short jobs, and eleven repetitions of 900 deliveries. In play, check the actual departure, quantities and gold after removing a stack.
+
 ## 1.2.64 Acquisition choices
 
 [Acquisition checks](../Tests/AcquisitionChoiceChecks.cs) independently compare two recipes over 576 quantity, yield, backpack and storage combinations. Exercise ready output, price and stock limits, privacy, special counter types, the cart and an inventory change. In-game, compare the suggested count with actual ingredients and the vendor's offer, then recheck after crafting a batch.

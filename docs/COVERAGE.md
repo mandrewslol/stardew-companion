@@ -1,4 +1,4 @@
-# Coverage of 1.2.64
+# Coverage of 1.2.65
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
