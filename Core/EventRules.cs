@@ -239,11 +239,9 @@ internal static class EventRules
 
         // The Community Center and development guide owns these specific steps.
         if (id is "611439" or "112" or "191393" or "502261") return false;
-        // RSV 2.5.17 RepeatableEvents.json clears these flags, including
-        // spouse travel scenes. A missing seen flag doesn't mean a new story.
-        if (rsv && id is "75160060" or "75160175" or "75160176" or "75160193" or "75160403" or
-            "75160404" or "75160445" or "75160446" or "75160447" or "75160448" or "75160460")
-            return false;
+        // Even if another patch adds a conventional gate to a silent or
+        // repeatable key, only its own handler can establish a real task.
+        if (StorySources.Events.TryGetValue(id, out var source) && source.Script) return false;
 
         // Content Patcher When clauses live outside the key. Recheck selected
         // installed pack gates even if the corresponding asset is still cached.
@@ -253,7 +251,6 @@ internal static class EventRules
         {
             switch (id)
             {
-                case "1028000": return false; // stuck quest repair, not a visit
                 case "9280002": return facts.ActiveQuest?.Invoke("9280002") == true;
                 case "9280006": return facts.ActiveQuest?.Invoke("9280005") == true && facts.Carried("supert_SlimeGem") > 0;
                 case "9280008": return facts.ActiveQuest?.Invoke("9280006") == false &&

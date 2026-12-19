@@ -78,6 +78,11 @@ internal sealed partial class Scanner
         string map = scene.Map;
         bool installed = scene.Base || (scene.Village ? Mod("Rafseazz.RSVCP") && Mod("Rafseazz.RidgesideVillage") :
             Mod("supert.adventureguildexpanded"));
+        if (id == "92800082" && ScriptEvents.GuildJournal(id, title, installed, p.eventsSeen.Contains) is { } cleanup)
+        {
+            Pages.Add(cleanup);
+            return;
+        }
         var location = firstLocation.GetValueOrDefault(map);
         // The compact panel scan skips Events. Inspect only the active quest's
         // asset keys, sharing the same invalidated cache as the guide.

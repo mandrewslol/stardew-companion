@@ -13,7 +13,19 @@ function New-ScriptEvidence($dll,$cm) {
     $letters=$rules.GetField('All',[Reflection.BindingFlags]'Static,NonPublic').GetValue($null)
     $instance=[Reflection.BindingFlags]'Instance,NonPublic'
     $base=$cm.Load[Collections.Generic.Dictionary[string,string]]('Data/Mail')
-    $data=@{ Letters=@{}; Rows=@{}; Mail=(New-StringSet); Seen=(New-StringSet); Repeat=(New-StringSet) }
+    $data=@{ Letters=@{}; Rows=@{}; Mail=(New-StringSet); Seen=(New-StringSet); Repeat=(New-StringSet)
+        Roles=@{}; Variants=@{}; Sources=@{}; VariantCount=0 }
+    $role=$dll.GetType('StardewCompanion.ScriptEvents').GetMethod('Role')
+    $index=$dll.GetType('StardewCompanion.StorySources').GetField('Events',[Reflection.BindingFlags]'Static,NonPublic').GetValue($null)
+    foreach ($pair in $index.GetEnumerator()) {
+        if (!$pair.Value.Script) { continue }
+        $name=$role.Invoke($null,[object[]]@($pair.Key))
+        Assert-Story (![string]::IsNullOrEmpty($name)) "script role $($pair.Key)"
+        $data.Roles.Add($pair.Key,$name)
+        $data.Variants.Add($pair.Key,(New-StringSet))
+        $data.Sources.Add($pair.Key,$pair.Value)
+    }
+    Assert-Story ($data.Roles.Count -eq 51) 'classified script count'
     Assert-Story ($base.ContainsKey('willyBackRoomInvitation')) 'vanilla invitation letter'
     [void]$data.Mail.Add('SVE/willyBackRoomInvitation')
     foreach ($l in $letters) {
@@ -25,8 +37,84 @@ function New-ScriptEvidence($dll,$cm) {
     return $data
 }
 
+# Check all placements, including variants sharing both the event ID and map.
+# Only counts and labels leave the audit. No command or patch is evaluated.
+function Register-ScriptVariant($data,$pack,$target,$id,$key,$when) {
+    $source=$data.Sources[$id]
+    $map=$target.Substring('Data/Events/'.Length).ToLowerInvariant()
+    $placed=if ($id -ceq '55134261') {
+        $map -cin 'farmhouse','custom_highlands','custom_highlandscavern'
+    } else { $map -ieq $source.Map }
+    Assert-Story ($source.Pack -ceq $pack -and $placed) "script placement $id on $map"
+    $gates=@{}
+    if ($null -ne $when) {
+        foreach ($condition in $when.Properties()) { $gates.Add($condition.Name,$condition.Value.ToString()) }
+    }
+    $upgrade='FarmHouseUpgrade |contains=1'
+    $variant=$map
+    switch ($data.Roles[$id]) {
+        'Repeat' {
+            if ($id -ceq '75160460') {
+                Assert-Story ($gates.Count -eq 2 -and $gates['Relationship:Bryle'] -ceq 'Married' -and
+                    $gates[$upgrade] -in 'true','false' -and $key.EndsWith('/O Bryle/F/t 600 610/d Mon Tue Thu Sat Sun')) "workday $id"
+                $variant+='-'+$gates[$upgrade]
+            } elseif ($id -cin '75160445','75160446','75160447','75160448') {
+                $married=$id -cin '75160447','75160448'
+                $arrive=$id -cin '75160445','75160447'
+                $spring=if ($arrive) { 22 } else { 15 }
+                $fall=if ($arrive) { 8 } else { 2 }
+                $times=if ($married) { '/t 600 610' } else { '' }
+                $relationship=if ($married) { 'O' } else { 'D' }
+                $prefix="$id/$relationship Irene/u "
+                if ($key -ceq ($prefix+$spring+'/z summer/z fall/z winter'+$times)) { $variant+='-spring' }
+                else {
+                    Assert-Story ($key -ceq ($prefix+$fall+'/z spring/z summer/z winter'+$times)) "travel day $id"
+                    $variant+='-fall'
+                }
+                if ($married) {
+                    Assert-Story ($gates.Count -eq 1 -and $gates[$upgrade] -in 'true','false') "house level $id"
+                    $variant+='-'+$gates[$upgrade]
+                } else {
+                    Assert-Story ($gates.Count -eq 2 -and $gates['Relationship:Irene |contains=Dating, Engaged'] -ieq 'true' -and
+                        $gates['Relationship:Irene |contains=Married'] -ieq 'false') "relationship gate $id"
+                }
+            } else {
+                $horse=$id -cin '75160403','75160404'
+                $tile=@{'75160193'='20 9';'75160403'='20 8';'75160404'='39 18'}[$id]
+                if (!$tile) { $tile='39 19' }
+                $clauses=$key.Split('/')
+                $until=if ($id -ceq '75160175') { 1800 } elseif ($id -ceq '75160176') { 0 } else { 2350 }
+                $window=@($clauses -clike 't *')
+                Assert-Story (($until -eq 0 -and !$window.Count) -or
+                    ($until -gt 0 -and $window.Count -eq 1 -and $window[0] -ceq "t 600 $until")) "cable hours $id"
+                Assert-Story ($gates.Count -eq 1 -and $gates['Rafseazz.RidgesideVillage/RepeatCableCarCutscene'] -ieq 'true' -and
+                    $clauses -ccontains ('a '+$tile) -and ($clauses -ccontains 'rsvRidingHorse') -eq $horse) "cable transition $id"
+            }
+        }
+        'QuestCleanup' {
+            Assert-Story ($key -ceq $id -and $gates.Count -eq 2 -and
+                $gates['HasSeenEvent: currentPlayer |contains=9280013'] -ieq 'true') 'AGE cleanup conversation gate'
+        }
+        'PrisonKey' {
+            Assert-Story ($gates.Count -eq 0 -and $key -ceq ($id+'/i FlashShifter.StardewValleyExpandedCP_Golden_Key')) "key gate $map"
+        }
+        'HighlandsChest' { Assert-Story ($gates.Count -eq 0 -and $key -ceq ($id+'/e 65360187')) 'Highlands reward gate' }
+        'OutpostChest' {
+            Assert-Story ($key -ceq $id -and $gates.Count -eq 1 -and
+                $gates['HasFlag|contains=LegendaryTrioSlayed'] -ieq 'true') 'outpost victory gate'
+        }
+        'Railway' { Assert-Story ($key -ceq $id -and $gates.Count -eq 0) 'railway marker gate' }
+        'LegacyGate' { Assert-Story ($gates.Count -eq 0 -and $key.StartsWith($id+'/H/e 75160181/n ')) 'obsolete gate' }
+        'Shrine' { Assert-Story ($gates.Count -eq 0 -and $key.StartsWith($id+'/H/n ')) 'host shrine gate' }
+        'Realm' { Assert-Story ($gates.Count -eq 0 -and $key.StartsWith($id+'/H/n ')) 'host realm gate' }
+    }
+    Assert-Story ($data.Variants[$id].Add($variant)) "duplicate script placement $id $variant"
+    $data.VariantCount++
+}
+
 function Register-Script($data,$pack,$target,[string]$key,[string]$body,$when) {
     $id=$key.Split('/')[0]
+    if ($data.Roles.ContainsKey($id)) { Register-ScriptVariant $data $pack $target $id $key $when }
     if ($data.Letters.ContainsKey($id)) {
         $rule=$data.Letters[$id]
         Assert-Story ($data.Seen.Add($id) -and $rule.Key -ceq $key -and $rule.Pack -ceq $pack -and
@@ -46,7 +134,9 @@ function Register-Script($data,$pack,$target,[string]$key,[string]$body,$when) {
         Assert-Story ($actual -ceq $condition) "letter patch $id $actual"
         $data.Rows.Add($id,"$pack`t$id`tLetter`t"+$rule.Mail)
     } elseif ($id -ceq '1028000') {
-        Assert-Story ($pack -ceq 'AGE' -and $body.EndsWith('/removeQuest 92800082/end') -and
+        $parts=$body.Split('/')
+        Assert-Story ($pack -ceq 'AGE' -and $parts.Length -eq 6 -and $parts[3].StartsWith('viewport ') -and
+            $body.EndsWith('/removeQuest 92800082/end') -and
             [string]$when['HasActiveQuest: currentPlayer |contains=92800082'] -ieq 'true') 'AGE journal cleanup'
         $data.Rows.Add($id,"AGE`t$id`tQuestCleanup`t92800082")
     } elseif ($id -cin '75160182','75160256','75160263') {
@@ -55,7 +145,9 @@ function Register-Script($data,$pack,$target,[string]$key,[string]$body,$when) {
         $role=@{'75160182'='LegacyGate';'75160256'='Shrine';'75160263'='Realm'}[$id]
         $data.Rows.Add($id,"RSV`t$id`t$role`t$flag")
     } elseif ($id -cin '55134261','67363138','67363139','9514263') {
-        Assert-Story ($pack -ceq 'SVE' -and $body -cmatch '/pause (10|50)/end$') "silent marker $id"
+        $parts=$body.Split('/')
+        Assert-Story ($pack -ceq 'SVE' -and $parts.Length -eq 5 -and $parts[0] -cin 'continue','none' -and
+            $body -cmatch '/pause (10|50)/end$') "silent marker $id"
         $role=@{'55134261'='PrisonKey';'67363138'='HighlandsChest';'67363139'='OutpostChest';'9514263'='Railway'}[$id]
         $data.Rows[$id]="SVE`t$id`t$role`tMarker"
     }
@@ -101,28 +193,49 @@ function Assert-ScriptInventory($data,$index,$known,$modules,$entries,$records,$
         if (!$index[$id].Script -or ($index[$id].Pack -ceq 'RSV' -and !$modules.Contains('RSV'))) { continue }
         Assert-Story ($data.Rows.ContainsKey($id)) "unclassified script $id"
     }
-    foreach ($id in $data.Rows.Keys) { Assert-Story ($index[$id].Script -and $entries.Contains($id)) "unexpected script $id" }
+    foreach ($id in $data.Roles.Keys) {
+        if (!$known.ContainsKey($index[$id].Pack)) { continue }
+        $expected=switch ($id) {
+            '55134261' { 3 }
+            '75160445' { 2 }
+            '75160446' { 2 }
+            '75160447' { 4 }
+            '75160448' { 4 }
+            '75160460' { 2 }
+            default { 1 }
+        }
+        Assert-Story ($data.Variants[$id].Count -eq $expected) "script variant count $id"
+    }
+    foreach ($id in $data.Rows.Keys) {
+        $role=$data.Rows[$id].Split([char]9)[2]
+        Assert-Story ($index[$id].Script -and $entries.Contains($id) -and
+            $role -ceq $data.Roles[$id]) "script role mismatch $id"
+    }
     if ($modules.Contains('SVE')) {
         $unmatched=@{CamillaBridge='1337426,1337427';Clint3='2551994,2554911';DwarfCaveShortcut='1337438,1337439'
             GilMinecarts='1337430,1337431';Lewis2='8033859,8033861';Morris='9033859,8033861';Robin4='2554928,2554909'}
         $absent=New-StringSet
         foreach ($id in $unmatched.Keys) {
             $row=$records["UnmatchedHook/$id"]
-            Assert-Story ($missing.Contains($id) -and (($row.Starts -join ',')+','+($row.Ends -join ',')) -ceq $unmatched[$id]) "standalone hook $id"
+            Assert-Story ($row.Pack -ceq 'SVE' -and !$records.ContainsKey("Order/$id") -and
+                !(Read-Rule OrderStart $id) -and !(Read-Rule OrderEnd $id) -and
+                $missing.Contains($id) -and (($row.Starts -join ',')+','+($row.Ends -join ',')) -ceq $unmatched[$id]) "standalone hook $id"
             foreach ($scene in $unmatched[$id].Split(',')) {
-                Assert-Story (!$entries.Contains($scene)) "review newly supplied hook scene $scene"
+                Assert-Story (!$entries.Contains($scene) -and !$index.ContainsKey($scene)) "review newly supplied hook scene $scene"
                 [void]$absent.Add($scene)
             }
             $data.Rows.Add($id,"SVE`t$id`tUnmatchedHook`t"+$unmatched[$id])
         }
         Assert-Story ($absent.Count -eq 13) 'absent hook scene IDs'
     }
-    if ($modules.Count -eq 2 -and $known.Count -eq 3) { Assert-Story ($data.Rows.Count -eq 58) 'script and hook inventory' }
+    if ($modules.Count -eq 2 -and $known.Count -eq 3) {
+        Assert-Story ($data.Rows.Count -eq 58 -and $data.VariantCount -eq 62) 'script, variant and hook inventory'
+    }
 }
 
 function Write-ScriptEvidence($data,$file,$encoding) {
     $rows=@("Pack`tId`tRole`tEvidence")+@($data.Rows.Values | Sort-Object)
     [IO.File]::WriteAllLines($file,[string[]]$rows,$encoding)
     Assert-Story (([IO.File]::ReadAllLines($file,$encoding) -join '|') -ceq ($rows -join '|')) 'script evidence round trip'
-    Write-Output "Script audit verified $($data.Rows.Count) script and hook records including $($data.Seen.Count) mail keys."
+    Write-Output "Script audit verified $($data.Rows.Count) script and hook records across $($data.VariantCount) event variants including $($data.Seen.Count) mail keys."
 }

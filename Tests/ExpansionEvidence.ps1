@@ -146,7 +146,8 @@ if ($sve) {
         $cp = $chest[0].ExtraConditions.CPConditions
         if ($data.Length -ne 1 -or $chest.Length -ne 1 -or $chest[0].MapName -cne 'Custom_CastleVillageOutpost' -or
             ($chest[0].IncludeCoordinates -join ',') -cne $coord -or $chest[0].ExtraConditions.LimitedNumberOfSpawns -ne 1 -or
-            $cp['HasSeenEvent|contains=67363139'] -cne 'false' -or $cp['HasFlag: anyPlayer|contains=LegendaryTrioSlayed'] -cne 'true') {
+            $cp.Count -ne 2 -or $cp['HasSeenEvent|contains=67363139'] -cne 'false' -or
+            $cp['HasFlag: anyPlayer|contains=LegendaryTrioSlayed'] -cne 'true') {
             throw "Review the $name spawn and item ID."
         }
         foreach ($season in 'Spring','Summer','Fall','Winter') {
@@ -155,8 +156,12 @@ if ($sve) {
                 $spawn.Contents[0].Name -cne $name) { throw "Review $season reward $name" }
         }
     }
-    $entry = $sve.Forage_Spawn_Settings.Areas | Where-Object UniqueAreaID -eq 'Galdoran Vendor Schedule Chest Spawn'
+    $schedules = @($sve.Forage_Spawn_Settings.Areas | Where-Object UniqueAreaID -eq 'Galdoran Vendor Schedule Chest Spawn')
+    if ($schedules.Count -ne 1) { throw 'Review the number of vendor schedule chest definitions.' }
+    $entry = $schedules[0]
     if ($entry.MapName -ne 'Custom_CastleVillageOutpost' -or ($entry.IncludeCoordinates -join ',') -ne '35,25;35,25' -or
+        $entry.ExtraConditions.CPConditions.Count -ne 1 -or
+        $entry.ExtraConditions.CPConditions['HasSeenEvent |contains=9514263'] -cne 'false' -or
         $entry.ExtraConditions.LimitedNumberOfSpawns -ne 1) {
         throw 'Review the SVE vendor schedule spawn.'
     }

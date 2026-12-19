@@ -124,7 +124,6 @@ internal sealed partial class Scanner
                 if (map is "Farm" or "FarmHouse" && StoryLetter.TryGet("event:"+id,out var letter))
                 {
                     if (!full) return;
-                    if (!full) return;
                     // A letter never occupies the scene slot itself. An earlier
                     // eligible scene can prevent the mail condition being reached.
                     bool ready=map==letter.Place && key==letter.Key &&
@@ -288,6 +287,11 @@ internal sealed partial class Scanner
         void Publish(string id, List<Route> variants)
         {
             bool seen = p.eventsSeen.Contains(id);
+            if (ScriptEvents.Reference(id, seen) is { } note)
+            {
+                Pages.Add(note);
+                return;
+            }
             bool safe = true;
             foreach (var route in variants)
                 if (!route.Safe || !Visited(route.Map)) { safe = false; break; }
@@ -321,7 +325,6 @@ internal sealed partial class Scanner
             var state = seen ? State.Reference : best.State;
             var (name, origin) = EventName(id, sve, rsv, age);
             string pack = scene?.Pack ?? origin ?? StoryRules.EventPack(id);
-            if (scene?.Script == true) task = false;
             bool optional = scene?.Optional == true;
             bool uncertainRoute = scene == null || optional || best.State == State.Check ||
                 best.Uncertain != "" || !best.HasProgressGate && !task;
@@ -517,8 +520,6 @@ internal sealed partial class Scanner
                 }
                 else links = links.Append("event:" + Badlands.Unlock).ToArray();
             }
-            if (sve && id is Badlands.WeaponMarker or Badlands.ScheduleMarker or Highlands.Chest)
-                body.Append("\n\nThis entry controls chest respawns. It does not record whether you took anything.");
             if (sve && (Pondwood.Place(id) == best.Map || id == Pondwood.Unlock) && ExpandedRoutesInstalled())
             {
                 foreach (var direction in Pondwood.Directions(id,Game1.currentLocation?.Name ?? ""))
@@ -633,6 +634,12 @@ internal sealed partial class Scanner
         foreach (string id in p.eventsSeen.ToArray())
             if (StoryCache.ValidId(id) && id != "-1" && !routes.ContainsKey(id) && !reported.Contains(id))
             {
+                if (ScriptEvents.Reference(id, true) is { } marker)
+                {
+                    Pages.Add(marker);
+                    if (++i % 25 == 0) yield return 0;
+                    continue;
+                }
                 var (label, source) = EventName(id, sve, rsv, age);
                 StorySources.Events.TryGetValue(id, out var archived);
                 string pack = archived?.Pack ?? source ?? StoryRules.EventPack(id);

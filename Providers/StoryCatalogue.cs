@@ -33,12 +33,20 @@ internal sealed partial class Scanner
             // The SVE Gunther patch removes this exact base key. A live
             // replacement or an earlier seen marker above still wins.
             if (sve && id == "66") continue;
-            string? script = StoryRules.ScriptGuide(id);
-            if (scene.Script && script == null) continue;
+            // Some scripts never have an active entry key. Keep the same
+            // concealed reference even when the patch isn't loaded today.
+            if (scene.Script)
+            {
+                if (ScriptEvents.Reference(id, p.eventsSeen.Contains(id)) is { } reference)
+                {
+                    Pages.Add(reference);
+                    if (++count % 20 == 0) yield return 0;
+                }
+                continue;
+            }
             var links = new List<string>();
-            var name = script ?? EventName(id, sve, rsv, age).Name;
-            string detail = (script != null ? "Triggered by the story. Entering the location alone does not start it." :
-                "No current entry route. This scene may require earlier progress, another choice, a location or a pack setting.") +
+            var name = EventName(id, sve, rsv, age).Name;
+            string detail = "No current entry route. This scene may require earlier progress, another choice, a location or a pack setting." +
                 "\n\n" + StoryLocation(scene);
             if (StoryRules.StartHint(id) is { } hint) detail += "\n\n" + hint;
             if (sve && ExpandedFollowUp.Visits.TryGetValue(id, out var followUp) && ExpandedRoutesInstalled())
@@ -56,7 +64,7 @@ internal sealed partial class Scanner
             if (scene.Optional) detail += "\nThis is a conditional path. Some alternatives exclude one another.";
             detail += "\n\nThe current map data does not confirm a visit. This entry is excluded from missing totals.\nEvent ID • " + id;
             Add("event:" + id, Subject.Events, name ?? StorySceneTitle(id, scene), detail,
-                hidden: true, links: links.ToArray(), source: scene.Pack, guideOnly: true, pack: scene.Pack, catalogue: !scene.Script);
+                hidden: true, links: links.ToArray(), source: scene.Pack, guideOnly: true, pack: scene.Pack, catalogue: true);
             if (++count % 20 == 0) yield return 0;
         }
         yield return 0;

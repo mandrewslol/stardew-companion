@@ -226,6 +226,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.2.68 Expansion scripts
+
+The [script audit](SCRIPT-AUDIT.md) covers all 51 indexed scripts, their 62 variants and seven unmatched order hooks. [Script event checks](../Tests/ScriptEventChecks.cs) test the 19 concealed references before and after recording, the 32 separate mail paths, patched gates, scene priority and a stale Guild journal. Compare both story reports with 1.2.67 and check the installed spawn conditions. In play, verify that a pending journal cleanup cannot reactivate the conversation and that reading tomorrow's mail still advances the actual task.
+
 ## 1.2.67 Seasonal planning
 
 [Outlook checks](../Tests/OutlookChecks.cs) compare 896 calendar offsets and 11,760 combinations of dates, growth times and season masks, each outdoors and protected. Exercise deadline arithmetic, the three-day season preview, year rollover, suppressed forecasts, selections, mailing and shipping rules, last-day planting, a flexible errand and a closing appointment. In play, inspect the lead stop on both sides of a season change and after watering or harvesting.

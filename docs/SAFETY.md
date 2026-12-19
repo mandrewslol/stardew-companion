@@ -1,4 +1,4 @@
-# Save safety and mod compatibility for 1.2.67
+# Save safety and mod compatibility for 1.2.68
 
 **Scope** — Windows, Stardew Valley 1.6.15 and SMAPI 4.5.2. See the [current candidate and hash](STATUS.md) for the latest verified build. The review uses compiled code, installed assembly metadata and isolated tests. Live behavior still needs checking in the owner's game.
 
@@ -39,7 +39,7 @@ The [progress watch](../Core/GuideProgress.cs) compares the underlying requireme
 
 The [route comparison](../Core/SharedGoals.cs) uses filtered pages and estimated travel times. It never credits progress, moves items, changes friendship or activates a scene. [Mail checks](../Providers/StoryLetters.cs) compare existing inbox entries, queued mail, silent flags and receipt records. Ambiguous deliveries cannot schedule a stop or repeatedly invalidate an unrelated scan. The change adds no save hooks, preference fields or file writes.
 
-The compiled audit covered 235 roots, 362 bodies or signatures and 50 review points. The isolated checks exercised 70 preference paths, interruption and recovery, invalid records and adjacent files. Live mod interactions still require an owner test.
+The compiled audit covered 235 roots, 362 bodies or signatures and 50 review points. The Guild journal check reads the player's recorded events. Only the expansion can perform its journal cleanup. The isolated checks exercised 70 preference paths, interruption and recovery, invalid records and adjacent files. Live mod interactions still require an owner test.
 
 ## 1.2.59 Entry timing
 

@@ -2,14 +2,20 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **P34 implementation authorized through 1.2.68**. The owner requested six sequential patches covering gathering detours, acquisition choices, crowded days, prerequisite impact, seasonal lookahead and an expansion script audit. Verify, archive and push each patch, then stop after 1.2.68. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
+| Mode | **Planning only**. The owner's P34 authorization ends at 1.2.68. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.67 (`dist/StardewCompanion-1.2.67-A9F47C95.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `A9F47C95CA6712D24A9D260631A1912724BB41324D1F121B8D03D6AD3FE4685F` |
-| Next action | P34 1.2.68. Audit expansion scripts and stop after verification and push. |
+| Release | Stardew Companion 1.2.68 (`dist/StardewCompanion-1.2.68-188382BB.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `188382BB2A06CC3FC1B233DD8118E80EAECB207ED1014D17D78374521AC6AB6D` |
+| Next action | Stop at 1.2.68. No further patch authorized. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.68 • Expansion scripts
+
+[The audit](SCRIPT-AUDIT.md) verified 62 variants across 51 script IDs in Expanded 1.15.11, Ridgeside 2.5.17 and Guild Expanded 2.3.2. [ScriptEvents](../Core/ScriptEvents.cs) leaves 32 mail triggers with their delivery checks. [Event publication](../Providers/Events.cs) and [the catalogue](../Providers/StoryCatalogue.cs) keep 19 other records as concealed references. [Journal visits](../Providers/JournalVisits.cs) stop repeating a recorded Guild conversation while the expansion handles cleanup. Seven hooks lack order definitions. One reward marker lacks a confirmed pickup. No new order, quest or completion credit was inferred.
+
+The series checks passed 154,846 assertions, 287 lifecycle assertions, 641 eligibility cases and 1,953 paths. The compiled safety review covered 235 roots, 362 bodies or signatures, 36 delegate references and 50 review points. Preference isolation and both previews passed. Against 1.2.67 the script and journal reports matched byte for byte. All 1,116 records and 845 grouped or linked examples were retained. Seven synthetic pairs per profile matched task IDs and order. Median final times in milliseconds went from 78.460 to 78.945 for the panel, 117.028 to 116.992 for the guide and 130.905 to 130.206 for all categories. No gameplay, farm loading or live cleanup test was performed.
 
 ## 1.2.67 • Looking ahead
 

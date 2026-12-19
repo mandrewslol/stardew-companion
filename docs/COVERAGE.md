@@ -1,4 +1,4 @@
-# Coverage of 1.2.67
+# Coverage of 1.2.68
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -61,7 +61,7 @@ The separate [trigger audit](../Tests/DayMailEvidence.ps1) checks 65 actions and
 | RSV legacy gate | 1 | The old entry requires a sentinel mail flag. The alternate visit has its own checks. A private trigger is unverified. |
 | AGE cleanup | 1 | The pack removes a stuck journal item. No additional errand. |
 
-The [script audit](../Tests/ScriptEvidence.ps1) checks these 51 IDs separately and records the seven unmatched hooks. All 13 distinct scene IDs referenced by those hooks were absent from the inspected event definitions. Other packs and runtime additions can change that result.
+The [script audit](SCRIPT-AUDIT.md) checks 62 variants across these 51 IDs. The 32 letters keep their own delivery checks. The other 19 records have concealed guide entries. Their presence alone never sends you to a door. All 13 distinct scene IDs referenced by the seven unmatched hooks were absent from the inspected event definitions. Other packs and runtime additions can change that result.
 
 The [event checks](../Tests/ExpansionEvents.ps1) exercise Marlon's town board prerequisite, two variants after the Wizard's letter and the Trout Derby restrictions on Penny's forest visit. They also test selected dialogue branches, topics and note combinations. The raw expansion check includes five Ridgeside arrival variants, nine substituted keys and three theater alternatives. It uses invented dates, entrances and admission. The distinct theater branches share a trigger. This check does not establish that every patch is active or every scene can be suggested.
 
