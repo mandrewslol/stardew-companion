@@ -258,8 +258,12 @@ internal sealed class TaskOverlay
             bool waiting = session.Book.Pages.Count == 0 && !Board.GuidePaused;
             int y = layout.List.Y + layout.List.Height / 2 - 32;
             bool allOff = !TaskBoard.Categories.Any(Board.Enabled);
+            var hold = routing && session.RouteReady ? Board.ProtectedVisits : StoryRisk.None;
             string title = Board.GuidePaused ? "Guide paused" : waiting ? session.Notice : allOff ? "All categories are off" :
-                routing ? Board.CanRetry ? "Review steps" : !session.RouteReady ? "Checking your route..." : "No ready stops right now" :
+                routing ? Board.CanRetry ? "Review steps" : !session.RouteReady ? "Checking your route..." :
+                    (hold & StoryRisk.Bridge) != 0 ? "Enter Town after 11:50 am" :
+                    (hold & StoryRisk.House) != 0 ? "Wait outside Jenkins house" :
+                    (hold & StoryRisk.BeforeHouse) != 0 ? "Check Town entry times" : "No ready stops right now" :
                 Board.InActive ? "No active tasks yet" : "No suggestions right now";
             Center(b, new(layout.List.X, y, layout.List.Width, 28), title, Ink, .94f);
             if (!waiting)
@@ -267,6 +271,8 @@ internal sealed class TaskOverlay
                     Board.GuidePaused ? "Waiting for a complete scan." :
                     allOff ? "Use the gear to choose categories." :
                     routing ? Board.CanRetry ? $"Open {settings.OpenGuide} and choose Retry." :
+                        (hold & StoryRisk.Bridge) != 0 ? $"See Victor's bridge visit in {settings.OpenGuide}." :
+                        hold != 0 ? $"See Olivia's early visit in {settings.OpenGuide}." :
                         "Turn Routes off for manual tasks." :
                     Board.Enabled(Subject.People) && session.Prefs.FocusedPeople.Count == 0 ?
                         $"Choose people in {settings.OpenGuide}." :

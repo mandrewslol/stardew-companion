@@ -17,6 +17,7 @@ internal sealed partial class TaskBoard
     private bool preparing, dayOrder, changedPath;
     public bool Walkthrough => prefs.Walkthrough;
     public bool GuidePaused => Walkthrough && travel?.Partial == true;
+    internal StoryRisk ProtectedVisits => Walkthrough && !GuidePaused ? travel?.Guard ?? StoryRisk.None : StoryRisk.None;
     private int retryRevision = -1;
     private bool retryAvailable;
     public bool CanRetry
@@ -81,7 +82,10 @@ internal sealed partial class TaskBoard
             Include((n.Id, n.LotLabel, ""), p);
             if (n.ForageMaps == null) continue;
             foreach (string map in n.ForageMaps)
-                Include(("", "", map), p);
+                if (travel == null || travel.Guard == 0 || RouteTravel.SafeDeparture(travel.Guard, travel.Access,
+                    RouteFacts.Minutes(travel.Time), travel.Origin, map,
+                    RouteTravel.TravelMinutes(travel.Origin, map, travel.Access)) == RouteFacts.Minutes(travel.Time))
+                    Include(("", "", map), p);
         }
         int Distance(string map) => map == "" || travel == null ? int.MaxValue :
             RouteTravel.TravelMinutes(travel.Origin, map, travel.Access);
@@ -220,7 +224,9 @@ internal sealed partial class TaskBoard
             progress.Check(visible, state);
             if (!state.Partial) sharedActions.Check(visible, progress, completed);
         }
-        travel = state;
+        // Sync recalculates protection from the fresh observations and
+        // current filters. Keep the old value just for detecting a change.
+        travel = travel is { Guard: not StoryRisk.None } ? state with { Guard = travel.Guard } : state;
         Sync(next);
         AdvanceGuide();
         changedPath = false;
@@ -427,6 +433,9 @@ internal sealed partial class TaskBoard
             if (CurrentPrep == null) return;
             var rows = CurrentPrep.Order.Select((p, i) =>
                 GatherRow(Active.First(x => x.Id == p.Id), CurrentPrep, i)).ToArray();
+            if (travel.Guard != 0 && rows.Length > 0)
+                rows[0] = rows[0] with { Page = rows[0].Page with
+                    { Steps = rows[0].Directions().Prepend(VictorStory.Warning(travel.Guard)).ToArray() } };
             Active = rows.Concat(Active.Where(s => !rows.Any(row => row.Id == s.Id))).ToArray();
             return;
         }

@@ -244,6 +244,19 @@ internal sealed partial class TaskBoard
                 } : page.Title)).ToArray();
         }
         book = next = source!.ForTasks(prefs.SecretsEnabled);
+        if (travel != null && (travel.ObservedRisk != 0 || travel.Guard != 0))
+        {
+            // Only a deliberate dismissal or a changed filter releases a
+            // permanent loss. Skipping an errand is just for today.
+            bool Protect(string who, string id) => prefs.SecretsEnabled && Enabled(Subject.Events) &&
+                Enabled(Subject.People) && prefs.FocusedPeople.Contains(who) &&
+                book.Pages.GetValueOrDefault("person:" + who) is { Hidden: false } && !prefs.Dismissed.Contains(id);
+            var guard = StoryRisk.None;
+            if (Protect("Victor", VictorStory.BridgePage)) guard |= travel.ObservedRisk & StoryRisk.Bridge;
+            if (Protect("Olivia", VictorStory.OliviaPage)) guard |= travel.ObservedRisk & (StoryRisk.House | StoryRisk.BeforeHouse);
+            changedPath |= travel.Guard != guard;
+            travel = travel with { Guard = guard };
+        }
         Reconcile();
         UpdateImpact();
         var selected = Selected.ToHashSet(StringComparer.Ordinal);

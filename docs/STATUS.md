@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.21 (`dist/StardewCompanion-1.3.21-9DAC315B.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `9DAC315B0CC014B5F4B39113A4608C18DB36512D1E55CC44BC659D6B58AE934C` |
-| Next action | Continue P34 with 1.3.22. Verify the missable Victor bridge visit 2000050 before Town 2000004. Confirm both approaches, earliest arrival, winter, weather, town layouts, friendship choices and guide filters. Do not assume crossing Town is safe before a bridge visit. |
+| Release | Stardew Companion 1.3.22 (`dist/StardewCompanion-1.3.22-EF338D9E.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `EF338D9E9A1D2244F87A77BB5DCF4FFDEF731397BCC7EF4CAADF20B8FF9648AD` |
+| Next action | Continue P34 with 1.3.23. Check the first-year windows for Sam and the six Expanded visits in docs/research/EXPANDED.md. Reproduce the missing Lewis Farm 1000036 suggestion, overlap with Andy 1111101 and stale year-two seasonal reminders. Verify the exact installed keys, live queue, personal eligibility and optional status. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.22 • Missable friendship visits
+
+The [Expanded research](research/EXPANDED.md#victor-and-olivia) identified two personal exclusions and an answer that can cost 1,250 points. Reproduced a morning trip that could close the intended visit on the way. The [guide](../Core/VictorStory.cs) separates prerequisites from optional earlier visits. The [scanner](../Providers/VictorStory.cs) checks the entrances, current points and personal history. [Travel](../Core/StoryTravel.cs) checks Town on the way through a route, including minecarts, adjacent doors, storage and forage. Skipping for a day keeps the warning. Dismissal, changed filters and completed visits can release it. The empty Routes view explains a hold. The provisional journal waits for the full scan on protected profiles.
+
+Final [verification](TESTS.md#1322-missable-friendship-visits) passed 161,454 offline checks, 671 lifecycle assertions, 664 event checks, 1,953 paths, installed dialogue and map checks, the read-only audit (237 roots and 364 bodies), both previews and packaging. Preserved 1,116 records, phases and postings, 430 earlier-scene references and 845 grouped or linked examples. Seven pairs per profile matched 1.3.21 on benchmark task IDs and order. Median panel, guide and full times were 81.03 → 81.63, 122.80 → 123.20 and 135.14 → 135.99 ms.
+
+No game launch, save test or deployment. Live timing, patch order, dialogue exits and guest behavior still need owner testing. Benchmarks use a substitute scanner. The planner can delay unrelated Town jobs while a closure is possible. It does not guarantee the scene or prevent entry. Independent review found a missing first-spring Farm suggestion and a possible stale seasonal hint after year one.
 
 ## 1.3.21 • Independent friendship stories
 

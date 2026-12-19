@@ -3,7 +3,7 @@ namespace StardewCompanion;
 // Coarse travel estimates in game minutes. Nodes represent neighborhoods and
 // entrances, not exact tile paths or a guarantee that a character will stay put.
 // Access, door hours, eligibility and reservations are checked by the caller.
-internal static class RouteTravel
+internal static partial class RouteTravel
 {
     private sealed record Stop(int Index, string Label);
     private static readonly Dictionary<string, Stop> Stops = new(StringComparer.Ordinal);
@@ -24,7 +24,8 @@ internal static class RouteTravel
     private const int ReentryMinutes = 20;
     private static int Reentry(string map, TravelAccess access) =>
         map == RidgeShrine.Falls && !RidgePond.CanEnter(map, access) ||
-        map == Emporium.Map && !access.EmporiumDoor ? Unreachable : ReentryMinutes;
+        map == Emporium.Map && !access.EmporiumDoor ? Unreachable :
+        map == ExpandedFish.Bridge ? 60 : ReentryMinutes;
     // Via identifies a verified doorway. A shortcut to that doorway is fine,
     // but the cart to Clint's cannot replace the walk into western Town.
     internal static int Approach(string from, Trip trip, TravelAccess access)
@@ -505,7 +506,7 @@ internal static class RouteTravel
     // both masks default to all tasks, so all pickups must precede the visits.
     public static Journey? Plan(string origin, int time, IReadOnlyList<Page> pages, string[] pickupMaps,
         TravelAccess access = default, bool preserveOrder = false, int firstNeeds = -1, int secondNeeds = -1,
-        Func<int, int, bool>? reserve = null, SharedGoals? timing = null)
+        Func<int, int, bool>? reserve = null, SharedGoals? timing = null, StoryRisk guard = StoryRisk.None)
     {
         int now = Minutes(time);
         if (pages.Count is < 1 or > 5 || now < 0 || string.IsNullOrWhiteSpace(origin) || origin.Contains('|')) return null;
@@ -784,17 +785,19 @@ internal static class RouteTravel
             if (beforeFirst < 0 && canCollect)
             {
                 int leg = Walk(from, firstNode);
-                if (pending == 0 || leg == 0 || !Triggers(from, firstNode, clock + leg, used, awaiting) &&
-                    !CrossesBlock(Maps[from], first!, null, access, clock, pending, pages, awaiting))
-                    Visit(depth, used, firstNode, clock + leg + PickupMinutes, walked + leg,
+                int leave = guard == 0 || from < 0 ? clock : SafeDeparture(guard, access, clock, Maps[from], first!, leg);
+                if (leave < Unreachable && (pending == 0 || leg == 0 || !Triggers(from, firstNode, leave + leg, used, awaiting) &&
+                    !CrossesBlock(Maps[from], first!, null, access, leave, pending, pages, awaiting)))
+                    Visit(depth, used, firstNode, leave + leg + PickupMinutes, walked + leg,
                         remaining - PickupMinutes, used, beforeSecond, order | (n << shift), missed);
             }
             if (beforeSecond < 0 && !stay && canCollect)
             {
                 int leg = Walk(from, secondNode);
-                if (pending == 0 || leg == 0 || !Triggers(from, secondNode, clock + leg, used, awaiting) &&
-                    !CrossesBlock(Maps[from], second!, null, access, clock, pending, pages, awaiting))
-                    Visit(depth, used, secondNode, clock + leg + PickupMinutes, walked + leg,
+                int leave = guard == 0 || from < 0 ? clock : SafeDeparture(guard, access, clock, Maps[from], second!, leg);
+                if (leave < Unreachable && (pending == 0 || leg == 0 || !Triggers(from, secondNode, leave + leg, used, awaiting) &&
+                    !CrossesBlock(Maps[from], second!, null, access, leave, pending, pages, awaiting)))
+                    Visit(depth, used, secondNode, leave + leg + PickupMinutes, walked + leg,
                         remaining - PickupMinutes, beforeFirst, used, order | ((n + 1) << shift), missed);
             }
             // A pickup after the last handoff could never supply this trip.
@@ -809,18 +812,21 @@ internal static class RouteTravel
                 if ((pond & (1 << i)) != 0 && Pondwood.Crosses(Maps[from], Maps[stop.Map], local || (pond & used) != 0,
                     ~used, station, village)) continue;
                 int leg = ApproachStop(from, stop);
+                int leave = guard == 0 || from < 0 ? clock :
+                    SafeDeparture(guard, access, clock, Maps[from], Maps[stop.Map], leg, pages[i]);
+                if (leave >= Unreachable) continue;
                 int crossing = stop.Via >= 0 ? pending : pending & ~(1 << i);
                 if (crossing != 0 && leg > 0 && from >= 0 &&
-                    CrossesBlock(Maps[from], Maps[stop.Map], pages[i].Trip!.Via, access, clock, crossing, pages, awaiting)) continue;
+                    CrossesBlock(Maps[from], Maps[stop.Map], pages[i].Trip!.Via, access, leave, crossing, pages, awaiting)) continue;
                 if (stop.Via>=0 && from!=stop.Via &&
-                    Triggers(from,stop.Via,clock+Walk(from,stop.Via),used,awaiting)) continue;
-                if (entries != 0 && !stop.Entry && leg > 0 && Triggers(from, stop.Map, clock + leg, used, awaiting)) continue;
+                    Triggers(from,stop.Via,leave+Walk(from,stop.Via),used,awaiting)) continue;
+                if (entries != 0 && !stop.Entry && leg > 0 && Triggers(from, stop.Map, leave + leg, used, awaiting)) continue;
                 if (entries != 0 && leg > 0 && pages[i].Trip!.Map == SwampRoute.Clearing &&
-                    Triggers(from, Stops[SwampRoute.Maze].Index, SwampRoute.Crossing(Maps[from], clock, clock + leg), used, awaiting)) continue;
+                    Triggers(from, Stops[SwampRoute.Maze].Index, SwampRoute.Crossing(Maps[from], leave, leave + leg), used, awaiting)) continue;
                 // Walking across a map to a person doesn't re-enter the map.
                 // Only charge it after testing real entrance crossings.
                 if (leg == 0) leg += LocalWalk(i, position, order);
-                int finish = pages[i].EntryStart(Math.Max(clock + leg, stop.Open)) + stop.Duration;
+                int finish = pages[i].EntryStart(Math.Max(leave + leg, stop.Open)) + stop.Duration;
                 if (finish > stop.Close || finish >= 26 * 60) continue;
                 if (starts != null) starts[i] = finish - stop.Duration;
                 Visit(depth + 1, used | (1 << i), stop.Map, finish, walked + leg, remaining - stop.Duration,
@@ -844,6 +850,8 @@ internal static class RouteTravel
             int index = (chosen >> (i * 3)) & 7;
             int target = index < n ? visits[index].Map : index == n ? firstNode : secondNode;
             int walk = index < n ? ApproachStop(previous, visits[index]) : Walk(previous, target);
+            if (guard != 0 && previous >= 0)
+                cursor = SafeDeparture(guard, access, cursor, Maps[previous], Maps[target], walk, index < n ? pages[index] : null);
             int meetingWalk = walk == 0 && index < n ? LocalWalk(index, i, chosen) : 0;
             if (afterTask)
                 saved += Walk(previous, home) + (index < n ? ApproachStop(home, visits[index]) : Walk(home, target)) - walk;

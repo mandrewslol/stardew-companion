@@ -1,4 +1,6 @@
-# Save safety and mod compatibility for 1.3.21
+# Save safety and mod compatibility for 1.3.22
+
+Town crossing advice uses the farmer’s existing event records, friendship points, loaded map layers, tile properties and warp definitions. The scanner rechecks observed access and points before publishing. No door action, warp, event check or dialogue is invoked. Waiting changes the proposed itinerary only. It cannot prevent a player from entering an area.
 
 For friendship visits the scanner checks personal event records, the host’s unlock, the loaded character definition, current friendship and backpack space. It checks a shared reward separately. It never runs event scripts, chooses dialogue, adds points, changes a price or reserves a real inventory slot. Co-op changes can invalidate advice between scans.
 

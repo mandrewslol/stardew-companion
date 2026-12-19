@@ -6,12 +6,15 @@ internal sealed record TravelState(string Origin, int Time, int Day, Stock Items
     internal MarlonSupplies? GuildTally { get; init; }
     internal CommunityBranch Community { get; init; }
     internal int? FreeSlots { get; init; }
+    internal StoryRisk ObservedRisk { get; init; }
+    internal StoryRisk Guard { get; init; }
     internal IReadOnlyDictionary<Lot, FutureUse>? FutureStock { get; init; }
 }
 internal sealed record RoutePlan(Journey Path, string[] Packing, string Origin, bool Summit,
     TravelAccess Access, bool DayOrder, int[] PickupLines)
 {
     public string[] Ids => Path.Order.Select(p => p.Id).ToArray();
+    internal StoryRisk Guard { get; init; }
     private string From(int i) => i > 0 ? Path.Order[i - 1].Trip!.Map : Origin;
     internal string Departure(int i)
     {
@@ -30,9 +33,16 @@ internal sealed record RoutePlan(Journey Path, string[] Packing, string Origin, 
             return back.Length > 0 ? back + " > " + trip.Note : trip.Note;
         }
         if (from == trip.Map && trip.Entry)
+        {
+            if ((Guard & (StoryRisk.Bridge | StoryRisk.BeforeHouse)) != 0)
+            {
+                if (from == "Mountain") return "Step into the Backwoods and return in the scene window.";
+                if (from is "Forest" or "BusStop") return "Step onto the farm and return in the scene window.";
+            }
             return RidgeErrand.At(from) is { Search: false }
                 ? "Exit south into Ridge Forest and step back through the opening."
                 : $"Leave {RouteTravel.Label(from)} and enter again in the scene window.";
+        }
         return RouteTravel.WalkFrom(from, trip.Map, Summit, Access);
     }
     public IEnumerable<string> PackingFor(int i)
@@ -61,7 +71,7 @@ internal sealed record RoutePlan(Journey Path, string[] Packing, string Origin, 
         string arrival = $"Stop {i + 1} of {Path.Order.Length} • {RouteTravel.Label(info.Map)} around {Rules.Time(Path.Arrival[i])}.";
         if (info.Close < 2600) arrival += $" Finish by {Rules.Time(info.Close)}.";
         if (info.Note != "") arrival += " " + info.Note;
-        return new[] { arrival };
+        return i == 0 && Guard != 0 ? new[] { VictorStory.Warning(Guard), arrival } : new[] { arrival };
     }
 }
 
@@ -116,10 +126,12 @@ internal static partial class RoutePlanner
         else
         {
             // Pure visits and purchases need no stack allocation or sorting.
-            journey = RouteTravel.Plan(state.Origin, state.Time, pages, Array.Empty<string>(), state.Access, preserveOrder, timing: timing);
+            journey = RouteTravel.Plan(state.Origin, state.Time, pages, Array.Empty<string>(), state.Access, preserveOrder,
+                timing: timing, guard: state.Guard);
             packing = cost > 0 && journey != null ? new[] { $"Budget {cost:N0}g" } : Array.Empty<string>();
         }
         return journey == null ? null : new(journey, packing, state.Origin, state.Summit, state.Access,
-            preserveOrder || timing != null && (timing.Variable || journey.Order.Any(p => timing.For(p)?.Timed == true)), pickupLines);
+            preserveOrder || timing != null && (timing.Variable || journey.Order.Any(p => timing.For(p)?.Timed == true)), pickupLines)
+            { Guard = state.Guard };
     }
 }

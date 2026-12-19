@@ -116,6 +116,8 @@ internal sealed partial class Scanner
             // observed market visits, but exclude pickups on the replaced map.
             if (RouteFacts.FishingSubstituted(hint, potMaterials.ContainsKey(id), nightMarket, desertFestival)) return null;
             bool atMap = here == hint.Map;
+            if (expanded && hint.Map is ExpandedFish.Bridge or CellarOrder.House && (!atMap || hint.Entry) &&
+                !StoryEntranceOpen(hint.Map)) return null;
             if (atMap && here == DaiaOrder.Map &&
                 (id == linkedRequest || hint.Choice == "board:" + LinkedFish.Type) &&
                 !(ninjaReturn ??= NinjaOutside()))
@@ -127,7 +129,10 @@ internal sealed partial class Scanner
             }
             bool visited = JournalVisited(SwampRoute.Location(hint.Map));
             if (hint.Map == "FarmHouse" && p.homeLocation.Value != "FarmHouse" && !atMap) return null;
-            bool restricted = hint.Landing is { } landing ? LandingAccess(landing)
+            bool restricted = expanded && hint.Entry && hint.Map is ExpandedFish.Bridge or CellarOrder.House &&
+                id.StartsWith("event:", StringComparison.Ordinal) && VictorStory.Known(id[6..])
+                ? StoryEntranceOpen(hint.Map)
+                : hint.Landing is { } landing ? LandingAccess(landing)
                 : hint.Choice==LolaOrder.Hunt && id!=Volcano.Flames
                 ? VolcanoDoor(here) && VolcanoGear() && hint==Volcano.Start(Volcano.Search,here)
                 : id is Volcano.Id or Volcano.Flames ? VolcanoReady(here,id,hint)

@@ -72,6 +72,8 @@ $directOrders = New-StringSet
 . "$PSScriptRoot\JojaDayEvidence.ps1"
 . "$PSScriptRoot\StarfruitEvidence.ps1"
 . "$PSScriptRoot\ApplesEvidence.ps1"
+. "$PSScriptRoot\VictorEvidence.ps1"
+. "$PSScriptRoot\BridgeEvidence.ps1"
 # Preserve exact case and leading zeros. Patches can reuse an ID across
 # multiple maps or replace a base row, so collect their evidence together.
 $records = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -443,6 +445,11 @@ try {
         'ldstr dialogue','call StardewValley.Event::exitEvent')
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Event')) 'changeLocation' @(
         'call StardewValley.Game1::getLocationRequest','call StardewValley.Game1::warpFarmer')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Event')) 'answerDialogue' @(
+        'ldstr fork','call System.Convert::ToInt32','ldfld StardewValley.Event::specialEventVariable1',
+        'stfld StardewValley.Event::specialEventVariable1')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Event/DefaultCommands')) 'Fork' @(
+        'ldfld StardewValley.Event::specialEventVariable1','stfld StardewValley.Event::forked')
     $person = $game.MainModule.GetType('StardewValley.NPC')
     $donate = $game.MainModule.GetType('StardewValley.SpecialOrders.Objectives.DonateObjective')
     Assert-MethodEvidence $donate 'GetAcceptCount' @(
@@ -794,6 +801,8 @@ if ($known['SVE']) {
     Assert-JojaDay $known['SVE']
     Assert-Starfruit $known['SVE']
     Assert-Apples $known['SVE']
+    Assert-Victor $known['SVE']
+    Assert-Bridge $known['SVE'] $GamePath
 }
 Assert-RidgeForageEvidence $known['RSV'] $baseObjects
 if ($known['RSV']) { Assert-RidgeWalks $known['RSV'] }

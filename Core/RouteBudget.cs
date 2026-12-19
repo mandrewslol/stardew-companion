@@ -81,7 +81,7 @@ internal sealed class RouteBudget
         {
             if (!budget.Select(0, out var carried)) return null;
             var direct = RouteTravel.Plan(state.Origin, state.Time, pages, Array.Empty<string>(), state.Access, preserveOrder,
-                timing: timingGoals);
+                timing: timingGoals, guard: state.Guard);
             if (direct != null)
             {
                 budget.AddExtras(ref carried);
@@ -162,7 +162,7 @@ internal sealed class RouteBudget
             }
             bool flexible = firstUse.Used != firstUse.Required || secondUse.Used != secondUse.Required;
             var path = RouteTravel.Plan(state.Origin, state.Time, pages, sitesForTrip, state.Access, preserveOrder,
-                firstUse.Required, secondUse.Required, flexible || initial != null ? Reserve : null, timingGoals);
+                firstUse.Required, secondUse.Required, flexible || initial != null ? Reserve : null, timingGoals, state.Guard);
             if (path == null || protectUntil is int limit && RouteFacts.Minutes(path.Finish) > limit) return true;
             int priority = best == null || timingGoals == null ? 0 :
                 timingGoals.Missed(path).CompareTo(timingGoals.Missed(best));
@@ -215,7 +215,7 @@ internal sealed class RouteBudget
             {
                 var actual = a == 0 && b == 0 ? Array.Empty<string>() : new[] { best.Pickups[a == 0 ? 1 : 0] };
                 best = RouteTravel.Plan(state.Origin, state.Time, pages, actual, state.Access, preserveOrder, a | b,
-                    timing: timingGoals);
+                    timing: timingGoals, guard: state.Guard);
                 if (best == null) return null;
             }
         }

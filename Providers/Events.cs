@@ -34,7 +34,11 @@ internal sealed partial class Scanner
         // A repaired minecart or boat doesn't grant access to every map in that region.
         bool Visited(string map) => p.locationsVisited.Contains(map) || Game1.currentLocation?.Name == map;
         bool sve = Mod("FlashShifter.StardewValleyExpandedCP");
-        if (full && sve && ExpandedRoutesInstalled()) applesScan = ReadApples();
+        if (full && sve && ExpandedRoutesInstalled())
+        {
+            applesScan = ReadApples();
+            victorPoints = ReadFriendship();
+        }
         bool rsv = Mod("Rafseazz.RSVCP");
         if (rsv && p.mailReceived.Contains(RidgeVisits.Booked))
         {
@@ -192,6 +196,8 @@ internal sealed partial class Scanner
                             id,route,green,true,rsv,age);
                     }
                     else route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
+                    if (victorPoints.HasValue && VictorStory.Known(id))
+                        storyRisk |= VictorStory.Risk(id, key, route, facts);
                     if (rsv && (map == RidgeShrine.Falls || id == RidgePond.Intro))
                         route = RidgePond.Arrival(route, id, key, ShrineInstalled(), sceneOrigin, time, ReadTravelAccess());
                     if (sve && id is ExpandedFish.Farm or ExpandedFish.Town &&
@@ -314,6 +320,8 @@ internal sealed partial class Scanner
                     if (sve && ApplesStory.Known(id))
                         route = ApplesStory.Arrival(route, facts, id, key, applesScan.HasValue,
                             communityBranch, applesScan.GetValueOrDefault(), sceneOrigin, ReadTravelAccess());
+                    if (sve && VictorStory.Known(id))
+                        route = VictorStory.Arrival(route, id, key, victorPoints.HasValue, facts, sceneOrigin, ReadTravelAccess());
                     if (route.State is State.Now or State.Today)
                         triggers[route] = viaFarm || entry.HasRouteGate || route.RequiresPresence
                             ? entry.Conditions : Array.Empty<StoryCache.Clause>();
@@ -355,6 +363,8 @@ internal sealed partial class Scanner
             StorySources.Events.TryGetValue(id, out var scene);
             bool? hostOnly = EventRules.HostOnlyForGuest(facts.Host, variants, Partial || unparsed?.Contains(id) == true);
             Func<string, bool> access = id == "0" ? map => map == TownVisit.Museum && MuseumEntrance() :
+                sve && VictorStory.Known(id) && scene?.Map is ExpandedFish.Bridge or CellarOrder.House
+                    ? map => map == scene.Map && (seen || StoryEntranceOpen(map)) :
                 farm != null ? map => UniqueLocation(map) && Confirmed(map) :
                 StoryEntrance.Visits.ContainsKey(id) ? map=>seen || OpeningDoor(id,map) :
                 sve && ExpandedFollowUp.Visits.ContainsKey(id) ? map => seen || UniqueLocation(map) && Confirmed(map) :
@@ -380,6 +390,8 @@ internal sealed partial class Scanner
                 best = StarfruitStory.Verify(best, id, variants, unparsed?.Contains(id) == true);
             if (!seen && sve && ApplesStory.Known(id))
                 best = ApplesStory.Verify(best, id, variants, unparsed?.Contains(id) == true, access(best.Map));
+            if (!seen && sve && VictorStory.Known(id))
+                best = VictorStory.Verify(best, variants, unparsed?.Contains(id) == true, access(best.Map));
             if (sve && id == ExpandedFish.Beach)
                 singleTroutVisit = variants.Count == 1 && best.Map == "Beach" && unparsed?.Contains(id) != true;
             // The pack's town token lives outside the key. Check the same
@@ -863,6 +875,7 @@ internal sealed partial class Scanner
         if (Vineyard.Title(id) is { } vineyard) return (vineyard, "SVE");
         if (StarfruitStory.Title(id) is { } apples) return (apples, "SVE");
         if (ApplesStory.Title(id) is { } friendship) return (friendship, "SVE");
+        if (VictorStory.Title(id) is { } victor) return (victor, "SVE");
         if (id == ExpandedFish.Farm) return ("Willy's fishing visit", "SVE");
         if (id == ExpandedFish.Town) return ("A fishing discovery", "SVE");
         if (ExpandedFollowUp.Visits.TryGetValue(id, out var visitData)) return (visitData.Title, "SVE");

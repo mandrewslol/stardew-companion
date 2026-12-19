@@ -253,6 +253,9 @@ internal sealed class Session : IDisposable
         stamp.Add(player.mailReceived.Contains(Townhouse.Theater));
         stamp.Add(player.mailReceived.Contains("Island_Resort"));
         foreach (string id in ApplesStory.PersonalVisits) stamp.Add(player.eventsSeen.Contains(id));
+        foreach (string id in VictorStory.Personal) stamp.Add(player.eventsSeen.Contains(id));
+        stamp.Add(player.eventsSeen.Contains("2000008"));
+        stamp.Add(player.eventsSeen.Contains("2000009"));
         void StarfruitHistory(Farmer farmer)
         {
             stamp.Add(farmer.eventsSeen.Contains("1000037"));
@@ -557,6 +560,8 @@ internal sealed class Session : IDisposable
         if (Stale()) yield break;
         var scanner = new Scanner(helper, player, eventCache, Warn, Prefs, full, cart, storyCache);
         scanner.FirstPanel = traces == 0 && !earlyRows && Prefs.PanelVisible && Board.Enabled(Subject.Journal) &&
+            !(Prefs.Walkthrough && Prefs.SecretsEnabled && Board.Enabled(Subject.Events) && Board.Enabled(Subject.People) &&
+                (Prefs.FocusedPeople.Contains("Victor") || Prefs.FocusedPeople.Contains("Olivia"))) &&
             Game1.activeClickableMenu == null;
         using (var steps = scanner.Run().GetEnumerator())
         {
@@ -584,7 +589,7 @@ internal sealed class Session : IDisposable
         if (Stale() || revision != visibilityRevision) yield break;
         if (scanner.HarvestChanged() || scanner.GuildChanged() || scanner.RidgePathsChanged() ||
             scanner.EmporiumChanged() || scanner.VineyardChanged() || scanner.StoreChanged() || scanner.LedgerChanged() ||
-            scanner.StarfruitChanged() || scanner.ApplesChanged())
+            scanner.StarfruitChanged() || scanner.ApplesChanged() || scanner.VictorChanged())
         {
             dirty = true;
             yield break;

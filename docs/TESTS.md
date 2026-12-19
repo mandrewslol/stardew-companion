@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.22 Missable friendship visits
+
+- Compare the [installed scripts](../Tests/VictorEvidence.ps1), dialogue branches and 1.6.15 fork handling. Check [both Town layouts](../Tests/BridgeEvidence.ps1), construction, conditional exits and the ordinary house door. Inspect the effective queue on a farmer with different history from the host.
+- Run the [queue](../Tests/VictorQueueChecks.cs) and [route checks](../Tests/VictorChecks.cs). Compare six origins at every ten-minute tick from 06:00 through 17:00. Include a Town start, an immediate minecart, adjacent doors, re-entry, a storage detour and optional forage. Check elapsed waits in both day search and the displayed group.
+- Check the enabled character, the other character, disabled categories, an unrevealed guide, explicit dismissal and a single-day skip. A closed visit must leave the checklist without counting as completed. Verify the empty list explanation and stale scan rejection.
+- Pending owner test on a disposable farm. Check the live door order, the winter warning, an active map patch, the house choice and the change from an empty route to a safe onward trip. Compare host and guest separately.
+
 ## 1.3.21 Independent friendship stories
 
 - Run the [personal and network checks](../Tests/ApplesChecks.cs) against all eleven visits. Vary the prior scene, relationship threshold, weather, map, branch and access. Check both portal keys and verify the scoped F8 path with secrets and focused people toggled. A shared benefit must leave another farmer's personal steps intact.

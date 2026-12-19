@@ -308,23 +308,26 @@ internal static partial class RoutePlanner
                     trip.Map, local || (pond & mask) != 0, ~mask, station, village)) continue;
                 int leg = distance[from, i];
                 string previous = from == n ? state.Origin : pool[from].Trip!.Map;
+                int leave = state.Guard == 0 ? clock :
+                    RouteTravel.SafeDeparture(state.Guard, state.Access, clock, previous, trip.Map, leg, pool[i]);
+                if (leave >= RouteTravel.Unreachable) continue;
                 if (trip.Via is { } via && previous != via && Triggers(previous, via,
-                    clock + RouteTravel.TravelMinutes(previous,via,state.Access),mask)) continue;
+                    leave + RouteTravel.TravelMinutes(previous,via,state.Access),mask)) continue;
                 bool crossingMap = leg > 0;
                 if (!crossingMap && trip.Meeting != null && position >= 0)
                     leg = NpcMeeting.Walk(position == n ? null : pool[position].Trip, trip, position == n);
-                if (entries != 0 && crossingMap && !trip.Entry && Triggers(previous, trip.Map, clock + leg, mask)) continue;
+                if (entries != 0 && crossingMap && !trip.Entry && Triggers(previous, trip.Map, leave + leg, mask)) continue;
                 if (entries != 0 && crossingMap && trip.Map == SwampRoute.Clearing &&
-                    Triggers(previous, SwampRoute.Maze, SwampRoute.Crossing(previous, clock, clock + leg), mask)) continue;
+                    Triggers(previous, SwampRoute.Maze, SwampRoute.Crossing(previous, leave, leave + leg), mask)) continue;
                 if (trip.Choice == HighlandKey.Choice && trip.Minutes < HighlandKey.Minutes &&
                     (count != 0 || state.Origin != Highlands.Field)) continue;
-                int end = pool[i].EntryStart(Math.Max(clock + leg, open[i])) + trip.Minutes;
+                int end = pool[i].EntryStart(Math.Max(leave + leg, open[i])) + trip.Minutes;
                 if (end > close[i] || end >= 26 * 60) continue;
                 int next = mask | (1 << i);
                 int crossing = entries & ~(trip.Via == null ? next : mask);
                 if (crossing != 0 && crossingMap && RouteTravel.CrossesBlock(
                     previous, trip.Map, trip.Via, state.Access,
-                    clock, crossing, pool)) continue;
+                    leave, crossing, pool)) continue;
                 int walked = travel + leg;
                 int block = stride[i] * (capacity[i] + 1);
                 int slot = code - code / block * stride[i];
@@ -381,9 +384,12 @@ internal static partial class RoutePlanner
         for (int i = 0; i < prefix.Length; i++)
         {
             var stop = prefix[i].Trip!;
-            int arrival = cursor + RouteTravel.Approach(i == 0 ? state.Origin : prefix[i-1].Trip!.Map,
-                stop, state.Access) + RouteTravel.LocalApproach(state.Origin, prefix, i);
-            int start = prefix[i].EntryStart(Math.Max(arrival, Minutes(stop.Open)));
+            string previous = i == 0 ? state.Origin : prefix[i-1].Trip!.Map;
+            int leg = RouteTravel.Approach(previous, stop, state.Access);
+            int leave = state.Guard == 0 ? cursor :
+                RouteTravel.SafeDeparture(state.Guard, state.Access, cursor, previous, stop.Map, leg, prefix[i]);
+            int arrival = cursor + leg + RouteTravel.LocalApproach(state.Origin, prefix, i);
+            int start = prefix[i].EntryStart(Math.Max(arrival + leave - cursor, Minutes(stop.Open)));
             if (i > 0 && start - arrival > 120) { keep = i; break; }
             cursor = start + stop.Minutes;
         }

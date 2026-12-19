@@ -204,6 +204,8 @@ StarfruitPackingChecks.Run(Check);
 ApplesChecks.Run(Check);
 ApplesSlotChecks.Run(Check);
 ApplesQueueChecks.Run(Check);
+VictorChecks.Run(Check);
+VictorQueueChecks.Run(Check);
 LinkedFishChecks.Run(Check);
 SpiritChecks.Run(Check);
 KartChecks.Run(Check);

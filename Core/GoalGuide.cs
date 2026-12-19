@@ -136,6 +136,11 @@ internal sealed partial class TaskBoard
                 continue;
             }
             targets.Add(p.Id);
+            if (travel.Guard != 0 && VictorStory.Caution(p.Id, travel.Guard) is { } caution)
+            {
+                reason = caution;
+                continue;
+            }
             if (p is { GuideOnly: true, Pack: "SVE", Subject: Subject.Events, Hidden: true, State: State.Reference,
                 Id: "event:69069247" or "event:1054932", Hint.Length: > 0 } && prefs.SecretsEnabled)
                 reason = p.Hint + " Check again when the scene is available.";

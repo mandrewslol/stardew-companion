@@ -39,6 +39,14 @@ internal sealed record ForageBreak(string Map, int Leave, string[] Items, int Ta
         {
             int outbound = RouteTravel.TravelMinutes(from, map, plan.Access);
             int back = RouteTravel.Approach(map, stop, plan.Access);
+            if (state.Guard != 0)
+            {
+                int leave = appointment - idle - direct;
+                int depart = appointment - back - 10;
+                if (RouteTravel.SafeDeparture(state.Guard, state.Access, leave, from, map, outbound) != leave ||
+                    RouteTravel.SafeDeparture(state.Guard, state.Access, depart, map, stop.Map, back, path.Order[index]) != depart)
+                    continue;
+            }
             int extra = outbound + back - direct;
             if (extra < 0 || idle - extra < 30) continue;
             // Avoid long speculative trips. Limit the list to three items,

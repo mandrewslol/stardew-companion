@@ -1,4 +1,6 @@
-# Coverage of 1.3.21
+# Coverage of 1.3.22
+
+With Secrets, Events and Relationships enabled and the relevant person selected, Routes checks two missable Expanded visits. It can delay a Town crossing or avoid a house entrance, including on the way to collect supplies. It checks the loaded scene conditions and ordinary entrance tiles. The planner estimates travel time and cannot predict custom warps, choices made in dialogue or which third-party map edits will load next. The player decides whether to follow the warning.
 
 On Expanded’s Community Center path, the optional vineyard guide follows five host visits around a shared order. An accepted request can lead to a harvest, planting instructions or a partial delivery. The donation trip checks the working plaque and reserves backpack space for known pickups. It assumes separate chest stacks need separate slots, even when the game could merge them. Crop counts are estimates.
 

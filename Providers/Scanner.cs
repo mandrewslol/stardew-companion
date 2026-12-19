@@ -124,7 +124,7 @@ internal sealed partial class Scanner
         stock.Detach();
         var access = full || prefs.Walkthrough ? ReadTravelAccess() : default;
         return new(RouteFacts.Origin(origin), time, day, stock, funds, Mod("FlashShifter.StardewValleyExpandedCP"),
-            Partial, access, season, Game1.year) { GuildTally = guildTally, Community = communityBranch,
+            Partial, access, season, Game1.year) { GuildTally = guildTally, Community = communityBranch, ObservedRisk = storyRisk,
                 FreeSlots = Math.Max(0, p.MaxItems - p.Items.Count(i => i != null)) };
     }
     internal bool FirstPanel { get; set; }
@@ -222,6 +222,8 @@ internal sealed partial class Scanner
                     page = Vineyard.Guide(page, communityBranch, !path.Farmhand, seen, mail, protect, vineyardOrder);
                     if (applesScan is { } apples)
                         page = ApplesStory.Guide(page, communityBranch, apples, seen);
+                    if (victorPoints is { } points)
+                        page = VictorStory.Guide(page, seen, points.Victor, points.Olivia);
                     Pages[i] = starfruit ? StarfruitStory.Guide(page, communityBranch, !path.Farmhand, seen,
                         applesReward, applesOrder, applesDone) : page;
                 }
