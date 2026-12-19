@@ -41,6 +41,7 @@ internal sealed class SharedActions
 
     internal static bool Supported(Page p)
     {
+        if (p.Trip?.Map == Cinema.Map) return RouteFacts.Candidate(p);
         if (p.Subject==Subject.Events && StoryLetter.Valid(p)) return true;
         if (p.Trip?.Choice is Volcano.Climb or LolaOrder.Hunt) return Volcano.Run(p);
         if (p.Trip is { Choice: FestivalBoard.Choice } review)
@@ -96,6 +97,17 @@ internal sealed class SharedActions
         bool volcano = visit.Choice is Volcano.Climb or LolaOrder.Hunt;
         if (p.Id == lead.Id || p.Trip is not { } t || !volcano && t.Choice != visit.Choice || t.Map != visit.Map ||
             !Supported(p)) return false;
+        // One person enters once. A box office purchase cannot stand in
+        // for a visit that was planned around a ticket already in storage.
+        if (visit.Map == Cinema.Map)
+        {
+            if (visit != t || !Supported(lead) || lead.Subject == p.Subject) return false;
+            if (visit == Cinema.Buy) return true;
+            var ticket = lead.Needs![0];
+            var other = p.Needs![0];
+            return ticket.Bag == other.Bag && ticket.Stored == other.Stored &&
+                ticket.LotLabel == other.LotLabel && ticket.Where == other.Where;
+        }
         if (volcano)
         {
             if (!Volcano.Covers(lead, p)) return false;
@@ -140,8 +152,9 @@ internal sealed class SharedActions
         foreach (var p in visible)
         {
             if (fishing && sharedCatches.Contains(p.Id)) continue;
-            // A single bus ticket gets the player to both sides of the board.
-            int? reserved = visit.Choice == FestivalBoard.Choice && p.Trip == visit ? visit.Cost : null;
+            // The lead already covers this bus fare or theater admission.
+            int? reserved = (visit.Choice == FestivalBoard.Choice || visit == Cinema.Buy) &&
+                p.Trip == visit ? visit.Cost : null;
             if (p.Trip is not { } t || !RouteFacts.Fits(t, t.Open, reserved) || !FitsAt(p, minute) ||
                 !Compatible(lead, p) || !eligible(p)) continue;
             if (fishing) sharedCatches.Add(p.Id);
@@ -161,6 +174,11 @@ internal sealed class SharedActions
 
     internal static IEnumerable<string> Directions(Page lead, Page[] others)
     {
+        if (lead.Trip?.Map == Cinema.Map)
+        {
+            yield return "One Movie Ticket can cover both goals. Check each record after entering.";
+            yield break;
+        }
         if (StoryLetter.Valid(lead))
         {
             yield return lead.Trip!.Entry ? "The same visit can start these letters for tomorrow." :

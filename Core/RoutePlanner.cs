@@ -94,6 +94,7 @@ internal static partial class RoutePlanner
         if (pages.Count is < 1 or > 5 || string.IsNullOrWhiteSpace(state.Origin)) return null;
         long cost = 0;
         bool materials = false;
+        bool checkSlots = false;
         bool ticket = false;
         for (int i = 0; i < pages.Count; i++)
         {
@@ -109,8 +110,13 @@ internal static partial class RoutePlanner
                 !Volcano.Allowed(page,state.Origin,state.Access))) return null;
             if ((Reef.Entry(trip.Map) || Reef.Task(page.Id)) &&
                 (state.Partial || !Reef.Valid(page) || !Reef.From(state.Origin,state.Access.ReefEntrance))) return null;
-            if ((page.Id==Cinema.Id || trip.Map==Cinema.Map) &&
-                (state.Partial || !state.Items.Complete || !Cinema.Valid(page))) return null;
+            if (page.Id is Cinema.Id or Cinema.Award || trip.Map == Cinema.Map)
+            {
+                if (state.Partial || !state.Items.Complete || !Cinema.Valid(page) ||
+                    trip == Cinema.Buy && state.Items.Count(Cinema.Ticket) > 0) return null;
+                checkSlots |= state.FreeSlots.HasValue;
+            }
+            else if (StarfruitOrder.IsDonation(trip)) checkSlots = true;
             if (MineRun.IsRun(page) && !MineRun.Verified(page)) return null;
             if ((page.Hunt!=null || trip.Choice==FieldHunt.Choice) &&
                 (state.Partial || !FieldHunt.Valid(page) || trip.Close!=FieldHunt.Deadline(trip.Map,state.Access))) return null;
@@ -125,11 +131,15 @@ internal static partial class RoutePlanner
             materials |= page.Needs is { Length: > 0 } || page.Options != 0;
         }
         if (cost > 0 && cost > state.Gold.GetValueOrDefault()) return null;
+        // A ticket purchase competes for space even on a trip with no
+        // materials. Don't assume an earlier handoff frees a backpack slot.
+        int capacity = checkSlots ? RouteBudget.PickupCapacity(pages, state.FreeSlots.GetValueOrDefault()) : int.MaxValue;
+        if (capacity < 0) return null;
         Journey? journey;
         string[] packing;
         int[] pickupLines = Array.Empty<int>();
         if (materials)
-            journey = RouteBudget.PlanTrip(state, pages, preserveOrder, out packing, out pickupLines, timing);
+            journey = RouteBudget.PlanTrip(state, pages, capacity, preserveOrder, out packing, out pickupLines, timing);
         else
         {
             // Pure visits and purchases need no stack allocation or sorting.

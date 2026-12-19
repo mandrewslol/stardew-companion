@@ -251,6 +251,12 @@ internal sealed class Session : IDisposable
         stamp.Add(Game1.eventsSeenSinceLastLocationChange.Contains("191393"));
         stamp.Add(Game1.eventsSeenSinceLastLocationChange.Contains("502261"));
         stamp.Add(player.achievements.Contains(36));
+        stamp.Add(player.eventsSeen.Contains(Cinema.Scene));
+        stamp.Add(player.lastSeenMovieWeek.Value);
+        stamp.Add(player.team.movieMutex.IsLocked());
+        stamp.Add(player.hasOrWillReceiveMail("canReadJunimoText"));
+        stamp.Add(player.mailReceived.Contains("wizardJunimoNote"));
+        stamp.Add(player.mailbox.Contains("wizardJunimoNote"));
         foreach (string id in KiarraStory.Personal) stamp.Add(player.eventsSeen.Contains(id));
         stamp.Add(player.DialogueQuestionsAnswered.Contains(KiarraStory.Oppose));
         stamp.Add(player.DialogueQuestionsAnswered.Contains(KiarraStory.Support));
@@ -325,6 +331,10 @@ internal sealed class Session : IDisposable
         stamp.Add(player.team.acceptedSpecialOrderTypes.Contains(LinkedFish.Type));
         var host = Game1.MasterPlayer;
         stamp.Add(ReferenceEquals(player, host));
+        stamp.Add(host.mailReceived.Contains("abandonedJojaMartAccessible"));
+        stamp.Add(host.mailReceived.Contains("abandonedJojaMartAccessible%&NL&%"));
+        stamp.Add(host.mailForTomorrow.Contains("abandonedJojaMartAccessible"));
+        stamp.Add(host.mailForTomorrow.Contains("abandonedJojaMartAccessible%&NL&%"));
         foreach (string flag in CeremonyRepairs) stamp.Add(host.mailReceived.Contains(flag));
         // Claire's event flags can change before the theater itself opens.
         stamp.Add(Game1.worldStateIDs?.Contains(Cinema.Built) == true);
@@ -341,10 +351,13 @@ internal sealed class Session : IDisposable
             stamp.Add(farmer.eventsSeen.Contains(Townhouse.Update));
             stamp.Add(farmer.mailReceived.Contains(CommunityProgress.Membership));
             stamp.Add(farmer.mailReceived.Contains(Cinema.Built));
+            stamp.Add(farmer.mailReceived.Contains(Cinema.Built + "%&NL&%"));
             stamp.Add(farmer.mailbox.Contains(Cinema.Built));
             stamp.Add(farmer.mailReceived.Contains(Townhouse.Theater));
+            stamp.Add(farmer.mailReceived.Contains(Townhouse.Theater + "%&NL&%"));
             stamp.Add(farmer.mailbox.Contains(Townhouse.Theater));
             stamp.Add(farmer.mailReceived.Contains(Townhouse.Built));
+            stamp.Add(farmer.mailReceived.Contains(Townhouse.Built + "%&NL&%"));
             stamp.Add(farmer.mailbox.Contains(Townhouse.Built));
             // A queued silent reward has a different ID from a plain letter.
             var queue = farmer.mailForTomorrow;

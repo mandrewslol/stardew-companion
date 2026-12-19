@@ -14,6 +14,19 @@ internal sealed partial class Scanner
             if (f.Length < 2) continue;
             bool done = p.achievements.Contains(n);
             bool hidden = !done && !TaskAccess.Achievement(f, p.achievements.Contains);
+            if (n == 36 && !done)
+            {
+                // Only the ordinary concealed entry has verified prerequisites.
+                var award = new Page(Cinema.Award, Subject.Achievements, Clean(f[0]), Clean(f[1]),
+                    History: History.Incomplete, Hidden: hidden, GuideOnly: true);
+                if (f.Length >= 4 && f[2] == "false" && f[3] == "-1")
+                {
+                    var visit = HostProjectReady(Cinema.Built) ? TheaterVisit() : null;
+                    award = movieGoal.Guide(award, Pages, visit, HostProjectReady(Townhouse.Theater));
+                }
+                Pages.Add(award);
+                continue;
+            }
             AchievementDetails(n, f[0], f[1], done, hidden);
         }
         yield return 0;
@@ -131,9 +144,6 @@ internal sealed partial class Scanner
                     Tip("Unread books and usual sources. Stock and random finds vary.\n\n" + string.Join("\n\n", unread.Select(id =>
                         Name(id) + " • " + (stock.Count(id) > 0 ? stock.Summary(id) : PerfectionDetails.BookSource(id)))),
                         unread.Select(id => "item:" + Rules.ObjectId(id)).ToArray());
-                break;
-            case 36:
-                Tip("Unlock the cinema through the abandoned building project or the development route. Buy a ticket and enter the theater. The game checks entry.");
                 break;
             case 37:
                 text += "\nBring nine high-value, high-quality entries to the fair on Fall 16. Use several categories such as crops, animal products and fish. Submit a display worth at least 90 points for judging.";

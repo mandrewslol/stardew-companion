@@ -9,6 +9,12 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 3. Play normally. Companion updates the remaining stops when the game reports progress. When you’re finished, the next group appears in Active. If there’s only one useful stop, the guide can pick that too.
 4. Click the minus beside a stop to skip it for the rest of today or until you reload. If you skip a Help Wanted posting and then accept the job yourself, the new assignment can still appear. Turn Routes off to see your manual tasks in their original order.
 
+### When two goals share a visit
+
+Two different town paths can open the same destination. Follow uses the repairs already complete on your farm. Before you choose a path, it can leave the next step open. A project that another farmer has already paid for may need an overnight wait.
+
+Some hidden achievements have a trip of their own. Enable **Secrets** and **Achievements** to see those suggestions. If an optional scene fits the same admission, Routes can show both goals on one stop and reserve a single ticket. It checks each result separately when you arrive.
+
 ### Friendship choices
 
 When you follow a Ridgeside heart event, the next step can be a previous visit or time with that person. Turn on spoilers, events and the person's name to see those visits. A response can change the heart limit while the day is in progress. If the character data and social meter disagree near the limit, Companion waits before scheduling another gift. A verified point loss can reopen a visit without replaying a completed scene.

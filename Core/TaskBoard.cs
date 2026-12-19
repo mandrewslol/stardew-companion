@@ -229,9 +229,12 @@ internal sealed partial class TaskBoard
     {
         if (page is not { Subject: Subject.Bundles, BundleRoom: "AbandonedJojaMart", Place: "AbandonedJojaMart",
             History: History.Incomplete, Hidden: false, GuideOnly: false, Excluded: false, PriorCompletion: false,
-            Trip: { Map: "AbandonedJojaMart" } trip, Current: int done, Target: int need } ||
+            Current: int done, Target: int need } ||
             !page.Id.StartsWith("bundle:", StringComparison.Ordinal) || done < 0 || done >= need) return page;
         int allowed = need - done - 1;
+        if (page.Trip == null && allowed == 0 && page.Needs is { Length: > 0 } needs && needs.All(n => n.Missing > 0))
+            return page with { Hint = ClaireHold, Steps = (page.Steps ?? Array.Empty<string>()).Prepend(ClaireHold).ToArray() };
+        if (page.Trip is not { Map: "AbandonedJojaMart" } trip) return page;
         if (allowed == 0)
             return page with { Trip = null, FinalDonationHeld = true, Action = "Save the last donation",
                 Hint = ClaireHold, Steps = new[] { ClaireHold } };
@@ -362,7 +365,8 @@ internal sealed partial class TaskBoard
         // the guide and previously selected tasks, even if the player reveals spoilers.
         if (p.Locked != "" || p.GuideOnly || p.History == History.Complete || p.PriorCompletion || p.Subject is Subject.Items or Subject.Storage ||
             p.Id == "calendar:today" || p.Id.StartsWith("total:") || PerfectionRules.AwardPending(p)) return false;
-        if (p.Subject == Subject.Achievements && p.Id.StartsWith("slay:", StringComparison.Ordinal))
+        if (p.Id is Cinema.Award or Cinema.Id ||
+            p.Subject == Subject.Achievements && p.Id.StartsWith("slay:", StringComparison.Ordinal))
             return travel is { Partial: false } && RouteFacts.Candidate(p) &&
                 RoutePlanner.Plan(travel, new[] { p }) != null;
         if (p.Subject == Subject.People && p.Id.StartsWith("person:", StringComparison.Ordinal) &&

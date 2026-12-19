@@ -140,14 +140,18 @@ internal sealed partial class TaskBoard
                 reason ??= skipped.Contains(p.Id) ? "Skipped for today." : "This step is on hold. Check Routes in F8 to retry.";
                 continue;
             }
+            if (HeldDonation(p.Id)) { reason = ClaireHold; continue; }
             bool summary = p.Subject == Subject.Perfection ||
-                p.Subject == Subject.Achievements && !p.Id.StartsWith("slay:", StringComparison.Ordinal);
+                p.Subject == Subject.Achievements && !p.Id.StartsWith("slay:", StringComparison.Ordinal) &&
+                (p.Id != Cinema.Award || p.GuideOnly);
             if (!summary && !Allowed(p))
             {
                 reason ??= Enabled(p.Subject) ? "Check the selected people in F8." : "Enable " + Label(p.Subject) + " in the task filters.";
                 continue;
             }
             targets.Add(p.Id);
+            if (Cinema.Personal(p) && p.GuideOnly && p.Hint != "" && p.GoalSteps == null)
+                reason = p.Hint;
             if (travel.Guard != 0 && VictorStory.Caution(p.Id, travel.Guard) is { } caution)
             {
                 reason = caution;
@@ -195,7 +199,7 @@ internal sealed partial class TaskBoard
         {
             if (++trials > 64) break;
             if (Preparatory(p) && Prepare(new[] { p }) is { } prep)
-                return new(choices[p.Id] + "\n\n" + prep.Reason + "\n" +
+                return new(choices[p.Id] + "\n\n" + (p.Hint == ClaireHold ? ClaireHold + "\n" : "") + prep.Reason + "\n" +
                     string.Join("\n", p.GatherToday!.Where(n => n.Missing > 0).Select(n => n.Action).Take(5)), p.Id, true);
             if (!Timed(p)) continue;
             bool direct = p.Id == Emporium.MeetingPage && id == p.Id;

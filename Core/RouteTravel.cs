@@ -557,7 +557,7 @@ internal static partial class RouteTravel
                 if (last!=0 || !Reef.Valid(pages[i]) || !Reef.From(origin,access.ReefEntrance)) return null;
                 last=1<<i;
             }
-            if (trip.Map==Cinema.Map || pages[i].Id==Cinema.Id)
+            if (trip.Map==Cinema.Map || pages[i].Id is Cinema.Id or Cinema.Award)
             {
                 if (last!=0 || origin==Cinema.Map || !Cinema.Valid(pages[i])) return null;
                 last=1<<i;

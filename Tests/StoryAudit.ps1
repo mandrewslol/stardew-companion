@@ -897,6 +897,7 @@ if ($known['SVE']) { Assert-Pondwood $known['SVE'] }
 if ($known['SVE']) { Assert-Badlands $known['SVE'] $dll }
 if ($known['SVE']) { Assert-Highlands $known['SVE'] $dll }
 if ($known['SVE']) { Assert-Townhouse $known['SVE'] $dll }
+Assert-VanillaCinema $dll $cm
 if ($known['SVE']) { Assert-Cinema $known['SVE'] $dll $cm }
 if ($known['SVE']) { Assert-Reef $known['SVE'] $dll }
 if ($known['SVE']) { Assert-Volcano $known['SVE'] $dll $cm }

@@ -109,7 +109,7 @@ internal sealed class SharedGoals
         {
             var trip = page.Trip!;
             // Reviewing two mutually exclusive postings gives one decision.
-            if (trip.Choice.Length == 0 || trip.Choice == FestivalBoard.Choice || trip.Cost != 0 ||
+            if (trip.Choice.Length == 0 || trip.Choice == FestivalBoard.Choice || trip.Cost != 0 && trip != Cinema.Buy ||
                 !SharedActions.Supported(page) || !RouteFacts.Candidate(page)) continue;
             var key = (trip.Map, Volcano.Run(page) ? Volcano.Climb : trip.Choice);
             groups ??= new();

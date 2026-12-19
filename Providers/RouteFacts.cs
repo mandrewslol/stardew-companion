@@ -69,7 +69,8 @@ internal sealed partial class Scanner
             _ when StoryEntrance.First(id) => OpeningDoor(id[6..],map),
             RidgeVisits.Village or RidgeVisits.Hike when id.StartsWith("event:",StringComparison.Ordinal) &&
                 RidgeCalendar.Visits.TryGetValue(id[6..],out var calendar) && calendar.Map==map => visited || CableVisit(map),
-            Cinema.Map => id==Cinema.Id && admission?.Stop!=null && !TheaterChanged(),
+            Cinema.Map => (id==Cinema.Id && admission?.Stop!=null && !p.eventsSeen.Contains(Cinema.Scene) ||
+                id==Cinema.Award && ticketVisit?.Stop!=null && !p.achievements.Contains(36)) && !TheaterChanged(),
             Reef.Map or Reef.Room => Reef.Task(id) && ReefAccess(map),
             "JojaMart" when id is "event:"+Townhouse.Start or "event:"+Vineyard.Start or "event:"+FirstYear.Claire or MorrisStory.ShopPage => JojaClose() > 0,
             ExpandedFish.River when id == "event:" + FirstYear.Sophia => FirstVineyardOpen(),

@@ -156,7 +156,7 @@ internal sealed class Index
                 page.Id.StartsWith("bundle:", StringComparison.Ordinal))
                 (gatedRooms ??= new(StringComparer.Ordinal)).Add(page.BundleRoom);
             if (page.Subject == Subject.Secrets || page.Hidden && page.RequiresEvent != null ||
-                KiarraStory.Reference(page) || TownCeremony.Reference(page) ||
+                KiarraStory.Reference(page) || TownCeremony.Reference(page) || Cinema.Personal(page) ||
                 page.Hidden && page.Subject == Subject.Events && page.Pack == "SVE" &&
                     (Emporium.Reference(page) || MorrisProjects.Reference(page) || Vineyard.Reference(page) || StarfruitStory.Reference(page) || ApplesStory.Reference(page) ||
                     VictorStory.Reference(page) || FirstYear.Reference(page) || ClaireStory.Reference(page) ||
@@ -173,7 +173,7 @@ internal sealed class Index
             if ((!page.Hidden && page.Subject != Subject.Secrets) || reveal && (only == null || only == page.Subject))
             {
                 visibleSpoilers |= page.Subject == Subject.Secrets || page.Hidden && page.Subject == Subject.Journal ||
-                    ConcealedGuild(page);
+                    ConcealedGuild(page) || Cinema.Personal(page);
                 Pages[page.Id] = page;
             }
         }
@@ -262,7 +262,7 @@ internal sealed class Index
         if (!reserve && secrets && withSecrets != null) return withSecrets;
         if (!secrets && withoutSecrets != null) return withoutSecrets;
         var ordinary = Ordered.Where(p => p.Subject != Subject.Secrets && !(p.Hidden && p.Subject == Subject.Journal) &&
-            !ConcealedGuild(p));
+            !ConcealedGuild(p) && !Cinema.Personal(p));
         var rows = secrets ? ordinary.Concat(panelSecrets) : ordinary;
         var tasks = new Index(reserve ? rows.Select(TaskBoard.ReserveDonation) : rows, true, dayOfMonth: DayOfMonth, here: Here, ordering: this);
         if (reserve) beforeTheater = tasks;

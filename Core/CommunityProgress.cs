@@ -25,6 +25,10 @@ internal static class CommunityProgress
     }
     internal static History Repair(bool hostDone, bool otherOrPending) =>
         hostDone ? History.Complete : otherOrPending ? History.Unknown : History.Incomplete;
+    // A guest's report can protect the last store donation, but cannot
+    // retire the host's opening quests on an unfinished Center path.
+    internal static bool TheaterClosesStore(bool ceremony, bool hostTheater, bool anyFunding) =>
+        hostTheater || ceremony && anyFunding;
     internal static bool Superseded(string id) => id.StartsWith("bundle:", StringComparison.Ordinal) ||
         id is "community:next" or "community:Celebration" or "community:Store" or "quest:26";
     internal const string PersonalWizard = "community:Wizard";

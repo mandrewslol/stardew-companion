@@ -444,6 +444,12 @@ internal sealed partial class Scanner
                     (seen || Visited("Town") && ReadTravelAccess().EmporiumDoor) :
                 scene is { Script: false } && Interiors.Known(scene.Map) ? FirstVisit(scene.Map) : visited;
             var best = EventRules.Best(variants, access, (int)Game1.season);
+            if (sve && !seen && id == Cinema.Scene && !Cinema.SceneKey(eventCache.GetValueOrDefault(Cinema.Map),
+                variants.Count, unparsed?.Contains(id) == true))
+            {
+                admission = new(null, null, "Confirm the changed theater scene.", true);
+                best = EventEntry.Check(best, admission.Reason);
+            }
             bool verifiedKiarra = kiarra != null && kiarraScan.HasValue && KiarraStory.Confirmed(kiarra, best.Map,
                 variants.Count, unparsed?.Contains(id) == true, eventCache.GetValueOrDefault(best.Map));
             if (kiarra != null && !seen)
@@ -688,7 +694,7 @@ internal sealed partial class Scanner
             }
             if (sve && id==Cinema.Scene && admission is { } movie)
             {
-                foreach (string line in movie.Directions(FinishedTheater(Townhouse.Theater),facts.Seen("191393"),p.spouse=="Claire"))
+                foreach (string line in movie.Directions(HostProjectReady(Townhouse.Theater),facts.Seen("191393"),p.spouse=="Claire"))
                 {
                     steps.Add(line);
                     body.Append("\n\n").Append(line);

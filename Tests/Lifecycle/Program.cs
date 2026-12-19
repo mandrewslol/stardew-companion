@@ -592,6 +592,19 @@ foreach (var change in new Action<Farmer>[] {
     f => f.mailReceived[0] = "qiCave",
     f => f.queued.Add("QiChallengeComplete"),
     f => f.achievements[0] = 36,
+    f => f.eventsSeen.Add("015305930"),
+    f => f.lastSeenMovieWeek.Value++,
+    f => f.movieMutex.Locked = true,
+    f => f.mailReceived[0] = "canReadJunimoText",
+    f => f.mailReceived[0] = "wizardJunimoNote",
+    f => f.mailReceived[0] = "ccMovieTheater%&NL&%",
+    f => f.mailReceived[0] = "ccMovieTheaterJoja%&NL&%",
+    f => f.mailReceived[0] = "morrisTownhouse%&NL&%",
+    f => f.mailbox[0] = "wizardJunimoNote",
+    _ => Game1.MasterPlayer.mailReceived.Add("abandonedJojaMartAccessible"),
+    _ => Game1.MasterPlayer.mailReceived.Add("abandonedJojaMartAccessible%&NL&%"),
+    _ => Game1.MasterPlayer.queued[0] = "abandonedJojaMartAccessible",
+    _ => Game1.MasterPlayer.queued[0] = "abandonedJojaMartAccessible%&NL&%",
     _ => Game1.eventsSeenSinceLastLocationChange[0] = "191393",
     _ => Game1.eventsSeenSinceLastLocationChange[0] = "502261",
     f => f.mailReceived[0] = "JojaMember",
@@ -906,6 +919,11 @@ namespace StardewValley
         public int deepestMineLevel = 0;
         public HashSet<int> secretNotesSeen = new();
         public List<int> achievements = new();
+        public sealed class MovieWeek { public int Value = -1; }
+        public MovieWeek lastSeenMovieWeek = new();
+        public Farmer movieMutex => this;
+        public bool Locked { get; set; }
+        public bool IsLocked() => Locked;
         public Farmer team => this;
         public Farmer acceptedDailyQuest => this;
         public bool Value => false;

@@ -49,31 +49,36 @@ internal sealed class RouteBudget
         return plan.Read(pages, stock, gold, origin: null) && plan.Select(0, out _);
     }
 
+    // Leave room for items received during the trip, even when no stop
+    // needs a chest. A stored ticket is charged by its actual allocation
+    // below. A ticket already carried needs no extra slot.
+    internal static int PickupCapacity(IReadOnlyList<Page> pages, int free)
+    {
+        int remaining = Math.Max(0, free);
+        for (int i = 0; i < pages.Count; i++)
+        {
+            var page = pages[i];
+            var trip = page.Trip!;
+            if (page.Harvest != null || trip.Choice.StartsWith("cast:", StringComparison.Ordinal) ||
+                page.CartFor != "" || ExpandedFollowUp.ReservesSlot(page.Id) || FreshOrder.Cooking(page) ||
+                page.Subject == Subject.Cooking || trip.Choice.StartsWith("craft:", StringComparison.Ordinal) ||
+                trip == Cinema.Buy || trip == StoryLetter.Box)
+                if (--remaining < 0) return -1;
+        }
+        return remaining;
+    }
+
     // One allocation can require a long detour while a different set of
     // stacks or bundle donations fits the same trip. There are at most four
     // legal pickup areas (see Usable). Read all claims once, then compare
     // the backpack alone and the feasible singletons and pairs.
-    internal static Journey? PlanTrip(TravelState state, IReadOnlyList<Page> pages,
+    internal static Journey? PlanTrip(TravelState state, IReadOnlyList<Page> pages, int pickupCapacity,
         bool preserveOrder, out string[] packing, out int[] pickupLines, SharedGoals? timingGoals = null)
     {
         packing = Array.Empty<string>();
         pickupLines = Array.Empty<int>();
-        var budget = new RouteBudget();
+        var budget = new RouteBudget { pickupSlots = pickupCapacity };
         if (!budget.Read(pages, state.Items, state.Gold, state.Origin)) return null;
-        // A partial vineyard load was sized for this backpack. Other stops
-        // compete for the same space. Never assume a prior stop frees a slot.
-        for (int i = 0; i < pages.Count; i++)
-        {
-            if (!StarfruitOrder.IsDonation(pages[i])) continue;
-            budget.pickupSlots = Math.Max(0, state.FreeSlots.GetValueOrDefault());
-            foreach (var page in pages)
-                if (page.Harvest != null || page.Trip!.Choice.StartsWith("cast:", StringComparison.Ordinal) ||
-                    page.CartFor != "" || ExpandedFollowUp.ReservesSlot(page.Id) || FreshOrder.Cooking(page) ||
-                    page.Subject == Subject.Cooking || page.Trip.Choice.StartsWith("craft:", StringComparison.Ordinal) ||
-                    page.Trip == Cinema.Buy || page.Trip == StoryLetter.Box)
-                    if (--budget.pickupSlots < 0) return null;
-            break;
-        }
         if (state.FutureStock is { Count: > 0 } held && state.Items.Complete && !state.Partial &&
             budget.lots.Exists(held.ContainsKey))
             budget.later = budget.lots.Select(lot => held.GetValueOrDefault(lot)).ToArray();

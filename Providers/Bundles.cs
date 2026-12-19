@@ -5,6 +5,7 @@ namespace StardewCompanion;
 internal sealed partial class Scanner
 {
     private CommunityBranch communityBranch = CommunityBranch.Check;
+    private MovieGoal movieGoal = new(CommunityBranch.Check, false, false, false, false, false, false);
     private readonly Dictionary<string, History> communityRepairs = new(StringComparer.Ordinal);
     internal (int Id, bool[] Slots)? StoreDonations { get; private set; }
 
@@ -89,12 +90,15 @@ internal sealed partial class Scanner
         }
         bool roomsDone = host.hasCompletedCommunityCenter();
         bool restored = ceremony || roomsDone;
-        bool theater = host.hasOrWillReceiveMail("ccMovieTheater");
-        bool storeOpen = ceremony && (host.mailReceived.Contains("abandonedJojaMartAccessible") ||
-            host.mailReceived.Contains("abandonedJojaMartAccessible%&NL&%")) && !Queued(host, "abandonedJojaMartAccessible");
+        bool funded = farmers.Any(f => ProjectRecord(f, Cinema.Built) || ProjectRecord(f, Townhouse.Theater));
+        bool theater = CommunityProgress.TheaterClosesStore(ceremony, ProjectRecord(host, Cinema.Built), funded);
+        bool storeOpen = ceremony && HostProjectReady("abandonedJojaMartAccessible");
+        bool waitingForHost = ceremony && !storeOpen && !host.eventsSeen.Contains(TownCeremony.Center);
         bool festival = JournalFestival;
         bool readable = p.hasOrWillReceiveMail("canReadJunimoText");
         bool projectsDone = member && Utility.hasFinishedJojaRoute();
+        movieGoal = new(communityBranch, ceremony, storeOpen, projectsDone, host.eventsSeen.Contains("502261"),
+            p.eventsSeen.Contains("502261"), funded, waitingForHost);
         bool Quest(string id) => p.questLog.Any(q => q != null && q.id.Value == id && !q.destroy.Value && !q.completed.Value);
         var step = CommunityProgress.Next(member, joining, projectsDone, restored, ceremony, storeOpen, theater,
             host.mailReceived.Contains, host.eventsSeen.Contains, flag => flag == "canReadJunimoText" ? readable : Has(flag),
@@ -147,9 +151,8 @@ internal sealed partial class Scanner
             // the Town scene. The following farm announcement isn't required.
             bool? deskOpen = !Mod("FlashShifter.StardewValleyExpandedCP") ? true :
                 ExpandedRoutesInstalled() ? p.eventsSeen.Contains(CommunityProgress.DeskScene) : null;
-            if (CommunityProgress.Theater(p.eventsSeen.Contains("502261"), FinishedTheater(Cinema.Built),
-                movieOrder || theater || farmers.Any(f => f.hasOrWillReceiveMail(Cinema.Built) ||
-                    f.hasOrWillReceiveMail(Townhouse.Theater)), funds, deskOpen) is { } cinema)
+            if (CommunityProgress.Theater(p.eventsSeen.Contains("502261"), HostProjectReady(Cinema.Built),
+                funded, funds, deskOpen) is { } cinema)
             {
                 bool available = cinema.state == State.Today &&
                     CommunityProgress.CanOrder(Member(p), busy, funds, 500000, time, festival, walk, close);
@@ -162,7 +165,8 @@ internal sealed partial class Scanner
                     !available && cinema.state == State.Today ? State.Blocked : cinema.state, cinema.history,
                     available ? "JojaMart" : "", action: available ? "Fund the movie theater" : "",
                     hint: available ? "JojaMart / 500,000g" : "", guideOnly: !available,
-                    links: prerequisite, goalSteps: prerequisite);
+                    links: prerequisite, goalSteps: prerequisite,
+                    locked: !available && prerequisite == null && cinema.history == History.Incomplete ? detail : "");
             }
             yield break;
         }
@@ -198,7 +202,9 @@ internal sealed partial class Scanner
                 string[]? goalSteps = null;
                 if (known && !complete && !accessible && !theater)
                 {
-                    if (extra && step is CommunityStep.Celebration or CommunityStep.Store)
+                    if (extra && waitingForHost && roomsDone && Game1.IsMasterGame)
+                        goalSteps = new[] { "community:Celebration" };
+                    else if (extra && step is CommunityStep.Celebration or CommunityStep.Store)
                         goalSteps = new[] { "community:" + step };
                     else if (!readable && (extra && storeOpen || !extra && !restored && threshold != null) &&
                         step is CommunityStep.Introduction or CommunityStep.Tablet or CommunityStep.MailTomorrow or
@@ -215,7 +221,7 @@ internal sealed partial class Scanner
                 if (!complete)
                 {
                     if (!accessible)
-                        body += extra && ceremony && !storeOpen && !theater ? "\nAn overnight event after rain or a storm can open the store." :
+                        body += extra && ceremony && !storeOpen && !theater ? "\n" + (waitingForHost ? MovieGoal.Ceremony : MovieGoal.Weather) :
                             !readable ? "\nLearn to read the scrolls before donating." :
                             threshold > finished ? $"\nFinish {threshold - finished} more bundles to open this room." :
                             "\nConfirm room access before gathering supplies.";

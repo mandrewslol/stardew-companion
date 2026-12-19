@@ -53,6 +53,28 @@ internal static class ClaireBundleChecks
         }
 
         var (last, morning) = Fixture(1, 2);
+        var award = new MovieGoal(CommunityBranch.Open, true, true, false, false, false, false)
+            .Guide(new(Cinema.Award, Subject.Achievements, "Award", "", History: History.Incomplete,
+                Hidden: true, GuideOnly: true), [last], null, false);
+        var movie = new TaskBoard(OptIn());
+        movie.Publish(new Index([award, last, Visit, Person], false), morning);
+        check(movie.NextStep(Cinema.Award) is { StepId: null } paused && paused.Explanation.Contains("Claire") &&
+            !movie.HasTrip, "a nested theater goal respects the protected last donation");
+        movie.TogglePerson("Claire");
+        check(movie.NextStep(Cinema.Award).StepId == Id, "release the nested step when focus ends");
+        var missing = last with { State = State.Blocked, Action = "Prepare supplies", Trip = null,
+            Needs = [new("(O)Example", "Sample", 1, 0, 0, "")], Steps = ["Visit the abandoned store."] };
+        var gather = new MaterialGate([], _ => new SupplyRoute()).Apply(missing, false, null, out bool known);
+        var collecting = new TaskBoard(OptIn());
+        collecting.Publish(new Index([award, gather, Person, Visit], false), morning);
+        check(known && collecting.NextStep(Cinema.Award) is { StepId: Id } prep && prep.Explanation.Contains("Claire") &&
+            collecting.CurrentPrep != null && collecting.CurrentTrip == null &&
+            collecting.Rows.Single().Directions().Any(s => s.Contains("Claire")) &&
+            collecting.Rows.Single().Directions().All(s => !s.Contains("Donate") && !s.Contains("Visit the abandoned")),
+            "prepare the remaining option without encouraging the protected donation");
+        collecting.ToggleSubject(Subject.Secrets);
+        check(collecting.Rows.Single().Directions().All(s => !s.Contains("Claire")),
+            "no protected scene details in ordinary gathering directions");
         var source = new Index([last, Visit, Person], false);
         var prefs = OptIn();
         var guide = new TaskBoard(prefs);

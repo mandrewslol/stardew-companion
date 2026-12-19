@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.30 Theater construction and personal admission
+
+1. Compare [installed conditions](../Tests/CinemaEvidence.ps1) for the personal award, weekly limit, ticket, box office, two base map overlays, three Expanded facades and both lobby exits. Check the conditional lobby scene independently.
+2. [Follow the award](../Tests/MovieGoalChecks.cs) through undecided, Center, Joja, joining and conflicting records. Check remixed donations, a guest, a shared repair, a locked desk, a paid project, a changed path, the current player's award and scoped F8 reveals. Repeat with [the last donation on hold](../Tests/ClaireBundleChecks.cs).
+3. [Share one admission](../Tests/MovieSharedChecks.cs) with a permitted event. Vary the queue, filters, skip and remaining time. [Test capacity](../Tests/MovieBudgetChecks.cs) with competing pickups, a full backpack, carried and stored tickets, stale office offers and one fewer slot.
+4. Change the movie week, lock, scene, store record, letter or personal award during an unfinished [scan](../Tests/Lifecycle/Program.cs). Pending owner test on disposable copies. Compare the actual exterior before and after construction and the personal record on both paths, including a guest and a farm without Expanded.
+
 ## 1.3.29 Town ceremonies on both paths
 
 1. Compare [both base Town keys and Expanded replacements](../Tests/CeremonyEvidence.ps1), command effects, host mail reads, project alternatives, weather and personal platform checks. A project can be inherited from a previously finished room.

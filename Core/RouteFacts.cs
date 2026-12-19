@@ -62,7 +62,7 @@ internal static class RouteFacts
             (page.Id.StartsWith("letter:",StringComparison.Ordinal) || StoryLetter.TryGet(page.Id,out _)))
             return StoryLetter.Valid(page);
         if (Reef.Task(page.Id) || page.Trip?.Map is Reef.Map or Reef.Room) return Reef.Valid(page);
-        if (page.Id==Cinema.Id || page.Trip?.Map==Cinema.Map) return Cinema.Valid(page);
+        if (page.Id is Cinema.Id or Cinema.Award || page.Trip?.Map==Cinema.Map) return Cinema.Valid(page);
         if (MineRun.IsRun(page)) return MineRun.Verified(page);
         if (page.Hunt!=null || page.Trip?.Choice==FieldHunt.Choice) return FieldHunt.Valid(page);
         if (page.Seeds!=null || page.Id is SeedRun.Id or CavernCrop.Id || page.Trip?.Choice==SeedRun.Choice) return SeedRun.Valid(page);
@@ -139,8 +139,8 @@ internal static class RouteFacts
                 Volcano.Visit(trip,id) ? trip : null;
         if (Reef.Task(id) || Reef.Entry(map))
             return expanded && restrictedAccess && !festival && Reef.Visit(id)==trip ? trip : null;
-        if (map==Cinema.Map || id==Cinema.Id)
-            return id==Cinema.Id && expanded && restrictedAccess && !festival && !atMap &&
+        if (map==Cinema.Map || id is Cinema.Id or Cinema.Award)
+            return (id==Cinema.Award || id==Cinema.Id && expanded) && restrictedAccess && !festival && !atMap &&
                 (trip==Cinema.Admit || trip==Cinema.Buy) ? trip : null;
         if (map==Townhouse.Map && (!expanded || festival || !restrictedAccess || !scene || trip.Cost!=0 ||
             trip.Minutes!=SceneMinutes || id!="event:"+Townhouse.Visit)) return null;

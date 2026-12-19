@@ -32,8 +32,8 @@ internal sealed partial class Scanner
         {
             started |= farmer.eventsSeen.Contains(Townhouse.Start);
             updated |= farmer.eventsSeen.Contains(Townhouse.Update);
-            pending |= Pending(farmer, Townhouse.Built);
-            funded |= Pending(farmer, Townhouse.Theater) || Pending(farmer, Cinema.Built);
+            pending |= ProjectRecord(farmer, Townhouse.Built);
+            funded |= ProjectRecord(farmer, Townhouse.Theater) || ProjectRecord(farmer, Cinema.Built);
         }
         bool completed = p.team.completedSpecialOrders.Contains(Townhouse.Order);
         bool verified = townhouseTerms, active = false;
@@ -54,9 +54,5 @@ internal sealed partial class Scanner
         return new(Game1.IsMasterGame, Utility.hasFinishedJojaRoute(), Has(Townhouse.Theater), funded,
             firstYear?.Morris, firstYear?.SocialClosed ?? true, Has(Townhouse.Built), pending,
             started, updated, completed, verified, active, attempt);
-
-        static bool Pending(Farmer farmer, string flag) => farmer.mailReceived.Contains(flag) ||
-            farmer.mailbox.Contains(flag) || farmer.mailForTomorrow.Contains(flag) ||
-            farmer.mailForTomorrow.Contains(flag + "%&NL&%");
     }
 }

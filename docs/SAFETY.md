@@ -1,4 +1,6 @@
-# Save safety and mod compatibility for 1.3.29
+# Save safety and mod compatibility for 1.3.30
+
+The admission check reads existing map actions, mail, achievement records, the movie week, the screening lock and data assets. It never enters a location, locks the theater, spends a ticket, selects a movie or opens a shop. The game's movie selection helper can change the forced movie ID. Companion reads the catalogue directly. The offline audit inspects method metadata without calling the entry or award routines.
 
 Ceremony checks compare existing Town keys, received flags, personal scene IDs and local weather. Both scans use the same local parser. The guide does not run the game's event commands, issue a reward, submit an achievement or access Steam. The checks for platform calls read installed method metadata during development only.
 

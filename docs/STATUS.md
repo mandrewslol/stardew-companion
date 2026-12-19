@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.29 (`dist/StardewCompanion-1.3.29-6E866F6A.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `6E866F6A8647578E271A9A3B76B9B40C750ED28C3514D06ED55850E634B97935` |
-| Next action | Continue P34 with 1.3.30. Check Two Thumbs Up and theater access on both town paths, then review Kiwi and Lola. Consider the next player release after the theater checks. |
+| Release | Stardew Companion 1.3.30 (`dist/StardewCompanion-1.3.30-7F6B107C.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `7F6B107CA8D4D86035D587275E51E29756F212EC46F20D1FF7944DBF7A146458` |
+| Next action | Continue P34 with 1.3.31. Check Kiwi and the Ninja House door in docs/research/RIDGESIDE.md, then Lola and the shed. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.30 • One visit on either town path
+
+[The theater audit](research/BASE.md#one-theater-two-construction-paths) distinguished the shared building, the host's overnight event, the current shopper's offer, Expanded's optional scene and the entering farmer's achievement. [Follow](../Core/MovieGoal.cs) now checks the ceremony, actual remixed store bundle or eligible development project before the ticket trip. The [planner](../Core/RouteBudget.cs) checks room for a ticket and competing pickups. One entrance can serve two goals without double spending. A nested goal and preparation advice respect Claire's donation hold. A guest's progress cannot hide unrelated early Community steps. The game applies the new day's weather before checking the overnight event.
+
+Final [checks](TESTS.md#1330-theater-construction-and-personal-admission) passed the installed method, event, shop and map comparisons, 165,294 offline checks, 1,032 lifecycle assertions including 22 interruptions, 664 event cases, 1,953 paths, read-only audit (238 roots, 365 bodies), both previews and package verification. Repeated the suite after checking changed mail and the incoming weather. The first partial-scan test mistook retained internal IDs for visible directions. It now verifies a paused guide, empty rows and no current trip. All 1,116 records and 845 grouped or linked examples stayed stable. Seven pairs per profile matched task IDs and order against 1.3.29. Median panel, guide and full times with the substitute scanner were 83.95 → 83.79, 125.16 → 125.32 and 138.60 → 137.83 ms.
+
+No deployment, game launch or live save test. Actual multiplayer timing, forced or custom movie choices and map refreshes still need owner testing. Independent Ridgeside review identified the next checks. Kiwi's social access and the first 500-point visit have different prerequisites. The Ninja House can close after an earlier visit. Lola's shed can exclude a rainy-day scene without making that scene a prerequisite for the rings order.
 
 ## 1.3.29 • Check both town ceremonies before planning a trip
 

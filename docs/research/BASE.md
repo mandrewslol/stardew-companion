@@ -85,6 +85,29 @@ Quest 1 is a separate location visit. The installed WizardHouse key needs person
 | [Desert](https://stardewvalleywiki.com/The_Desert) and [Skull Cavern](https://stardewvalleywiki.com/Skull_Cavern) | Verify travel method separately from the Skull Key, actual cavern entrance, challenge letter, level reached and any additional clue. | Totems and the obelisk can bypass bus travel. Festival access does not prove permanent access. The Mysterious Qi deliveries for the Casino are a different chain. |
 | [Museum](https://stardewvalleywiki.com/Museum) and sewer | Vanilla uses the 60-donation milestone. Check a personal key or confirmed access and any live replacements. | Expanded changes the key path and removes a base event. Avoid demanding a second key or promising the vanilla handoff under the expansion. |
 
+### One theater, two construction paths
+
+The [Movie Theater](https://stardewvalleywiki.com/Movie_Theater) is an example of a shared outcome. [Two Thumbs Up](https://stardewvalleywiki.com/Achievements) is a personal achievement. Expanded also has a lobby event. These are three separate records.
+
+| Evidence on this farm | What Follow can do |
+| --- | --- |
+| No membership, no finished Center | Keep the decision open. A bus repair alone cannot tell us how the player will finish the town. |
+| Restored Center | Check the host celebration. The overnight event can occur before a rainy or stormy day. Only the actual access record opens the next step. |
+| Open store | A farmer may still need the scroll or Wizard. Resolve the store's own room, slot count and completed options from this farm. Leave the last donation available if the player is protecting Claire's visit. |
+| Joja membership | Check remaining projects, counting previous repairs. The host's celebration and the farmer's access to the counter can differ. Expanded can replace the counter until a personal Town visit. The theater costs 500,000g. No donation route belongs here. |
+| Funded or conflicting reports | Don't recommend a second payment. A queued repair, including a silent message to another farmer, cannot prove the door has opened. |
+| Finished theater | The host's received flags select the site. Check the actual door and lobby. Only suggest the office if the ticket and listing still match, the catalog has a movie and a backpack slot is available. |
+
+`Town.MakeMapModifications` IL_038a–03a9 can show the ruined building after **any** farmer's celebration. The door requires the host's delivered access flag. The overnight event in `Utility.pickFarmEvent` tests the **host's own** 191393 and rain or lightning after the new day's weather has been applied. This agrees with the [Missing Bundle timing](https://stardewvalleywiki.com/Bundles#Abandoned_JojaMart). Another overnight event can take priority. A weather forecast alone never proves access.
+
+`JojaMart.checkAction` IL_0221–0269 checks the shopper's own 502261 and the absence of received or pending ccMovieTheater before offering the purchase. A farmer who already has that visit and a verified offer can use the counter even if the host's history differs. A stale guest theater record can stop a duplicate payment without suppressing the host's unrelated early scroll quests.
+
+The [installed method and content checks](../../Tests/CinemaEvidence.ps1) verify the two Town map patches and Expanded's three facades. The former JojaMart entrance is at (95,50). The former Center entrance is at (52,19). The corresponding ticket counters are at (98,51) and (55,20). The same lobby exits use a different offset on each path.
+
+The entrance checks the current farmer's movie week, festival, time, screening lock and ticket. Normal admission consumes one ticket. Enter between 9 am and 9 pm inclusive. Buying first adds ten minutes to the route estimate. A ticket at home can be worth collecting tomorrow if a detour would miss closing today.
+
+In Stardew 1.6.15, `MovieTheater.resetLocalState` calls `Game1.getAchievement(36, true)` at IL_0009. The shared-credit branch accepts IDs below 32. Companion checks this farmer's actual achievement collection. Neither another farmer's visit nor an invitation, a movie week or Expanded's optional event 015305930 proves personal credit. A common entrance may serve both goals when the lobby queue permits it. Their completion checks remain separate.
+
 ## Smaller choices that change the answer
 
 * [Farm type](https://stardewvalleywiki.com/Quests) changes the tutorial. The installed quest table sends 6 to host-only 7 and general 8, but Meadowlands 132 to host-only 8 and general 133. The host qualifier attaches to a particular successor. The two starts converge on the scarecrow. They are never two prerequisites for it.
