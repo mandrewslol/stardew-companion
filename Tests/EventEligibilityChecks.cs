@@ -64,6 +64,13 @@ internal static class EventEligibilityChecks
         check(Offer("i supert_SlimeGem", "9280006", wing), "AGE accepts an active quest with its carried item");
         seen.Add("9280006");
         bag.Add("supert_SlimeSoul");
+        check(Offer("e 9280006", "9280007", "Farm") && !Offer("e 9280006/i supert_SlimeSoul", "9280008", wing),
+            "prefer the farm before spending the one-time decision on an early Soul");
+        seen.Add("9280008");
+        check(!Offer("e 9280006", "9280007", "Farm"), "an early decision cannot direct another request");
+        seen.Remove("9280008");
+        seen.Add("9280007");
+        check(Offer("e 9280006/i supert_SlimeSoul", "9280008", wing), "preserve the decision after the farm visit");
         quests.Add("9280006");
         check(!Offer("e 9280006/i supert_SlimeSoul", "9280008", wing), "Avoid duplicating AGE journal handoff");
 

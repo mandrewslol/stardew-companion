@@ -125,7 +125,6 @@ internal sealed partial class Scanner
         bool ridge = rsv && ShrineInstalled();
         bool hostVillage = ridge && Game1.IsMasterGame;
         bool guild = age && helper.ModRegistry.Get("supert.adventureguildexpanded")?.Manifest.Version.ToString() == "2.3.2";
-        bool guildChoicePending = guild && !Has("choseGabriel") && !Has("choseZinnia");
         bool expanded = sve && ExpandedRoutesInstalled() &&
             helper.ModRegistry.Get("FlashShifter.SVECode")?.Manifest.Version.ToString() == "1.15.11";
 
@@ -211,6 +210,7 @@ internal sealed partial class Scanner
                 string key = "quest:" + id;
                 bool daily = StoryRules.DailyQuest(id);
                 bool choice = StoryRules.ChoiceQuest(id);
+                var guildPath = guild && pack == "AGE" ? StoryRules.GuildGoal(id, Has) : default;
                 string? milestone = StoryRules.Milestone(id, Has, p.eventsSeen.Contains, stumpFixed);
                 bool done = completed.Contains(id) || milestone != null;
                 if (id == "1" && !done && missedScroll)
@@ -254,6 +254,7 @@ internal sealed partial class Scanner
                     Page live = Pages[index];
                     Pages[index] = live with
                     {
+                        OptionalGoal = live.OptionalGoal || guildPath.Optional,
                         Source = pack, Pack = pack, Catalogue = !daily && !choice &&
                             !(id == "72860005" && present.ContainsKey("quest:72860002")),
                         GoalSteps = live.History != History.Incomplete ? live.GoalSteps : id switch
@@ -283,9 +284,11 @@ internal sealed partial class Scanner
                     links.Add("event:" + handoff);
                 }
                 else if (StoryRules.DormantQuest(id)) text.Add("Reference definition. No current independent quest start was verified.");
+                else if (guildPath.ReferenceOnly) text.Add("Optional • " + guildPath.Note);
                 else if ((StoryRules.BranchQuest(id, Has) ?? StoryRules.FarmRoute(id, meadowlands)) is { } branch)
                     text.Add("Alternate path • " + branch);
                 else text.Add("Not in your journal. Earlier completion is unverified. Some quests leave no permanent record.");
+                if (guildPath.Optional && !guildPath.ReferenceOnly) text.Add("Optional • " + guildPath.Note);
                 if (parts.Length == 0) text.Add("The original quest definition is no longer loaded.");
                 else if (Clean(parts.ElementAtOrDefault(3)) is { Length: > 0 } goal && goal is not ("-1" or "null" or "..."))
                     text.Add("Goal • " + goal);
@@ -324,7 +327,7 @@ internal sealed partial class Scanner
                         links.Add("event:9280012");
                     }
                 }
-                if (steps.Count > 0) text.Add("How to start\n" + string.Join("\n", steps));
+                if (steps.Count > 0 && !guildPath.ReferenceOnly) text.Add("How to start\n" + string.Join("\n", steps));
                 else if (parts.Length > 0)
                     text.Add("The starting trigger is unconfirmed. " + Clean(parts.ElementAtOrDefault(2)));
                 string? end = StoryRules.QuestEnd(id);
@@ -335,13 +338,13 @@ internal sealed partial class Scanner
                 }
                 if (daily) text.Add(ridge ? RidgeDaily.HistoryNote(id) : "Rotating request. Excluded from story totals.");
                 text.Add("Quest ID • " + id);
-                bool catalogue = !daily && (passed || !choice && !StoryRules.DormantQuest(id) &&
+                bool catalogue = !daily && (passed || guildPath.Optional || !choice && !StoryRules.DormantQuest(id) &&
                     StoryRules.FarmRoute(id, meadowlands) == null && StoryRules.BranchQuest(id, Has) == null);
                 Add(key, choice || id is "2" or "3" or "4" or "5" ? Subject.Secrets : Subject.Journal,
                     title, string.Join("\n\n", text), history: passed ? History.Complete : History.Unknown,
                     hidden: true, links: links.Distinct().ToArray(), source: pack, guideOnly: true, pack: pack,
-                    catalogue: catalogue, goalSteps: catalogue && !passed && parts.Length > 0 ? QuestStep(id, pack) : null,
-                    optionalGoal: !passed && guildChoicePending && StoryRules.BranchQuest(id, _ => true) != null);
+                    catalogue: catalogue, goalSteps: catalogue && !guildPath.ReferenceOnly && !passed && parts.Length > 0
+                        ? QuestStep(id, pack) : null, optionalGoal: guildPath.Optional);
             });
             if (++count % 12 == 0) yield return 0;
         }

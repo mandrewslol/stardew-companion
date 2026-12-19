@@ -2,6 +2,9 @@
 
 **Developer reference with story spoilers.** The examples describe game rules. Each needs its own test before it can justify an automatic route. See [how the guide uses the evidence](README.md) and the [Expanded overrides](EXPANDED.md).
 
+<details>
+<summary>Reveal the base game storyline and decision tables</summary>
+
 ## What a single farm can complete
 
 The in-game [Perfection tracker](https://stardewvalleywiki.com/Perfection) has eleven components. The installed `Utility.percentGameComplete` method and related farmer counters confirm what earns points. A scene, quest, secret or achievement can help unlock progress without being a scored item itself.
@@ -65,3 +68,5 @@ Quest 1 is a separate location visit. The installed WizardHouse key needs person
 * Never count an order catalogue entry as a guaranteed offer. [Special Orders](https://stardewvalleywiki.com/Quests#List_of_Special_Orders) rotate and compete within a board. On acceptance, re-read active objectives, start restrictions, remaining time, deposit, delivery and reward state. Pre-owned supplies can satisfy a delivery without satisfying a fresh collection counter.
 
 The checks above compare installed definitions and code paths. The owner still needs to verify same-day transitions, co-op disconnects and other mods' patches in play. No save is required to reproduce the static comparison.
+
+</details>

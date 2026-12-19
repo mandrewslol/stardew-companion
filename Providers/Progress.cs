@@ -125,9 +125,16 @@ internal sealed partial class Scanner
                 hidden: true, links: new[] { access, "slay:" + key }, guideOnly: true);
         }
         yield return 0;
-        foreach (var (id, note) in DataLoader.SecretNotes(Game1.content))
+        // Numeric IDs can overlap other packs. Keep unverified records in
+        // the hidden guide without treating them as required Guild pages.
+        var notes = DataLoader.SecretNotes(Game1.content);
+        bool guildBook = ExpansionSecretRules.GuildBook(
+            helper.ModRegistry.Get("supert.adventureguildexpanded")?.Manifest.Version.ToString(),
+            id => Utility.HasAnyPlayerSeenEvent(id), notes.ContainsKey);
+        foreach (var (id, note) in notes)
         {
             bool read = p.secretNotesSeen.Contains(id);
+            string notePack = ExpansionSecretRules.NotePack(id, guildBook);
             var text = note.Split('@')[0];
             if (text.StartsWith('!') || text.StartsWith('[')) text = "Illustrated note. Inspect the image in the game's Collections menu.";
             string? follow = id switch
@@ -140,7 +147,8 @@ internal sealed partial class Scanner
             };
             Add("note:" + id, Subject.Secrets, (id >= 1000 ? "Journal scrap " : "Secret note ") + (id >= 1000 ? id - 1000 : id),
                 (read ? "Read." : "No read record.") + "\n\n" + text, history: read ? History.Complete : History.Incomplete,
-                hidden: true, links: follow == null ? null : new[] { follow });
+                hidden: true, links: follow == null ? null : new[] { follow },
+                pack: notePack, optionalGoal: notePack == "Other");
         }
         // Never call getRewardsForPlayer or totalArtifacts. The first creates
         // rewards, the second populates a static cache and evaluates item tags.

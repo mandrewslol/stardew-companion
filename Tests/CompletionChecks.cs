@@ -22,7 +22,7 @@ internal static class CompletionChecks
             new("offer:today", Subject.Journal, "Errand", "", State.Today),
             new("story:1", Subject.Journal, "Delivery", "", Pack: "SVE", Catalogue: true),
             new("person:Torts", Subject.People, "Friend", ""),
-            new("note:928", Subject.Secrets, "Sentinel", ""),
+            new("note:928", Subject.Secrets, "Sentinel", "", Pack: "AGE"),
             new("walnut:2", Subject.Secrets, "Hidden walnut", "", Hidden: true),
             new("fish:1", Subject.Fishing, "Anchovy", "", History: History.Complete)
         };
@@ -71,6 +71,58 @@ internal static class CompletionChecks
             board.TrackUpcoming("offer:today") && !board.TrackUpcoming("offer:today") &&
             board.InActive && board.Active.Single().Id == "offer:today", "guide tracking enforces Upcoming and preserves Active");
         Audit(check);
+        PersonalStories(check);
+    }
+
+    private static void PersonalStories(Action<bool, string> check)
+    {
+        string[] gabriel = ["92800071", "92800081", "92800091", "928000101", "928000111",
+            "928000121", "928000131", "928000141", "928000151"];
+        string[] zinnia = ["92800072", "92800082", "92800092", "928000102", "928000112"];
+        string[] optional = ["8280007", "8280018", "8280020", "8280021"];
+        foreach (int mask in new[] { 0, 1, 2, 3 })
+        {
+            bool Mail(string key) => key == "choseGabriel" && (mask & 1) != 0 ||
+                key == "choseZinnia" && (mask & 2) != 0;
+            StoryRules.GuildPath Path(string id) => StoryRules.GuildGoal(id, Mail);
+            check(gabriel.All(id => Path(id).Optional == (mask != 1) && Path(id).ReferenceOnly == (mask != 1)) &&
+                zinnia.All(id => Path(id).Optional == (mask != 2) && Path(id).ReferenceOnly == (mask != 2)) &&
+                optional.All(id => Path(id).Optional) &&
+                !Path("8280007").ReferenceOnly && !Path("8280018").ReferenceOnly &&
+                Path("8280020").ReferenceOnly == (mask != 2) && Path("8280021").ReferenceOnly == (mask != 2) &&
+                !Path("9280006").Optional && !Path("72860006").Optional,
+                "only an unambiguous personal choice selects a required guild path " + mask);
+        }
+        // A different farmer unlocked Pierre's seeds. Personal research still has its own outcome.
+        bool Personal(string key) => key is "choseZinnia" or "slimeSeeds" or "zinniaSeeds";
+        Page Quest(string id, History history, bool live = false) =>
+            new("quest:" + id, Subject.Journal, id, "", live ? State.Today : State.Reference, history,
+                Hidden: true, Action: live ? "Deliver" : "", Pack: "AGE", GuideOnly: !live, Catalogue: true)
+            { OptionalGoal = StoryRules.GuildGoal(id, Personal).Optional };
+        Page[] pages = [
+            Quest("92800072", History.Complete), Quest("92800071", History.Unknown),
+            Quest("8280007", History.Unknown), Quest("8280018", History.Complete),
+            Quest("8280020", History.Incomplete, true), Quest("8280021", History.Unknown),
+            new("event:75160140", Subject.Events, "Invitation", "", Hidden: true, Pack: "RSV", Catalogue: true)
+        ];
+        var prefs = new Preferences();
+        var hidden = new Index(pages, false);
+        var book = new Index(pages, true);
+        HashSet<string> Rows(Index index, string pack, View view) => new CompletionSelection(pack)
+            .Filter(index, prefs, view, null, "", "").Select(p => p.Id).ToHashSet();
+        check(!Rows(hidden, "All", View.Optional).Any() && CompletionCatalogue.Rows(hidden, "").Length == 0 &&
+            Rows(book, "AGE", View.Optional).SetEquals(["quest:92800071", "quest:8280007", "quest:8280018",
+                "quest:8280020", "quest:8280021"]) && Rows(book, "AGE", View.Complete).Single() == "quest:92800072" &&
+            Rows(book, "RSV", View.Optional).Single() == "event:75160140" &&
+            Rows(book, "All", View.Outstanding).Count == 0 &&
+            CompletionCatalogue.Rows(book, "AGE").First() is { Total: 1, Done: 1, Review: 0, Optional: 5 },
+            "conditional stories stay concealed until reveal, then appear only in the correct optional counts");
+        var board = new TaskBoard(prefs);
+        board.Sync(book);
+        check(board.Upcoming.Length == 0, "a guide reveal cannot expose story tasks");
+        prefs.SecretsEnabled = true;
+        board.Sync(book);
+        check(board.Upcoming.Single().Id == "quest:8280020", "an accepted optional request remains available");
     }
 
     private static void Audit(Action<bool, string> check)

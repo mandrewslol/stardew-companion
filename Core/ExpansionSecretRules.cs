@@ -122,14 +122,23 @@ internal static class ExpansionSecretRules
                 Body = reward.Body + "\nMake room in your backpack first." };
     }
 
-    // AGE Data/secretnotes.json patches five ordinary notes. Require the
-    // actual loaded note set as well as this player's story progress.
-    public static Page? BookPages(bool unlocked, bool glass, IReadOnlyList<Page> pages, int carried)
+    // AGE 2.3.2 Data/secretnotes.json loads all five pages for everyone.
+    // The current farmer may be on the other research path. Their glass
+    // and reading history are personal even on a farm with a shared book.
+    internal static bool GuildBook(string? version, Func<string, bool> anySeen, Func<int, bool> loaded) =>
+        version == "2.3.2" && anySeen("9280019") &&
+        loaded(928) && loaded(929) && loaded(930) && loaded(931) && loaded(932);
+
+    internal static string NotePack(int id, bool guildBook) =>
+        id is >= 928 and <= 932 ? guildBook ? "AGE" : "Other" : "";
+
+    public static Page? BookPages(bool glass, IReadOnlyList<Page> pages, int carried)
     {
-        if (!unlocked || !glass) return null;
+        if (!glass) return null;
         var notes = pages.Where(p => p.Subject == Subject.Secrets &&
             p.Id is "note:928" or "note:929" or "note:930" or "note:931" or "note:932").ToArray();
-        if (notes.Length != 5 || notes.Select(n => n.Id).Distinct().Count() != 5) return null;
+        if (notes.Length != 5 || notes.Select(n => n.Id).Distinct().Count() != 5 ||
+            notes.Any(n => n.Pack != "AGE" || n.History == History.Unknown)) return null;
         var unread = notes.Where(n => n.History == History.Incomplete).ToArray();
         if (unread.Length == 0) return null;
         string first = carried > 0 ? "Read the Secret Notes in your backpack first." :

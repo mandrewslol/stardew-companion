@@ -109,6 +109,29 @@ internal static class StoryRules
         _ => null
     };
 
+    // AGE 2.3.2 sets these flags on the farmer who makes the research choice.
+    // The shop's farm-wide unlocks cannot stand in for a personal decision.
+    internal readonly record struct GuildPath(string? Note, bool ReferenceOnly = false)
+    {
+        internal bool Optional => Note != null;
+    }
+
+    internal static GuildPath GuildGoal(string id, Func<string, bool> mail)
+    {
+        // These two scenes require a spouse, independently of either research path.
+        if (id == "8280007") return new("This request belongs to Zinnia's marriage story.");
+        if (id == "8280018") return new("This request belongs to Gabriel's marriage story.");
+        if (BranchQuest(id, _ => true) == null) return default;
+        if (mail("choseGabriel") == mail("choseZinnia"))
+            return new("Your guild research path is unconfirmed.", ReferenceOnly: true);
+        if (BranchQuest(id, mail) is { } reason) return new(reason, ReferenceOnly: true);
+        // 8280020_no removes the offer. An empty journal does not tell us
+        // whether the player declined, cancelled or already handed it in.
+        if (id is "8280020" or "8280021")
+            return new("This request and its follow-up depend on accepting Silly's offer.");
+        return default;
+    }
+
     // A missing journal entry is never proof. In particular, the removeQuest
     // script command can bypass questComplete altogether.
     public static string? QuestStart(string id) => id switch

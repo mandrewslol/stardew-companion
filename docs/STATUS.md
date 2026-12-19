@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.9 (`dist/StardewCompanion-1.3.9-ED5249BE.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `ED5249BE1FBE34B448684817614FA7F75191E510CD0A0571B78DECF5D008CC22` |
-| Next action | Continue P34 with 1.3.10. Apply the story research to conditional Expanded records, optional relationships, Guild paths, co-op and note totals. Verify against 1.3.9 before pushing. |
+| Release | Stardew Companion 1.3.10 (`dist/StardewCompanion-1.3.10-57CA2CDF.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `57CA2CDFDFC666635355886646ADFC0FB70B49A6A0DC2A1C3DD7B3CB11C68031` |
+| Next action | Continue P34 from the 1.3.10 milestone. Prioritize individual versus shared achievement credit, closed orders and remaining recipe recovery. Check recommended paths against the story research before releasing each improvement. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.10 • Choices, co-op and optional stories
+
+The [story review](research/README.md) now informs the [completion guide](COMPLETION.md#optional-stories). The guide separates 21 optional pet and relationship events, checks the current Expanded town path and respects Guild choices. Farmhands see an optional reference for verified host-only entries and retain their own viewing history. The guide prioritizes an early Guild visit before a one-time decision. The Guild note group uses the farm unlock and personal reading progress. Neither it nor the Ridgeside group adds a duplicate goal. An excluded Follow target can retire even after its title is concealed.
+
+[Regression checks](TESTS.md#1310-conditional-stories) passed with 156,475 offline checks, 307 lifecycle assertions, 646 event checks, 1,953 paths, the read-only audit (235 roots and 362 bodies), both previews and package checks. The first report comparison identified all 21 changed event rows. The comparison now pins the reviewed report and checks those precise additions, including a new earlier-scene clue for a total of 430. All 1,116 IDs, journal phases, postings and 845 grouped or linked event examples were retained. Seven paired runs per profile matched 1.3.9 on benchmark task order. Median panel, guide and full times were 80.30 → 80.01, 120.36 → 120.47 and 133.77 → 133.69 ms.
+
+No live game or save was opened. The [expansion research](research/README.md) lists outstanding work, including dynamic doors, late recipe recovery, conflicting patch conditions, private hooks, guest reconnections and alternate story starts. Reference coverage cannot establish that every route is playable or optimal.
 
 ## 1.3.9 • Town decisions and story evidence
 

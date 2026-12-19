@@ -189,9 +189,25 @@ internal sealed partial class Scanner
                 if (journalEntries.TryGetValue(Pages[i].Id, out var entry))
                     Pages[i] = entry.Resolve(Pages[i], travel);
         }
+        IEnumerable<int> ReviewExpandedPaths()
+        {
+            if (!ExpandedRoutesInstalled()) yield break;
+            var host = Game1.MasterPlayer;
+            bool center = communityBranch == CommunityBranch.Open && Utility.HasAnyPlayerSeenEvent("191393");
+            var path = new ExpandedPath(center, communityBranch == CommunityBranch.Joja,
+                p.eventsSeen.Contains("191393"),
+                p.eventsSeen.Contains("7775927") || host.eventsSeen.Contains("7775927"),
+                Game1.characterData.TryGetValue("MorrisTod", out var morris) &&
+                    morris.CanSocialize == "!PLAYER_HAS_SEEN_EVENT Any 191393" && !morris.PerfectionScore,
+                !Context.IsMainPlayer, p.mailReceived.Contains(CommunityProgress.Membership));
+            for (int i = 0; i < Pages.Count; i++)
+                if (Pages[i].Subject is Subject.Events or Subject.People or Subject.Calendar)
+                    Pages[i] = path.Review(Pages[i]);
+        }
         var providers = full
             ? new Func<IEnumerable<int>>[] { World, Journal, Calendar, People, Bundles, Buildings, Collections, Recipes,
-                Events, ResolveEntries, Progress, ExpansionSecrets, Secrets, StoryCatalogue, PackGoals, Walnuts, WorldGoals, Perfection, TravelingCart, ApplySeasons, FieldVisits, SeedVisits, CavernVisits, Routes }
+                Events, ResolveEntries, Progress, ExpansionSecrets, Secrets, StoryCatalogue, PackGoals, Walnuts, WorldGoals, Perfection,
+                ReviewExpandedPaths, TravelingCart, ApplySeasons, FieldVisits, SeedVisits, CavernVisits, Routes }
             : new Func<IEnumerable<int>>[] { World, Journal, Bundles, PanelUnlocks, Collections, Recipes, Events, ResolveEntries, TravelingCart, ApplySeasons, FieldVisits, SeedVisits, CavernVisits, PanelRoutes };
         foreach (var provider in providers)
         {

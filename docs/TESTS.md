@@ -226,6 +226,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.10 Conditional stories
+
+Use [ExpandedPathChecks](../Tests/ExpandedPathChecks.cs) for opposite and conflicting paths, personal and shared introductions, changing social access, unaffected journals, and a Follow target concealed before a choice. Test the pet and romance cases against a non-romanceable villager. [HostStoryChecks](../Tests/HostStoryChecks.cs) compares host-only entry, mixed alternatives, negative or malformed conditions, local history and partial scans. [CompletionChecks](../Tests/CompletionChecks.cs) covers all four combinations of Guild decision flags. [GuildNoteChecks](../Tests/GuildNoteChecks.cs) exercises all five read counts plus no pages read, co-op, opt-in, uncertain notes and duplicates. Test the early decision with and without the actual request under [event eligibility](../Tests/EventEligibilityChecks.cs) and in the installed definitions.
+
+Compare the generated reports for 1.3.9 and 1.3.10. Only 21 optional classifications and one earlier-scene reference should differ. All additions are documented in [the research comparison](research/README.md#changes-after-the-initial-inventory). Independently check live guest entry and reconnects, changed content settings, the early decision and a farm that already chose its town path.
+
 ## 1.3.9 Town paths
 
 Check all three tracked repairs with outstanding, pending and contradictory records. Follow must not send a player to an unrelated donation or purchase during a disputed repair. With separate wallets, queue a project or replace an unrelated queued letter on the host during a scan. Verify stale results are discarded. Vary the personal Wizard invitation and the ceremony, desk scene, theater payment and built flags separately. Test the actual Expanded counter after map changes and the guest's own scene in game when available.

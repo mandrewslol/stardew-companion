@@ -2,6 +2,9 @@
 
 **Developer reference with major spoilers.** The tables identify the decision, both endings, puzzle items, romance routes and alternate rewards. Keep these details out of unrevealed menus, automatic tasks and public release summaries.
 
+<details>
+<summary>Reveal Guild stories, choices and acquisition routes</summary>
+
 ## Scope and evidence
 
 P34 review of the 1.3.9 working tree, based on 1.3.8 commit `4a0189a`, for Stardew Valley 1.6.15 and [Adventurer’s Guild Expanded for 1.6, version 2.3.2](https://www.nexusmods.com/stardewvalley/mods/22591?tab=files). The separate proposed journal changes for 1.3.10 are identified below. This is a read-only source review. No game, save, build or test run formed part of it.
@@ -137,7 +140,7 @@ The [NPC data reference](https://stardewvalleywiki.com/Modding%3ANPC_data), inst
 
 **1.3.9 reviewed behavior.** [StoryCatalogue](../../Providers/StoryCatalogue.cs) lines 112, 228–246 and 311–318 handles pending research branches and excludes uncompleted opposite quests from the catalogue. This also removes them from the Optional filter. Both marriage requests and the declined offer pair can still enter the required total. [Completion](../../Core/Completion.cs) lines 81–103 requires a page to be a goal before its optional status helps. [Guide](../../Core/Guide.cs) filters hidden pages separately. A reference can be optional and remain ineligible for Upcoming.
 
-**Proposed checks for 1.3.10.** Retain opposite or unconfirmed branches as optional references without directed steps. Make both marriage requests and the voluntary pair optional across active and completed states. Preserve genuine live journal gates. Test all four decision-flag combinations, F8 totals and secret filtering.
+**1.3.10 changes.** Opposite or unconfirmed paths become optional references with no automatic first step. Both marriage requests and the voluntary pair are optional, including after completion. A real journal entry still owns its own actions. The guide now prefers 9280007 before offering 9280008 for an early Soul, and does not recommend starting the former after the latter. The loaded decision key still permits the early order. This is preventive advice and cannot repair an out-of-order journal. The five loaded pages use the shared unlock with personal read records, and the temporary helper contributes no extra goal.
 
 | Priority | Scenario to exercise | Correct observable result |
 | --- | --- | --- |
@@ -152,3 +155,5 @@ The [NPC data reference](https://stardewvalleywiki.com/Modding%3ANPC_data), inst
 | P2 | Same-day visits for both siblings, winter, Wednesday, late arrivals, and general slime hunts alongside each story hunt. | Wait for the correct door and season. Recheck the next encounter after the first plays. Share travel when feasible and count only observed progress. [HuntChecks](../../Tests/HuntChecks.cs) lines 20–23 verifies the four hunt definitions. |
 
 Run sensitive scenarios with secrets disabled, a one-page guide reveal and explicit task opt-in. Check F8, Upcoming, Active, automatic route steps and shopping suggestions independently. Preserve player-selected relationship focus. A confirmed opportunity never authorizes choosing a branch, gifting, purchasing, opening mail or modifying progression.
+
+</details>

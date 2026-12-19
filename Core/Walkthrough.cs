@@ -201,6 +201,8 @@ internal sealed partial class TaskBoard
         }
         if (Walkthrough)
         {
+            if (!state.Partial && FollowedGoalId is { } goal && next.Excludes(goal))
+                FollowedGoalId = null;
             var visible = next.ForTasks(prefs.SecretsEnabled);
             if (!state.Partial)
                 skippedOffers.RemoveWhere(id =>

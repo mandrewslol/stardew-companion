@@ -42,6 +42,7 @@ internal sealed record EventFacts(int Year, string Season, int Day, int Time, ui
 }
 internal sealed record Route(string Map, State State, string Description, string[] Links, string? Person, bool Safe)
 {
+    internal bool? RequiresHost { get; init; }
     internal string? RequiredScene { get; init; }
     internal RidgeLanding? Landing { get; init; }
     internal EntryBlocks? EntryBlocks { get; init; }
@@ -216,12 +217,24 @@ internal static class EventRules
     public static bool Grove(Func<string, bool> seen, Func<string, bool> mail) =>
         mail("galaxySword") && seen("7502582") && seen("8050109") && seen("6951319");
 
+    // Only classify the current entry variants. The event body, broadcasts
+    // and a different farmer's history cannot establish personal completion.
+    internal static bool? HostOnlyForGuest(bool host, IReadOnlyList<Route> variants, bool partial)
+    {
+        if (host) return false;
+        if (partial || variants.Count == 0) return null;
+        bool? required = true;
+        for (int i = 0; i < variants.Count; i++) required &= variants[i].RequiresHost;
+        return required;
+    }
+
     // Keep the guide's complete conditions and possible next dates separate from
     // the much narrower set of trips worth proactively suggesting.
     public static bool Suggest(EventFacts facts, string id, Route route, bool visited,
         bool sve, bool rsv, bool age)
     {
-        if (!visited || facts.Seen(id) || route.Task != "" || route.Locked != "" || route.Uncertain != "" ||
+        if (!visited || !facts.Host && route.RequiresHost == true || facts.Seen(id) ||
+            route.Task != "" || route.Locked != "" || route.Uncertain != "" ||
             route.State is State.Reference or State.Check)
             return false;
         if (route.State == State.Blocked && (!route.WaitingForDate || route.Days is not (>= 1 and <= 7)))
@@ -255,8 +268,12 @@ internal static class EventRules
             {
                 case "9280002": return facts.ActiveQuest?.Invoke("9280002") == true;
                 case "9280006": return facts.ActiveQuest?.Invoke("9280005") == true && facts.Carried("supert_SlimeGem") > 0;
+                // The wing can accept a Soul before the farm issues the
+                // journal request. Prefer the farm first so its one-time
+                // decision remains available to close the request.
+                case "9280007": return facts.Seen("9280006") && !facts.Seen("9280008") && route.Map == "Farm";
                 case "9280008": return facts.ActiveQuest?.Invoke("9280006") == false &&
-                    facts.Seen("9280006") && facts.Carried("supert_SlimeSoul") > 0; // journal already directs the handoff
+                    facts.Seen("9280006") && facts.Seen("9280007") && facts.Carried("supert_SlimeSoul") > 0;
                 case "9280009": case "9280010": return facts.Seen("9280008") && route.HasProgressGate;
                 case "9280018": return facts.ActiveQuest?.Invoke("92800091") == true;
                 case "9280021": return facts.ActiveQuest?.Invoke("928000151") == true && facts.Seen("9280020");
@@ -282,6 +299,7 @@ internal static class EventRules
         bool otherBlock = false;
         bool? result = true;
         bool ordinary = true;
+        bool hostOnly = false, guestOnly = false, unknown = false;
         bool progressGate = false, waitingForDate = false, requiresFestival = false, requiresPresence = false;
         int earliest = 600, latest = 2600;
         string task = "";
@@ -604,7 +622,11 @@ internal static class EventRules
                     ok = earned ? facts.Earned >= gold : facts.Money is int balance ? balance >= gold : null;
                     line = (earned ? "Earn a total of " : "Have ") + gold + "g.";
                     break;
-                case "H": case "IsHost": ok = facts.Host; line = "Host player."; break;
+                case "H": case "IsHost":
+                    if (rest.Length != 0) break;
+                    if (negate) guestOnly = true;
+                    else hostOnly = true;
+                    ok = facts.Host; line = "Host player."; break;
                 case "s":
                 case "Shipped":
                     if (rest.Length == 0 || rest.Length % 2 != 0) break;
@@ -672,7 +694,7 @@ internal static class EventRules
                         break;
                 }
             }
-            if (ok == null) ordinary = false;
+            if (ok == null) { ordinary = false; unknown = true; }
             result &= ok;
             if (details.Length > 0) details.Append('\n');
             details.Append(later ? "Later   " : ok == true ? "Met   " : ok == false ? "Needed   " : "Check   ").Append(line);
@@ -687,6 +709,7 @@ internal static class EventRules
             person, ordinary && person != null && state != State.Check)
         {
             Days = upcoming,
+            RequiresHost = unknown || hostOnly && guestOnly ? null : hostOnly,
             RequiredScene = otherBlock || earliest > latest ? null : requiredScene,
             Opens = earliest,
             Closes = latest,

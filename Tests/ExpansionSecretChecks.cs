@@ -30,18 +30,7 @@ internal static class ExpansionSecretChecks
         var vendor = ExpansionSecretRules.VendorSchedule(ExpansionSecretRules.Schedule);
         check(vendor is { Source: "SVE" } && vendor.Body.Contains("[35, 25]"), "SVE identifies the observed schedule");
 
-        var notes = Enumerable.Range(928, 5).Select(i => new Page("note:" + i, Subject.Secrets, "Page", "",
-            History: i < 931 ? History.Complete : History.Incomplete, Hidden: true)).ToArray();
-        Page? Book(bool unlocked = true, bool glass = true, int carried = 0)
-            => ExpansionSecretRules.BookPages(unlocked, glass, notes, carried);
-        check(Book(unlocked: false) == null && Book(glass: false) == null &&
-            ExpansionSecretRules.BookPages(true, true, notes[1..], 0) == null,
-            "AGE requires story, Magnifying Glass and all five live note records");
-        var book = Book(carried: 1);
-        check(book is { Source: "AGE", Remaining: 2 } && book.Links!.SequenceEqual(new[] { "note:931", "note:932" }) &&
-            book.Steps![0].Contains("backpack"), "AGE only links unread notes and prioritizes carried ones");
-        notes = notes.Select(n => n with { History = History.Complete }).ToArray();
-        check(Book() == null, "AGE retires the task after all pages are read");
+        var book = GuildNoteChecks.Run(check);
         var village = new[] { -75160, -75161, -75162 }.Select(id => new Page("note:" + id,
             Subject.Secrets, "Page", "", History: id == -75161 ? History.Complete : History.Incomplete, Hidden: true)).ToArray();
         var choices = new HashSet<string> { "751602801", "751602811", "751602821", "751602832", "751602841" };
@@ -59,7 +48,7 @@ internal static class ExpansionSecretChecks
             seen.Add(marker);
         }
         var diary = Torts();
-        check(diary is { Remaining: 2 } && diary.Steps![0].Contains("backpack") &&
+        check(diary is { Remaining: 2 } && !CompletionCatalogue.Goal(diary) && diary.Steps![0].Contains("backpack") &&
             diary.Links!.SequenceEqual(new[] { "note:-75160", "note:-75162", "event:75160287" }),
             "RSV links only unread signed note IDs and their follow-up event");
         seen.Add("75160287");

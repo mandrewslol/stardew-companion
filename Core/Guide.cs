@@ -38,6 +38,7 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     internal string[]? GoalSteps { get; init; }
     internal string? BundleRoom { get; init; }
     internal bool OptionalGoal { get; init; }
+    internal bool Excluded { get; init; }
     internal int RouteValue { get; init; }
     internal int Counters => Handoffs?.Count(this) ?? 1;
     internal EntryBlocks? EntryBlocks { get; init; }
@@ -112,6 +113,10 @@ internal sealed class Preferences
 
 internal sealed class Index
 {
+    // A followed goal can be concealed again before a branch closes. Keep
+    // only the closed IDs so publication can stop following it privately.
+    private readonly HashSet<string>? excluded;
+    internal bool Excludes(string id) => excluded?.Contains(id) == true;
     private readonly HashSet<string>? gatedRooms;
     internal bool NeedsOpenRoom(string room) => gatedRooms?.Contains(room) == true;
     private readonly List<Page> panelSecrets = new();
@@ -139,6 +144,7 @@ internal sealed class Index
         Pages = new(pages.TryGetNonEnumeratedCount(out int count) ? count : 0, StringComparer.Ordinal);
         foreach (var page in pages)
         {
+            if (page.Excluded) (excluded ??= new(StringComparer.Ordinal)).Add(page.Id);
             // Keep only the gate for known repair rooms. Never copy hidden
             // titles, links or entries into the unrevealed index.
             if (page is { Subject: Subject.Bundles, Hidden: true, GuideOnly: true, History: History.Incomplete,

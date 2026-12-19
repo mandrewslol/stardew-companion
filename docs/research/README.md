@@ -44,6 +44,12 @@ The 1.3.9 review used [StoryAudit](../../Tests/StoryAudit.ps1) for the inventory
 
 The check reads untranslated base files and direct, non-null event entries from the three installed packs. It does not apply patch order, evaluate nested includes, run event bodies, resolve every template, prove a given player can trigger an entry, or identify every possible script-generated task. A matching earlier scene could still be insufficient. An inventory match and a passing [grouping example](../COVERAGE.md) cannot prove a 100% playthrough.
 
+### Changes after the initial inventory
+
+The 1.3.10 comparison adds one confirmed local Expanded predecessor, bringing the total to 430. It reclassifies 21 relationship and pet entries as optional. The full report is pinned independently of the old report. The check compares the precise metadata changes, all 1,116 rows including seven unmatched hooks, and the original task phases and board postings. The host trigger report counts two fewer unclassified events after the pet corrections. No event ID was removed.
+
+For guests, only the current parsed alternatives inform the host check. A personal viewing is recorded even when the guest cannot initiate the same visit. Ambiguous live definitions may stay under review. Missing patches, scripted entrances and keys discarded before the bounded parser runs can still hide alternatives. A literal broadcast cannot prove that anyone attended.
+
 ## Regression scenarios in priority order
 
 These are review targets. [Verification notes](../TESTS.md) describe automated checks and [current results](../STATUS.md) identify shipped changes.

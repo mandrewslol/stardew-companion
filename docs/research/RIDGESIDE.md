@@ -2,6 +2,9 @@
 
 **Spoilers throughout. Developer reference for P34.** This covers hidden characters, answers, secret items and endings. Keep these details out of visible titles, goal hints, search results, route groups and progress totals until the corresponding reveal is authorized.
 
+<details>
+<summary>Reveal Ridgeside story conditions and regression scenarios</summary>
+
 ## What to fix first
 
 1. **Keep choices out of required completion.** Maddie's date has an explicit dating gate in the invitation. The 1.3.8 catalogue treats the scene as ordinary progress. Joining Joja before the Wizard introduction can also cut off Kiwi's introduction. Handle the proven dead end without closing a live Wizard quest or suppressing a player who already saw the event.
@@ -213,3 +216,5 @@ These are proposed checks. Use synthetic states, keep the current spoiler and re
 | 2 | All Torts notes except one, a wrong earlier answer, or Joja completion without 191393. Then a fully satisfied key with secrets disabled. | No endless random-note hunt for an impossible branch and no spoiler in Follow, grouping, F8 or Upcoming. |
 
 Before claiming full coverage, verify door changes during play, farmhand event propagation, the Phantom Greenhouse tool action on temporary access, the exact Summit counter conditions, and credit for alternate monster identities. Retain unknown or reference-only guidance until those observations are available.
+
+</details>

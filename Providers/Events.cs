@@ -64,6 +64,15 @@ internal sealed partial class Scanner
             EventLabel = id => EventName(id, sve, rsv, age).Name
         };
         var routes = new Dictionary<string, List<Route>>(full ? 512 : 0, StringComparer.Ordinal);
+        // Only bounded live keys reach this scan. Retain the affected ID
+        // when parsing skips an alternative, never the discarded condition.
+        HashSet<string>? unparsed = null;
+        void SkipVariant(string key)
+        {
+            if (!full || facts.Host) return;
+            int slash = key.IndexOf('/');
+            (unparsed ??= new(StringComparer.Ordinal)).Add((slash < 0 ? key : key[..slash]).Trim());
+        }
         var letters = new Dictionary<string, (bool Ready, EntryBlocks? Blocks)>(StringComparer.Ordinal);
         string sceneOrigin = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
         // Two entries for one event can have entirely different prerequisites.
@@ -120,7 +129,8 @@ internal sealed partial class Scanner
             {
                 var entry = storyCache.Scene(key, split);
                 string id = entry.Id;
-                if (string.IsNullOrEmpty(id) || sve && entry.Placeholder || rsv && entry.Script) return;
+                if (string.IsNullOrEmpty(id)) { SkipVariant(key); return; }
+                if (sve && entry.Placeholder || rsv && entry.Script) return;
                 if (map is "Farm" or "FarmHouse" && StoryLetter.TryGet("event:"+id,out var letter))
                 {
                     if (!full) return;
@@ -140,7 +150,7 @@ internal sealed partial class Scanner
                     : rsv && RidgeCalendar.Visits.ContainsKey(id)
                     ? RidgeCalendar.Read(facts,map,key,rain,ShrineInstalled())
                     : EventRules.ReadParsed(facts, map, viaFarm ? entry.Conditions[1..] : entry.Conditions, rain);
-                if (route == null) return;
+                if (route == null) { SkipVariant(key); return; }
                 if (viaFarm) route = route with { Description = TownVisit.Approach + "\n" + route.Description };
                 if (winter && !viaFarm && (!sve || key != TownVisit.WinterExpanded))
                     route = EventEntry.Check(route, "Confirm the winter entrance on this map.");
@@ -302,6 +312,7 @@ internal sealed partial class Scanner
             foreach (var route in variants)
                 if (!route.Safe || !Visited(route.Map)) { safe = false; break; }
             StorySources.Events.TryGetValue(id, out var scene);
+            bool? hostOnly = EventRules.HostOnlyForGuest(facts.Host, variants, Partial || unparsed?.Contains(id) == true);
             Func<string, bool> access = id == "0" ? map => map == TownVisit.Museum && MuseumEntrance() :
                 farm != null ? map => UniqueLocation(map) && Confirmed(map) :
                 StoryEntrance.Visits.ContainsKey(id) ? map=>seen || OpeningDoor(id,map) :
@@ -325,11 +336,11 @@ internal sealed partial class Scanner
             // Hidden can review only otherwise actionable trips. A reveal must
             // not turn an unknown script, repeat or duplicate into a new task.
             bool review = best.Locked != "" || best.Uncertain != "";
-            bool task = !seen && EventRules.Suggest(facts, id, review
+            bool task = !seen && hostOnly != true && EventRules.Suggest(facts, id, review
                     ? best with { State = State.Now, Days = 0, Locked = "", Uncertain = "" } : best,
                 review || access(best.Map), sve, rsv, age);
             if (task && JournalRoutes.Duplicates(id, activeQuest)) task = false;
-            var state = seen ? State.Reference : best.State;
+            var state = seen || hostOnly == true ? State.Reference : best.State;
             var (name, origin) = EventName(id, sve, rsv, age);
             if (farm != null)
             {
@@ -337,8 +348,8 @@ internal sealed partial class Scanner
                 origin = "SVE";
             }
             string pack = scene?.Pack ?? origin ?? StoryRules.EventPack(id);
-            bool optional = scene?.Optional == true || farm != null;
-            bool uncertainRoute = scene == null || optional || best.State == State.Check ||
+            bool optional = hostOnly == true || scene?.Optional == true || farm != null;
+            bool uncertainRoute = hostOnly == null || scene == null || optional || best.State == State.Check ||
                 best.Uncertain != "" || !best.HasProgressGate && !task;
             History history = seen ? History.Complete : uncertainRoute ? History.Unknown : History.Incomplete;
             // Only show ordinary friendship windows in familiar places by default.
@@ -347,7 +358,9 @@ internal sealed partial class Scanner
             string destination = EventPlace(best.Map);
             string title = (name ?? best.Person ?? "Event " + id) + " • " + destination;
             if (body.Capacity > 8192) body = new(512);
+            const string hostNote = "Only the farm host can trigger the listed visits. This scene is optional for farmhands.";
             body.Clear().Append(seen ? "Recorded as seen. The entry conditions below reflect your current farm." :
+                hostOnly == true ? hostNote :
                 "Unseen. Enter the location when the conditions match. Opening hours, festivals or another event can prevent entry.")
                 .Append("\n\n");
             if (variants.Count == 1) DescribeRoute(variants[0], access);
@@ -364,7 +377,9 @@ internal sealed partial class Scanner
                         first = false;
                     }
             }
-            if (!seen && optional)
+            if (!seen && hostOnly == true)
+                body.Append("\n\nYour farmer has no record of this scene. The host's progress is separate.");
+            else if (!seen && optional)
                 body.Append("\n\nConditional route. Earlier choices, relationship paths or settings can exclude this scene. It is not required for the total.");
             else if (!seen && uncertainRoute)
                 body.Append("\n\nThe entry route needs confirmation before this counts as missing.");
@@ -382,20 +397,30 @@ internal sealed partial class Scanner
                 body.Append("\n\n").Append(MarlonSupplies.Unlock).Append("\n\n").Append(MarlonSupplies.Donate);
                 links=links.Append("order-guide:"+MarlonSupplies.Order).Append("event:"+MarlonSupplies.End).ToArray();
             }
-            if (age && id == "9280008")
+            if (age && id == "9280007" && !seen)
+                body.Append(facts.Seen("9280008")
+                    ? "\n\nThe decision is already recorded. A later request may remain in the journal. Check your current progress."
+                    : "\n\nReturn to the farm before taking a Slime Soul into the research wing. This keeps the handoff available for the request.");
+            if (age && id == "9280008" && !seen)
             {
                 links = links.Prepend("quest:9280006").ToArray();
-                body.Append("\n\nTake a Slime Soul into the research wing inside the Adventurer's Guild. Check the crafting page for Life Essence and Slime Gems.");
+                if (!facts.Seen("9280007"))
+                {
+                    links = links.Prepend("event:9280007").ToArray();
+                    body.Append("\n\nVisit the farm for the request first. Carrying a Slime Soul into the research wing early can trigger this decision before the request arrives.");
+                }
+                else body.Append("\n\nTake a Slime Soul into the research wing inside the Adventurer's Guild. Check the crafting page for Life Essence and Slime Gems.");
             }
             if (sve && id == "6951319")
                 body.Append("\n\nReach the caldera at the top of the Volcano Dungeon on Ginger Island.");
             if (sve && id == "908070") links = links.Prepend("sve:grove").ToArray();
             if (!safe) body.Append("\n\nEvent ID • ").Append(id);
-            if (seen)
+            if (seen || hostOnly == true)
             {
                 Add("event:" + id, Subject.Events, title, body.ToString(), state, history, hidden: !safe, links: links,
                     source: pack, guideOnly: true, relationships: best.Relationships,
-                    pack: pack, catalogue: scene?.Script != true);
+                    pack: pack, catalogue: scene?.Script != true, optionalGoal: hostOnly == true,
+                    locked: seen ? "" : hostNote);
                 return;
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";

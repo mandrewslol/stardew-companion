@@ -34,8 +34,8 @@ internal sealed partial class Scanner
         }
         yield return 0;
 
-        if (Mod("supert.adventureguildexpanded") && ExpansionSecretRules.BookPages(p.eventsSeen.Contains("9280019"),
-            Has("HasMagnifyingGlass"), Pages, stock.Bag("(O)79")) is { } pages)
+        if (Mod("supert.adventureguildexpanded") &&
+            ExpansionSecretRules.BookPages(Has("HasMagnifyingGlass"), Pages, stock.Bag("(O)79")) is { } pages)
             Pages.Add(pages);
         yield return 0;
 

@@ -10,6 +10,10 @@ For a farmhand, the guide checks the host's repairs before recommending payment.
 
 Expanded can also lock the last Joja offer behind a personal story event. Follow respects your event and relationship settings. If the offer is still locked, the guide will hold the purchase until your own scene is recorded.
 
+### Optional stories
+
+F8 keeps optional choices and relationship scenes separate from missing goals. You can still pursue an available scene with the relevant category, character and spoiler settings enabled. When an Expanded story closes because of your town choice, the guide can drop it from Routes without deleting a saved pin. Guests can see their own recorded visits even when only the host can start them. An unknown trigger can still appear under Review.
+
 ## Traveling Cart
 
 Check the first Upcoming rows on a visit day. **Cart forecast** predicts a useful purchase without opening the shop. **Cart stock** uses a shop window seen during this session. Open Active for price, destination, hours and the reason. Disable alerts with the last checkbox in F8. The associated category and selected-person settings still apply.

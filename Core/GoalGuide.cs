@@ -97,6 +97,7 @@ internal sealed partial class TaskBoard
             return new("This step isn't available on the farm's current path.");
         if (Target(id) is not { } root) return new("This goal isn't available in the current view. Check your visibility settings.");
         if (root.History == History.Complete || root.PriorCompletion) return new("This goal is already recorded as complete.");
+        if (root.Excluded) return new(root.Locked);
         if (prefs.Dismissed.Contains(root.Id) || prefs.Snoozed.Contains(root.Id))
             return new("Restore the goal in Hidden before following it.");
         var queue = new Queue<(Page Page, string Path)>();
@@ -112,7 +113,7 @@ internal sealed partial class TaskBoard
         while (queue.TryDequeue(out var node))
         {
             var p = node.Page;
-            if (p.History == History.Complete || p.PriorCompletion || completed.Contains(p.Id) ||
+            if (p.Excluded || p.History == History.Complete || p.PriorCompletion || completed.Contains(p.Id) ||
                 prefs.Dismissed.Contains(p.Id) || prefs.Snoozed.Contains(p.Id) || pending.Contains(p.Id)) continue;
             if (skipped.Contains(p.Id) || progress.Deferred(p.Id) || sharedActions.Held(p))
             {
@@ -200,7 +201,7 @@ internal sealed partial class TaskBoard
     {
         if (FollowedGoalId is not { } id) return null;
         if (travel?.Community == CommunityBranch.Joja && CommunityProgress.Superseded(id) ||
-            Target(id) is { History: History.Complete } or { PriorCompletion: true })
+            Target(id) is { History: History.Complete } or { PriorCompletion: true } or { Excluded: true })
         {
             FollowedGoalId = null;
             return null;
@@ -241,7 +242,7 @@ internal sealed partial class TaskBoard
     private void ShowFocus()
     {
         if (!Walkthrough || firstView || guided.Length == 0 || FollowedGoalId is not { } id ||
-            Target(id) is not { History: not History.Complete } goal) return;
+            Target(id) is not { History: not History.Complete, Excluded: false } goal) return;
         var row = guided[0];
         guided[0] = row with { Page = row.Page with { Steps = row.Directions().Append("Following • " + goal.Title).ToArray() } };
     }

@@ -347,7 +347,7 @@ internal sealed partial class TaskBoard
         // task that is now only a concealed reference stays in the guide.
         Active = visibleIds.Distinct().Where(id => !string.IsNullOrEmpty(id) && book.Pages.ContainsKey(id) &&
             !prefs.Dismissed.Contains(id) && !prefs.Snoozed.Contains(id) && Allowed(book.Pages[id]) &&
-            book.Pages[id] is not { Hidden: true, GuideOnly: true }).Select(id =>
+            !book.Pages[id].Excluded && book.Pages[id] is not { Hidden: true, GuideOnly: true }).Select(id =>
             {
                 var page = book.Pages[id];
                 if (page.Needs is not { Length: > 0 }) return Suggestion.From(page);

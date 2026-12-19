@@ -7,7 +7,7 @@ param([ValidateRange(1,31)][int]$Rounds = 9,
         'v1.2.25','v1.2.26','v1.2.27','v1.2.28','v1.2.29','v1.2.30','v1.2.31','v1.2.32','v1.2.33','v1.2.34','v1.2.35','v1.2.36',
         'v1.2.37','v1.2.38','v1.2.39','v1.2.40','v1.2.41','v1.2.42','v1.2.43','v1.2.44','v1.2.45','v1.2.46','v1.2.47','v1.2.48','v1.2.49',
         'v1.2.50','v1.2.51','v1.2.52','v1.2.53','v1.2.54','v1.2.55','v1.2.56','v1.2.57','v1.2.58','v1.2.59','v1.2.60','v1.2.61',
-        'v1.2.62','v1.2.63','v1.2.64','v1.2.65','v1.2.66','v1.2.67','v1.2.68','v1.2.69','v1.3.0','v1.3.1','v1.3.2','v1.3.3','v1.3.4','v1.3.5','v1.3.6','v1.3.7','v1.3.8')][string]$Baseline = 'v1.3.8',
+        'v1.2.62','v1.2.63','v1.2.64','v1.2.65','v1.2.66','v1.2.67','v1.2.68','v1.2.69','v1.3.0','v1.3.1','v1.3.2','v1.3.3','v1.3.4','v1.3.5','v1.3.6','v1.3.7','v1.3.8','v1.3.9')][string]$Baseline = 'v1.3.9',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -130,8 +130,11 @@ $reportHashes = @{
     'v1.2.24' = 'C73B3A686D2C28CAA94A26326C3E51ED6CE046FFEE95489FC0FDB64DA46BC0FF'
     'v1.2.25' = '8C7DB984C9F6246D67CC457EFB5721B19A822F4286C8C822013A80C6E8A55611'
 }
-# These patches retained the same pinned journal and phase results.
+# The 1.3.10 review changes 21 optional flags and one earlier-scene
+# reference. All journal phases, grouping and counter fields stay pinned.
+$storyReviewHash = '3AB2EFC1CE72F2B4CEB865698BA2B259B85A8E7C7A919C48A07E5A97608B1352'
 $sameJournal = @{
+    'v1.3.9' = 'c0a45a6917e8cb7904b6f0ee8de39047fd627d9e'
     'v1.3.8' = '4a0189a5e1a24520077e9ec887b1e8ddbfeea925'
     'v1.3.7' = '2a99104f689fca1fbaf314676e1e5150c6895a4a'
     'v1.3.6' = '148ae7f10a037fb80ea79482de08e82d8c0a9b4c'
@@ -152,7 +155,8 @@ $sameJournal = @{
 }
 foreach ($tag in $sameJournal.Keys) {
     $journalHashes[$tag] = $journalHashes['v1.2.61']
-    $reportHashes[$tag] = $reportHashes['v1.2.61']
+    $reportHashes[$tag] = if ([version]$tag.Substring(1) -ge [version]'1.3.10') { $storyReviewHash }
+        else { $reportHashes['v1.2.61'] }
 }
 if ($PriorJournal -and !$journalHashes.ContainsKey($Baseline)) {
     throw "No journal phase fingerprint for $Baseline. Omit both journal paths for this baseline."
@@ -205,6 +209,8 @@ function Read-JournalReport([string]$Path, [switch]$Previous) {
         if ($Previous) {
             # Pin event IDs, trigger evidence and counter shapes in the reference as well.
             Assert-JournalEvidence $entry.DirectoryName 'story-ids.tsv' ($reportHashes[$Baseline])
+        } elseif ($Baseline -ceq 'v1.3.9') {
+            Assert-JournalEvidence $entry.DirectoryName 'story-ids.tsv' $storyReviewHash
         }
     }
     $header = 'Source','Pack','Id','Class','Map','After','Starts','Ends','Next','Flags','ExampleRoute','Shape','BoardRoute' -join [char]9
@@ -244,12 +250,20 @@ function Compare-JournalReports($Before, $After) {
 
     $lost = [Collections.Generic.List[string]]::new()
     $changes = 0
+    $choices = '10','15','38','43','54','233104','384882','911526','528052','7771191','1590166','897405',
+        '3219876','65360195','8185296','65360194','2000004','528013','75160140','75160208','75160200'
     foreach ($key in $Before.Keys) {
         $old = $Before[$key]
         $new = $After[$key]
         if (!$new) { $lost.Add("$key missing"); continue }
         $marker = $false
         if ($reportHashes.ContainsKey($Baseline)) {
+            if ($release -lt [version]'1.3.10' -and $old[0] -ceq 'Event' -and $old[2] -cin $choices) {
+                $old = $old.Clone()
+                if ($old[2] -ceq '3219876' -and !$old[5]) { $old[5] = '3219875' }
+                $old[9] = (($old[9].Split(',', [StringSplitOptions]::RemoveEmptyEntries) + 'optional') |
+                    Sort-Object -CaseSensitive) -join ','
+            }
             $wine = $Baseline -ceq 'v1.2.13' -and $key -ceq 'Order/Olivia' -and $new[10] -ceq 'FixtureDonate' -and
                 $new[11] -ceq $old[11].Replace('Donate:Other:20:Custom_OliviaCellar:0','Donate:Group.wine_item:20:Custom_OliviaCellar:0')
             $party = $key -ceq 'Event/75160247' -and $old[9] -ceq 'multiple-rows,patch-condition' -and

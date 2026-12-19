@@ -30,17 +30,17 @@ internal static class StorySources
         Scene("0", "ArchaeologyHouse");
         Scene("1848481", "ArchaeologyHouse", "Elliott");
         Scene("6963327", "Backwoods", "Abigail", optional: true);
-        Scene("38", "BathHouse_Pool", "Penny");
+        Scene("38", "BathHouse_Pool", "Penny", optional: true);
         Scene("13", "Beach", "Haley");
         Scene("20", "Beach", "Alex");
         Scene("288847", "Beach", "Alex");
         Scene("29", "Beach", "Sebastian");
         Scene("3131209", "Beach");
-        Scene("43", "Beach", "Elliott");
+        Scene("43", "Beach", "Elliott", optional: true);
         Scene("711130", "Beach", "Willy");
         Scene("733330", "Beach", "Sam", optional: true);
         Scene("739330", "Beach");
-        Scene("7771191", "Beach", "Krobus");
+        Scene("7771191", "Beach", "Krobus", optional: true);
         Scene("9348571", "BoatTunnel");
         Scene("4081148", "BusStop", after: "47");
         Scene("520702", "BusStop");
@@ -49,7 +49,7 @@ internal static class StorySources
         Scene("39", "ElliottHouse", "Elliott");
         Scene("423502", "ElliottHouse", "Elliott");
         Scene("102", "Farm", optional: true);
-        Scene("1590166", "Farm");
+        Scene("1590166", "Farm", optional: true);
         Scene("2118991", "Farm", after: "3910975");
         Scene("2128292", "Farm", "Shane", after: "3900074", optional: true);
         Scene("2146991", "Farm");
@@ -64,7 +64,7 @@ internal static class StorySources
         Scene("65", "Farm");
         Scene("66", "Farm", after: "295672");
         Scene("690006", "Farm");
-        Scene("897405", "Farm");
+        Scene("897405", "Farm", optional: true);
         Scene("900553", "Farm", optional: true);
         Scene("91", "Farm", "Marnie");
         Scene("93", "Farm", "Jodi");
@@ -95,11 +95,11 @@ internal static class StorySources
         Scene("3910975", "Forest", "Shane", after: "3910674");
         Scene("3910979", "Forest", "Vincent");
         Scene("52", "Forest", "Leah");
-        Scene("54", "Forest", "Leah");
+        Scene("54", "Forest", "Leah", optional: true);
         Scene("611944", "Forest", "Shane");
         Scene("11", "HaleyHouse", "Haley");
         Scene("12", "HaleyHouse", "Haley");
-        Scene("15", "HaleyHouse", "Haley");
+        Scene("15", "HaleyHouse", "Haley", optional: true);
         Scene("150938", "HaleyHouse");
         Scene("195012", "HaleyHouse", "Haley", after: "38", optional: true);
         Scene("195019", "HaleyHouse", "Haley", after: "38", optional: true);
@@ -128,7 +128,7 @@ internal static class StorySources
         Scene("2", "Mountain", "Abigail");
         Scene("26", "Mountain", "Linus");
         Scene("371652", "Mountain", "Linus");
-        Scene("384882", "Mountain", "Sebastian");
+        Scene("384882", "Mountain", "Sebastian", optional: true);
         Scene("384883", "Mountain", "Sebastian");
         Scene("404798", "Mountain");
         Scene("5183338", "Mountain", after: "3917666", optional: true);
@@ -137,14 +137,14 @@ internal static class StorySources
         Scene("8959199", "Mountain", "Leo", after: "6497428");
         Scene("9333219", "Mountain", "Sebastian", optional: true);
         Scene("10040609", "QiNutRoom");
-        Scene("528052", "Railroad", "Harvey");
+        Scene("528052", "Railroad", "Harvey", optional: true);
         Scene("529952", "Railroad");
         Scene("195013", "Saloon", "Shane", after: "911526", optional: true);
         Scene("195099", "Saloon", "Shane", after: "911526", optional: true);
         Scene("3206194", "Saloon");
         Scene("3917590", "Saloon", optional: true);
         Scene("40", "Saloon", "Elliott");
-        Scene("911526", "Saloon", "Alex");
+        Scene("911526", "Saloon", "Alex", optional: true);
         Scene("96", "Saloon", "Gus");
         Scene("97", "Saloon", "Clint");
         Scene("100", "SamHouse", "Kent");
@@ -153,7 +153,7 @@ internal static class StorySources
         Scene("94", "SamHouse", after: "93", optional: true);
         Scene("95", "SamHouse", after: "93", optional: true);
         Scene("67", "SandyHouse");
-        Scene("10", "ScienceHouse", "Maru");
+        Scene("10", "ScienceHouse", "Maru", optional: true);
         Scene("1053978", "ScienceHouse");
         Scene("25", "ScienceHouse", "Demetrius");
         Scene("33", "ScienceHouse", "Robin");
@@ -173,7 +173,7 @@ internal static class StorySources
         Scene("101", "Town", "Clint", after: "97", optional: true);
         Scene("15389722", "Town");
         Scene("191393", "Town", optional: true);
-        Scene("233104", "Town", "Sam");
+        Scene("233104", "Town", "Sam", optional: true);
         Scene("2481135", "Town", "Alex");
         Scene("34", "Town", "Penny");
         Scene("3917584", "Town", "Shane", optional: true);
@@ -224,7 +224,7 @@ internal static class StorySources
         Scene("1005015", "Blacksmith", after: "1005014", optional: true);
         Scene("8050108", "Blacksmith", after: "8050107");
         Scene("1000027", "BusStop", "Pam");
-        Scene("3219876", "BusStop");
+        Scene("3219876", "BusStop", "Claire", after: "3219875", optional: true);
         Scene("3219973", "BusStop", "Martin", optional: true);
         Scene("4269702", "BusStop", optional: true);
         Scene("8185303", "BusStop", after: "8185302", optional: true);
@@ -256,7 +256,7 @@ internal static class StorySources
         Scene("67363139", "Custom_CastleVillageOutpost", script: true);
         Scene("908079", "Custom_DesertRailway");
         Scene("9514263", "Custom_DesertRailway", script: true);
-        Scene("65360195", "Custom_FableReef", "Lance", after: "65360194");
+        Scene("65360195", "Custom_FableReef", "Lance", after: "65360194", optional: true);
         Scene("65360196", "Custom_FableReef", "Lance", after: "65360194", optional: true);
         Scene("65360193", "Custom_FirstSlashGuestRoom");
         Scene("1337728", "Custom_ForbiddenMaze");
@@ -306,7 +306,7 @@ internal static class StorySources
         Scene("2000010", "Custom_ShearwaterBridge", optional: true);
         Scene("2000050", "Custom_ShearwaterBridge", "Victor", optional: true);
         Scene("8185294", "Custom_SophiaHouse", after: "8185293");
-        Scene("8185296", "Custom_SophiaHouse", "Sophia", after: "8185295");
+        Scene("8185296", "Custom_SophiaHouse", "Sophia", after: "8185295", optional: true);
         Scene("8185297", "Custom_SophiaHouse", "Sophia", after: "8185293");
         Scene("1111200", "Custom_SpriteSpring2");
         Scene("908076", "Custom_SpriteSpring2", after: "908072");
@@ -355,7 +355,7 @@ internal static class StorySources
         Scene("65360184", "Farm");
         Scene("65360188", "Farm");
         Scene("65360192", "Farm");
-        Scene("65360194", "Farm", "Lance");
+        Scene("65360194", "Farm", "Lance", optional: true);
         Scene("6663406", "Farm", "MorrisTod", optional: true);
         Scene("6663408", "Farm", optional: true);
         Scene("6665291", "Farm", "MorrisTod", after: "6665290", optional: true);
@@ -492,7 +492,7 @@ internal static class StorySources
         Scene("1579125", "Town", after: "103042015", optional: true);
         Scene("2000001", "Town", "Victor");
         Scene("2000002", "Town", "Victor");
-        Scene("2000004", "Town", "Victor", after: "2000003");
+        Scene("2000004", "Town", "Victor", after: "2000003", optional: true);
         Scene("3219872", "Town", "Claire");
         Scene("3219873", "Town", "Claire", after: "3219871");
         Scene("3219875", "Town", "Claire", after: "3219874", optional: true);
@@ -503,7 +503,7 @@ internal static class StorySources
         Scene("4000002", "Town", "Olivia");
         Scene("4269704", "Town", optional: true);
         Scene("5000001", "Town", "Andy");
-        Scene("528013", "Town", "Harvey");
+        Scene("528013", "Town", "Harvey", optional: true);
         Scene("5407916", "Town");
         Scene("5532011", "Town", "Alex");
         Scene("5553210", "Town", optional: true);
@@ -641,7 +641,7 @@ internal static class StorySources
         Scene("94621000", "Custom_Ridgeside_LogCabinHotelLobby", after: "75160249");
         Scene("75160093", "Custom_Ridgeside_LolaShed", "Lola");
         Scene("75160135", "Custom_Ridgeside_MaddieHouse", "Maddie", after: "75160134");
-        Scene("75160140", "Custom_Ridgeside_MaddieHouse", "Maddie");
+        Scene("75160140", "Custom_Ridgeside_MaddieHouse", "Maddie", optional: true);
         Scene("75160234", "Custom_Ridgeside_MaddieHouse", after: "75160233", optional: true);
         Scene("75160304", "Custom_Ridgeside_PaulaClinic", "Anton", after: "75160303");
         Scene("75160349", "Custom_Ridgeside_PaulaClinic", "Paula");
@@ -692,7 +692,7 @@ internal static class StorySources
         Scene("75160283", "Custom_Ridgeside_RidgeFalls", "Torts", after: "75160282");
         Scene("75160382", "Custom_Ridgeside_RidgeFalls");
         Scene("75160187", "Custom_Ridgeside_RidgeForest");
-        Scene("75160208", "Custom_Ridgeside_RidgeForest");
+        Scene("75160208", "Custom_Ridgeside_RidgeForest", "Daia", optional: true);
         Scene("75160257", "Custom_Ridgeside_RidgeForest", after: "75160255");
         Scene("75160065", "Custom_Ridgeside_RidgesideVillage", "Bert");
         Scene("75160070", "Custom_Ridgeside_RidgesideVillage", "Ezekiel");
@@ -787,7 +787,7 @@ internal static class StorySources
         Scene("75160177", "Custom_Ridgeside_RSVNinjaHouse", "Kiwi");
         Scene("75160254", "Custom_Ridgeside_RSVNinjaHouse", after: "75160187");
         Scene("75160381", "Custom_Ridgeside_RSVNinjaHouse");
-        Scene("75160200", "Custom_Ridgeside_RSVSpiritRealm", "Jio");
+        Scene("75160200", "Custom_Ridgeside_RSVSpiritRealm", "Jio", optional: true);
         Scene("75160202", "Custom_Ridgeside_RSVSpiritRealm", "Daia", after: "75160201");
         Scene("75160263", "Custom_Ridgeside_RSVSpiritRealm", script: true);
         Scene("75160154", "Custom_Ridgeside_RSVTheHike", "Jeric", after: "75160153");

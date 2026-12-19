@@ -56,7 +56,6 @@ internal static class CompletionCatalogue
         if (p.Source is "SVE" or "RSV" or "AGE") return p.Source;
         string id = p.Id;
         if (id.StartsWith("person:", StringComparison.Ordinal)) return People.GetValueOrDefault(id[7..], "Other");
-        if (id is "note:928" or "note:929" or "note:930" or "note:931" or "note:932") return "AGE";
         if (id.StartsWith("note:-7516", StringComparison.Ordinal)) return "RSV";
         static string? Named(string key)
         {
@@ -86,8 +85,10 @@ internal static class CompletionCatalogue
             p.Id.StartsWith("cart:")) return false;
         if (p.Catalogue || p.Id == "home") return true;
         if (p.Subject is Subject.Journal or Subject.Events) return false;
+        // The individual notes already count. These temporary group hints
+        // disappear when the last note is read.
         if (p.Subject == Subject.Secrets)
-            return p.Id is not ("secret:notes" or "secret:scraps")
+            return p.Id is not ("secret:notes" or "secret:scraps" or "secret:AGE:pages" or "secret:RSV:villageNotes")
                 && !p.Id.StartsWith("secret:dig:", StringComparison.Ordinal);
         int colon = p.Id.IndexOf(':');
         if (colon < 0) return false;

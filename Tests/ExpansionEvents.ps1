@@ -307,6 +307,10 @@ if ($installed.AGE) {
     Confirm-Event 9280006 $false Now
     Confirm-Event 9280008 $false Blocked
     $null = $bag.Add('supert_SlimeSoul')
+    # The raw wing key permits an early handoff. Route to the farm first.
+    Confirm-Event 9280008 $false Now
+    Confirm-Event 9280007 $true Now
+    $null = $seen.Add('9280007')
     Confirm-Event 9280008 $true Now
     $null = $quests.Add('9280006')
     Confirm-Event 9280008 $false Now

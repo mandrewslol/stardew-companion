@@ -134,6 +134,7 @@ bool DispatcherTest()
 }
 
 EventChecks.Run(Check);
+HostStoryChecks.Run(Check);
 CatalogStability.Run(Check);
 StoryStabilityChecks.Run(Check);
 StabilityChecks.Run(Check);
@@ -258,6 +259,7 @@ DragChecks.Run(Check);
 ExpansionSecretChecks.Run(Check);
 SecretChecks.Run(Check);
 CommunityChecks.Run(Check);
+ExpandedPathChecks.Run(Check);
 EventEligibilityChecks.Run(Check);
 ArrivalChecks.Run(Check);
 FishingScheduleChecks.Run(Check);
