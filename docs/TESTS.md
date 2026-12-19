@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.15 Ridgeside crossings
+
+- Run [the installed map and order checks](../Tests/RidgePondEvidence.ps1) through StoryAudit. Check the host conditions, two replacement rectangles, original collision tiles, approach from the east, both animated tiles, both warp directions, order terms and entry priority.
+- [Exercise all four crossing combinations](../Tests/RidgePondChecks.cs), including a remembered visit, unfamiliar waters on visible pages, a repeat order, an altered approach tile, a missing return, a blocked pickup, the last possible departure and a competing midnight scene. Allow a local cast without granting re-entry.
+- Change host reward, bridge event and personal scene at the same count during scanning. Reject stale map changes and recover on the following stable scan. Compare the synthetic open-door profile with 1.3.14.
+- **Pending owner test** on a backed-up farm. Check directions before and after the map updates, the two directions of travel and a co-op reconnect. No test requires changing a save with external tools.
+
 ## 1.3.14 Expanded fishing stories
 
 - [Check the installed selectors](../Tests/ExpandedFishEvidence.ps1) for both stories, layouts, player scopes, item exclusions and spawn sites. Feed the real Farm, Town and Beach keys to [the event tests](../Tests/ExpansionEvents.ps1) before and after the relevant changes.

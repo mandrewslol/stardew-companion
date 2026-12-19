@@ -1,4 +1,6 @@
-# Coverage of 1.3.14
+# Coverage of 1.3.15
+
+Ridgeside travel distinguishes two successive entrances, including a first visit with no conditions in its event key. The fishing guide checks both paths separately. Orders that ask for catches outside a reward area suppress that source for the team. A missing or modified map can leave directions unavailable. A route is an estimate and each donation still needs its own journal credit.
 
 [Goal tracking](../Core/GoalGuide.cs) follows verified dependencies only. A missing page, ambiguous start, unsupported script, out-of-date scan or unavailable prerequisite can leave a goal without a current step. The planner checks at most 2,048 distinct dependency IDs and 64 eligible candidate trips per goal lookup.
 

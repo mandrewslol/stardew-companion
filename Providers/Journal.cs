@@ -106,6 +106,10 @@ internal sealed partial class Scanner
             bool participant = order.participants.ContainsKey(p.UniqueMultiplayerID);
             if (CurrentTeamOrder(order))
             {
+                // The repeat request explicitly asks for fish from outside
+                // the pond. This applies even when a teammate accepted it.
+                if (order.questKey.Value is RidgePond.Order or "RSV.SpecialOrder.LinkedFishes")
+                    linkedFishOrder = true;
                 selection.Active(order.questKey.Value);
                 if (participant) Try("orders", () => ReadOrder(order, false));
             }

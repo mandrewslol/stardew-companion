@@ -379,9 +379,33 @@ foreach (bool fail in new[] { false, true })
     Check(session.Board.Upcoming.Single().Id == "test", "fresh observation recovers the list");
 }
 #if STARTUP
+foreach (string gate in new[] { "LinkedFishesLetter", "75160259" })
+foreach (bool seen in new[] { false, true })
+{
+    var store = Reset();
+    store.Value = new() { Walkthrough = true };
+    Game1.Host = new() { UniqueMultiplayerID = 99 };
+    bool letter = gate == "LinkedFishesLetter";
+    var flags = letter ? Game1.Host.mailReceived : Game1.Host.eventsSeen;
+    (letter ? Game1.player.mailReceived : Game1.player.eventsSeen).Add(gate);
+    flags.Add(seen ? gate : "other");
+    using var session = new Session(store, new());
+    var before = session.Book;
+    Scanner.Finish = () =>
+    {
+        flags[0] = seen ? "other" : gate;
+        Scanner.Finish = null;
+    };
+    for (uint tick = 1; tick < 20 && Scanner.Finish != null; tick++) session.Tick(tick);
+    Check(flags.Count == 1 && flags.Contains(gate) != seen && session.RouteOutdated &&
+        ReferenceEquals(session.Book, before) && !session.Board.HasTrip,
+        $"a host crossing changed before publication ({gate}, previously seen {seen})");
+    for (uint tick = 20; tick < 40; tick++) session.Tick(tick);
+    Check(session.RouteReady && session.Board.HasTrip && store.Writes == 0, $"stable host crossing {gate}");
+}
 // A personal fishing prerequisite can change without changing the number
 // of events. A host who has already seen it cannot validate the farmhand.
-foreach (string gate in new[] { "69069247", "1056732" })
+foreach (string gate in new[] { "69069247", "1056732", "75160260" })
 foreach (bool seen in new[] { false, true })
 {
     var store = Reset();
@@ -403,6 +427,20 @@ foreach (bool seen in new[] { false, true })
     for (uint tick = 20; tick < 40; tick++) session.Tick(tick);
     Check(session.RouteReady && session.Board.HasTrip && store.Writes == 0,
         $"stable personal fishing evidence restores routing ({gate}, previously seen {seen})");
+}
+{
+    var store = Reset();
+    store.Value = new() { Walkthrough = true };
+    using var session = new Session(store, new());
+    var before = session.Book;
+    Scanner.StalePath = true;
+    for (uint i = 1; i < 12; i++) session.Tick(i);
+    Check(Scanner.Releases > 0 && ReferenceEquals(before, session.Book) && store.Writes == 0,
+        "a changed map crossing invalidates unpublished directions");
+    Scanner.StalePath = false;
+    for (uint i = 12; i < 50; i++) session.Tick(i);
+    Check(!ReferenceEquals(before, session.Book) && session.RouteReady && store.Writes == 0,
+        "stable map crossings restore publication");
 }
 foreach (var change in new Action<Farmer>[] {
     f => f.questLog[0].completed.Value = true,
@@ -754,7 +792,7 @@ namespace StardewCompanion
             Reads = Releases = 0;
             First = Finish = Probe = Release = null;
             Funds = 100;
-            Fault = SkipOptional = Omit = Early = Pickup = StalePickup = StaleGuild = Machine = StaleMeeting = false;
+            Fault = SkipOptional = Omit = Early = Pickup = StalePickup = StaleGuild = StalePath = Machine = StaleMeeting = false;
             AfterEarly = null;
         }
         public List<Page> Pages { get; } = new();
@@ -764,6 +802,8 @@ namespace StardewCompanion
         public bool HarvestChanged() => StalePickup;
         public static bool StalePickup;
         public bool GuildChanged() => StaleGuild;
+        public static bool StalePath;
+        public bool RidgePathsChanged() => StalePath;
         public static bool StaleMeeting;
         public bool ReviewMeetings(Page[] snapshot)
         {

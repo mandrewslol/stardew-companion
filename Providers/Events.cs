@@ -170,6 +170,8 @@ internal sealed partial class Scanner
                             id,route,green,true,rsv,age);
                     }
                     else route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
+                    if (rsv && (map == RidgeShrine.Falls || id == RidgePond.Intro))
+                        route = RidgePond.Arrival(route, id, key, ShrineInstalled(), sceneOrigin, time, ReadTravelAccess());
                     if (sve && id is ExpandedFish.Farm or ExpandedFish.Town &&
                         (!ExpandedRoutesInstalled() || !ExpandedFish.Matches(id, map, key)))
                         route = EventEntry.Check(route with { Safe = false, HasProgressGate = false, RequiredScene = null },
@@ -323,6 +325,8 @@ internal sealed partial class Scanner
                 StoryEntrance.Visits.ContainsKey(id) ? map=>seen || OpeningDoor(id,map) :
                 sve && ExpandedFollowUp.Visits.ContainsKey(id) ? map => seen || UniqueLocation(map) && Confirmed(map) :
                 rsv && RidgeLanding.For(id) is { } landing ? map=>map==landing.Map && (seen || LandingAccess(landing)) :
+                rsv && scene is { Map: RidgeShrine.Falls, Script: false }
+                    ? map => map == RidgeShrine.Falls && (seen || FallsEntry(sceneOrigin)) :
                 rsv && RidgeCalendar.Visits.TryGetValue(id,out var calendar) && calendar.Map is RidgeVisits.Village or RidgeVisits.Hike
                     ? map=>map==calendar.Map && (seen || Visited(map) || CableVisit(map)) :
                 sve && id==Volcano.Scene ? map=>map==Volcano.Map && (seen || summit!=null) :

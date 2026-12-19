@@ -22,6 +22,8 @@ internal static class RouteTravel
     // Entering a scene from inside its trigger map requires a trip out
     // and back. Allow one tick per crossing, even on a local visit.
     private const int ReentryMinutes = 20;
+    private static int Reentry(string map, TravelAccess access) =>
+        map == RidgeShrine.Falls && !RidgePond.CanEnter(map, access) ? Unreachable : ReentryMinutes;
     // Via identifies a verified doorway. A shortcut to that doorway is fine,
     // but the cart to Clint's cannot replace the walk into western Town.
     internal static int Approach(string from, Trip trip, TravelAccess access)
@@ -29,7 +31,7 @@ internal static class RouteTravel
         if (trip.Via is { } via)
             return Stops.TryGetValue(via, out var door) && Stops.TryGetValue(trip.Map, out var target)
                 ? TravelMinutes(from, via, access) + Walking[door.Index][target.Index] : Unreachable;
-        return from == trip.Map && trip.Entry ? ReentryMinutes : TravelMinutes(from, trip.Map, access);
+        return from == trip.Map && trip.Entry ? Reentry(from, access) : TravelMinutes(from, trip.Map, access);
     }
 
     // Replay at most five stops and two pickups. An ordinary local errand
@@ -193,7 +195,8 @@ internal static class RouteTravel
         Area(r + "SummitFarm", "Summit Farm");
         Link(r + "RSVCliff", r + "RSVTheHike", 30);
         Door(village, r + "Ridge", "The Ridge", 40);
-        Door(r + "Ridge", r + "RidgeFalls", "Ridge Falls", 30);
+        Area(RidgeShrine.Falls, "Ridge Falls");
+        Area(RidgePond.Map, "Ridge Pond");
         Door(RidgeShrine.Falls, SpiritRoute.Map, "Spirit Realm", 40);
         Door(r + "Ridge", r + "RidgeForest", "Ridge Forest", 40);
         foreach (var trail in RidgeErrand.Trails)
@@ -339,6 +342,10 @@ internal static class RouteTravel
             "use the right portal and go upstairs");
         if (access.SummitShortcut) Both("Railroad", Summit, 20, "summit ladder");
         if (access.CableCar) Both(Station, Ridge + "RSVCliff", 20, "ride cable car");
+        if (access.FallsBridge) Both(RidgeShrine.Ridge, RidgeShrine.Falls, 30,
+            "cross the west bridge", "cross the east bridge");
+        if (access.PondEntrance) Both(RidgeShrine.Falls, RidgePond.Map, RidgePond.Walk,
+            "take the southwest path", "take the north exit");
         // Allow two ticks to reach a cart and walk from its landing. The
         // Town stop is east by Clint, not the middle of the square.
         if (access.ValleyCarts)
@@ -515,7 +522,7 @@ internal static class RouteTravel
         int Walk(int a, int b) => a == b ? 0 : costs[a][b];
         int ApproachStop(int from, VisitInfo stop) =>
             stop.Via>=0 ? Walk(from,stop.Via) + Walking[stop.Via][stop.Map] :
-            from == stop.Map && stop.Entry ? ReentryMinutes : Walk(from, stop.Map);
+            from == stop.Map && stop.Entry ? Reentry(from < 0 ? origin : Maps[from], access) : Walk(from, stop.Map);
 
         int n = pages.Count;
         var visits = new VisitInfo[n];

@@ -622,8 +622,9 @@ internal sealed partial class Scanner
         {
             foreach (var spot in spots)
             {
-                bool familiar = Familiar(spot.Map);
-                if (!familiar && !hidden) continue;
+                bool ridgeWater = spot.Map is RidgePond.Map or RidgeShrine.Falls;
+                bool familiar = ridgeWater ? RidgeWater(spot.Map, hidden) : Familiar(spot.Map);
+                if (!familiar && (ridgeWater || !hidden)) continue;
                 var weather = LocalWeather(spot.Map);
                 bool ordinary = OrdinarySeasons(spot.Map);
                 bool exhausted = spot.CatchLimit >= 0 && caught >= spot.CatchLimit;

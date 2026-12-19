@@ -14,19 +14,21 @@ internal sealed partial class Scanner
 
     private bool ShrineBridge()
     {
-        if (!Game1.MasterPlayer.eventsSeen.Contains("75160259") || !JournalVisited(RidgeShrine.Ridge) ||
-            !RidgeShrine.FallsDoor(ExactPlayerWarp) || !firstLocation.TryGetValue(RidgeShrine.Ridge, out var ridge) ||
-            ridge.map?.GetLayer("Back") is not { } floor || ridge.map.GetLayer("Buildings") is not { } walls) return false;
-        bool Plank(int x, int index) => floor.Tiles[x, 22] is { } tile &&
-            tile.GetType() == typeof(xTile.Tiles.StaticTile) && tile.TileIndex == index;
+        if (!Game1.MasterPlayer.eventsSeen.Contains(RidgePond.Bridge) || !UniqueLocation(RidgeShrine.Ridge) ||
+            !UniqueLocation(RidgeShrine.Falls) || !RidgeShrine.FallsDoor(MatchingWarp) ||
+            !firstLocation.TryGetValue(RidgeShrine.Ridge, out var ridge) ||
+            ridge.map?.GetLayer("Back") is not { LayerWidth: > 1, LayerHeight: > 22 } floor ||
+            ridge.map.GetLayer("Buildings") is not { LayerWidth: > 1, LayerHeight: > 22 } walls) return false;
+        bool Plank(int x, int index) => StaticTileIs(floor.Tiles[x, 22], "spring_town", index);
         return Plank(0, 909) && Plank(1, 1008) &&
             walls.Tiles[0, 22] == null && walls.Tiles[1, 22] == null;
     }
 
     private bool ShrineCrossing(int x, int y) =>
         firstLocation.TryGetValue(RidgeShrine.Falls, out var falls) &&
-        falls.map?.GetLayer("Buildings")?.Tiles[x, y] is { } tile &&
-        tile.GetType() == typeof(xTile.Tiles.StaticTile) && tile.TileIndex is >= 779 and <= 782;
+        falls.map?.GetLayer("Buildings") is { } layer && layer.LayerWidth > x && layer.LayerHeight > y &&
+        layer.Tiles[x, y] is { } tile &&
+        tile.GetType() == typeof(xTile.Tiles.StaticTile) && tile.TileSheet.Id == "outdoors" && tile.TileIndex is >= 779 and <= 782;
 
     private ShrineSlot[]? ShrinePedestals()
     {

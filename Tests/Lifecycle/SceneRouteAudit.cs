@@ -7,6 +7,9 @@ namespace StardewCompanion;
 internal static class SceneRouteAudit
 {
     private static readonly TravelAccess Access = new(CableCar: true, RidgeCarts: true,
+#if STARTUP || RIDGEPOND
+        FallsBridge: true,
+#endif
         ValleyCarts: true, SummitShortcut: true, SummitFarmCarts: true, MineCarts: true);
 
     private static string Origin(string map) => map switch

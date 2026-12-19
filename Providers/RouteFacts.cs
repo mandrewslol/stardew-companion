@@ -72,7 +72,11 @@ internal sealed partial class Scanner
             "JojaMart" when id=="event:"+Townhouse.Start => TownhouseStore(),
             Townhouse.Map => Utility.hasFinishedJojaRoute() && InteriorAccess(map),
             SpiritRoute.Map => id == SpiritRoute.Guide && here == SpiritRoute.Map || SpiritEntrance(),
+            // The catalogue only registers an unfamiliar water on hidden pages.
+            RidgePond.Map => RidgeWater(map, true),
+            RidgeShrine.Falls when id.StartsWith("event:", StringComparison.Ordinal) => FallsEntry(here),
             RidgeShrine.Falls when id == SpiritRoute.Guide => ShrineApproach(),
+            RidgeShrine.Falls when id != RidgeShrine.Guide => RidgeWater(map, true),
             _ when Interiors.Known(map) => InteriorAccess(map),
             _ when GroupStops.RemoteAccess(here, map, visited) => true,
             "Woods" when id == "quest:29" => WoodsEntrance(),

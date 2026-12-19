@@ -39,8 +39,11 @@ internal sealed partial class Scanner
             bool cable = station && Connected(CartStop.Cable.Map, cliff) && Connected(cliff, CartStop.Heaps.Map);
             bool direct = !Mod("FlashShifter.StardewValleyExpandedCP") && JournalVisited("Railroad") &&
                 InteriorAccess(SwampRoute.Swamp);
+            var paths = RidgePaths();
+            observedRidge = paths;
             var access = new TravelAccess(CableCar: cable, SummitShortcut: ladder, OriginalMine: original,
                 DirectSwamp: direct, HutExit: HutExit(), ReefEntrance: ReefEntrance(),
+                FallsBridge: paths.Bridge, PondEntrance: paths.Pond,
                 VolcanoGate: SummitGate(Game1.currentLocation?.Name ?? ""));
 
             bool valley = HostMail("ccBoilerRoom");

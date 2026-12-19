@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.14 (`dist/StardewCompanion-1.3.14-69134BF0.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `69134BF09E8C5D46327BEF8A36AAF7C164BF4110053441F79589351C1295DC27` |
-| Next action | Continue P34 with 1.3.15. Verify the Ridgeside pond approach, entrance patches and host reward separately from the repeatable donation order. Test blocked, changed and open paths. Assess this group of improvements for a GitHub release. |
+| Release | Stardew Companion 1.3.15 (`dist/StardewCompanion-1.3.15-E91B83DA.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `E91B83DAAD8C2942F9A85D6AC4ED73992B1486F19683EDA0F76782F7BF2425E8` |
+| Next action | Continue P34 with 1.3.16. Check the ten Ridgeside donations individually. Preserve the verified box visit, avoid requiring every species to be in season together and test an empty bag, stored fish, partial credit and repeat orders. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.15 • Ridgeside crossings
+
+The [installed story and map review](research/RIDGESIDE.md#two-paths-at-ridge-falls) found two distinct host requirements, player warps on a closed path and a personal first visit that could block later events. The [travel graph](../Core/RouteTravel.cs) now checks the bridge and the second path separately. [Fishing](../Providers/RidgePond.cs) respects the active team request, unfamiliar water and both approaches. The planner groups nearby casts after accounting for the scene that can play on arrival.
+
+Reproduced the old unconditional bridge and a stale host reward during a co-op scan. Rechecked the crossings before publication, isolated map observations from unrelated shortcut failures and distinguished two animated grass tiles. Corrected a JSON string conversion in the installed audit and reran it. The [release checks](TESTS.md#1315-ridgeside-crossings) passed 158,962 offline checks, 333 lifecycle assertions, 656 event checks, 1,953 paths, the read-only audit (237 roots and 364 bodies), both previews and packaging. Retained all 1,116 records, phases and postings, 430 earlier-scene references and 845 grouped or linked event examples. Seven paired runs per profile matched 1.3.14 on benchmark task IDs and order. Median panel, guide and full times were 82.73 → 82.21, 124.44 → 123.56 and 137.51 → 135.92 ms.
+
+No game, save, deployment or Vortex test. Actual collisions, map replacements, co-op updates and casting remain unverified. The repeat request asks players to fish elsewhere. The installed donation records do not establish a mechanical source restriction. A separate gap remains when several donation items are missing and only some are in season.
 
 ## 1.3.14 • Expanded fishing stories
 

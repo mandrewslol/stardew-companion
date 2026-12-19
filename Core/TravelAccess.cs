@@ -13,7 +13,9 @@ internal readonly record struct TravelAccess(
     bool HutExit = false,
     bool PondwoodTrain = false,
     ReefWay ReefEntrance = ReefWay.None,
-    bool VolcanoGate = false);
+    bool VolcanoGate = false,
+    bool FallsBridge = false,
+    bool PondEntrance = false);
 
 // Only exact destinations with understood requirements affect travel.
 // The Pondwood train accounts for its fare separately.

@@ -42,7 +42,9 @@ internal static class SpiritChecks
         check(RoutePlanner.Plan(new(RidgeShrine.Falls, 2340, 8, new(), 0), new[] { page }) == null &&
             RoutePlanner.Plan(new("Farm", 700, 8, new(), 0), new[] { page }) == null, "travel time and cable car matter");
         var progress = new GuideProgress();
-        var at = new TravelState(RidgeShrine.Ridge, 800, 8, new(), 0);
+        var at = new TravelState(RidgeShrine.Ridge, 800, 8, new(), 0, Access: new(FallsBridge: true));
+        check(RoutePlanner.Plan(at with { Access = default }, new[] { waiting }) == null,
+            "a closed Ridge bridge blocks even a pending portal approach");
         progress.Follow(at, RoutePlanner.Plan(at, new[] { waiting }), null);
         progress.Check(new Index(new[] { waiting }, true), at with { Time = 1300 });
         check(progress.Deferred(guide.Id), "pause stale approach");

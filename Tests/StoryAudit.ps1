@@ -53,6 +53,7 @@ $directOrders = New-StringSet
 . "$PSScriptRoot\PotEvidence.ps1"
 . "$PSScriptRoot\RidgeForageEvidence.ps1"
 . "$PSScriptRoot\RidgeErrandEvidence.ps1"
+. "$PSScriptRoot\RidgePondEvidence.ps1"
 . "$PSScriptRoot\ShrineEvidence.ps1"
 . "$PSScriptRoot\GuideEvidence.ps1"
 . "$PSScriptRoot\MachineEvidence.ps1"
@@ -740,6 +741,7 @@ if ($known['RSV']) { Assert-RidgeFish $known['RSV'] }
 if ($known['SVE']) { Assert-ExpandedFish $known['SVE'] }
 Assert-RidgeForageEvidence $known['RSV'] $baseObjects
 if ($known['RSV']) { Assert-RidgeWalks $known['RSV'] }
+if ($known['RSV']) { Assert-RidgePond $known['RSV'] }
 if ($known['SVE']) {
     Assert-Story ($expandedHandoffs.Count -eq 2) 'Expanded forest and town event replacements'
     Assert-CellarMaps $known['SVE'] $baseObjects $GamePath

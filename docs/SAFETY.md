@@ -1,4 +1,6 @@
-# Save safety and mod compatibility for 1.3.14
+# Save safety and mod compatibility for 1.3.15
+
+Ridgeside crossings use existing host flags, personal scene history, loaded map layers and player warp records. The scan compares both crossings again before publishing. These checks never request a map reload, run a cutscene, move the farmer, or change an order. No new fields are stored in preferences or on the farm.
 
 The current walkthrough goal exists only on the session's task board. Previewing it uses the filtered guide and current travel snapshot. Enabling Routes uses the same preference as the existing checkbox. No goal, secret or search history is saved.
 

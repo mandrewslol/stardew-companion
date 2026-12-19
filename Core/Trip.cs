@@ -100,6 +100,9 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
             return !second.Entry && gap is >= 30 and <= 40;
         if (first.Map == RidgeShrine.Falls && second.Map == SpiritRoute.Map)
             return (second.Entry || second.Choice == SpiritRoute.Choice) && gap is >= 40 and <= 50;
+        if ((first.Map, second.Map) is (RidgeShrine.Falls, RidgePond.Map) or (RidgePond.Map, RidgeShrine.Falls))
+            return access.PondEntrance && !second.Entry && RidgePond.Cast(first.Map == RidgePond.Map ? first : second) &&
+                gap is >= RidgePond.Walk and <= RidgePond.Walk + 10;
         if (first.Map == SwampRoute.Maze && second.Map == SwampRoute.Clearing)
             return !second.Entry && gap is >= SwampRoute.ToClearing and <= SwampRoute.ToClearing + 10;
         if (first.Map == "Sewer" && second.Map == InkTrail.Tunnel) return !second.Entry && gap is >= 40 and <= 50;
