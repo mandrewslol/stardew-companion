@@ -76,6 +76,7 @@ $directOrders = New-StringSet
 . "$PSScriptRoot\BridgeEvidence.ps1"
 . "$PSScriptRoot\FirstYearEvidence.ps1"
 . "$PSScriptRoot\FirstTownEvidence.ps1"
+. "$PSScriptRoot\ClaireEvidence.ps1"
 . "$PSScriptRoot\SlotEvidence.ps1"
 . "$PSScriptRoot\RidgeSlotEvidence.ps1"
 . "$PSScriptRoot\FirstVineyardEvidence.ps1"
@@ -287,6 +288,20 @@ try {
     $mart = $game.MainModule.GetType('StardewValley.Locations.JojaMart')
     Assert-MethodEvidence $mart 'buyMovieTheater' @('ldstr ccMovieTheater','ldstr ccMovieTheaterJoja',
         'call StardewValley.Game1::addMailForTomorrow')
+    # Completing the Missing Bundle queues a silent farm-wide flag.
+    # A queued restoration and a theater already open are distinct.
+    $abandoned = $game.MainModule.GetType('StardewValley.Locations.AbandonedJojaMart')
+    Assert-MethodEvidence $abandoned 'doRestoreAreaCutscene' @('ldstr ccMovieTheater',
+        'call StardewValley.Game1::addMailForTomorrow')
+    $restorations = 0
+    foreach ($op in ($abandoned.Methods | Where-Object Name -CEQ 'doRestoreAreaCutscene').Body.Instructions) {
+        if ($op.OpCode.Name -cne 'ldstr' -or $op.Operand -cne 'ccMovieTheater') { continue }
+        $call = $op.Next.Next.Next
+        if ($op.Next.OpCode.Name -ceq 'ldc.i4.1' -and $op.Next.Next.OpCode.Name -ceq 'ldc.i4.1' -and
+            $call.OpCode.Name -ceq 'call' -and $call.Operand.DeclaringType.FullName -ceq 'StardewValley.Game1' -and
+            $call.Operand.Name -ceq 'addMailForTomorrow' -and $call.Operand.Parameters.Count -eq 3) { $restorations++ }
+    }
+    Assert-Story ($restorations -eq 1) 'Missing Bundle queues ccMovieTheater for everyone without a letter'
     Assert-MethodEvidence $mart 'answerDialogue' @('ldstr JojaMember','call StardewValley.Game1::addMailForTomorrow',
         'ldstr 26','callvirt StardewValley.Farmer::removeQuest')
     $member = ($mart.Methods | Where-Object Name -CEQ 'answerDialogue').Body.Instructions |
@@ -838,6 +853,7 @@ if ($known['SVE']) {
     Assert-Bridge $known['SVE'] $GamePath
     Assert-FirstYear $known['SVE']
     Assert-FirstTown $known['SVE']
+    Assert-Claire $known['SVE']
     Assert-SlotRewards $known['SVE'] $known['AGE']
     Assert-FirstVineyard $known['SVE'] $GamePath
     $summerEnd = $cm.Load[Collections.Generic.Dictionary[string,string]]('Data/Festivals/summer28')

@@ -24,6 +24,7 @@ internal sealed class Session : IDisposable
     private bool dirty = true, baseline = true, retryRouting;
     private bool storageQueued, storageRetry;
     private int journalStamp;
+    private (int Id, bool[] Slots)? storeDonations;
     private uint checkedJournalAt;
     private readonly long controlAt;
     private bool earlyRows, reportedRows;
@@ -208,6 +209,12 @@ internal sealed class Session : IDisposable
         if (warnings.Add(section))
             log.Log($"Some {section} records could not be read ({ex.GetType().Name}).", LogLevel.Warn);
     }
+    // Compare just the observed abandoned-store bundle. The full
+    // BundleData getter can initialize game state.
+    private static bool DonationsChanged((int Id, bool[] Slots)? observed) =>
+        observed is { } before && (!Game1.netWorldState.Value.Bundles.TryGetValue(before.Id, out var current) ||
+            current == null || !before.Slots.AsSpan().SequenceEqual(current));
+
     // A quest can finish without leaving the journal, and another farmer
     // can advance an order without adding or removing it. Only fingerprint
     // existing fields, never generated descriptions or quest initialization.
@@ -236,6 +243,7 @@ internal sealed class Session : IDisposable
         stamp.Add(Game1.MasterPlayer.eventsSeen.Contains("191393"));
         stamp.Add(Game1.MasterPlayer.eventsSeen.Contains("502261"));
         stamp.Add(player.eventsSeen.Contains("191393"));
+        stamp.Add(player.eventsSeen.Contains("502261"));
         stamp.Add(player.eventsSeen.Contains("6665290"));
         stamp.Add(player.eventsSeen.Contains("6665291"));
         stamp.Add(player.eventsSeen.Contains("6665292"));
@@ -256,6 +264,13 @@ internal sealed class Session : IDisposable
         foreach (string id in VictorStory.Personal) stamp.Add(player.eventsSeen.Contains(id));
         foreach (string id in FirstYear.All) stamp.Add(player.eventsSeen.Contains(id));
         stamp.Add(player.eventsSeen.Contains(MorrisStory.Shop));
+        stamp.Add(player.eventsSeen.Contains(ClaireStory.Two));
+        stamp.Add(player.eventsSeen.Contains(ClaireStory.Four));
+        stamp.Add(player.eventsSeen.Contains(ClaireStory.Six));
+        stamp.Add(player.eventsSeen.Contains(ClaireStory.Eight));
+        stamp.Add(player.eventsSeen.Contains(ClaireStory.Ten));
+        stamp.Add(player.eventsSeen.Contains("3219876"));
+        stamp.Add(player.eventsSeen.Contains(ClaireStory.Visit));
         foreach (string id in SlotRewards.Personal) stamp.Add(player.eventsSeen.Contains(id));
         stamp.Add(player.eventsSeen.Contains("2000008"));
         stamp.Add(player.eventsSeen.Contains("2000009"));
@@ -299,11 +314,15 @@ internal sealed class Session : IDisposable
         stamp.Add(player.team.completedSpecialOrders.Contains(Vineyard.Order));
         stamp.Add(player.team.acceptedSpecialOrderTypes.Contains(LinkedFish.Type));
         stamp.Add(Game1.MasterPlayer.mailReceived.Contains("ccCraftsRoom"));
+        // Claire's event flags can change before the theater itself opens.
+        stamp.Add(Game1.worldStateIDs?.Contains(Cinema.Built) == true);
         // Purchases queue silent mail for the farm, even with separate
         // wallets. A second project can replace a letter at the same count.
         void CommunityMail(Farmer farmer)
         {
             stamp.Add(farmer.mailReceived.Contains(CommunityProgress.Membership));
+            stamp.Add(farmer.mailReceived.Contains(Cinema.Built));
+            stamp.Add(farmer.mailbox.Contains(Cinema.Built));
             var queue = farmer.mailForTomorrow;
             if (queue.Count > 0)
                 foreach (string flag in CommunityProgress.PendingMail)
@@ -408,7 +427,11 @@ internal sealed class Session : IDisposable
         foreach (var order in player.team.specialOrders) OrderState(order);
         foreach (var order in player.team.availableSpecialOrders) OrderState(order);
         int next = stamp.ToHashCode();
-        if (next == journalStamp) return false;
+        // A teammate can donate without changing the local inventory,
+        // the room count or any mail. Retire the old observation once.
+        bool changed = DonationsChanged(storeDonations);
+        if (changed) storeDonations = null;
+        if (!changed && next == journalStamp) return false;
         journalStamp = next;
         return true;
     }
@@ -562,17 +585,18 @@ internal sealed class Session : IDisposable
         bool Stale() => !Current || invalidated || modeChanged || dirty;
         if (Stale()) yield break;
         var scanner = new Scanner(helper, player, eventCache, Warn, Prefs, full, cart, storyCache);
-        scanner.FirstPanel = traces == 0 && !earlyRows && Prefs.PanelVisible && Board.Enabled(Subject.Journal) &&
+        bool AllowEarlyRows() => traces == 0 && !earlyRows && Prefs.PanelVisible && Board.Enabled(Subject.Journal) &&
             !(Prefs.Walkthrough && Prefs.SecretsEnabled && Board.Enabled(Subject.Events) && Board.Enabled(Subject.People) &&
-                (Prefs.FocusedPeople.Contains("Victor") || Prefs.FocusedPeople.Contains("Olivia"))) &&
+                (Prefs.FocusedPeople.Contains("Victor") || Prefs.FocusedPeople.Contains("Olivia") ||
+                 Prefs.FocusedPeople.Contains("Claire"))) &&
             Game1.activeClickableMenu == null;
+        scanner.FirstPanel = AllowEarlyRows();
         using (var steps = scanner.Run().GetEnumerator())
         {
             while (!Stale() && steps.MoveNext())
             {
                 if (Stale()) yield break;
-                if (steps.Current == ScanScope.ReadyRows && !earlyRows && traces == 0 && !dirty &&
-                    !scanner.Partial && Prefs.PanelVisible && Game1.activeClickableMenu == null)
+                if (steps.Current == ScanScope.ReadyRows && !scanner.Partial && AllowEarlyRows())
                 {
                     if (InputsChanged() || Stale()) yield break;
                     earlyRows = Board.ShowFirst(scanner.ReadyRows(), Game1.dayOfMonth, Here);
@@ -604,12 +628,18 @@ internal sealed class Session : IDisposable
         if (Stale() || revision != visibilityRevision) yield break;
         var travel = scanner.Travel(next.Here);
         if (Stale() || revision != visibilityRevision || InputsChanged()) yield break;
+        if (DonationsChanged(scanner.StoreDonations))
+        {
+            dirty = true;
+            yield break;
+        }
         if (Stale() || revision != visibilityRevision) yield break;
         // Storage changed again during the retry. Keep ordinary visits and
         // backpack deliveries, then recheck storage on the next refresh.
         if (storageQueued) travel.Items.DropStored();
         storageRetry = storageQueued;
         pages = snapshot;
+        storeDonations = scanner.StoreDonations;
         indexed = full;
         retryRouting = travel.Partial;
         Partial = scanner.Partial || scanner.SkippedRecords || storageQueued;

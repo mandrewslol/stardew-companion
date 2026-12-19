@@ -7,7 +7,7 @@ param([ValidateRange(1,31)][int]$Rounds = 9,
         'v1.2.25','v1.2.26','v1.2.27','v1.2.28','v1.2.29','v1.2.30','v1.2.31','v1.2.32','v1.2.33','v1.2.34','v1.2.35','v1.2.36',
         'v1.2.37','v1.2.38','v1.2.39','v1.2.40','v1.2.41','v1.2.42','v1.2.43','v1.2.44','v1.2.45','v1.2.46','v1.2.47','v1.2.48','v1.2.49',
         'v1.2.50','v1.2.51','v1.2.52','v1.2.53','v1.2.54','v1.2.55','v1.2.56','v1.2.57','v1.2.58','v1.2.59','v1.2.60','v1.2.61',
-        'v1.2.62','v1.2.63','v1.2.64','v1.2.65','v1.2.66','v1.2.67','v1.2.68','v1.2.69','v1.3.0','v1.3.1','v1.3.2','v1.3.3','v1.3.4','v1.3.5','v1.3.6','v1.3.7','v1.3.8','v1.3.9','v1.3.10','v1.3.11','v1.3.12','v1.3.13','v1.3.14','v1.3.15','v1.3.16','v1.3.17','v1.3.18','v1.3.19','v1.3.20','v1.3.21','v1.3.22','v1.3.23')][string]$Baseline = 'v1.3.23',
+        'v1.2.62','v1.2.63','v1.2.64','v1.2.65','v1.2.66','v1.2.67','v1.2.68','v1.2.69','v1.3.0','v1.3.1','v1.3.2','v1.3.3','v1.3.4','v1.3.5','v1.3.6','v1.3.7','v1.3.8','v1.3.9','v1.3.10','v1.3.11','v1.3.12','v1.3.13','v1.3.14','v1.3.15','v1.3.16','v1.3.17','v1.3.18','v1.3.19','v1.3.20','v1.3.21','v1.3.22','v1.3.23','v1.3.24')][string]$Baseline = 'v1.3.24',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -133,7 +133,9 @@ $reportHashes = @{
 # The 1.3.10 review changes 21 optional flags and one earlier-scene
 # reference. All journal phases, grouping and counter fields stay pinned.
 $storyReviewHash = '3AB2EFC1CE72F2B4CEB865698BA2B259B85A8E7C7A919C48A07E5A97608B1352'
+$claireReviewHash = 'F0F77A2EBB8F529C5E5209610AC094EEC689A62B25BD9B55459EFDF5384060A8'
 $sameJournal = @{
+    'v1.3.24' = '40622fc1860f5178199383a8128d3d142b9eed1b'
     'v1.3.23' = 'e5e5f0011b5aabe3773856fb30667f881f292cfb'
     'v1.3.22' = '41cd31da8a4a1ae51804c4aa5cb7705c9ffcb397'
     'v1.3.21' = '0f14740b94115fa76445bcc6b4940d38a35e85c8'
@@ -169,7 +171,8 @@ $sameJournal = @{
 }
 foreach ($tag in $sameJournal.Keys) {
     $journalHashes[$tag] = $journalHashes['v1.2.61']
-    $reportHashes[$tag] = if ([version]$tag.Substring(1) -ge [version]'1.3.10') { $storyReviewHash }
+    $reportHashes[$tag] = if ([version]$tag.Substring(1) -ge [version]'1.3.25') { $claireReviewHash }
+        elseif ([version]$tag.Substring(1) -ge [version]'1.3.10') { $storyReviewHash }
         else { $reportHashes['v1.2.61'] }
 }
 if ($PriorJournal -and !$journalHashes.ContainsKey($Baseline)) {
@@ -223,8 +226,8 @@ function Read-JournalReport([string]$Path, [switch]$Previous) {
         if ($Previous) {
             # Pin event IDs, trigger evidence and counter shapes in the reference as well.
             Assert-JournalEvidence $entry.DirectoryName 'story-ids.tsv' ($reportHashes[$Baseline])
-        } elseif ($Baseline -ceq 'v1.3.9') {
-            Assert-JournalEvidence $entry.DirectoryName 'story-ids.tsv' $storyReviewHash
+        } elseif ($Baseline -cin 'v1.3.9','v1.3.24') {
+            Assert-JournalEvidence $entry.DirectoryName 'story-ids.tsv' $claireReviewHash
         }
     }
     $header = 'Source','Pack','Id','Class','Map','After','Starts','Ends','Next','Flags','ExampleRoute','Shape','BoardRoute' -join [char]9
@@ -272,6 +275,12 @@ function Compare-JournalReports($Before, $After) {
         if (!$new) { $lost.Add("$key missing"); continue }
         $marker = $false
         if ($reportHashes.ContainsKey($Baseline)) {
+            # Claire's four- and eight-heart scenes have a guaranteed earlier visit
+            # across all known variants. Preserve every other field and event.
+            if ($release -lt [version]'1.3.25' -and $key -cin 'Event/3219872','Event/3219874' -and !$old[5]) {
+                $old = $old.Clone()
+                $old[5] = if ($key -ceq 'Event/3219872') { '3219871' } else { '3219873' }
+            }
             if ($release -lt [version]'1.3.10' -and $old[0] -ceq 'Event' -and $old[2] -cin $choices) {
                 $old = $old.Clone()
                 if ($old[2] -ceq '3219876' -and !$old[5]) { $old[5] = '3219875' }

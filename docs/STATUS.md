@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.24 (`dist/StardewCompanion-1.3.24-34D16BD4.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `34D16BD4F637A50E8268E977C10F2430ACE731C99D9403896D5CD20C2B9B8BE9` |
-| Next action | Continue P34 with 1.3.25. Check Expanded Claire 3219890 before the Missing Bundle at the abandoned store, the real theater flag timing and personal ceremony. Verify 3219872–74 across CP alternatives, including the independent Joja variant. Review the Ridgeside 75160326 response and actual friendship scoring afterward. |
+| Release | Stardew Companion 1.3.25 (`dist/StardewCompanion-1.3.25-CB79BF99.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `CB79BF999FF5830A09C71F9865D572E3F8AF839C259AC3A3B199D937ECFA1C53` |
+| Next action | Continue P34 with 1.3.26. Check Ridgeside 75160326, personal response 751603262, actual friendship scoring and the separate host 502261 proposal check. Keep 75160327–28 and the trade at 2,000 points independent of romance. See docs/research/RIDGESIDE.md. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.25 • Friendship visits on both town paths
+
+Checked [Claire's actual story branches](research/EXPANDED.md#claire-on-both-town-paths) and found an independent Joja route to six hearts. [The guide](../Core/ClaireStory.cs) follows six Expanded scenes using the current farmer's event variants and flags. It accounts for the two Saloon entrances, the job gap, the overnight repair and conflicting personal and team records. The [task board](../Core/TaskBoard.cs) can protect an optional visit on a late Town crossing or leave the final donation open. Both require explicit spoilers, categories and Claire focus. Manual tracking stays available. [Session](../Providers/Session.cs) rechecks teammate donations before publication and on the journal refresh.
+
+[Verification](TESTS.md#1325-claire-and-the-last-donation) passed 163,314 offline checks, 817 lifecycle assertions including 22 interrupted scans, 664 event cases, 1,953 paths, installed pack, dialogue and game assembly checks, the read-only audit (237 roots and 364 bodies), both previews and packaging. The only changes across the 1,116-row report were two verified predecessors. The report now covers 432 earlier-scene references and the same 845 grouped or linked examples. Task IDs and order matched 1.3.24 across seven pairs per profile. Median panel, guide and full times were 82.76 → 83.48, 125.27 → 125.50 and 138.07 → 137.60 ms with a substitute scanner.
+
+No game launch, save test or deployment. Live patch refresh, co-op timing, player choices and exact walking times remain unverified. The next pass should compare Ridgeside's character data and the live NPC at 2,000 points after a personal answer changes romance availability. A host's proposal restriction uses a different condition. Check the actual scoring method and the non-romance visits independently.
 
 ## 1.3.24 • First-year Town visits and backpack space
 

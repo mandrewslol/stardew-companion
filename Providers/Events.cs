@@ -9,6 +9,7 @@ internal sealed partial class Scanner
     private MarlonSupplies? guildTally;
     private bool singleTroutVisit;
     private ApplesStory.Progress? applesScan;
+    private ClaireStory? claire;
 
     private ApplesStory.Progress ReadApples()
     {
@@ -41,6 +42,11 @@ internal sealed partial class Scanner
         {
             applesScan = ReadApples();
             victorPoints = ReadFriendship();
+            // HasFlag matches exact IDs, including plain queued letters.
+            // A silent overnight repair has a different, suffixed ID.
+            claire = new(p.eventsSeen.Contains, communityBranch,
+                Has(Cinema.Built) || p.mailForTomorrow.Contains(Cinema.Built) || p.mailbox.Contains(Cinema.Built) ||
+                Game1.worldStateIDs?.Contains(Cinema.Built) == true, SilentMail(Cinema.Built), Utility.HasAnyPlayerSeenEvent("191393"));
         }
         bool rsv = Mod("Rafseazz.RSVCP");
         if (rsv && p.mailReceived.Contains(RidgeVisits.Booked))
@@ -109,6 +115,7 @@ internal sealed partial class Scanner
             int slash = key.IndexOf('/');
             string id = (slash < 0 ? key : key[..slash]).Trim();
             if (id == FirstYear.Claire) unreadableClaire = true;
+            if (ClaireStory.Title(id) != null) claire?.Invalidate(id);
             ChangedMorris(id);
             (unparsed ??= new(StringComparer.Ordinal)).Add(id);
         }
@@ -210,6 +217,8 @@ internal sealed partial class Scanner
                     else route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
                     if (victorPoints.HasValue && VictorStory.Known(id))
                         storyRisk |= VictorStory.Risk(id, key, route, facts);
+                    if (claire != null && ClaireStory.Title(id) != null)
+                        claire.Observe(id, key, route, facts.Festival == false);
                     if (rsv && (map == RidgeShrine.Falls || id == RidgePond.Intro))
                         route = RidgePond.Arrival(route, id, key, ShrineInstalled(), sceneOrigin, time, ReadTravelAccess());
                     if (sve && id is ExpandedFish.Farm or ExpandedFish.Town &&
@@ -342,6 +351,8 @@ internal sealed partial class Scanner
                             communityBranch, applesScan.GetValueOrDefault(), sceneOrigin, ReadTravelAccess());
                     if (sve && VictorStory.Known(id))
                         route = VictorStory.Arrival(route, id, key, victorPoints.HasValue, facts, sceneOrigin, ReadTravelAccess());
+                    if (claire != null && ClaireStory.Title(id) != null)
+                        route = EventEntry.Window(route, sceneOrigin, time, ReadTravelAccess());
                     if (FirstYear.Known(id))
                         route = FirstYear.Arrival(route, facts, id, key, expandedVisits, sceneOrigin, ReadTravelAccess());
                     if (sve && id == MorrisStory.Shop)
@@ -373,6 +384,7 @@ internal sealed partial class Scanner
             yield return 0;
         }
         if (!full) yield break;
+        if (claire != null) storyRisk |= claire.Risk;
         rewards?.RemoveAll(reward => unparsed?.Contains(reward.Id) == true ||
             !routes.TryGetValue(reward.Id, out var rows) || rows.Count != 1 && !(reward.Id == "75160446" && rows.Count == 2));
         void Publish(string id, List<Route> variants)
@@ -441,6 +453,8 @@ internal sealed partial class Scanner
                 best = ApplesStory.Verify(best, id, variants, unparsed?.Contains(id) == true, access(best.Map));
             if (!seen && sve && VictorStory.Known(id))
                 best = VictorStory.Verify(best, variants, unparsed?.Contains(id) == true, access(best.Map));
+            if (!seen && sve && ClaireStory.Title(id) != null)
+                best = claire?.Verify(id, best, access(best.Map)) ?? ClaireStory.Hold(best);
             if (!seen && best.ReserveSlot && rewards is { Count: > 0 })
                 best = SlotRewards.Protect(best, rewards, facts.FreeSlots.GetValueOrDefault(), sceneOrigin, time, ReadTravelAccess());
             if (sve && id == ExpandedFish.Beach)
@@ -934,6 +948,7 @@ internal sealed partial class Scanner
         if (StarfruitStory.Title(id) is { } apples) return (apples, "SVE");
         if (ApplesStory.Title(id) is { } friendship) return (friendship, "SVE");
         if (VictorStory.Title(id) is { } victor) return (victor, "SVE");
+        if (ClaireStory.Title(id) is { } claireTitle) return (claireTitle, "SVE");
         if (id == ExpandedFish.Farm) return ("Willy's fishing visit", "SVE");
         if (id == ExpandedFish.Town) return ("A fishing discovery", "SVE");
         if (ExpandedFollowUp.Visits.TryGetValue(id, out var visitData)) return (visitData.Title, "SVE");

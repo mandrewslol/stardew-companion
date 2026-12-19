@@ -6,6 +6,7 @@ internal sealed partial class Scanner
 {
     private CommunityBranch communityBranch = CommunityBranch.Check;
     private readonly Dictionary<string, History> communityRepairs = new(StringComparer.Ordinal);
+    internal (int Id, bool[] Slots)? StoreDonations { get; private set; }
 
     private void CommunityTask(CommunityStep step, bool festival)
     {
@@ -181,6 +182,7 @@ internal sealed partial class Scanner
                 var (need, done) = Conditions.BundleProgress(tokens.Length / 3, fields.ElementAtOrDefault(4), flags);
                 known &= need <= tokens.Length / 3;
                 bool complete = known && done >= need;
+                if (known && extra && !complete) StoreDonations = (n, flags.ToArray());
                 int? threshold = Conditions.BundleGate(parts[0]);
                 bool door = extra || host.mailReceived.Contains("ccDoorUnlock") || Game1.currentLocation?.Name == "CommunityCenter";
                 bool accessible = door && CommunityProgress.CanDonate(known, readable, extra, restored, storeOpen, theater, threshold, finished);
@@ -252,6 +254,7 @@ internal sealed partial class Scanner
                     action: (complete ? "Completed " : ready > 0 ? "Donate to " : "Prepare ") + fields[0],
                     hint: $"{parts[0]} / {done} of {need}", steps: steps.ToArray(), needs: needs.ToArray(),
                     options: Math.Max(0, need - done), guideOnly: !accessible || complete || (needs.Count == 0 && ready == 0),
+                    current: known && extra ? Math.Min(done, need) : null, target: known && extra ? need : null,
                     goalSteps: goalSteps, bundleRoom: known && (extra || threshold != null) ? parts[0].Replace(" ", "") : null);
             });
             yield return 0;

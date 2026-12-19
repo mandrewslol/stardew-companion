@@ -7,6 +7,7 @@ namespace StardewValley
     }
     internal sealed class MineWorld
     {
+        public Dictionary<int, bool[]> Bundles = new();
         public HashSet<string> activePassiveFestivals = new();
         public Field<int> lowestMineLevelForOrder = new(-1), minesDifficulty = new(0), skullCavesDifficulty = new(0);
     }

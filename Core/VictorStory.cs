@@ -1,7 +1,7 @@
 namespace StardewCompanion;
 
 [Flags]
-internal enum StoryRisk { None = 0, Bridge = 1, House = 2, BeforeHouse = 4 }
+internal enum StoryRisk { None = 0, Bridge = 1, House = 2, BeforeHouse = 4, Claire = 8 }
 
 // Expanded 1.15.11. A negative event condition closes a personal
 // opportunity. It never makes that opportunity a prerequisite.
@@ -37,8 +37,15 @@ internal static class VictorStory
     internal static IEnumerable<string> Personal => Visits.Keys;
     internal static bool Known(string id) => Visits.ContainsKey(id);
     internal static string? Title(string id) => Visits.GetValueOrDefault(id)?.Title;
-    internal static string Warning(StoryRisk guard) => (guard & StoryRisk.Bridge) != 0 ? Noon :
-        (guard & StoryRisk.BeforeHouse) != 0 ? Early : HouseWarning;
+    internal static string Warning(StoryRisk guard)
+    {
+        var notes = new List<string>(3);
+        if ((guard & StoryRisk.Bridge) != 0) notes.Add(Noon);
+        if ((guard & StoryRisk.BeforeHouse) != 0) notes.Add(Early);
+        if ((guard & StoryRisk.House) != 0) notes.Add(HouseWarning);
+        if ((guard & StoryRisk.Claire) != 0) notes.Add(ClaireStory.Warning);
+        return string.Join(" ", notes);
+    }
     internal static string? Caution(string page, StoryRisk guard) => page switch
     {
         "event:" + Ten when (guard & StoryRisk.Bridge) != 0 =>
@@ -47,6 +54,8 @@ internal static class VictorStory
             HouseWarning + " Dismiss Olivia's earlier visit in the guide if you want to proceed anyway.",
         "event:" + Six when (guard & StoryRisk.BeforeHouse) != 0 =>
             "Visit Olivia before this choice can open Victor's next house scene. Dismiss her earlier visit in the guide to proceed anyway.",
+        "event:" + ClaireStory.Ten when (guard & StoryRisk.Claire) != 0 =>
+            ClaireStory.Warning + " Dismiss her pre-theater visit in the guide to proceed anyway.",
         _ => null
     };
     private static bool Matches(string id, string map, string key) =>

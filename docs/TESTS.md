@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.25 Claire and the last donation
+
+- Compare the [sixteen installed event entries](../Tests/ClaireEvidence.ps1), answer order, effects, schedule overrides and the game's overnight repair command. Inspect the two new predecessor fields and compare the entire 1,116-row report with the preceding release.
+- Run [the branch and entrance checks](../Tests/ClaireChecks.cs) for personal and shared ceremonies, unrepaired and restored locations, both Saloon windows, changed keys, independent six-heart access, earlier competing scenes, late crossings and F8 Follow.
+- Run [donation checks](../Tests/ClaireBundleChecks.cs) with supplies in a chest and in the backpack. Include fewer ready options than remaining slots, a manual pin, a retained route, a temporary skip, dismissal, revoked filters and a scoped guide reveal. In [session checks](../Tests/Lifecycle/Program.cs) change a teammate's donation during a scan and after publication without changing the wallet, mail or backpack.
+- Pending owner check on disposable copies. Compare the actual Town queue on both paths, the last donation with a guest, and Content Patcher refresh timing on the repair day and the following morning. Check the warning before item details in the manual checklist.
+
 ## 1.3.24 Town visits and backpack space
 
 - Compare the [installed Town conditions and branches](../Tests/FirstTownEvidence.ps1), the game's end-dialogue replacement and the default item IDs. Check the [three first-year visits](../Tests/FirstTownQueueChecks.cs) on all 112 dates. Reverse the queue, hide an earlier entrant, reach Town at 09:50 and 10:00, and repeat after credit.

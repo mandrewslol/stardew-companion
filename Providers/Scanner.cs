@@ -228,6 +228,8 @@ internal sealed partial class Scanner
                         page = ApplesStory.Guide(page, communityBranch, apples, seen);
                     if (victorPoints is { } points)
                         page = VictorStory.Guide(page, seen, points.Victor, points.Olivia);
+                    if (claire != null)
+                        page = claire.Guide(page, firstYear?.Claire);
                     Pages[i] = starfruit ? StarfruitStory.Guide(page, communityBranch, !path.Farmhand, seen,
                         applesReward, applesOrder, applesDone) : page;
                 }

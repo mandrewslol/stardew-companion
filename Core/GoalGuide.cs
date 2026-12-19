@@ -105,6 +105,7 @@ internal sealed partial class TaskBoard
         string? personal = root.Subject == Subject.Achievements ? PerfectionRules.PersonalTracker(id) : null;
         if (prefs.Dismissed.Contains(root.Id) || prefs.Snoozed.Contains(root.Id))
             return new("Restore the goal in Hidden before following it.");
+        if (HeldDonation(id)) return new(ClaireHold);
         var queue = new Queue<(Page Page, string Path)>();
         var seen = new HashSet<string>(StringComparer.Ordinal) { root.Id };
         queue.Enqueue((root, root.Title));
@@ -145,7 +146,8 @@ internal sealed partial class TaskBoard
                 Id: "event:69069247" or "event:1054932", Hint.Length: > 0 } && prefs.SecretsEnabled)
                 reason = p.Hint + " Check again when the scene is available.";
             if (p is { Subject: Subject.Events, Hint.Length: > 0, Locked: "", Uncertain: "" } &&
-                (FirstYear.Reference(p) || p is { Id: MorrisStory.ShopPage, GuideOnly: true, OptionalGoal: true, Pack: "SVE" }))
+                (FirstYear.Reference(p) || ClaireStory.Reference(p) ||
+                    p is { Id: MorrisStory.ShopPage, GuideOnly: true, OptionalGoal: true, Pack: "SVE" }))
                 reason ??= p.Hint;
             if (p.GuideOnly && p.Id.StartsWith("pack:", StringComparison.Ordinal) && p.Hint != "")
                 packHint = p.Hint; // prefer the more specific nested milestone

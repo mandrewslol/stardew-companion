@@ -44,9 +44,14 @@ internal static partial class RouteTravel
             if (map != "Town") return;
             if (to == map && page?.Trip is { Entry: true } stop)
                 arrival = page.EntryStart(Math.Max(arrival, Minutes(stop.Open)));
-            if ((risk & StoryRisk.Bridge) != 0 && earliest < 720) leave += 720 - earliest;
-            else if ((risk & StoryRisk.BeforeHouse) != 0 && arrival >= 600 && earliest < 1030)
-                leave += 1030 - earliest;
+            int delay = (risk & StoryRisk.Bridge) != 0 && earliest < 720 ? 720 - earliest : 0;
+            if ((risk & StoryRisk.BeforeHouse) != 0 && arrival + delay >= 600 && earliest < 1030)
+                delay = 1030 - earliest;
+            // This visit can trigger all the way to bedtime. Waiting
+            // outside for another opening today cannot make it safe.
+            if ((risk & StoryRisk.Claire) != 0 && arrival + delay >= 20 * 60)
+                leave = Unreachable;
+            else leave += delay;
         }
         if (start == end && via == end)
         {

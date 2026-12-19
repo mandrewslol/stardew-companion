@@ -38,6 +38,8 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     internal string? RequiresEvent { get; init; }
     internal string[]? GoalSteps { get; init; }
     internal string? BundleRoom { get; init; }
+    internal bool ClaireWindow { get; init; }
+    internal bool FinalDonationHeld { get; init; }
     internal bool OptionalGoal { get; init; }
     internal bool Excluded { get; init; }
     internal int RouteValue { get; init; }
@@ -124,7 +126,7 @@ internal sealed class Index
     private bool visibleSpoilers;
     private static bool ConcealedGuild(Page page) => page.Hidden && page.Subject == Subject.Achievements &&
         page.Id.StartsWith("slay:", StringComparison.Ordinal);
-    private Index? withSecrets, withoutSecrets;
+    private Index? withSecrets, withoutSecrets, beforeTheater;
     private Dictionary<string, List<Page>>? backlinks;
     private readonly System.Globalization.CompareInfo culture = System.Globalization.CultureInfo.CurrentCulture.CompareInfo;
     private static int CompareTitle(Page a, Page b)
@@ -156,7 +158,7 @@ internal sealed class Index
             if (page.Subject == Subject.Secrets || page.Hidden && page.RequiresEvent != null ||
                 page.Hidden && page.Subject == Subject.Events && page.Pack == "SVE" &&
                     (Emporium.Reference(page) || Vineyard.Reference(page) || StarfruitStory.Reference(page) || ApplesStory.Reference(page) ||
-                    VictorStory.Reference(page) || FirstYear.Reference(page) ||
+                    VictorStory.Reference(page) || FirstYear.Reference(page) || ClaireStory.Reference(page) ||
                     page.Id == MorrisStory.ShopPage && page.GuideOnly && page.OptionalGoal ||
                     page.Id == "event:" + ExpandedFish.Beach && page.GoalSteps != null ||
                     page.Id is "event:69069247" or "event:1054932" && page.GuideOnly &&
@@ -248,15 +250,22 @@ internal sealed class Index
     }
     // Only merge explicitly selected secret tasks. Guide searches and unrelated
     // spoiler categories continue using the original, filtered index.
-    internal Index ForTasks(bool secrets)
+    internal Index ForTasks(bool secrets, bool protectClaire = false)
     {
         if (!visibleSpoilers && (!secrets || panelSecrets.Count == 0)) return this;
-        if (secrets && withSecrets != null) return withSecrets;
+        // Keep the opt-in limit out of the ordinary guide and its cached
+        // task view. Changing a filter can release it without a rescan.
+        bool reserve = secrets && protectClaire && panelSecrets.Exists(p => p.ClaireWindow &&
+            p.Id == ClaireStory.VisitPage && !p.Excluded && p.History != History.Complete);
+        if (reserve && beforeTheater != null) return beforeTheater;
+        if (!reserve && secrets && withSecrets != null) return withSecrets;
         if (!secrets && withoutSecrets != null) return withoutSecrets;
         var ordinary = Ordered.Where(p => p.Subject != Subject.Secrets && !(p.Hidden && p.Subject == Subject.Journal) &&
             !ConcealedGuild(p));
-        var tasks = new Index(secrets ? ordinary.Concat(panelSecrets) : ordinary, true, dayOfMonth: DayOfMonth, here: Here, ordering: this);
-        if (secrets) withSecrets = tasks;
+        var rows = secrets ? ordinary.Concat(panelSecrets) : ordinary;
+        var tasks = new Index(reserve ? rows.Select(TaskBoard.ReserveDonation) : rows, true, dayOfMonth: DayOfMonth, here: Here, ordering: this);
+        if (reserve) beforeTheater = tasks;
+        else if (secrets) withSecrets = tasks;
         else withoutSecrets = tasks;
         return tasks;
     }

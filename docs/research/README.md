@@ -46,6 +46,8 @@ The check reads untranslated base files and direct, non-null event entries from 
 
 ### Changes after the initial inventory
 
+The 1.3.25 comparison adds two [Expanded references](EXPANDED.md#claire-on-both-town-paths), bringing the total to 432. Claire's four-heart visit always requires the Saloon scene and her eight-heart visit requires her six-heart scene. Making the four-heart visit a universal prerequisite for the six-heart one would erase an independent Joja route. The comparison checks both additions and preserves all other report fields.
+
 The 1.3.10 comparison adds one confirmed local Expanded predecessor, bringing the total to 430. It reclassifies 21 relationship and pet entries as optional. The full report is pinned independently of the old report. The check compares the precise metadata changes, all 1,116 rows including seven unmatched hooks, and the original task phases and board postings. The host trigger report counts two fewer unclassified events after the pet corrections. No event ID was removed.
 
 For guests, only the current parsed alternatives inform the host check. A personal viewing is recorded even when the guest cannot initiate the same visit. Ambiguous live definitions may stay under review. Missing patches, scripted entrances and keys discarded before the bounded parser runs can still hide alternatives. A literal broadcast cannot prove that anyone attended.

@@ -470,7 +470,7 @@ internal static class StorySources
         Scene("1000011", "ScienceHouse", "Maru", optional: true);
         Scene("2554903", "ScienceHouse", after: "2554902");
         Scene("1000017", "SeedShop", "George", optional: true);
-        Scene("3219874", "SeedShop", "Claire");
+        Scene("3219874", "SeedShop", "Claire", after: "3219873");
         Scene("5000009", "SeedShop", "Andy", optional: true);
         Scene("8982808", "SeedShop", after: "8982807", optional: true);
         Scene("1090502", "Sewer", after: "1090501", optional: true);
@@ -493,7 +493,7 @@ internal static class StorySources
         Scene("2000001", "Town", "Victor");
         Scene("2000002", "Town", "Victor");
         Scene("2000004", "Town", "Victor", after: "2000003", optional: true);
-        Scene("3219872", "Town", "Claire");
+        Scene("3219872", "Town", "Claire", after: "3219871");
         Scene("3219873", "Town", "Claire", after: "3219871");
         Scene("3219875", "Town", "Claire", after: "3219874", optional: true);
         Scene("3219879", "Town", optional: true);

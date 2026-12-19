@@ -192,6 +192,23 @@ foreach ($pack in 'Base','SVE','RSV','AGE') {
 }
 $unsupported=@($classifications | Where-Object { !$_.Variants -or ($_.After -and $_.Kind -notin 'Every','Local','Shared') })
 if ($unsupported.Count) { throw "Review unsupported scene references or missing definitions for $($unsupported.Id -join ',')" }
+# Both Town scenes need the Saloon. The Joja ceremony bypasses the
+# four-heart prerequisite for six hearts. The SeedShop visit uses a CP gate.
+$claireLinks = @{
+    '3219872' = @('3219871','Every',3)
+    '3219873' = @('3219871','Every',3)
+    '3219874' = @('3219873','Local',1)
+    '3219890' = @('','None',1)
+}
+foreach ($row in $classifications) {
+    $link = $claireLinks[$row.Id]
+    if ($null -eq $link) { continue }
+    if ($row.Pack -cne 'SVE' -or $row.After -cne $link[0] -or $row.Kind -cne $link[1] -or $row.Variants -ne $link[2]) {
+        throw "Review Claire's earlier-scene reference for $($row.Id)"
+    }
+    $claireLinks.Remove($row.Id)
+}
+if ($claireLinks.Count) { throw "Missing Claire scenes $($claireLinks.Keys -join ',')" }
 $sharedIds=@($classifications | Where-Object Kind -CEQ 'Shared' | Select-Object -ExpandProperty Id | Sort-Object)
 if (($sharedIds -join ',') -cne '1000038,1337932,908074') { throw 'Review any-player scene scope and guide wording.' }
 Write-Output "Checked $($events.Count) event IDs and $(@($classifications | Where-Object After).Count) earlier-scene references including $($sharedIds.Count) any-player gates."

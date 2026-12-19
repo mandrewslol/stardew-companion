@@ -75,6 +75,8 @@ A four-day crop planted on Spring 24 can be ready on Spring 28. If it cannot gro
 
 ### When to enter
 
+Some friendship scenes can close permanently. To see warnings, enable Secrets, Events and Relationships and select the person in F8. Routes may avoid a late crossing or suggest leaving the last donation for later. **Skip today** keeps the warning. Dismiss the optional visit in the guide to go ahead, or turn off that person's focus. You can still keep the bundle on your manual checklist.
+
 An expansion may play the same transition each morning or record progress silently. These entries stay off your route. If a Guild quest lingers after its conversation, check the journal again after returning to the farm. Companion leaves the cleanup to the expansion.
 
 Two scenes can use the same entrance. Companion checks which one has priority at your estimated arrival, including stops and supply pickups along the way. If the entrance clears at 11 am, you may see **Wait outside** or an errand that fits before 11. A filtered scene can affect the time without revealing its name.

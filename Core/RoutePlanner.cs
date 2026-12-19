@@ -36,7 +36,7 @@ internal sealed record RoutePlan(Journey Path, string[] Packing, string Origin, 
         {
             if (Path.Order[i].Id == "event:" + FirstYear.Sophia)
                 return "Use the west exit to Cindersap Forest and return to the vineyard in the scene window.";
-            if ((Guard & (StoryRisk.Bridge | StoryRisk.BeforeHouse)) != 0)
+            if ((Guard & (StoryRisk.Bridge | StoryRisk.BeforeHouse | StoryRisk.Claire)) != 0)
             {
                 if (from == "Mountain") return "Step into the Backwoods and return in the scene window.";
                 if (from is "Forest" or "BusStop") return "Step onto the farm and return in the scene window.";

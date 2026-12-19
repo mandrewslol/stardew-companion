@@ -25,6 +25,16 @@ internal static class ProgressPaths
     // the existence of a secret recipe or ingredient from a missing link.
     public static IEnumerable<string> Steps(Index index, Page goal, Preferences prefs)
     {
+        if (goal.FinalDonationHeld)
+        {
+            // Keep the manual checklist useful without sending the player
+            // to retrieve or hand over the last item.
+            yield return goal.Hint;
+            if (goal.Needs != null)
+                foreach (var item in goal.Needs)
+                    yield return $"{item.Label} x{item.Quantity} • {item.Bag} carried, {item.Stored} stored.";
+            yield break;
+        }
         // Limit runaway expansion of highly branching or cyclic mod recipes.
         int remaining = 512;
         var path = new HashSet<string> { goal.Id };

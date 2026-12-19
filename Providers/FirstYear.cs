@@ -33,8 +33,9 @@ internal sealed partial class Scanner
         int? Points(string name) => p.friendshipData.TryGetValue(name, out var friend) ? friend?.Points : null;
         bool closed = MorrisSocialGate() && Utility.HasAnyPlayerSeenEvent("191393");
         int slots = Math.Min(SlotRewards.Limit + 1, p.MaxItems - p.Items.Count(i => i != null));
+        // Claire and Morris both have visits beyond their first-year introductions.
         if (Game1.year > 1)
-            return new(0, null, null, null, null, null, null, Points("MorrisTod"), closed, slots, EveningJellies());
+            return new(0, null, null, null, Points("Claire"), null, null, Points("MorrisTod"), closed, slots, EveningJellies());
         return new(p.stats.DaysPlayed, Points("Sam"), Points("Andy"), Points("Lewis"), Points("Claire"), Points("Sophia"),
             Points("Leah"), Points("MorrisTod"), closed, slots, EveningJellies());
     }

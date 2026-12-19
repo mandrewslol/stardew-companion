@@ -197,7 +197,7 @@ internal sealed partial class TaskBoard
     // changes are produced from this first view.
     internal bool ShowFirst(IEnumerable<Page> candidates, int day, string here)
     {
-        var rows = candidates.Where(p => ScanScope.Early(p) && Enabled(p.Subject) &&
+        var rows = candidates.Where(p => ScanScope.Early(p) && p.BundleRoom != "AbandonedJojaMart" && Enabled(p.Subject) &&
             !prefs.Dismissed.Contains(p.Id) && !prefs.Snoozed.Contains(p.Id)).ToArray();
         if (rows.Length == 0) return false;
         source = book = new Index(rows, false, dayOfMonth: day, here: here);
@@ -219,6 +219,28 @@ internal sealed partial class TaskBoard
     }
 
     public void Sync(Index next) => Sync(next, null);
+
+    private const string ClaireHold = "Leave one donation open for Claire's Town visit. To finish anyway, dismiss her pre-theater visit in the guide.";
+    private bool HeldDonation(string id) => book?.Pages.GetValueOrDefault(id)?.FinalDonationHeld == true;
+
+    // MaterialGate narrows Options to the choices available now. Only
+    // the actual donated count tells us whether this trip can finish it.
+    internal static Page ReserveDonation(Page page)
+    {
+        if (page is not { Subject: Subject.Bundles, BundleRoom: "AbandonedJojaMart", Place: "AbandonedJojaMart",
+            History: History.Incomplete, Hidden: false, GuideOnly: false, Excluded: false, PriorCompletion: false,
+            Trip: { Map: "AbandonedJojaMart" } trip, Current: int done, Target: int need } ||
+            !page.Id.StartsWith("bundle:", StringComparison.Ordinal) || done < 0 || done >= need) return page;
+        int allowed = need - done - 1;
+        if (allowed == 0)
+            return page with { Trip = null, FinalDonationHeld = true, Action = "Save the last donation",
+                Hint = ClaireHold, Steps = new[] { ClaireHold } };
+        if (page.Options <= 0 || page.Needs is not { Length: > 0 }) return page;
+        int limit = Math.Min(page.Options, allowed);
+        string instruction = limit == 1 ? "Donate only one option." : $"Donate up to {limit} options.";
+        return page with { Options = limit, Hint = ClaireHold, Steps = new[] { "Visit the abandoned store.", instruction, ClaireHold },
+            Trip = trip with { Note = instruction + " " + ClaireHold } };
+    }
 
     private void Sync(Index next, RoutePlan? justPlanned)
     {
@@ -243,17 +265,20 @@ internal sealed partial class TaskBoard
                     _ => page.Title
                 } : page.Title)).ToArray();
         }
-        book = next = source!.ForTasks(prefs.SecretsEnabled);
+        // Only a deliberate dismissal or a changed filter releases a
+        // permanent loss. Skipping an errand is just for today.
+        bool Protect(string who, string id) => prefs.SecretsEnabled && Enabled(Subject.Events) &&
+            Enabled(Subject.People) && prefs.FocusedPeople.Contains(who) &&
+            source!.Pages.GetValueOrDefault("person:" + who) is { Hidden: false } && !prefs.Dismissed.Contains(id);
+        bool claire = Protect("Claire", ClaireStory.VisitPage);
+        book = next = source!.ForTasks(prefs.SecretsEnabled, claire);
+        if (travel is { Partial: false } && FollowedGoalId is { } goal && HeldDonation(goal)) FollowedGoalId = null;
         if (travel != null && (travel.ObservedRisk != 0 || travel.Guard != 0))
         {
-            // Only a deliberate dismissal or a changed filter releases a
-            // permanent loss. Skipping an errand is just for today.
-            bool Protect(string who, string id) => prefs.SecretsEnabled && Enabled(Subject.Events) &&
-                Enabled(Subject.People) && prefs.FocusedPeople.Contains(who) &&
-                book.Pages.GetValueOrDefault("person:" + who) is { Hidden: false } && !prefs.Dismissed.Contains(id);
             var guard = StoryRisk.None;
             if (Protect("Victor", VictorStory.BridgePage)) guard |= travel.ObservedRisk & StoryRisk.Bridge;
             if (Protect("Olivia", VictorStory.OliviaPage)) guard |= travel.ObservedRisk & (StoryRisk.House | StoryRisk.BeforeHouse);
+            if (claire) guard |= travel.ObservedRisk & StoryRisk.Claire;
             changedPath |= travel.Guard != guard;
             travel = travel with { Guard = guard };
         }
