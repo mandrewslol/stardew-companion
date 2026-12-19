@@ -1,4 +1,6 @@
-# Save safety and mod compatibility for 1.3.18
+# Save safety and mod compatibility for 1.3.19
+
+The cart and vineyard ledger use one typed read of the synchronized shop dictionary. Only a count leaves that reader. No purchase action runs. A missing field or key leaves ledger stock unconfirmed. On the exact active order, Companion checks the loaded team's bags for an existing deed without recording who has it. It rechecks the observation before publishing. Neither inventory nor transaction history is saved.
 
 Companion reads the existing Forest West door and checks the destination’s return warp before publishing the route. Seeing a prompt does not authorize a purchase. The guide cannot answer the prompt, take an order, reserve stock, spend gold, deliver an item or prevent a visit from closing a scene.
 

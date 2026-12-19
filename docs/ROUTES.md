@@ -11,6 +11,8 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 
 ### One stop, several goals
 
+A villager can be on the map after the doors close. Companion checks JojaMart’s current entrance and includes time to collect supplies. You might be able to deliver an item from your backpack when a detour to a chest would take too long. On Joja Day the store can close two hours early.
+
 In Expanded, two different story choices can change the same building. The walkthrough waits for evidence of your decision. With spoilers enabled, it can suggest an evening stop first if the other visit would close that opportunity. Dismiss the evening task if you want to go ahead without it. The next full scan will reconsider the other stop.
 
 Some Expanded locations change with the host’s town story. If you’ve enabled spoilers, the guide can identify a quiet visit that advances the story. Check again the next morning before making another trip. Once the new entrance is open, each player can pair a personal visit with a nearby Town errand. The host’s guide flags a separate visit that can cost friendship.

@@ -190,11 +190,13 @@ foreach (var (caller, instruction) in ops)
         var reader = caller.DeclaringType.DeclaringType?.Name;
         if (caller.DeclaringType.FullName == "StardewCompanion.Scanner" && caller.Name == "MuseumCounter")
             reader = "MuseumCounter";
+        if (caller.DeclaringType.FullName == "StardewCompanion.ShopCounts" && caller.IsConstructor && caller.HasThis)
+            reader = "ShopCounts..ctor";
         if (name != "GetField" || instruction.Next?.Operand is not MethodReference { Name: "GetValue" } ||
             (reader, key, target) is not
                 (("Scanner", "netBundleData", "StardewValley.Network.NetStringDictionary`2<System.String,Netcode.NetString>") or
                  ("MuseumCounter", "mutex", "StardewValley.Network.NetMutex") or
-                 ("CartStock", "stockDictionary", "StardewValley.Network.NetStringDictionary`2<System.Int32,Netcode.NetInt>")) ||
+                 ("ShopCounts..ctor", "stockDictionary", "StardewValley.Network.NetStringDictionary`2<System.Int32,Netcode.NetInt>")) ||
             !privateReads.Add(key!)) violations.Add("Unreviewed private field lookup at " + owner);
     }
     else if (host.Name == "IModHelper" && name is "ReadConfig" or "WriteConfig" or "get_Multiplayer" or "get_ConsoleCommands" ||

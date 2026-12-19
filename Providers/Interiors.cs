@@ -71,9 +71,18 @@ internal sealed partial class Scanner
         }
     }
 
-    private bool TownhouseStore() => ExpandedRoutesInstalled() && UniqueLocation("Town") &&
-        UniqueLocation("JojaMart") && JournalVisited("Town") &&
-        Townhouse.Store((x,y)=>InteriorTile("Town",x,y,false),MatchingWarp);
+    private int? observedStoreClose;
+    private int JojaClose() => observedStoreClose ??= ReadStoreClose();
+    private int ReadStoreClose() => ExpandedRoutesInstalled() && UniqueLocation("Town") &&
+        UniqueLocation("JojaMart") && JournalVisited("Town")
+            ? Townhouse.StoreClose((x,y)=>InteriorTile("Town",x,y,false),MatchingWarp) : 0;
+
+    internal bool StoreChanged()
+    {
+        if (observedStoreClose is not { } before) return false;
+        try { return before != ReadStoreClose(); }
+        catch (Exception ex) { Error("JojaMart entrance", ex); return before != 0; }
+    }
 
     private bool EmporiumEntrance()
     {

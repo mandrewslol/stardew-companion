@@ -113,7 +113,7 @@ internal static class RouteFacts
     }
 
     internal static Trip? Access(Trip trip, bool expanded, bool earlyShop, bool visited, bool atMap,
-        bool festival, bool shoppingWednesday, int day, bool restrictedAccess, string id = "")
+        bool festival, bool shoppingWednesday, int day, bool restrictedAccess, string id = "", int jojaClose = 2200)
     {
         string map = trip.Map;
         if (!ValidClock(trip.Open) || !ValidClock(trip.Close)) return null;
@@ -253,6 +253,11 @@ internal static class RouteFacts
         var (open, close) = HarvestRoute.Interior(map) &&
             (trip.Choice==MonsterPlanting.Choice || trip.Choice.StartsWith("harvest:", StringComparison.Ordinal))
             && (restrictedAccess || atMap) ? (600, 2600) : Hours(map, expanded, earlyShop, atMap);
+        if (expanded && map == "JojaMart")
+        {
+            if (jojaClose is not (2000 or 2200)) return null;
+            close = jojaClose;
+        }
         if (open == 0 || open >= trip.Close || trip.Open >= close) return null;
         // The front door closes before the named tick. Only an entry scene
         // can finish inside after closing. A handoff still has to finish by it.
@@ -261,7 +266,7 @@ internal static class RouteFacts
         // A handoff is possible inside a private room even if the player
         // cannot get back in. Do not route a chest detour before it.
         if (atMap && !trip.BeforeLeaving && trip.Choice == "" && id.StartsWith("order:", StringComparison.Ordinal) &&
-            Access(trip, expanded, earlyShop, visited, false, festival, shoppingWednesday, day, restrictedAccess, id) == null)
+            Access(trip, expanded, earlyShop, visited, false, festival, shoppingWednesday, day, restrictedAccess, id, jojaClose) == null)
             trip = trip with { BeforeLeaving = true };
         return trip with { Open = Math.Max(open, trip.Open), Close = Math.Min(close, trip.Close) };
     }

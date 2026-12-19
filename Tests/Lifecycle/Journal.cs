@@ -86,6 +86,11 @@ namespace StardewValley.SpecialOrders.Objectives
     {
         public List<string> acceptableContextTagSets = new() { "trash_item" };
     }
+    internal sealed class DeliverObjective : Objective
+    {
+        public List<string> acceptableContextTagSets = new() { "item_example" };
+        public Field<string> targetName = new("Example");
+    }
     internal sealed class DonateObjective : Objective
     {
         public List<string> acceptableContextTagSets = new() { "trash_item" };

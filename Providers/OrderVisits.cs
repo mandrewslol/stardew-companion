@@ -91,7 +91,10 @@ internal sealed partial class Scanner
         }
         if (OrderVisits.FishingChoices(page, parts.Catches, Find, state) is { } cast)
             return cast;
-        if (OrderVisits.Choose(page, parts.Parts, state, Permit, observe: TrackedMeeting) is { } selected)
+        // Only this order has a verified single loose item. A stack of bars
+        // can occupy one slot even though it supplies many units.
+        int slots = page.Id == deedAttempt ? Math.Max(0, p.MaxItems - p.Items.Count(i => i != null)) : int.MaxValue;
+        if (OrderVisits.Choose(page, parts.Parts, state, Permit, slots, TrackedMeeting) is { } selected)
         {
             if (SwampRoute.Repair(page.Id) && MazeForage(page.Needs!) is { } forage)
                 return HandoffSet.Describe(selected, visit => visit.Trip?.Map == SwampRoute.Clearing

@@ -86,6 +86,17 @@ internal sealed partial class Scanner
                 : !Conditions.FestivalKnown(key, f.Condition,
                     id => Game1.getAllFarmers().Any(farmer => farmer.eventsSeen.Contains(id)));
             var visit = GroupHints.Festival(key, f.StartTime);
+            if (active && !conditional && visit?.Map == "JojaMart")
+            {
+                int close = JojaClose();
+                if (close == 0) conditional = true;
+                else
+                {
+                    visit = visit with { Close = close };
+                    int walk = RouteTravel.Approach(RouteFacts.Origin(Game1.currentLocation?.Name ?? ""), visit, ReadTravelAccess());
+                    if (!RouteFacts.Fits(visit, time, funds, walk)) conditional = true;
+                }
+            }
             string place = visit?.Map ?? "";
             string name = f.DisplayName?.StartsWith('[') == false ? f.DisplayName : key switch
             {

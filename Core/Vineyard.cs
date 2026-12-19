@@ -14,8 +14,6 @@ internal static class Vineyard
     internal const string Deed = "FlashShifter.StardewValleyExpandedCP_Aurora_Vineyard_Property_Deed";
     internal const string NightPage = "event:" + Night;
     internal const string OrderPage = "order-guide:" + Order;
-    internal const string LedgerGuide = "Only pursue the deed if this order is in your journal. Check with the team for an existing deed first. " +
-        "The ledger in Morris's home office lists one shared Aurora Vineyard Property Deed for 5,000,000g. Deliver the deed to Morris.";
     private const string Unknown = "Confirm the installed vineyard scene and its location.";
     private const string NoChoice = "The offer alone cannot confirm your answer. Check the decision before continuing.";
     private const string Preserve = "Enter the farmhouse from 10 pm first. Entering the restored vineyard can close this evening scene.";
@@ -38,6 +36,10 @@ internal static class Vineyard
         name.Equals("Maps\\" + Original, StringComparison.OrdinalIgnoreCase) ||
         name.Equals("Maps/" + Restored, StringComparison.OrdinalIgnoreCase) ||
         name.Equals("Maps\\" + Restored, StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("Maps/" + Townhouse.Map, StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("Maps\\" + Townhouse.Map, StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("Maps/" + DeedOrder.House, StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("Maps\\" + DeedOrder.House, StringComparison.OrdinalIgnoreCase) ||
         name.Equals("Maps/JojaMart", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("Maps\\JojaMart", StringComparison.OrdinalIgnoreCase);
 

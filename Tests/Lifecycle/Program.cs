@@ -437,18 +437,20 @@ foreach (bool seen in new[] { false, true })
     Check(session.RouteReady && session.Board.HasTrip && store.Writes == 0,
         $"stable personal evidence restores routing ({gate}, previously seen {seen})");
 }
-foreach (bool door in new[] { false, true })
+foreach (string door in new[] { "path", "store", "ledger", "emporium", "vineyard" })
 {
     var store = Reset();
     store.Value = new() { Walkthrough = true };
     using var session = new Session(store, new());
     var before = session.Book;
-    Scanner.StalePath = !door;
-    Scanner.StaleDoor = door;
+    Scanner.StalePath = door == "path";
+    Scanner.StaleDoor = door == "emporium";
+    Scanner.StaleAccess = door;
     for (uint i = 1; i < 12; i++) session.Tick(i);
     Check(Scanner.Releases > 0 && ReferenceEquals(before, session.Book) && store.Writes == 0,
         "a changed map crossing invalidates unpublished directions");
     Scanner.StalePath = Scanner.StaleDoor = false;
+    Scanner.StaleAccess = "";
     for (uint i = 12; i < 50; i++) session.Tick(i);
     Check(!ReferenceEquals(before, session.Book) && session.RouteReady && store.Writes == 0,
         "stable map crossings restore publication");
@@ -476,6 +478,8 @@ foreach (var change in new Action<Farmer>[] {
     f => f.specialOrders[0].objectives[0].currentCount.Value++,
     f => f.specialOrders[0].objectives[0].failOnCompletion.Value = true,
     f => ((StardewValley.SpecialOrders.Objectives.CollectObjective)f.specialOrders[0].objectives[1]).acceptableContextTagSets[0] = "changed",
+    f => ((StardewValley.SpecialOrders.Objectives.DeliverObjective)f.specialOrders[0].objectives[4]).acceptableContextTagSets[0] = "changed",
+    f => ((StardewValley.SpecialOrders.Objectives.DeliverObjective)f.specialOrders[0].objectives[4]).targetName.Value = "changed",
     f => ((StardewValley.SpecialOrders.Objectives.DonateObjective)f.specialOrders[0].objectives[2]).dropBoxGameLocation.Value = "changed",
     f => ((StardewValley.SpecialOrders.Objectives.DonateObjective)f.specialOrders[0].objectives[2]).acceptableContextTagSets[0] = "changed",
     f => f.specialOrders[0].objectives[0] = new StardewValley.SpecialOrders.Objectives.ReachMineFloorObjective { skullCave = new(true) },
@@ -486,6 +490,7 @@ foreach (var change in new Action<Farmer>[] {
     f => f.specialOrders[0].participants.Add(f.UniqueMultiplayerID, true),
     f => f.acceptedSpecialOrderTypes[0] = "RSVNinjaSO",
     f => f.completedSpecialOrders[0] = "RSV.UntimedSpecialOrder.LinkedFishes",
+    f => f.completedSpecialOrders[0] = "MorrisTod3",
     f => f.deepestMineLevel++,
     f => f.hasSkullKey = true,
     f => f.mailReceived[0] = "HasUnlockedSkullDoor",
@@ -525,6 +530,7 @@ foreach (var change in new Action<Farmer>[] {
     Game1.player.specialOrders[0].objectives.Add(new StardewValley.SpecialOrders.Objectives.CollectObjective());
     Game1.player.specialOrders[0].objectives.Add(new StardewValley.SpecialOrders.Objectives.DonateObjective());
     Game1.player.specialOrders[0].objectives.Add(new StardewValley.SpecialOrders.Objectives.SlayObjective());
+    Game1.player.specialOrders[0].objectives.Add(new StardewValley.SpecialOrders.Objectives.DeliverObjective());
     Game1.player.availableSpecialOrders.Add(new());
     Game1.questOfTheDay = new ItemDeliveryQuest();
     using var session = new Session(store, new());
@@ -820,7 +826,10 @@ namespace StardewCompanion
         public static bool StalePath;
         public bool RidgePathsChanged() => StalePath;
         public bool EmporiumChanged() => StaleDoor;
-        public bool VineyardChanged() => false;
+        public static string StaleAccess = "";
+        public bool VineyardChanged() => StaleAccess == "vineyard";
+        public bool StoreChanged() => StaleAccess == "store";
+        public bool LedgerChanged() => StaleAccess == "ledger";
         public static bool StaleDoor;
         public static bool StaleMeeting;
         public bool ReviewMeetings(Page[] snapshot)

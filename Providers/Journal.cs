@@ -796,10 +796,12 @@ internal sealed partial class Scanner
         string text = board ? $"Review the offer in {boardName}. Accepting one closes the other on this board.\n" : "";
         bool done = order.questState.Value == SpecialOrderStatus.Complete;
         bool failed = order.questState.Value == SpecialOrderStatus.Failed;
+        bool vineyard = key == Vineyard.Order && !board && !done && !failed &&
+            !p.team.completedSpecialOrders.Contains(key);
         bool timed = Orders.Timed(key, Mod("FlashShifter.SVECode"), Mod("Rafseazz.RidgesideVillage"));
         int days = done || failed || !timed ? 0 : order.dueDate.Value - WorldDate.GetDaysPlayed(Game1.year, Game1.season, day);
         string duration = timed ? Conditions.Duration(days) : "No time limit";
-        bool changed = !done && !failed && !ChoicesAgree();
+        bool changed = !done && !failed && (!ChoicesAgree() || vineyard && !MatchesDeed(order, data));
         bool linked = key == RidgePond.Order && !changed && !done && !failed && !timed;
         if (linked) links.UnionWith(LinkedPages());
         bool kitchen = key == FreshOrder.Key && !changed && !done && !failed &&
@@ -1120,6 +1122,27 @@ internal sealed partial class Scanner
             check = "Confirm the final step in your journal.";
         if (missingRecipient && (board || catches.Count == 0 && !handoffs.Any(h => h.Map != "" && h.Until > time)))
             check = "Recipient location or access unconfirmed.";
+        string? deedTip = null;
+        if (vineyard)
+        {
+            if (!changed && finished == 1) deedTip = locked = DeedOrder.Pending;
+            else if (changed || uncertain || needs.Count != 1 || needs[0].Id != DeedOrder.Item ||
+                !CurrentTeamOrder(order) || !order.participants.ContainsKey(p.UniqueMultiplayerID) ||
+                CheckDeed() is not { } evidence)
+            {
+                deedTip = DeedOrder.Verify;
+                check = "Order terms unconfirmed.";
+            }
+            else
+            {
+                var next = evidence.Next(stock, funds);
+                deedTip = next.Tip;
+                if (next.Deliver) deedAttempt = taskId;
+                else if (evidence.Closed || deedTip == DeedOrder.Space) locked = deedTip;
+                else check = "Locate the deed before delivery.";
+            }
+            text += "\n" + deedTip + "\n";
+        }
         bool laterBoxOnly = !board && boxCheck != "" && check == "" && locked == "" && !uncertain &&
             collections.Count > 0 && order.objectives.All(o => o is CollectObjective or DonateObjective);
         if (check == "") check = boxCheck;
@@ -1232,7 +1255,8 @@ internal sealed partial class Scanner
             action: queuedOnly ? "" : board ? "Review " + (title ?? "the offer") : title ?? "Special order",
             hint: queuedOnly ? "Awaiting overnight credit" : board ? boardName : done || failed ? "Order record" : duration,
             days: !board && !queuedOnly && days == 1 ? 0 : null,
-            steps: queuedOnly ? new[] { Orders.AwaitCredit } : mineRuns.GetValueOrDefault(taskId)?.Steps(),
+            steps: queuedOnly ? new[] { Orders.AwaitCredit } : deedTip != null ? new[] { deedTip } :
+                mineRuns.GetValueOrDefault(taskId)?.Steps(),
             priorCompletion: prior, remaining: remaining,
             needs: needs.Count == 0 ? null : needs.ToArray(),
             guideOnly: failed || queuedOnly, uncertain: done || failed ? "" : check, locked: done || failed ? "" : locked,

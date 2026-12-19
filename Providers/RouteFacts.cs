@@ -69,7 +69,7 @@ internal sealed partial class Scanner
                 RidgeCalendar.Visits.TryGetValue(id[6..],out var calendar) && calendar.Map==map => visited || CableVisit(map),
             Cinema.Map => id==Cinema.Id && admission?.Stop!=null && !TheaterChanged(),
             Reef.Map or Reef.Room => Reef.Task(id) && ReefAccess(map),
-            "JojaMart" when id is "event:"+Townhouse.Start or "event:"+Vineyard.Start => TownhouseStore(),
+            "JojaMart" when id is "event:"+Townhouse.Start or "event:"+Vineyard.Start => JojaClose() > 0,
             Townhouse.Map => Utility.hasFinishedJojaRoute() && InteriorAccess(map),
             Emporium.Map => ReadTravelAccess().EmporiumDoor &&
                 (visited || id == "event:" + ExpandedFish.Store && JournalVisited("Town")),
@@ -146,7 +146,8 @@ internal sealed partial class Scanner
                     RouteFacts.GreenhouseEntrance(id, hint, host.mailReceived.Contains("RSV.HauntedGHFix"),
                         host.eventsSeen.Contains("75160266"))
                 : HasAccess(hint.Map, id, visited) || FriendshipAccess(hint.Map, visited);
-            var trip = RouteFacts.Access(hint, expanded, earlyShop, visited, atMap, festival, wednesday, day, restricted, id);
+            var trip = RouteFacts.Access(hint, expanded, earlyShop, visited, atMap, festival, wednesday, day, restricted, id,
+                expanded && hint.Map == "JojaMart" ? JojaClose() : 2200);
             return trip != null && RouteFacts.Fits(trip, time, funds) ? trip : null;
         }
         return AccessibleTrip;

@@ -66,6 +66,34 @@ internal static class OrderVisitChecks
         Page? Collect(int end) => OrderVisits.Choose(Order(stack), [Give(stack, "Far", until: end)],
             stored, t => t, observe: Locate);
         check(Collect(940) == null && Collect(950) != null, "order pickup and walk both precede the handoff");
+        var deed = Snapshot(Item(DeedOrder.Item, map: "Town"));
+        var carried = Snapshot(Item(DeedOrder.Item));
+        Page? HandOver(TravelState s, int slots, int end)
+        {
+            var need = Need(s, DeedOrder.Item);
+            return OrderVisits.Choose(Order(need), [Give(need, DeedOrder.Recipient, until: end)], s, t => t,
+                slots, (who,where) => who == DeedOrder.Recipient && where == "Town" ? far : null);
+        }
+        check(HandOver(deed, 0, 1800) == null && HandOver(deed, 1, 940) == null &&
+            HandOver(deed, 1, 950) != null && HandOver(carried, 0, 940) != null,
+            "a stored deed needs both a free slot and pickup time, a carried deed needs neither");
+        var bars = Snapshot(Item(A, 60, map: "Town"));
+        var pile = Need(bars, A, 60) with { OneStack = true };
+        check(OrderVisits.Choose(Order(pile), [Give(pile,"Far")], bars, t => t, observe: Locate) != null,
+            "one stack of bars still supplies sixty units");
+        Page? Inside(TravelState s, int close)
+        {
+            var need = Need(s, DeedOrder.Item);
+            Trip? Allowed(Trip t) => RouteFacts.Access(t, true, false, true, false, false, true, 22, false,
+                "order:MorrisTod3.1", close);
+            return OrderVisits.Choose(Order(need), [Give(need, DeedOrder.Recipient, "JojaMart", 2200)], s,
+                Allowed, 1, (_, _) => NpcMeeting.Observe(15,24,null));
+        }
+        check(Inside(carried with { Time = 2010 }, 2000) == null && Inside(carried with { Time = 2010 }, 2200) != null &&
+            Inside(carried with { Time = 1830 }, 0) == null,
+            "a stationary recipient inside JojaMart cannot override the actual door");
+        check(Inside(carried with { Time = 1930 }, 2000) != null && Inside(deed with { Time = 1930 }, 2000) == null &&
+            Inside(deed with { Time = 1910 }, 2000) != null, "a storage stop can cost the last delivery window");
         var pair = Pick(late, early)!;
         check(pair is { Counters: 2, Trip: { Minutes: 50, Close: 950 } } && pair.Needs![0] == a &&
             pair.Steps![1].Contains("Near") && pair.Steps[2].Contains("Far") &&

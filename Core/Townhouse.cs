@@ -17,16 +17,22 @@ internal static class Townhouse
     internal static string Advice(string id) => id switch
     {
         Offer => "After the Joja theater opens, the host needs five hearts with Morris. Enter the farm between 6 and 11 am.",
-        Start => "Enter JojaMart in east Town from 10 am to 9:50 pm. Check the journal for the request before handing Morris 60 Iron Bars.",
+        Start => "Enter JojaMart in east Town from 10 am. The doors can close at 8 pm on Joja Day. Check the journal for the request before handing Morris 60 Iron Bars.",
         Update => "Complete the Iron Bar order. After the reward is recorded, enter the farm for the construction update.",
         Visit => "From JojaMart, go south to [96,53], east to [106,53] and north to [106,50]. Walk east to [113,50] to enter. Return west at [13,28].",
         _ => ""
     };
 
-    internal static bool Store(Func<int,int,string?> door,Func<string,int,int,string,int,int,bool> warp) =>
-        door(95,50)=="LockedDoorWarp 13 29 JojaMart 1000 2200" &&
-        door(96,50)=="LockedDoorWarp 14 29 JojaMart 1000 2200" &&
-        warp("JojaMart",13,30,"Town",95,51) && warp("JojaMart",14,30,"Town",96,51);
+    internal static int StoreClose(Func<int,int,string?> door,Func<string,int,int,string,int,int,bool> warp)
+    {
+        if (!warp("JojaMart",13,30,"Town",95,51) || !warp("JojaMart",14,30,"Town",96,51)) return 0;
+        return (door(95,50), door(96,50)) switch
+        {
+            ("LockedDoorWarp 13 29 JojaMart 1000 2200", "LockedDoorWarp 14 29 JojaMart 1000 2200") => 2200,
+            ("LockedDoorWarp 13 29 JojaMart 1000 2000", "LockedDoorWarp 14 29 JojaMart 1000 2000") => 2000,
+            _ => 0
+        };
+    }
 
     // The ordinary Town patch appends the first warp twice. Allow exact
     // duplicates, but never a different player exit on the same tile.

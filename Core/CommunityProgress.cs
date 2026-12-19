@@ -80,9 +80,9 @@ internal static class CommunityProgress
         int? required, int finished) =>
         known && readable && (extra ? storeOpen && !theater : !restored && required <= finished);
 
-    internal static Trip Order(int price) => new("JojaMart", 1000, 2200, 10, "joja", price, "One development project at a time.");
-    public static bool CanOrder(bool member, bool busy, int? money, int price, int time, bool festival, int walk = 0) =>
-        member && !busy && !festival && RouteFacts.Fits(Order(price), time, money, walk);
+    internal static Trip Order(int price, int close = 2200) => new("JojaMart", 1000, close, 10, "joja", price, "One development project at a time.");
+    public static bool CanOrder(bool member, bool busy, int? money, int price, int time, bool festival, int walk = 0, int close = 2200) =>
+        member && !busy && !festival && close is 2000 or 2200 && RouteFacts.Fits(Order(price, close), time, money, walk);
 
     // The development route's final purchase queues ccMovieTheater for the
     // whole farm. The project remains in the catalogue after the offer ends.

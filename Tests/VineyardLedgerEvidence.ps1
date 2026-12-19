@@ -1,6 +1,6 @@
 # Static map evidence only. Never open a shop, generate stock or evaluate
 # tile actions. A global stock limit doesn't establish the remaining count.
-function Assert-VineyardLedger([string]$root) {
+function Assert-VineyardLedger([string]$root,$dll) {
     $shopId = 'FlashShifter.StardewValleyExpandedCP_AuroraLedger'
     $deed = 'FlashShifter.StardewValleyExpandedCP_Aurora_Vineyard_Property_Deed'
     $houseFile = 'assets/Maps/NewLocations/MorrisHouse.tbin'
@@ -42,6 +42,11 @@ function Assert-VineyardLedger([string]$root) {
         Assert-Story (@($stock.Properties()).Count -eq 5 -and [string]$stock['Id'] -ceq $deed -and
             [string]$stock['ItemId'] -ceq $deed -and [int]$stock['Price'] -eq 5000000 -and
             [int]$stock['AvailableStock'] -eq 1 -and [string]$stock['AvailableStockLimit'] -ceq 'Global') 'one shared vineyard deed'
+        $terms = $entry.ToObject([StardewValley.GameData.Shops.ShopData])
+        $verify = $dll.GetType('StardewCompanion.SingleListing').GetMethod('DeedSale',[Reflection.BindingFlags]'Static,NonPublic')
+        Assert-Story ($verify.Invoke($null,@($terms))) 'production ledger rule accepts the installed definition'
+        $terms.Items[0].Price++
+        Assert-Story (!$verify.Invoke($null,@($terms))) 'a different price needs review'
         $shops++
     }
     Assert-Story ($shops -eq 1) 'one Aurora ledger definition'

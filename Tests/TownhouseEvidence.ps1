@@ -54,7 +54,7 @@ function Assert-Townhouse([string]$root,$mod) {
             }
             return $null -ne $property.GetLayer('Back').Tiles[$x,$y] -and $null -eq $property.GetLayer('Buildings').Tiles[$x,$y]
         }
-        Assert-Story ($rules.GetMethod('Store',[Reflection.BindingFlags]'NonPublic,Static').Invoke($null,@($tile,$warp)) -and
+        Assert-Story ($rules.GetMethod('StoreClose',[Reflection.BindingFlags]'NonPublic,Static').Invoke($null,@($tile,$warp)) -eq 2200 -and
             $rules.GetMethod('Entrance',[Reflection.BindingFlags]'NonPublic,Static').Invoke($null,@($true,$true,$warp,$clear))) "$file store and property"
     }
     Write-Output 'Townhouse verified four entries, one delivery and two Town layouts.'

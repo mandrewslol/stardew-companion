@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.19 Active handoffs and Joja Day
+
+- Compare the [installed schedules and map edits](../Tests/JojaDayEvidence.ps1) with both ordinary entrances. Check mixed door hours and a missing return. With the shorter hours, allow 7:50 pm scene entry and a handoff that finishes by 8 pm. Reject a late chest pickup and test the development form with a 20-minute walk.
+- Compare the [ledger](../Tests/VineyardLedgerEvidence.ps1) to the production rule using the actual shop data type. Increase the price in the isolated fixture and reject it. Check the game's handler order, the global stock key and the one typed private stock lookup shared with the cart.
+- Exercise [supplies and order terms](../Tests/VineyardChecks.cs) and [grouped deliveries](../Tests/OrderVisitChecks.cs). Include a filled counter, full bag, single stored deed, a teammate with a deed, uncertain or zero stock and a stack of 60 bars. Change the recipient, tag, credit and map observations during a scan.
+- Pending owner test on a disposable copy only. Check a regular day and day 22 with an existing order. Check for unknown stock, co-op updates and a late recipient sighting. No purchase is necessary to compare the guide with the journal.
+
 ## 1.3.18 Expanded vineyard decisions
 
 - Compare [installed conditions and map patches](../Tests/VineyardEvidence.ps1), [ledger access](../Tests/VineyardLedgerEvidence.ps1) and the untimed order list. Check all three door actions, both returns and the personal overgrown layout after the earlier order.

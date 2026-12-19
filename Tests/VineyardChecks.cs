@@ -135,7 +135,7 @@ internal static class VineyardChecks
         check(Vineyard.Listing(Vineyard.Ledger, Vineyard.Deed) && Vineyard.Listing(Vineyard.Ledger, "(O)" + Vineyard.Deed) &&
             !Vineyard.Listing("other", Vineyard.Deed) && !Vineyard.Listing(Vineyard.Ledger, "other"),
             "only the reviewed ledger row is suppressed in ordinary shop suggestions");
-        foreach (string map in new[] { Vineyard.Original, room, west, "JojaMart" })
+        foreach (string map in new[] { Vineyard.Original, room, west, "JojaMart", Townhouse.Map, DeedOrder.House })
             check(Vineyard.Layout("Maps/" + map) && Vineyard.Layout("maps\\" + map) && !Vineyard.Layout("Maps/" + map + "x"),
                 "only an exact asset refreshes access " + map);
         var walk = new Trip(west);
@@ -143,5 +143,63 @@ internal static class VineyardChecks
         check(Trip.SameOuting(walk, entrance, 30) && !Trip.SameOuting(walk, entrance, 20) &&
             !Trip.SameOuting(walk, entrance, 50) && !Trip.SameOuting(walk with { Choice = "event:" + west }, entrance, 30) &&
             !Trip.SameOuting(entrance, walk, 30), "a short Forest West errand can precede one entrance");
+        Ledger(check);
+    }
+
+    private static void Ledger(Action<bool,string> check)
+    {
+        var desk = new Dictionary<(string,int,int),string>
+        {
+            [(Townhouse.Map,30,19)] = "LockedDoorWarp 15 29 Custom_MorrisHouse 600 2400",
+            [(DeedOrder.House,7,13)] = "Door",
+            [(DeedOrder.House,4,6)] = "OpenShop " + Vineyard.Ledger,
+            [(DeedOrder.House,5,6)] = "OpenShop " + Vineyard.Ledger
+        };
+        bool Front((string,int,int)? missing = null, bool back = true) => DeedOrder.Desk(
+            (map,x,y,touch) => touch || (map,x,y) == missing ? null : desk.GetValueOrDefault((map,x,y)),
+            (from,x,y,to,a,b) => back && (from,x,y,to,a,b) == (DeedOrder.House,15,30,Townhouse.Map,30,20));
+        check(Front() && !Front(back:false) && desk.Keys.All(tile => !Front(tile)),
+            "two ledger tiles, house, plain door and return");
+        check(DeedOrder.Key == Vineyard.Ledger + "/Global/" + Vineyard.Deed &&
+            DeedOrder.Item == "(O)" + Vineyard.Deed, "ledger uses the listing id and inventory uses qualified ids");
+        for (int mask = 0; mask < 32; mask++)
+        {
+            bool Missing(int n) => (mask & (1 << n)) != 0;
+            check(DeedOrder.Counter(Missing(0) ? "Other" : "MorrisTod", Missing(1) ? "other" : DeedOrder.Tag,
+                Missing(2) ? Vineyard.Deed : DeedOrder.Item, Missing(3) ? -1 : 0, Missing(4) ? 2 : 1) == (mask == 0),
+                "only the exact single deed qualifies " + mask);
+        }
+        check(DeedOrder.Counter(DeedOrder.Recipient, DeedOrder.Tag, DeedOrder.Item, 1, 1) &&
+            !DeedOrder.Counter(DeedOrder.Recipient, DeedOrder.Tag, DeedOrder.Item, 2, 1),
+            "a filled counter awaits credit and an impossible one needs review");
+        var empty = new Stock();
+        var known = new DeedOrder(false, false, 1, true, 1);
+        var stored = new Stock();
+        var bag = new Stock();
+        var lot = new Lot(DeedOrder.Item, 1, 0, 0, "Test", "Town", "Box", false);
+        stored.Add(lot);
+        bag.Add(lot with { Carried = true, Location = "", Container = "Bag" });
+        foreach (bool closed in new[] { false, true })
+        foreach (bool other in new[] { false, true })
+        foreach (int slots in new[] { 0, 1 })
+        foreach (bool office in new[] { false, true })
+        foreach (int? left in new int?[] { null, -1, 0, 1, 2 })
+        {
+            var evidence = new DeedOrder(closed, other, slots, office, left);
+            var noCopy = evidence.Next(empty, 5000000);
+            bool mayCheck = !closed && !other && slots > 0 && office && (left == null || left == 1);
+            check(!noCopy.Deliver && noCopy.Tip.Contains("5,000,000g") == mayCheck &&
+                evidence.Next(stored,0).Deliver == (!closed && slots > 0) &&
+                evidence.Next(bag,0).Deliver == !closed &&
+                !evidence.Next(stored,0).Tip.Contains("5,000,000g") && !evidence.Next(bag,0).Tip.Contains("5,000,000g"),
+                "shared, carried and stored evidence " + evidence);
+        }
+        check(known.Next(empty,4999999).Tip.Contains("1g more") &&
+            (known with { Left = null }).Next(empty,null).Tip.Contains("unconfirmed") &&
+            !(known with { Left = 0 }).Next(empty,null).Tip.Contains("5,000,000g") &&
+            (known with { OtherFarmer = true }).Next(empty,null).Tip.Contains("Another farmer") &&
+            (known with { FreeSlots = 0 }).Next(stored,null).Tip == DeedOrder.Space &&
+            !known.Next(new Stock { Complete = false }, 5000000).Tip.Contains("5,000,000g"),
+            "funds, unknown stock, shared purchases, free space and incomplete storage");
     }
 }

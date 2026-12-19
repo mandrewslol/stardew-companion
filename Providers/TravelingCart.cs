@@ -8,6 +8,17 @@ using StardewValley.Network;
 
 namespace StardewCompanion;
 
+// Keep the synchronized dictionary private. Both consumers get only a
+// nullable count. The game's stock updater also writes temporary lists.
+internal readonly struct ShopCounts
+{
+    private readonly NetStringDictionary<int, NetInt> counts;
+    internal ShopCounts(IModHelper helper, Farmer farmer) =>
+        counts = helper.Reflection.GetField<NetStringDictionary<int, NetInt>>(
+            farmer.team.synchronizedShopStock, "stockDictionary").GetValue();
+    internal int? Left(string key) => counts.TryGetValue(key, out int left) ? left : null;
+}
+
 // Per-screen, per-day evidence. No shop construction and no purchase callbacks.
 internal sealed class CartStock
 {
@@ -82,14 +93,12 @@ internal sealed class CartStock
                 : new CartObject(pair.Key, 0, 0, null, true));
             cache = CartRules.Predict(data, Utility.CreateDaySaveRandom(), guarantee, rare, coffee, _ => null);
         }
-        // Reading synced quantities directly avoids UpdateLocalStockWithSyncedQuanitities,
-        // which also writes temporary game lists. Live observations are upper bounds.
-        var synced = helper.Reflection.GetField<NetStringDictionary<int, NetInt>>(
-            farmer.team.synchronizedShopStock, "stockDictionary").GetValue();
+        // Live observations are upper bounds.
+        var synced = new ShopCounts(helper, farmer);
         foreach (var row in cache)
         {
             int count = row.Units;
-            if (synced.TryGetValue(row.StockKey(farmer.UniqueMultiplayerID), out int left))
+            if (synced.Left(row.StockKey(farmer.UniqueMultiplayerID)) is int left)
                 count = observed ? Math.Min(left, count) : left;
             if (count > 0) yield return row with { Units = count };
         }

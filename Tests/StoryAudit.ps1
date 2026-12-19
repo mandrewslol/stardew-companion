@@ -69,6 +69,7 @@ $directOrders = New-StringSet
 . "$PSScriptRoot\EmporiumDoorEvidence.ps1"
 . "$PSScriptRoot\VineyardLedgerEvidence.ps1"
 . "$PSScriptRoot\VineyardEvidence.ps1"
+. "$PSScriptRoot\JojaDayEvidence.ps1"
 # Preserve exact case and leading zeros. Patches can reuse an ID across
 # multiple maps or replace a base row, so collect their evidence together.
 $records = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -428,6 +429,15 @@ try {
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Preconditions')) 'Tile' @(
         'ldsfld StardewValley.Game1::xLocationAfterWarp','ldsfld StardewValley.Game1::yLocationAfterWarp')
     $person = $game.MainModule.GetType('StardewValley.NPC')
+    Assert-MethodEvidence $person 'checkAction' @('callvirt StardewValley.NPC::tryToReceiveActiveObject')
+    $receive = ($person.Methods | Where-Object Name -ceq 'tryToReceiveActiveObject').Body.Instructions -join ' '
+    $delivery = $receive.IndexOf('SpecialOrder::onItemDelivered')
+    Assert-Story ($delivery -gt 0 -and $delivery -lt $receive.IndexOf('NPC::CanReceiveGifts') -and
+        $delivery -lt $receive.IndexOf('not_giftable') -and $delivery -lt $receive.IndexOf('Item::canBeGivenAsGift')) 'special order handoff before gift rejection'
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Internal.ShopBuilder')) 'GetShopStock' @(
+        'callvirt StardewValley.GameData.GenericSpawnItemData::get_Id','newobj StardewValley.ItemStockInformation::.ctor')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Util.SynchronizedShopStock')) 'GetQualifiedSyncedKey' @(
+        'ldstr /Global/','ldfld StardewValley.ItemStockInformation::SyncedKey','call System.String::Concat')
     Assert-MethodEvidence $person 'tryToReceiveActiveObject' @('ldstr 130','ldstr accept_',
         'ldstr (O)864','ldstr (O)865','ldstr (O)866','ldstr (O)867','ldstr (O)868','ldstr (O)869',
         'callvirt StardewValley.Farmer::hasQuest','call StardewValley.NPC::TryGetDialogue','stfld StardewValley.Dialogue::onFinish')
@@ -747,8 +757,9 @@ if ($known['SVE']) {
     Assert-ExpandedFish $known['SVE']
     Assert-Emporium $known['SVE']
     Assert-EmporiumDoor $known['SVE']
-    Assert-VineyardLedger $known['SVE']
+    Assert-VineyardLedger $known['SVE'] $dll
     Assert-Vineyard $known['SVE']
+    Assert-JojaDay $known['SVE']
 }
 Assert-RidgeForageEvidence $known['RSV'] $baseObjects
 if ($known['RSV']) { Assert-RidgeWalks $known['RSV'] }

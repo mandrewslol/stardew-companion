@@ -34,6 +34,7 @@ internal sealed partial class Scanner
         {
             FreeSlots = Math.Max(0, p.MaxItems - p.Items.Count(i => i != null)),
             HotelGuest = hotelGuest,
+            JojaClose = sve ? JojaClose() : 2200,
             MineTrips = p.timesReachedMineBottom,
             HouseLevel = p.homeLocation.Value == "FarmHouse" ? p.HouseUpgradeLevel : null,
             Walnuts = Game1.netWorldState.Value.GoldenWalnutsFound,
@@ -206,7 +207,7 @@ internal sealed partial class Scanner
                     if (sve && (Townhouse.Place(id)!=null || map==Townhouse.Map))
                     {
                         if (!ExpandedRoutesInstalled() || !Townhouse.Matches(map,key) ||
-                            id==Townhouse.Start && (!TownhouseStore() ||
+                            id==Townhouse.Start && (JojaClose() == 0 ||
                                 helper.ModRegistry.Get("FlashShifter.SVECode")?.Manifest.Version.ToString()!="1.15.11"))
                             route=EventEntry.Check(route with { Safe=false },"Confirm the townhouse story and its entrance.");
                         else if (route.State is State.Now or State.Today)
@@ -338,7 +339,7 @@ internal sealed partial class Scanner
                 sve && id==Volcano.Scene ? map=>map==Volcano.Map && (seen || summit!=null) :
                 sve && id==Cinema.Scene ? map=>map==Cinema.Map && (seen || admission?.Stop!=null) :
                 sve && Reef.Place(id)!=null ? map=>map==Reef.Place(id) && (seen || ReefAccess(map)) :
-                sve && id is Townhouse.Start or Vineyard.Start ? map=>map=="JojaMart" && TownhouseStore() :
+                sve && id is Townhouse.Start or Vineyard.Start ? map=>map=="JojaMart" && JojaClose() > 0 :
                 sve && id == ExpandedFish.Store ? map => map == Emporium.Map &&
                     (seen || Visited("Town") && ReadTravelAccess().EmporiumDoor) :
                 scene is { Script: false } && Interiors.Known(scene.Map) ? FirstVisit(scene.Map) : visited;

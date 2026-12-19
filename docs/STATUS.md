@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.18 (`dist/StardewCompanion-1.3.18-F5C4980A.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `F5C4980AF20BEC03519C480B388C54042BF58590FF110818EAAB28C2FDA111B0` |
-| Next action | Continue P34 with 1.3.19. Verify the live vineyard order, avoid duplicate purchases, check storage capacity and earlier Joja Day closing before sending players to deliver. |
+| Release | Stardew Companion 1.3.19 (`dist/StardewCompanion-1.3.19-496F8AD9.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `496F8AD97E600C8045725D3EC292551DCA5794629F6641899427BCEBC42E3FDE` |
+| Next action | Continue P34 with 1.3.20. Trace the Community Center path through the 200 Starfruit request. Recheck the live donation box, prior and partial contributions, seasonal and indoor supplies, and whether a full backpack or a shared stack can prevent the planned handoff. Reassess a player release after verification. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.19 • Store access and active deliveries
+
+Reproduced the early store rejecting a legitimate daytime visit. The [Expanded review](research/EXPANDED.md#store-hours-ledger-stock-and-handoffs) traced two door schedules, four positions, the difference between gifts and deliveries, and a single shared ledger listing. The guide uses the paired live doors for scene entry, deliveries, project funding and calendar trips. The [active order](../Providers/DeedOrder.cs) checks matching terms, observed copies, room to collect a stored item, pending credit, the office and available stock evidence. No automatic purchase.
+
+Independent review caught duplicate field reads and a potential scan retry. Cart and ledger now share one typed count reader. The safety check rejected a nullable field passed by reference, corrected to a copy. The installed door test needed the new method name and the ledger test now checks the actual data type without loading a scanner. Final [verification](TESTS.md#1319-active-handoffs-and-joja-day) passed 160,396 offline checks, 523 lifecycle assertions, 664 event checks, 1,953 paths, the read-only audit (237 roots and 364 bodies), installed evidence, both previews and packaging. Preserved 1,116 records, phases and postings, 430 earlier-scene references and 845 grouped or linked examples. Seven pairs per profile matched 1.3.18 on benchmark task IDs and order. Median panel, guide and full times were 81.13 → 80.57, 121.54 → 122.27 and 135.45 → 135.32 ms.
+
+No installation, game launch or save access. Pending owner verification includes live shop and team updates, moving NPCs, unfamiliar layouts and other mods' patches. A synchronized count cannot establish ownership. The one-item slot limit must not be applied to stack quantities.
 
 ## 1.3.18 • Two decisions at one building
 

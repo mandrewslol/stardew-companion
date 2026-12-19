@@ -114,6 +114,7 @@ internal sealed partial class Scanner
         if (member)
         {
             // JojaMart refuses every project until the current order clears.
+            int close = Mod("FlashShifter.StardewValleyExpandedCP") ? JojaClose() : 2200;
             int walk = RouteTravel.Approach(RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),
                 CommunityProgress.Order(0), ReadTravelAccess());
             foreach (var (flag, name, price, link) in projects)
@@ -121,8 +122,8 @@ internal sealed partial class Scanner
                 var repair = communityRepairs[flag];
                 var status = Conditions.Project(price, funds, repair == History.Complete, repair == History.Unknown);
                 bool available = status.state == State.Today && !projectsDone && !host.eventsSeen.Contains("502261") &&
-                    !p.eventsSeen.Contains("502261") && CommunityProgress.CanOrder(Member(p), busy, funds, price, time, festival, walk);
-                if (available) RouteHint("project:" + flag, CommunityProgress.Order(price));
+                    !p.eventsSeen.Contains("502261") && CommunityProgress.CanOrder(Member(p), busy, funds, price, time, festival, walk, close);
+                if (available) RouteHint("project:" + flag, CommunityProgress.Order(price, close));
                 string advice = repair == History.Unknown ? "A repair is pending or farm records differ. Check with the host." :
                     status.state != State.Today ? status.detail : available ?
                     "Speak to Morris at JojaMart and choose the project on the development form." :
@@ -144,8 +145,8 @@ internal sealed partial class Scanner
                     f.hasOrWillReceiveMail(Townhouse.Theater)), funds, deskOpen) is { } cinema)
             {
                 bool available = cinema.state == State.Today &&
-                    CommunityProgress.CanOrder(Member(p), busy, funds, 500000, time, festival, walk);
-                if (available) RouteHint("project:theater", CommunityProgress.Order(500000));
+                    CommunityProgress.CanOrder(Member(p), busy, funds, 500000, time, festival, walk, close);
+                if (available) RouteHint("project:theater", CommunityProgress.Order(500000, close));
                 string detail = available ? $"Talk to Morris at JojaMart. Base price 500,000g. Balance • {Balance}." :
                     cinema.state == State.Today ? "Wait until the development counter is available." : cinema.detail;
                 string[]? prerequisite = deskOpen == false && cinema.history == History.Incomplete

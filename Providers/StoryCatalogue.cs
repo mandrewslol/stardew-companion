@@ -479,7 +479,7 @@ internal sealed partial class Scanner
             if (communityBranch == CommunityBranch.Joja && Game1.MasterPlayer.mailReceived.Contains(Vineyard.Consent))
             {
                 Scene(Vineyard.Town, "Town visit after agreeing");
-                steps.Add(Vineyard.LedgerGuide);
+                steps.Add("Only pursue the deed once this request is in your journal. Check with the team for an existing copy first.");
             }
         }
         if (key == MonsterCrops.Key && type == MonsterCrops.Type && ExpandedRoutesInstalled())

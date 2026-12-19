@@ -16,14 +16,18 @@ internal static class TownhouseChecks
         bool Gate((string,int,int)? missing=null,bool any=true,bool town=true) =>
             Entrance(any,town,Warp,(m,x,y)=>{ points.Add((m,x,y)); return missing!=(m,x,y); });
         string? Door(int x,int y)=>y!=50 || x is not (95 or 96) ? null : $"LockedDoorWarp {x-82} 29 JojaMart 1000 2200";
-        check(Store(Door,Warp) && !Store((x,y)=>x==95?null:Door(x,y),Warp) &&
-            !Store((x,y)=>Door(x,y)?.Replace("2200","2100"),Warp),"exact JojaMart doors");
+        string? Short(int x,int y)=>Door(x,y)?.Replace("2200","2000");
+        check(StoreClose(Short,Warp)==2000 && StoreClose((x,y)=>x==95?Short(x,y):Door(x,y),Warp)==0,
+            "the Joja Day entrance can still open before 8 pm with both doors");
+        check(StoreClose(Door,Warp)==2200 && StoreClose((x,y)=>x==95?null:Door(x,y),Warp)==0 &&
+            StoreClose((x,y)=>Door(x,y)?.Replace("2200","2100"),Warp)==0,"exact JojaMart doors");
         check(Gate() && points.Count==26 && !Gate(any:false) && !Gate(town:false),"townhouse connected passage");
         foreach (var tile in points.ToArray()) check(!Gate(tile),"blocked townhouse approach "+tile);
         foreach (var exit in exits.ToArray())
         {
             exits.Remove(exit);
-            check(Gate()==(exit.Item1=="JojaMart") && Store(Door,Warp)==(exit.Item1!="JojaMart"),"missing warp "+exit);
+            check(Gate()==(exit.Item1=="JojaMart") && (StoreClose(Door,Warp)>0)==(exit.Item1!="JojaMart") &&
+                (StoreClose(Short,Warp)>0)==(exit.Item1!="JojaMart"),"missing warp "+exit);
             exits.Add(exit);
         }
         var seen=new HashSet<string>();
@@ -38,6 +42,24 @@ internal static class TownhouseChecks
             return EventEntry.Apply(facts,id,route,false,true,false,false);
         }
         bool Ready(string id,Route r)=>EventRules.Suggest(facts,id,r,true,true,false,false);
+        seen.Add(Offer);
+        flags.Add("HasTownKey");
+        facts = facts with { JojaClose = 2000, Time = 1930 };
+        var shortVisit = Read(Start, "e " + Offer);
+        check(shortVisit.Closes == 1950 && Ready(Start, EventEntry.Window(shortVisit,"Town",1930,default)) &&
+            !Ready(Start, EventEntry.Window(shortVisit,"Town",1940,default)), "Joja Day scene needs entry before closing");
+        facts = facts with { JojaClose = 0 };
+        check(!Ready(Start, Read(Start, "e " + Offer)), "unknown JojaMart layout, even with the town key");
+        facts = facts with { JojaClose = 2200, Time = 800 };
+        Trip? Delivery(int close, bool scene = false, bool expanded = true) =>
+            RouteFacts.Access(new("JojaMart", Minutes: scene ? 20 : 10, Choice: scene ? "event:JojaMart" : ""),
+                expanded,false,true,false,false,true,22,true,scene ? "event:" + Start : "order:Example.1", close);
+        check(Delivery(2000) is { Close: 2000 } && Delivery(2000,true) is { Close: 2010 } &&
+            Delivery(2200) is { Close: 2200 } && Delivery(0) == null && Delivery(2100) == null &&
+            Delivery(2000,expanded:false) is { Close: 2300 }, "only a scene may finish inside after Joja Day closes");
+        bool Buy(int time, int close) => CommunityProgress.CanOrder(true, false, 500000, 500000, time, false, 20, close);
+        check(Buy(1930,2000) && !Buy(1940,2000) && Buy(1940,2200) && !Buy(1100,0),
+            "the movie theater counter requires time for the walk and purchase");
         for (int i=0;i<128;i++)
         {
             bool Set(int n)=>(i&(1<<n))!=0;

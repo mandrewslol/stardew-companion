@@ -1,4 +1,6 @@
-# Coverage of 1.3.18
+# Coverage of 1.3.19
+
+JojaMart’s current doors set the deadline for scenes, projects, deliveries and Joja Day visits. The optional vineyard order distinguishes a carried deed, a storage pickup, a teammate’s copy and a manual ledger check. The guide can flag a full bag or exhausted stock. No purchase enters the automatic route. Other stackable orders still need individual capacity checks.
 
 Expanded’s vineyard guide follows two separate decisions. It checks the current entrance, host and personal progress, the morning reward and a missable evening visit. A short Forest West errand can share a trip with a visit inside. The guide cannot infer a refusal from missing history or verify current shop stock from a price listing.
 

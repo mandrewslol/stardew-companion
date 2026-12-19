@@ -18,17 +18,8 @@ internal sealed partial class Scanner
 
     // Resolve only the single ordinary ticket in the installed data.
     // Never open a shop, query a vendor or build the inventory.
-    private static bool DefaultMargins(bool? value) => !value.HasValue;
     internal static bool NormalOffice(ShopData? shop) =>
-        shop is { Currency:0,Items.Count:1,Owners.Count:1 } && shop.Owners[0]?.Name=="AnyOrNone" &&
-        DefaultMargins(shop.ApplyProfitMargins) && shop.PriceModifiers is not { Count:>0 } &&
-        shop.Items[0] is { Id:Cinema.Ticket,ItemId:Cinema.Ticket,Price:-1,UseObjectDataPrice:false,
-            IsRecipe:false,AvailableStock:-1,Quality:-1,MinStack:-1,MaxStack:-1,ApplyProfitMargins:null } sale &&
-        string.IsNullOrEmpty(sale.PerItemCondition) && string.IsNullOrEmpty(sale.Condition) &&
-        string.IsNullOrEmpty(sale.TradeItemId) && sale.RandomItemId is not { Count:>0 } &&
-        sale.PriceModifiers is not { Count:>0 } && sale.AvailableStockModifiers is not { Count:>0 } &&
-        sale.StackModifiers is not { Count:>0 } && sale.QualityModifiers is not { Count:>0 } &&
-        sale.ActionsOnPurchase is not { Count:>0 } && sale.MaxItems==null;
+        SingleListing.Ordinary(shop) is { Id:Cinema.Ticket,ItemId:Cinema.Ticket,Price:-1,AvailableStock:-1 };
 
     private Cinema TheaterVisit()
     {

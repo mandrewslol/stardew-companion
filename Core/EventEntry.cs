@@ -443,7 +443,7 @@ internal static class EventEntry
                     : $"The entrance requires {door.Required / 250} hearts with {door.Person} outside winter.");
         }
         if (!facts.Mail("HasTownKey") || RidgeVisits.Scene(route.Map) != null || id==StoryEntrance.Boat ||
-            route.Map == Emporium.Map || id == Vineyard.Start)
+            route.Map == Emporium.Map || sve && route.Map == "JojaMart")
         {
             if (route.Map is "SeedShop" or "Sunroom" && target % 7 == 3 && facts.WednesdayShopping != true)
                 return facts.WednesdayShopping == false
@@ -453,6 +453,12 @@ internal static class EventEntry
             // guild entrance to the research wing. Unlisted maps keep their
             // own event conditions and the existing visit/access checks.
             var (open, close) = RouteFacts.Hours(route.Map, sve, facts.Mail("willyHours"), atMap: true);
+            if (today && sve && route.Map == "JojaMart")
+            {
+                if (facts.JojaClose is not (2000 or 2200))
+                    return Check(route with { Safe = false }, "Confirm the current JojaMart doors.");
+                close = facts.JojaClose;
+            }
             if (open == 0) (open, close) = (600, 2600);
             if (sve && route.Map == "Blacksmith") close = 1800;
             int first = Math.Max(open, route.Opens);

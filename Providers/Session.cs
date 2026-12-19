@@ -278,6 +278,7 @@ internal sealed class Session : IDisposable
         stamp.Add(player.eventsSeen.Contains(RidgePond.Intro));
         stamp.Add(player.eventsSeen.Contains(LinkedFish.Intro));
         stamp.Add(player.team.completedSpecialOrders.Contains(RidgePond.Order));
+        stamp.Add(player.team.completedSpecialOrders.Contains(Vineyard.Order));
         stamp.Add(player.team.acceptedSpecialOrderTypes.Contains(LinkedFish.Type));
         stamp.Add(Game1.MasterPlayer.mailReceived.Contains("ccCraftsRoom"));
         // Purchases queue silent mail for the farm, even with separate
@@ -371,6 +372,11 @@ internal sealed class Session : IDisposable
                 }
                 if (step is CollectObjective collect)
                     foreach (var term in collect.acceptableContextTagSets) stamp.Add(term);
+                if (step is DeliverObjective delivery)
+                {
+                    stamp.Add(delivery.targetName.Value);
+                    foreach (var term in delivery.acceptableContextTagSets) stamp.Add(term);
+                }
                 if (step is DonateObjective box)
                 {
                     stamp.Add(box.dropBox.Value);
@@ -565,7 +571,7 @@ internal sealed class Session : IDisposable
         yield return 0;
         if (Stale() || revision != visibilityRevision) yield break;
         if (scanner.HarvestChanged() || scanner.GuildChanged() || scanner.RidgePathsChanged() ||
-            scanner.EmporiumChanged() || scanner.VineyardChanged())
+            scanner.EmporiumChanged() || scanner.VineyardChanged() || scanner.StoreChanged() || scanner.LedgerChanged())
         {
             dirty = true;
             yield break;
