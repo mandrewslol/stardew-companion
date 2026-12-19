@@ -18,7 +18,7 @@ internal static class Townhouse
     {
         Offer => "After the Joja theater opens, the host needs five hearts with Morris. Enter the farm between 6 and 11 am.",
         Start => "Enter JojaMart in east Town from 10 am. The doors can close at 8 pm on Joja Day. Check the journal for the request before handing Morris 60 Iron Bars.",
-        Update => "Complete the Iron Bar order. After the reward is recorded, enter the farm for the construction update.",
+        Update => "After your Iron Bar reward is recorded, enter the farm for the construction update.",
         Visit => "From JojaMart, go south to [96,53], east to [106,53] and north to [106,50]. Walk east to [113,50] to enter. Return west at [13,28].",
         _ => ""
     };

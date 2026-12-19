@@ -1,4 +1,6 @@
-# Coverage of 1.3.27
+# Coverage of 1.3.28
+
+On Expanded's Joja path, Follow can trace an optional late-game goal through outstanding town projects, personal visits, the theater and a team delivery. It waits for the actual journal request and personal reward. An unfamiliar event key or order definition can leave the next step unconfirmed. See the [research notes with spoilers](research/EXPANDED.md#before-the-election).
 
 An optional Expanded scene can start on an unrelated trip through Town. The [walkthrough](ROUTES.md#when-a-town-visit-could-cost-friendship) checks the host, both effective event keys, timing and player settings. A protected crossing may delay a chest pickup. Forage suggestions use the time left after that pickup. The guide cannot guarantee exact walking times, unobserved shortcuts or the outcome of a multiplayer broadcast.
 

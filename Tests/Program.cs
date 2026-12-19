@@ -199,6 +199,7 @@ RidgeShrineChecks.Run(Check);
 RidgePondChecks.Run(Check);
 EmporiumChecks.Run(Check);
 EmporiumGuardChecks.Run(Check);
+MorrisProjectChecks.Run(Check);
 GuardedPickupChecks.Run(Check);
 VineyardChecks.Run(Check);
 StarfruitChecks.Run(Check);

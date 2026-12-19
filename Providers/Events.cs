@@ -177,7 +177,11 @@ internal sealed partial class Scanner
                 var entry = storyCache.Scene(key, split);
                 string id = entry.Id;
                 if (string.IsNullOrEmpty(id)) { SkipVariant(key); return; }
-                if (sve && entry.Placeholder || rsv && entry.Script) return;
+                if (sve && entry.Placeholder || rsv && entry.Script)
+                {
+                    if (sve && MorrisProjects.Known(id)) SkipVariant(key);
+                    return;
+                }
                 if (map is "Farm" or "FarmHouse" && StoryLetter.TryGet("event:"+id,out var letter))
                 {
                     if (!full) return;
@@ -256,11 +260,9 @@ internal sealed partial class Scanner
                             else route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
                         }
                     }
-                    if (sve && (Townhouse.Place(id)!=null || map==Townhouse.Map))
+                    if (sve && (id == Townhouse.Visit || map == Townhouse.Map && !MorrisProjects.Known(id)))
                     {
-                        if (!ExpandedRoutesInstalled() || !Townhouse.Matches(map,key) ||
-                            id==Townhouse.Start && (JojaClose() == 0 ||
-                                helper.ModRegistry.Get("FlashShifter.SVECode")?.Manifest.Version.ToString()!="1.15.11"))
+                        if (!ExpandedRoutesInstalled() || !Townhouse.Matches(map,key))
                             route=EventEntry.Check(route with { Safe=false },"Confirm the townhouse story and its entrance.");
                         else if (route.State is State.Now or State.Today)
                             route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
@@ -341,14 +343,18 @@ internal sealed partial class Scanner
                     // Lance's remaining window as a separate appointment.
                     if (followUp != null && route.ReserveSlot)
                         route = EventEntry.Window(route, sceneOrigin, time, ReadTravelAccess());
-                    if (sve && Emporium.Known(id))
+                    if (sve && MorrisProjects.Known(id))
+                        route = MorrisProjects.Arrival(route, facts, id, key,
+                            expandedVisits && (id != Townhouse.Start || ExpandedStoryInstalled()),
+                            communityBranch, sceneOrigin, ReadTravelAccess());
+                    else if (sve && Emporium.Known(id))
                         route = Emporium.Arrival(route, facts, id, key, ExpandedRoutesInstalled(),
                             communityBranch, sceneOrigin, ReadTravelAccess());
                     if (sve && Vineyard.Known(id))
                         route = Vineyard.Arrival(route, facts, id, key, ExpandedRoutesInstalled(),
                             communityBranch, sceneOrigin, ReadTravelAccess());
                     if (sve && StarfruitStory.Known(id))
-                        route = StarfruitStory.Arrival(route, facts, id, key, StarfruitStoryInstalled(),
+                        route = StarfruitStory.Arrival(route, facts, id, key, ExpandedStoryInstalled(),
                             communityBranch, sceneOrigin, ReadTravelAccess());
                     if (sve && ApplesStory.Known(id))
                         route = ApplesStory.Arrival(route, facts, id, key, applesScan.HasValue,
@@ -454,13 +460,17 @@ internal sealed partial class Scanner
                 else if (best.Locked != "" || best.Uncertain != "" || !access(best.Map))
                     best = best with { HasProgressGate = false };
             }
-            if (!seen && sve && Emporium.Known(id))
+            if (!seen && sve && (Emporium.Known(id) || MorrisProjects.Known(id)))
             {
                 bool skipped = unparsed?.Contains(id) == true;
                 bool valid = id == Emporium.Meeting
                     ? Emporium.VerifiedPair(eventCache.GetValueOrDefault("Town"), variants.Count, skipped)
                     : !skipped && variants.Count == 1;
-                if (!valid || variants.Any(Emporium.ChangedKey)) best = Emporium.Unverified(best);
+                if (!valid || variants.Any(Emporium.ChangedKey))
+                {
+                    ChangedMorris(id);
+                    if (!Emporium.ChangedKey(best)) best = Emporium.Unverified(best);
+                }
                 else if (id == Emporium.Meeting && meetingToday) storyRisk |= StoryRisk.Emporium;
             }
             if (!seen && sve && Vineyard.Known(id))
@@ -538,6 +548,8 @@ internal sealed partial class Scanner
                         first = false;
                     }
             }
+            if (Emporium.ChangedKey(best) && !variants.Any(Emporium.ChangedKey))
+                body.Append("\n\n").Append(best.Uncertain);
             if (best.Uncertain == SlotRewards.Warning)
                 body.Append("\n\n").Append(SlotRewards.Warning);
             if (!seen && hostOnly == true)
@@ -598,6 +610,8 @@ internal sealed partial class Scanner
             }
             string action = best.Task != "" ? best.Task : best.Person != null ? $"Catch {best.Person}'s event" : $"Enter {destination}";
             var steps = new List<string>();
+            if (sve && MorrisProjects.Known(id) && task && !review && name != null)
+                action = name;
             if (farm != null)
             {
                 action = farm.Step(id) + " • " + farm.Title;
@@ -678,13 +692,16 @@ internal sealed partial class Scanner
                 }
                 links=links.Concat(ItemLinks(Cinema.Ticket)).Distinct().ToArray();
             }
-            if (sve && Townhouse.Place(id)==best.Map && ExpandedRoutesInstalled())
+            if (sve && Townhouse.Place(id)==best.Map && ExpandedRoutesInstalled() && !Emporium.ChangedKey(best))
             {
                 string direction=Townhouse.Advice(id);
                 if (id==Townhouse.Visit && Game1.currentLocation?.Name==Townhouse.Map)
                     direction="Return to Town at [13,28]. Walk east into the property again at [113,50].";
                 steps.Add(direction);
-                body.Append("\n\n").Append(direction);
+                // On the Joja path MorrisProjects supplies the current order
+                // or reward details in the guide, including on a guest.
+                if (id == Townhouse.Visit || communityBranch != CommunityBranch.Joja)
+                    body.Append("\n\n").Append(direction);
                 string link=id switch
                 {
                     Townhouse.Offer => "project:theater",
@@ -990,8 +1007,11 @@ internal sealed partial class Scanner
             "6951319" => "Meet Lance at the volcano summit",
             MarlonSupplies.Scene => "Marlon's board request",
             "1724095" => "Visit the Wizard after his shrine letter",
-            Townhouse.Offer => "Morris's plans",
-            Townhouse.Start => "Start Morris's Iron Bar order",
+            MorrisProjects.Desk => "Morris at eight hearts",
+            MorrisProjects.News => "Optional theater announcement",
+            MorrisProjects.Election => "Morris's election plans",
+            Townhouse.Offer => "Morris's townhouse plans",
+            Townhouse.Start => "Morris's Iron Bar request",
             Townhouse.Visit => "Visit the finished townhouse",
             Emporium.Meeting => "Town visit • friendship loss",
             ExpandedFish.Store => "First Emporium visit",

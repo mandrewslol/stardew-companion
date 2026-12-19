@@ -132,8 +132,7 @@ internal sealed partial class Scanner
         bool ridge = rsv && ShrineInstalled();
         bool hostVillage = ridge && Game1.IsMasterGame;
         bool guild = age && helper.ModRegistry.Get("supert.adventureguildexpanded")?.Manifest.Version.ToString() == "2.3.2";
-        bool expanded = sve && ExpandedRoutesInstalled() &&
-            helper.ModRegistry.Get("FlashShifter.SVECode")?.Manifest.Version.ToString() == "1.15.11";
+        bool expanded = sve && ExpandedStoryInstalled();
 
         // A live journal handoff owns its scene. The catalogue index alone
         // cannot confirm a map entry, so only follow pages from the live scan.
@@ -347,6 +346,7 @@ internal sealed partial class Scanner
             Try("special order catalogue", () =>
             {
                 string type = data.OrderType ?? "";
+                if (key == Townhouse.Order && expanded) townhouseTerms = TownhouseTerms(data);
                 if (type == MonsterCrops.Type && FarmOrder.ByKey.TryGetValue(key, out var farm))
                 {
                     if (!journalOrders.ContainsKey(key) && FarmDefinition(farm, data) &&

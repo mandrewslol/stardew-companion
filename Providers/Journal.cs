@@ -709,6 +709,7 @@ internal sealed partial class Scanner
             if (data?.Objectives == null || data.Objectives.Count != order.objectives.Count) return false;
             if (key == RidgePond.Order) return LinkedDefinition(data) && LinkedCounters(order);
             if (key == StarfruitOrder.Key) return MatchesStarfruit(order, data);
+            if (key == Townhouse.Order) return !board && ExpandedStoryInstalled() && TownhouseTerms(data) && TownhouseCounter(order);
             if (key is "Olivia" or SwampRoute.Order)
             {
                 bool repair = key == SwampRoute.Order;

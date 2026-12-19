@@ -19,6 +19,12 @@ In Expanded, one optional host scene changes friendship before the game lets you
 
 To see the scene anyway, find the Town visit in **F8 → Completion**, read **Show next step** and choose **Follow in Routes**. It gets a trip of its own. Following a larger goal, skipping the reminder or dismissing it keeps the wait in place. Turn off Routes to plan manually. Companion never stops you from entering Town.
 
+### Following an Expanded project
+
+In **F8 → Completion**, select the story you want to follow. Enable Secrets and Events for hidden visits, select the person under Relationships for friendship scenes and keep Community and Quests enabled for projects and deliveries. You can still use a narrow guide search. Follow uses the eligible tasks behind the selected goal.
+
+On the Joja path a teammate can pay for a project or start an order while you still need a personal visit. Check your journal before collecting supplies. Follow waits for your delivery counter or reward. A morning scene can delay entry to the Farm even when you can skip it entirely.
+
 ### One stop, several goals
 
 To follow first-year visits, enable Events. Expanded visits also require Secrets. For friendship stories, enable Relationships and select the people you want in F8. A visit can show its last date and get priority as that day approaches. The guide can point you to an earlier visit or a friendship requirement while there’s still time. You can skip these optional scenes and still reach Perfection.

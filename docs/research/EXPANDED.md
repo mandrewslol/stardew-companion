@@ -120,6 +120,21 @@ Reviewed December 19 for 1.3.19 against Expanded 1.15.11 and Stardew Valley 1.6.
 
 **Stock.** The first single-item listing uses its row ID as the sync key. The global key combines the shop, `/Global/` and that ID. Missing synchronized stock means unknown. An exhausted listing, an existing item or another farmer holding one removes the price suggestion. Even a positive synchronized count cannot rule out a prior purchase or unobserved storage. Keep this a manual check. No shop construction, stock updater or gift action is needed.
 
+### Before the election
+
+The installed 1.15.11 [Morris definitions](https://github.com/FlashShifter/StardewValleyExpanded/blob/master/Stardew%20Valley%20Expanded/%5BCP%5D%20Stardew%20Valley%20Expanded/code/NPCs/Morris.json#L519-L758) and [order code checks](../../Tests/ScriptEvidence.ps1) answer different questions. The definitions describe who can enter each scene. The expansion code determines when the team gets an order.
+
+| Question | Evidence and treatment |
+| --- | --- |
+| Must the host attend 502261 before the eight-heart Town scene? | The personal Town key checks finished projects. Its two answers converge. There is no ceremony or earlier friendship scene in that key. The counter for the [Joja theater purchase](https://stardewvalleywiki.com/Movie_Theater) is separate. After 502261, the desk replacement stays in effect until this farmer has seen 6665290. A teammate can fund the theater without granting you that scene. |
+| Must I see the morning announcement? | 6666291 needs personal 6665290 and closes at 6665291. The dry 06:00–08:00 window can occupy the Farm entrance. No later step here requires it. |
+| What starts the request? | Farm 6663406 requires the host, the Joja theater flag, 1,250 points and 06:00–11:00. JojaMart 6663407 checks the entrant's own 6663406. Neither broadcasts. The order file's tag names the earlier event. The installed order hook checks whether **any** farmer has seen 6663407 and **none** has seen 6663408. It checks team completion and active orders before creating one. Check again after the event ends or the day starts. |
+| What proves a delivery remains? | A personal participating journal generation with one verified delivery counter for 60 Iron Bars to Morris. The order is untimed under the installed expansion code. Another farmer's participation, a catalogue definition or a past introduction alone cannot justify a delivery. |
+| What opens 6663408? | The reward includes a silent morrisTownhouse flag. The Farm key is bare and the outer patch checks that flag. A personal visit can be valid without personal 6663407. The guide waits for the received record and the effective event. There is no mailbox errand. |
+| What can I omit? | 6665291 requires both personal 6665290 and 6663408, host status, the Joja theater flag, year two or later, dry weather and 2,500 points. Entry into the finished property, the announcement and later vineyard decisions are independent. |
+
+These rules support [Follow](../../Core/MorrisProjects.cs) for the selected optional story. They do not add obligations to Perfection. Actual co-op reward timing and Content Patcher refresh timing still need live checks.
+
 ### Host town visits and personal entry
 
 Checked December 19 for 1.3.17 against Expanded 1.15.11. [Morris’s event definitions](https://github.com/FlashShifter/StardewValleyExpanded/blob/master/Stardew%20Valley%20Expanded/%5BCP%5D%20Stardew%20Valley%20Expanded/code/NPCs/Morris.json#L779-L854) and [the two Town maps](https://github.com/FlashShifter/StardewValleyExpanded/blob/master/Stardew%20Valley%20Expanded/%5BCP%5D%20Stardew%20Valley%20Expanded/code/Locations/MapPatches.json#L393-L409) separate the following checks.

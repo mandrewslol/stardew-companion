@@ -16,6 +16,7 @@ IModHelper Reset()
 {
     Game1.player = new();
     Game1.Host = null;
+    Game1.Other = null;
     Game1.worldStateIDs.Clear();
     Game1.netWorldState.Value = new();
     Game1.questOfTheDay = null;
@@ -399,6 +400,7 @@ foreach (string focus in new[] { "Sam", "Claire", "late", "Pierre", "Caroline", 
         $"only offer provisional directions before a protected visit is requested ({focus})");
 }
 foreach (string gate in new[] { "LinkedFishesLetter", "75160259", "5553210", "191393", "502261", "ccMovieTheater",
+    "6663406", "6663407", "6663408", "morrisTownhouse", "ccMovieTheaterJoja",
     "PlayerWillBuyAuroraVineyard", "746153082", "746153083", "746153084", "AuroraVineyardDeedOfLand",
     "1000037", "908078", "77759254", "77759294", "7775926", "7775925", "7775927", "ApplesNowHappy" })
 foreach (bool seen in new[] { false, true })
@@ -407,7 +409,7 @@ foreach (bool seen in new[] { false, true })
     store.Value = new() { Walkthrough = true };
     Game1.Host = new() { UniqueMultiplayerID = 99 };
     bool letter = gate is "LinkedFishesLetter" or "PlayerWillBuyAuroraVineyard" or "AuroraVineyardDeedOfLand" or
-        "ApplesNowHappy" or "ccMovieTheater";
+        "ApplesNowHappy" or "ccMovieTheater" or "morrisTownhouse" or "ccMovieTheaterJoja";
     var flags = letter ? Game1.Host.mailReceived : Game1.Host.eventsSeen;
     (letter ? Game1.player.mailReceived : Game1.player.eventsSeen).Add(gate);
     flags.Add(seen ? gate : "other");
@@ -427,9 +429,10 @@ foreach (bool seen in new[] { false, true })
 }
 // A personal prerequisite can change without changing the number of
 // events or letters. A host's history cannot validate the farmhand.
-foreach (string gate in new[] { "69069247", "1056732", "75160260", "75160264", "6665290", "6665291",
+foreach (string gate in new[] { "69069247", "1056732", "75160260", "75160264", "6665290", "6666291", "6665291",
     "6665292", "6665293", "6665294", "6665295", "6665296", "6665297", "5553210", "5553213", "5553214",
-    "746153081", "908091", "8050109", "908072", "6663408", "Island_Resort", "ccMovieTheaterJoja", "191393",
+    "746153081", "908091", "8050109", "908072", "6663406", "6663407", "6663408", "morrisTownhouse",
+    "Island_Resort", "ccMovieTheaterJoja", "191393",
     "502261", "ccMovieTheater", "3219871", "3219872", "3219873", "3219874", "3219875", "3219876", "3219890",
     "75160325", "75160326", "75160327", "75160328", "75160365", "75160366", "75160367",
     "7776001", "7776002", "7776003", "7776004", "7776005", "7776006", "7776007", "77760017", "7776008", "7776009",
@@ -446,7 +449,8 @@ foreach (bool seen in new[] { false, true })
     var store = Reset();
     store.Value = new() { Walkthrough = true };
     Game1.Host = new() { UniqueMultiplayerID = 99 };
-    bool mail = gate is "Island_Resort" or "ccMovieTheaterJoja" or "ccMovieTheater" or "PlayerWantsAuroraVineyard" or "ApplesNowHappy" or
+    bool mail = gate is "Island_Resort" or "ccMovieTheaterJoja" or "ccMovieTheater" or "morrisTownhouse" or
+        "PlayerWantsAuroraVineyard" or "ApplesNowHappy" or
         "PlayerWillBuyAuroraVineyard" or "AuroraVineyardDeedOfLand" or "VineyardIsBeingFixedTomorrow";
     var personal = mail ? Game1.player.mailReceived : Game1.player.eventsSeen;
     (mail ? Game1.Host.mailReceived : Game1.Host.eventsSeen).Add(gate);
@@ -465,6 +469,38 @@ foreach (bool seen in new[] { false, true })
     for (uint tick = 20; tick < 40; tick++) session.Tick(tick);
     Check(session.RouteReady && session.Board.HasTrip && store.Writes == 0,
         $"stable personal evidence restores routing ({gate}, previously seen {seen})");
+}
+// An order hook can advance on a third farmer. Silent and plain mail
+// can also replace each other without changing the queue length.
+foreach (string gate in new[] { "6663406", "6663407", "6663408", "morrisTownhouse", "ccMovieTheaterJoja", "ccMovieTheater" })
+foreach (string field in gate.StartsWith("66", StringComparison.Ordinal) ? new[] { "scene" } :
+    new[] { "received", "mailbox", "plain", "silent" })
+{
+    var store = Reset();
+    store.Value = new() { Walkthrough = true };
+    Game1.Host = new() { UniqueMultiplayerID = 99 };
+    var other = new Farmer { UniqueMultiplayerID = 123 };
+    Game1.Other = other;
+    var flags = field switch
+    {
+        "scene" => other.eventsSeen, "received" => other.mailReceived,
+        "mailbox" => other.mailbox, _ => other.queued
+    };
+    flags.Add(field == "silent" ? gate : "unrelated");
+    string replacement = field == "silent" ? gate + "%&NL&%" : gate;
+    using var session = new Session(store, new());
+    var before = session.Book;
+    Scanner.Finish = () =>
+    {
+        flags[0] = replacement;
+        Scanner.Finish = null;
+    };
+    for (uint tick = 1; tick < 20 && Scanner.Finish != null; tick++) session.Tick(tick);
+    Check(flags.Count == 1 && flags[0] == replacement && session.RouteOutdated &&
+        ReferenceEquals(session.Book, before) && !session.Board.HasTrip,
+        $"another farmer changed {field} before publication ({gate})");
+    for (uint tick = 20; tick < 40; tick++) session.Tick(tick);
+    Check(session.RouteReady && session.Board.HasTrip && store.Writes == 0, $"stable teammate {field} ({gate})");
 }
 {
     var store = Reset();
@@ -542,6 +578,7 @@ foreach (var change in new Action<Farmer>[] {
     f => f.specialOrders[0].participants.Add(f.UniqueMultiplayerID, true),
     f => f.acceptedSpecialOrderTypes[0] = "RSVNinjaSO",
     f => f.completedSpecialOrders[0] = "RSV.UntimedSpecialOrder.LinkedFishes",
+    f => f.completedSpecialOrders[0] = "MorrisTod2",
     f => f.completedSpecialOrders[0] = "MorrisTod3",
     f => f.completedSpecialOrders[0] = "Apples",
     f => f.deepestMineLevel++,
@@ -556,13 +593,26 @@ foreach (var change in new Action<Farmer>[] {
     _ => Game1.MasterPlayer.queued.Add("JojaMember%&NL&%"),
     _ => Game1.MasterPlayer.queued.Add("jojaVault%&NL&%"),
     _ => Game1.MasterPlayer.queued[0] = "ccMovieTheaterJoja%&NL&%",
+    _ => Game1.MasterPlayer.queued[0] = "ccMovieTheaterJoja",
+    _ => Game1.MasterPlayer.mailbox[0] = "ccMovieTheaterJoja",
+    _ => Game1.MasterPlayer.queued[0] = "morrisTownhouse",
+    _ => Game1.MasterPlayer.queued[0] = "morrisTownhouse%&NL&%",
+    _ => Game1.MasterPlayer.mailbox[0] = "morrisTownhouse",
     _ => Game1.MasterPlayer.queued[0] = "ccMovieTheater",
     _ => Game1.MasterPlayer.queued[0] = "ccMovieTheater%&NL&%",
     _ => Game1.MasterPlayer.mailbox[0] = "ccMovieTheater",
     f => f.queued[0] = "ccMovieTheater",
     f => f.queued[0] = "ccMovieTheater%&NL&%",
     f => f.mailbox[0] = "ccMovieTheater",
+    f => f.queued[0] = "ccMovieTheaterJoja",
+    f => f.queued[0] = "ccMovieTheaterJoja%&NL&%",
+    f => f.mailbox[0] = "ccMovieTheaterJoja",
+    f => f.queued[0] = "morrisTownhouse",
+    f => f.queued[0] = "morrisTownhouse%&NL&%",
+    f => f.mailbox[0] = "morrisTownhouse",
     _ => Game1.worldStateIDs[0] = "ccMovieTheater",
+    _ => Game1.worldStateIDs[0] = "ccMovieTheaterJoja",
+    _ => Game1.worldStateIDs[0] = "morrisTownhouse",
     f => f.queued.Add("wizardJunimoNote"),
     f => f.secretNotesSeen.Add(10),
     _ => Game1.netWorldState.Value.activePassiveFestivals.Add("DesertFestival"),
@@ -817,7 +867,14 @@ namespace StardewValley
         }
         public static Farmer player = new();
         public static Farmer? Host { get; set; }
+        public static Farmer? Other { get; set; }
         public static Farmer MasterPlayer => Host ?? player;
+        public static IEnumerable<Farmer> getAllFarmers()
+        {
+            yield return player;
+            if (Host != null) yield return Host;
+            if (Other != null) yield return Other;
+        }
         public static readonly List<string> worldStateIDs = new();
         public static Quest? questOfTheDay;
         public static float fadeToBlackAlpha;

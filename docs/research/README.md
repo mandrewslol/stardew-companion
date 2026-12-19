@@ -56,10 +56,10 @@ The 1.3.15–17 review checked [Ridgeside transport and donation counters](RIDGE
 
 ## Cross-path cases found during the 1.3.26 review
 
-The presence of a page in the catalogue proves neither a reachable action nor a safe journey. The first case is covered in 1.3.27. The remaining cases are open.
+The presence of a page in the catalogue proves neither a reachable action nor a safe journey. The first two cases have checks in 1.3.27 and 1.3.28. The remaining cases are open.
 
 1. The [Expanded election aftermath](EXPANDED.md#host-town-visits-and-personal-entry) can affect three friendships on Town entry. [Crossing tests](../../Tests/EmporiumGuardChecks.cs) and [pickup tests](../../Tests/GuardedPickupChecks.cs) cover unrelated errands, side doors, pickups, the last unsafe entry and the first safe one. Only a host with verified keys, prerequisites and opted-in warnings changes the plan. Explicitly following this one visit remains possible.
-2. Follow a later Emporium goal back through 6665291 on an early Joja farm. The guide currently stops there. Trace the theater, personal 6665290, host 6663406, actual MorrisTod2 delivery and reward 6663408. Test with only one unfinished prerequisite. Never force the optional 6666291 or 3409. Check every step on a guest with opposite history, after a queued payment and on the Center branch.
+2. The [Emporium prerequisites](EXPANDED.md#before-the-election) now lead from 6665291 to the independent personal Town visit, theater and construction update. [Follow tests](../../Tests/MorrisProjectChecks.cs) cover the team order, current generation, silent reward, narrower F8 views and the two optional visits.
 3. A town ceremony already has a task in the community guide. Verify that following the corresponding event can reach that exact task on the correct branch. Check the movie theater achievement separately with each construction path. A shared destination is insufficient evidence.
 4. Check Kiwi after a pre-scroll switch to Joja. Compare 75160188, the live social gate and actual friendship points for 75160177–80. A player with enough points can still satisfy a key. Preserve completed visits, other ways to recover social access and the game's own Great Friends calculation.
 5. Revisit the rainy-day Lola scenes 75160091–93, the rings order and the 2,500 point trade in Ridgeside. Separate an earlier scene occupying a door from a condition actually required by the next visit.

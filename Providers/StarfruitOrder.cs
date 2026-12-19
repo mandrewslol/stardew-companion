@@ -12,7 +12,7 @@ internal sealed partial class Scanner
     private (bool Closed, bool Box, int Slots)? observedFruit;
 
     private bool MatchesStarfruit(SpecialOrder order, SpecialOrderData? data) =>
-        StarfruitStoryInstalled() && order.orderType.Value == MonsterCrops.Type && string.IsNullOrEmpty(order.specialRule.Value) &&
+        ExpandedStoryInstalled() && order.orderType.Value == MonsterCrops.Type && string.IsNullOrEmpty(order.specialRule.Value) &&
         data is { OrderType: MonsterCrops.Type, Repeatable: false, Requester: StarfruitOrder.Key,
             Objectives.Count: 1, Rewards.Count: 2 } && data.Duration.ToString() == "Month" &&
         data.RequiredTags == StoryRules.OrderTags(StarfruitOrder.Key) && string.IsNullOrEmpty(data.Condition) &&

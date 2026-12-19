@@ -1,4 +1,6 @@
-# Save safety and mod compatibility for 1.3.27
+# Save safety and mod compatibility for 1.3.28
+
+The Expanded project guide reads event history, existing mail and queues, friendship, the team's current order and the player's participation. It compares those records again during scan checks. Only the offline tests inspect the expansion's method metadata. Companion never invokes the order hook, starts a movie project, transfers resources or issues a reward.
 
 The Expanded crossing warning uses the existing event key scan and the host's observed progress. A direct Follow request changes only the estimate for one visit. It cannot start a scene, skip it, modify friendship, change the farmer's location or affect multiplayer messages. The timing checks use the proposed path and retain no extra save data.
 

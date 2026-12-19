@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.28 Expanded projects and order credit
+
+1. Compare the installed [theater counter and Town choices](../Tests/EmporiumEvidence.ps1), [Farm and shop conditions](../Tests/TownhouseEvidence.ps1) and [team order hook](../Tests/ScriptEvidence.ps1). Verify who must have seen each scene, the negative guard, actual delivery, reward and timing.
+2. [Follow from a later goal](../Tests/MorrisProjectChecks.cs) with only Unlocks visible. Check project payments, host ceremony, personal Town history, the morning announcement occupying the entrance, all election gates, incomplete delivery, party membership and reward receipt. Check the exact order generation anywhere on a grouped trip. A pickup or another compatible task may come first. Reject a second charge, another farmer's earlier scene, changed keys and an incompatible story path.
+3. Change the host's, current farmer's and another farmer's records at the same collection size during a [session](../Tests/Lifecycle/Program.cs). Cover queued and silent flags, personal progress and team completion.
+4. Pending owner test on a backed-up copy. Compare the first active order after the shop scene, remaining quantities, silent reward timing and next live Farm key for two players with different histories.
+
 ## 1.3.27 Expanded Town crossings and pickup waits
 
 1. Compare both keys and the ordered effects before Skip in the [installed Expanded definitions](../Tests/EmporiumEvidence.ps1). Confirm the host marker and personal predecessor independently. An unreadable variant, guest-only record or changed key must never authorize the special trip.

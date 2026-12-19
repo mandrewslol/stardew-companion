@@ -158,7 +158,7 @@ internal sealed class Index
             if (page.Subject == Subject.Secrets || page.Hidden && page.RequiresEvent != null ||
                 KiarraStory.Reference(page) ||
                 page.Hidden && page.Subject == Subject.Events && page.Pack == "SVE" &&
-                    (Emporium.Reference(page) || Vineyard.Reference(page) || StarfruitStory.Reference(page) || ApplesStory.Reference(page) ||
+                    (Emporium.Reference(page) || MorrisProjects.Reference(page) || Vineyard.Reference(page) || StarfruitStory.Reference(page) || ApplesStory.Reference(page) ||
                     VictorStory.Reference(page) || FirstYear.Reference(page) || ClaireStory.Reference(page) ||
                     page.Id == MorrisStory.ShopPage && page.GuideOnly && page.OptionalGoal ||
                     page.Id == "event:" + ExpandedFish.Beach && page.GoalSteps != null ||

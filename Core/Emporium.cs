@@ -47,7 +47,7 @@ internal static class Emporium
 
     private static bool Matches(string id, string map, string key) => id switch
     {
-        "6665291" => map == "Farm" && key == "6665291/f MorrisTod 2500/e 6665290/e 6663408/y 2/w sunny/H",
+        MorrisProjects.Election => MorrisProjects.Matches(id, map, key),
         "6665292" => map == "Town" && key == "6665292/e 6665291/w sunny/t 900 1700/H",
         "6665293" => map == "Town" && key == "6665293/w sunny/t 800 1700/H",
         "6665294" => map == "Farm" && key == "6665294/w sunny/t 1100 1600/H",

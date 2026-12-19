@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.27 (`dist/StardewCompanion-1.3.27-BEA2CCA2.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `BEA2CCA2F927D8D4E8EE5734EB0E5D814259AF5792E428FE4E37E6A099434B6B` |
-| Next action | Continue P34 with 1.3.28. Repair Follow before Expanded 6665291. Check personal 6665290, host 6663406, the live MorrisTod2 order, reward and 6663408, including theater timing and guest history. Preserve optional choices. Then check ceremony links, Kiwi and Lola in docs/research/README.md. |
+| Release | Stardew Companion 1.3.28 (`dist/StardewCompanion-1.3.28-37EFC3D8.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `37EFC3D8E5513CD0B935F5A026815DB10CD97A567A002DF6FF6C2D14B79641CD` |
+| Next action | Continue P34 with 1.3.29. Verify both ceremony keys and host access in both scans and connect Follow to each matching live community task. Then cover the independent movie achievement on both paths, Kiwi and Lola. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.28 • Follow the early Emporium requirements
+
+The installed [Morris scenes and team order hook](research/EXPANDED.md#before-the-election) confirm that the host needs two personal visits, the theater and sufficient friendship. The [guide](../Core/MorrisProjects.cs) reaches remaining Joja projects, the ceremony, theater, Farm invitation, JojaMart visit or [current delivery](../Providers/MorrisProjects.cs). It distinguishes the team from each farmer's own credit. Optional news can occupy the Farm entrance without becoming a required step. Changed event keys, stale order counters and duplicate generations cannot create a delivery through Follow.
+
+[Verification](TESTS.md#1328-expanded-projects-and-order-credit) passed 164,876 offline checks, 948 lifecycle assertions with 22 interrupted scans, 664 installed event cases, 1,953 paths, content and method checks, the read-only audit (237 roots, 364 bodies), both previews and package verification. The first Follow test assumed the delivery had to be first. The corrected test checks the selected generation and its presence on the grouped trip. Repeated the suite after adding the optional announcement refresh check and removing duplicated advice. All 1,116 report rows and 845 grouped or linked examples stayed stable. Seven paired runs per profile matched task IDs and order against 1.3.27. Median panel, guide and full times with a substitute scanner were 84.05 → 84.12, 124.49 → 125.29 and 136.87 → 138.44 ms.
+
+No deployment, game launch or live save test. Personal reward timing, multiplayer broadcasts and actual refreshed entrances still need owner verification. The next [cross-path check](research/README.md#cross-path-cases-found-during-the-1326-review) found that a ceremony task takes the first key with its ID without verifying the full set of host conditions. The installed base and Expanded keys agree. The game checks the two platform awards against personal scenes. The separate movie award 36 is requested on entry to the theater.
 
 ## 1.3.27 • Protect friendship on the way through Town
 

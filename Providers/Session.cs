@@ -248,6 +248,7 @@ internal sealed class Session : IDisposable
         stamp.Add(player.DialogueQuestionsAnswered.Contains(KiarraStory.Oppose));
         stamp.Add(player.DialogueQuestionsAnswered.Contains(KiarraStory.Support));
         stamp.Add(player.eventsSeen.Contains("6665290"));
+        stamp.Add(player.eventsSeen.Contains("6666291"));
         stamp.Add(player.eventsSeen.Contains("6665291"));
         stamp.Add(player.eventsSeen.Contains("6665292"));
         stamp.Add(player.eventsSeen.Contains("6665293"));
@@ -260,8 +261,6 @@ internal sealed class Session : IDisposable
         stamp.Add(player.eventsSeen.Contains(Emporium.Connection));
         stamp.Add(player.eventsSeen.Contains("8050109"));
         stamp.Add(player.eventsSeen.Contains("908072"));
-        stamp.Add(player.eventsSeen.Contains(Townhouse.Update));
-        stamp.Add(player.mailReceived.Contains(Townhouse.Theater));
         stamp.Add(player.mailReceived.Contains("Island_Resort"));
         foreach (string id in ApplesStory.PersonalVisits) stamp.Add(player.eventsSeen.Contains(id));
         foreach (string id in VictorStory.Personal) stamp.Add(player.eventsSeen.Contains(id));
@@ -315,24 +314,41 @@ internal sealed class Session : IDisposable
         stamp.Add(player.eventsSeen.Contains(LinkedFish.Intro));
         stamp.Add(player.team.completedSpecialOrders.Contains(RidgePond.Order));
         stamp.Add(player.team.completedSpecialOrders.Contains(Vineyard.Order));
+        stamp.Add(player.team.completedSpecialOrders.Contains(Townhouse.Order));
         stamp.Add(player.team.acceptedSpecialOrderTypes.Contains(LinkedFish.Type));
         stamp.Add(Game1.MasterPlayer.mailReceived.Contains("ccCraftsRoom"));
         // Claire's event flags can change before the theater itself opens.
         stamp.Add(Game1.worldStateIDs?.Contains(Cinema.Built) == true);
-        // Purchases queue silent mail for the farm, even with separate
-        // wallets. A second project can replace a letter at the same count.
-        void CommunityMail(Farmer farmer)
+        stamp.Add(Game1.worldStateIDs?.Contains(Townhouse.Theater) == true);
+        stamp.Add(Game1.worldStateIDs?.Contains(Townhouse.Built) == true);
+        // A teammate can start or close the order without changing our own
+        // visits. Keep those personal flags separate from shared progress.
+        void CommunityState(Farmer farmer)
         {
+            stamp.Add(farmer.eventsSeen.Contains(Townhouse.Offer));
+            stamp.Add(farmer.eventsSeen.Contains(Townhouse.Start));
+            stamp.Add(farmer.eventsSeen.Contains(Townhouse.Update));
             stamp.Add(farmer.mailReceived.Contains(CommunityProgress.Membership));
             stamp.Add(farmer.mailReceived.Contains(Cinema.Built));
             stamp.Add(farmer.mailbox.Contains(Cinema.Built));
+            stamp.Add(farmer.mailReceived.Contains(Townhouse.Theater));
+            stamp.Add(farmer.mailbox.Contains(Townhouse.Theater));
+            stamp.Add(farmer.mailReceived.Contains(Townhouse.Built));
+            stamp.Add(farmer.mailbox.Contains(Townhouse.Built));
+            // A queued silent reward has a different ID from a plain letter.
             var queue = farmer.mailForTomorrow;
-            if (queue.Count > 0)
-                foreach (string flag in CommunityProgress.PendingMail)
-                    if (queue.Contains(flag)) stamp.Add(flag);
+            if (queue.Count == 0) return;
+            foreach (string flag in CommunityProgress.PendingMail)
+                if (queue.Contains(flag)) stamp.Add(flag);
+            const string silent = Townhouse.Built + "%&NL&%";
+            if (queue.Contains(Townhouse.Built)) stamp.Add(Townhouse.Built);
+            if (queue.Contains(silent)) stamp.Add(silent);
         }
-        CommunityMail(player);
-        if (!ReferenceEquals(player, Game1.MasterPlayer)) CommunityMail(Game1.MasterPlayer);
+        CommunityState(player);
+        var host = Game1.MasterPlayer;
+        if (!ReferenceEquals(player, host)) CommunityState(host);
+        foreach (var farmer in Game1.getAllFarmers())
+            if (!ReferenceEquals(farmer, player) && !ReferenceEquals(farmer, host)) CommunityState(farmer);
         void QuestState(Quest? quest)
         {
             if (quest == null) return;

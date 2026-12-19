@@ -45,7 +45,7 @@ internal sealed partial class Scanner
 
     private void ChangedMorris(string id)
     {
-        if (id is FirstYear.Summer or FirstYear.Promotion or MorrisStory.Shop)
+        if (id is FirstYear.Summer or FirstYear.Promotion or MorrisStory.Shop || MorrisProjects.Known(id))
             (changedMorris ??= new(StringComparer.Ordinal)).Add("event:" + id);
     }
 

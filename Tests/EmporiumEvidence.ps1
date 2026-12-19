@@ -19,6 +19,7 @@ function Assert-Emporium([string]$root) {
     # An empty dictionary verifies that the game key is the only gate.
     $events = [ordered]@{
         '6665290/J/w sunny/t 1000 1800/f MorrisTod 2000' = @('Town', @{ 'HasSeenEvent |contains=191393' = 'false' })
+        '502261/J/w sunny/H' = @('Town', @{ 'HasSeenEvent |contains=191393' = 'false' })
         '6666291/w sunny/t 600 800/k 6665291' = @('Farm', @{ HasSeenEvent = '6665290' })
         '6665291/f MorrisTod 2500/e 6665290/e 6663408/y 2/w sunny/H' = @('Farm', @{ HasFlag = 'ccMovieTheaterJoja' })
         '6665292/e 6665291/w sunny/t 900 1700/H' = @('Town', @{})
@@ -44,9 +45,35 @@ function Assert-Emporium([string]$root) {
     foreach ($key in $keys) { [void]$ids.Add($key.Split('/')[0]) }
     $index = 0
     $sharedWarp = $false
+    $desk = 0
+    $stage = '^(addTemporaryActor|emote|faceDirection|globalFade|message|move|pause|playMusic|playSound|shake|showFrame|speak|stopMusic|viewport|warp)\b'
+    $early = @{
+        '6665290' = 'skippable,question fork0 "{{i18n:Morris.8hearts.05}}",fork 6665290_ThatWasNice,switchEvent 6665290_JojaWarehouse'
+        '6666291' = 'end'
+        '6665291' = 'broadcastEvent,skippable,end dialogue Lewis "{{i18n:Morris.10Hearts1.05}}"'
+    }
     foreach ($file in $files) {
         $data = Read-CompanionPackJson ([IO.File]::ReadAllText((Join-Path $root $file))) $file
         foreach ($patch in $data['Changes']) {
+            # Personal counter replacements are applied on location changes.
+            # Neither patch depends on the optional morning announcement.
+            $asset = [string]$patch['FromFile']
+            if ($file -ceq $files[0] -and $asset -match '/(MorrisDeskSpeak|RemoveJojaDataTile)\.tbin$') {
+                $rect = $patch['ToArea']
+                $when = $patch['When']
+                Assert-Story ([string]$patch['Action'] -ieq 'EditMap' -and [string]$patch['Target'] -ieq 'Maps/JojaMart' -and
+                    [string]$patch['Update'] -ceq 'OnLocationChange' -and $null -eq $patch['Enabled'] -and $null -eq $patch['Priority'] -and
+                    [int]$rect['X'] -eq 23 -and [int]$rect['Y'] -eq 25 -and [int]$rect['Width'] -eq 1 -and
+                    [int]$rect['Height'] -eq 3) "Emporium theater counter $asset"
+                if ($desk -eq 0) {
+                    Assert-Story ($asset -like '*/MorrisDeskSpeak.tbin' -and @($when.Properties()).Count -eq 2 -and
+                        [string]$when['HasSeenEvent'] -ceq '502261' -and [string]$when['HasSeenEvent |contains=6665290'] -ieq 'false') 'personal theater gate'
+                } else {
+                    Assert-Story ($asset -like '*/RemoveJojaDataTile.tbin' -and @($when.Properties()).Count -eq 1 -and
+                        [string]$when['HasFlag'] -ceq 'ccMovieTheaterJoja') 'theater counter removal'
+                }
+                $desk++
+            }
             if ([string]$patch['FromFile'] -ceq 'assets/Maps/MapPatches/EnchantedGrove_Town.tbin') {
                 Assert-Story (!$sharedWarp -and [string]$patch['Action'] -eq 'EditMap' -and
                     [string]$patch['Target'] -eq 'Maps/Town' -and [string]$patch['Update'] -ceq 'OnLocationChange' -and
@@ -77,8 +104,24 @@ function Assert-Emporium([string]$root) {
                     }
                 }
                 $body = [string]$row.Value
-                $broadcast = $id -in '6665291','6665292','6665293','6665294','5553213'
+                $broadcast = $id -in '502261','6665291','6665292','6665293','6665294','5553213'
                 Assert-Story ($body.Contains('/broadcastEvent/') -eq $broadcast) "Emporium broadcast scope $key"
+                if ($early.ContainsKey($id) -or $id -ceq '502261') {
+                    $entries = $patch['Entries']
+                    $count = if ($id -ceq '6665290') { 3 } else { 1 }
+                    Assert-Story ($file -ceq $files[0] -and $null -eq $patch['Update'] -and $null -eq $patch['Enabled'] -and
+                        $null -eq $patch['Priority'] -and @($entries.Properties()).Count -eq $count) "Emporium personal selectors $id"
+                    if ($early.ContainsKey($id)) {
+                        $parts = $body.Split('/')
+                        Assert-Story ((($parts[3..($parts.Length - 1)] -cnotmatch $stage) -join ',') -ceq $early[$id]) "Emporium early effects $id"
+                    }
+                    if ($id -ceq '6665290') {
+                        $answer = ([string]$entries['6665290_ThatWasNice']).Split('/') -cnotmatch $stage
+                        $finish = ([string]$entries['6665290_JojaWarehouse']).Split('/') -cnotmatch $stage
+                        Assert-Story (($answer -join ',') -ceq 'switchEvent 6665290_JojaWarehouse' -and
+                            ($finish -join ',') -ceq 'changeLocation CommunityCenter,end dialogue MorrisTod "{{i18n:Morris.8hearts.JojaWarehouse.11}}"') 'both personal Town answers converge'
+                    }
+                }
                 if ($id -in '6665295','6665296','6665297','5553210','5553214') {
                     $parts = $body.Split('/')
                     $pause = if ($id -ceq '5553210') { 'pause 10' } else { 'pause 50' }
@@ -108,5 +151,5 @@ function Assert-Emporium([string]$root) {
             }
         }
     }
-    Assert-Story ($sharedWarp -and $index -eq $keys.Count) 'Emporium transitions and all three downstream gates'
+    Assert-Story ($desk -eq 2 -and $sharedWarp -and $index -eq $keys.Count) 'Emporium transitions and all three downstream gates'
 }

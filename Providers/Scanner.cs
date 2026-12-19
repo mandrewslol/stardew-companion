@@ -57,7 +57,7 @@ internal sealed partial class Scanner
     private T Data<T>(string key) where T : notnull => helper.GameContent.Load<T>("Data/" + key);
     private Dictionary<string, string> Strings(string key) => Data<Dictionary<string, string>>(key);
     private bool Has(string mail) => p.mailReceived.Contains(mail);
-    private bool StarfruitStoryInstalled() => ExpandedRoutesInstalled() &&
+    private bool ExpandedStoryInstalled() => ExpandedRoutesInstalled() &&
         helper.ModRegistry.Get("FlashShifter.SVECode")?.Manifest.Version.ToString() == "1.15.11";
     private string Balance => funds is int gold ? $"{gold:N0}g" : "unknown funds";
     private bool Mod(string id) => helper.ModRegistry.IsLoaded(id);
@@ -204,7 +204,8 @@ internal sealed partial class Scanner
             bool protect = Vineyard.Protect(Context.IsMainPlayer, seen, mail, vineyardEvening,
                 prefs.Dismissed.Contains(Vineyard.NightPage) || prefs.Snoozed.Contains(Vineyard.NightPage));
             string vineyardOrder = journalOrders.GetValueOrDefault(Vineyard.Order, Vineyard.OrderPage);
-            bool starfruit = StarfruitStoryInstalled();
+            bool starfruit = ExpandedStoryInstalled();
+            var morris = communityBranch == CommunityBranch.Joja ? ReadMorrisProjects() : null;
             string applesOrder = journalOrders.GetValueOrDefault(StarfruitOrder.Key, "order-guide:" + StarfruitOrder.Key);
             bool applesDone = p.team.completedSpecialOrders.Contains(StarfruitOrder.Key);
             bool applesReward = Has(StarfruitStory.Reward);
@@ -216,11 +217,18 @@ internal sealed partial class Scanner
             var promotion = confirmedMorrisShop && !seen(FirstYear.Promotion) && changedMorris?.Contains(MorrisStory.TownPage) != true
                 ? Pages.FirstOrDefault(entry => entry.Id == MorrisStory.TownPage) : null;
             for (int i = 0; i < Pages.Count; i++)
-                if (Pages[i].Subject is Subject.Events or Subject.People or Subject.Calendar)
+                if (Pages[i].Subject is Subject.Events or Subject.People or Subject.Calendar || Pages[i].Id == MorrisProjects.Request)
                 {
+                    if (Pages[i].Id == MorrisProjects.Request)
+                    {
+                        var request = Pages[i] with { GoalSteps = null };
+                        Pages[i] = morris?.Guide(request, communityBranch, seen, communityRepairs, changedMorris) ?? request;
+                        continue;
+                    }
                     if (changedMorris?.Contains(Pages[i].Id) == true) continue;
                     var page = Emporium.Guide(path.Review(Pages[i]), communityBranch, !path.Farmhand,
                         layoutUnlocked, path.PersonalJoja, seen);
+                    if (morris != null) page = morris.Guide(page, communityBranch, seen, communityRepairs, changedMorris);
                     if (firstYear is { } year && confirmedMorrisShop && page.Id == MorrisStory.ShopPage)
                         page = MorrisStory.Review(page, promotion, seen(FirstYear.Promotion), year.Morris, !year.SocialClosed);
                     page = Vineyard.Guide(page, communityBranch, !path.Farmhand, seen, mail, protect, vineyardOrder);

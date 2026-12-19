@@ -153,6 +153,57 @@ function Register-Script($data,$pack,$target,[string]$key,[string]$body,$when) {
     }
 }
 
+# SVE 1.15.11. The shop visit is personal. The hook searches all farmers
+# for each condition, then checks the team before adding the order.
+function Assert-MorrisOrderHook($type) {
+    $table=($type.Methods | Where-Object Name -ceq '.cctor').Body.Instructions
+    $key=$table | Where-Object Offset -eq 0x017e
+    $start=$key.Next.Next.Next
+    $end=$start.Next.Next.Next
+    Assert-Story ($key.OpCode.Name -ceq 'ldstr' -and $key.Operand -ceq 'MorrisTod2' -and
+        $key.Next.Operand.Name -ceq 'set_OrderKey' -and $start.Operand -ceq '6663407' -and
+        $start.Next.Operand.Name -ceq 'set_HasSeenEvents' -and $end.Operand -ceq '6663408' -and
+        $end.Next.Operand.Name -ceq 'set_HasNotSeenEvents' -and $end.Next.Next.Operand.Name -ceq 'Add') 'townhouse hook conditions'
+
+    $ops=@{}
+    foreach ($op in ($type.Methods | Where-Object Name -ceq 'UpdateSpecialOrders').Body.Instructions) {
+        $ops[$op.Offset]=$op
+    }
+    # Each successful test branches over the instruction that clears V_4.
+    foreach ($test in @(@(0x0019,'get_HasSeenEvents','stloc.2',0x0071,'ldloc.2',0x0090,'seenEvent','brtrue.s'),
+                        @(0x0025,'get_HasNotSeenEvents','stloc.3',0x00da,'ldloc.3',0x00f9,'notSeenEvent','brfalse.s'))) {
+        $getter=$ops[$test[0]]
+        $farmers=$ops[$test[5]]
+        $fn=$farmers.Next.Next
+        $any=$fn.Next.Next
+        $skip=$any.Next
+        $field=$test[6]
+        Assert-Story ($getter.Operand.Name -ceq $test[1] -and $getter.Next.Operand.Name -ceq 'ParseEventsString' -and
+            $getter.Next.Next.OpCode.Name -ceq $test[2] -and $ops[$test[3]].OpCode.Name -ceq $test[4] -and
+            $farmers.Previous.Operand.Name -ceq $field -and $farmers.Operand.DeclaringType.Name -ceq 'Game1' -and
+            $farmers.Operand.Name -ceq 'getAllFarmers' -and $fn.OpCode.Name -ceq 'ldftn' -and
+            $any.Operand.DeclaringType.FullName -ceq 'System.Linq.Enumerable' -and $any.Operand.Name -ceq 'Any' -and
+            $skip.OpCode.Name -ceq $test[7] -and $skip.Operand.Previous.OpCode.Name -ceq 'stloc.s' -and
+            $skip.Operand.Previous.Operand.Index -eq 4 -and $skip.Operand.Previous.Previous.OpCode.Name -ceq 'ldc.i4.0') "townhouse any farmer $field"
+        $holder=$type.NestedTypes | Where-Object FullName -ceq $fn.Operand.DeclaringType.FullName
+        $predicate=($holder.Methods | Where-Object Name -ceq $fn.Operand.Name).Body.Instructions
+        Assert-Story ($predicate.Count -eq 6 -and $predicate[0].OpCode.Name -ceq 'ldarg.1' -and
+            $predicate[1].Operand.DeclaringType.Name -ceq 'Farmer' -and $predicate[1].Operand.Name -ceq 'eventsSeen' -and
+            $predicate[2].OpCode.Name -ceq 'ldarg.0' -and $predicate[3].Operand.Name -ceq $field -and
+            $predicate[4].Operand.Name -ceq 'Contains' -and $predicate[5].OpCode.Name -ceq 'ret') "townhouse personal event test $field"
+    }
+    Assert-Story ($ops[0x60].OpCode.Name -ceq 'ldc.i4.1' -and $ops[0x61].Operand.Index -eq 4 -and
+        $ops[0x143].Operand.Index -eq 4 -and $ops[0x145].OpCode.Name -ceq 'brfalse' -and $ops[0x145].Operand.Offset -eq 0x1d2 -and
+        $ops[0x154].Operand.DeclaringType.Name -ceq 'FarmerTeam' -and $ops[0x154].Operand.Name -ceq 'completedSpecialOrders' -and
+        $ops[0x15a].Operand.Name -ceq 'get_OrderKey' -and $ops[0x15f].Operand.Name -ceq 'Contains' -and
+        $ops[0x164].OpCode.Name -ceq 'brtrue.s' -and $ops[0x164].Operand.Offset -eq 0x1d2) 'townhouse eligibility and completion guards'
+    Assert-Story ($ops[0x171].Operand.Name -ceq 'get_OrderKey' -and $ops[0x176].Operand.DeclaringType.Name -ceq 'FarmerTeam' -and
+        $ops[0x176].Operand.Name -ceq 'SpecialOrderActive' -and $ops[0x17b].OpCode.Name -ceq 'brtrue' -and
+        $ops[0x17b].Operand.Offset -eq 0x2d7 -and $ops[0x1a1].Operand.Name -ceq 'get_OrderKey' -and
+        $ops[0x1b0].Operand.Name -ceq 'GetSpecialOrder' -and $ops[0x1c1].Operand.Name -ceq 'specialOrders' -and
+        $ops[0x1c8].Operand.Name -ceq 'Add') 'townhouse active order guard and team destination'
+}
+
 function Assert-ScriptModule($data,$pack,$asm,$dir) {
     if ($pack -ceq 'RSV') {
         $tokens=$asm.MainModule.GetType('RidgesideVillage.CustomCPTokens')
@@ -178,7 +229,8 @@ function Assert-ScriptModule($data,$pack,$asm,$dir) {
     if ($pack -ceq 'SVE') {
         Assert-WandModule $asm
         Assert-MethodEvidence ($asm.MainModule.GetType('StardewValleyExpanded.HarmonyPatch_UntimedSpecialOrders')) '.cctor' @(
-            'ldstr Apples','ldstr MorrisTod3','stsfld StardewValleyExpanded.HarmonyPatch_UntimedSpecialOrders::SpecialOrderKeys')
+            'ldstr Apples','ldstr MorrisTod2','ldstr MorrisTod3','stsfld StardewValleyExpanded.HarmonyPatch_UntimedSpecialOrders::SpecialOrderKeys')
+        Assert-MorrisOrderHook ($asm.MainModule.GetType('StardewValleyExpanded.AddSpecialOrdersAfterEvents'))
         Assert-MethodEvidence ($asm.MainModule.GetType('StardewValleyExpanded.AddSpecialOrdersAfterEvents')) 'UpdateSpecialOrders' @(
             'callvirt StardewValleyExpanded.AddSpecialOrdersAfterEvents/SpecialOrderConditions::get_HasSeenEvents',
             'callvirt StardewValleyExpanded.AddSpecialOrdersAfterEvents/SpecialOrderConditions::get_HasNotSeenEvents',
