@@ -11,6 +11,8 @@ internal sealed class JournalEntry
     private bool observed;
     internal string Map => visit.Map;
     internal bool Constrained => blocks != null;
+    internal bool Ceremony => scene is TownCeremony.Center or TownCeremony.Joja;
+    internal string Scene => scene;
 
     internal JournalEntry(string scene, Trip visit, string? exactKey = null)
     {
@@ -21,6 +23,7 @@ internal sealed class JournalEntry
 
     internal int Position(string[] keys)
     {
+        if (Ceremony) return Map == "Town" ? TownCeremony.Position(keys, scene) : -1;
         if (exactKey != null) return Array.IndexOf(keys, exactKey);
         string prefix = scene + "/";
         return Array.FindIndex(keys, key => key == scene || key.StartsWith(prefix, StringComparison.Ordinal));
@@ -35,7 +38,8 @@ internal sealed class JournalEntry
     internal Page Resolve(Page page, TravelState state)
     {
         if (!page.Active || page.GuideOnly || page.History == History.Complete) return page;
-        if (!observed) return page with { State = State.Check, Uncertain = "Confirm this visit's entry conditions." };
+        if (!observed) return Ceremony ? TownCeremony.Hold(page) :
+            page with { State = State.Check, Uncertain = "Confirm this visit's entry conditions." };
         if (blocks == null) return page;
         var route = new Route(Map, page.State, "", Array.Empty<string>(), null, false)
         {
@@ -44,6 +48,7 @@ internal sealed class JournalEntry
         int ready = page.Needs?.Any(item => item.Collect > 0) == true
             ? blocks.AfterPickup(state, page with { Trip = visit }) : 0;
         var arrival = blocks.Arrival(route, state.Time, state.Origin, state.Access, specialty: visit, afterPickup: ready);
+        if (arrival.State == State.Check && Ceremony) return TownCeremony.Hold(page);
         if (arrival.State == State.Check)
             return page with { State = State.Check, Uncertain = arrival.Uncertain, Body = page.Body + "\n" + arrival.Uncertain };
         page = page with { EntryBlocks = blocks, State = arrival.State };

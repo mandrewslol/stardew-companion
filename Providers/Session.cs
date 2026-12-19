@@ -215,6 +215,14 @@ internal sealed class Session : IDisposable
         observed is { } before && (!Game1.netWorldState.Value.Bundles.TryGetValue(before.Id, out var current) ||
             current == null || !before.Slots.AsSpan().SequenceEqual(current));
 
+    // The Center checks six host repairs and five purchase exclusions.
+    // The Joja ceremony accepts inherited repairs alongside paid projects.
+    private static readonly string[] CeremonyRepairs =
+    {
+        "ccFishTank", "ccBulletin", "ccPantry", "ccVault", "ccBoilerRoom", "ccCraftsRoom",
+        "jojaFishTank", "jojaPantry", "jojaVault", "jojaBoilerRoom", "jojaCraftsRoom"
+    };
+
     // A quest can finish without leaving the journal, and another farmer
     // can advance an order without adding or removing it. Only fingerprint
     // existing fields, never generated descriptions or quest initialization.
@@ -240,10 +248,9 @@ internal sealed class Session : IDisposable
         stamp.Add(player.eventsSeen.Contains(ExpandedFish.Election));
         stamp.Add(player.eventsSeen.Contains(ExpandedFish.Store));
         stamp.Add(Game1.MasterPlayer.eventsSeen.Contains(ExpandedFish.Election));
-        stamp.Add(Game1.MasterPlayer.eventsSeen.Contains("191393"));
-        stamp.Add(Game1.MasterPlayer.eventsSeen.Contains("502261"));
-        stamp.Add(player.eventsSeen.Contains("191393"));
-        stamp.Add(player.eventsSeen.Contains("502261"));
+        stamp.Add(Game1.eventsSeenSinceLastLocationChange.Contains("191393"));
+        stamp.Add(Game1.eventsSeenSinceLastLocationChange.Contains("502261"));
+        stamp.Add(player.achievements.Contains(36));
         foreach (string id in KiarraStory.Personal) stamp.Add(player.eventsSeen.Contains(id));
         stamp.Add(player.DialogueQuestionsAnswered.Contains(KiarraStory.Oppose));
         stamp.Add(player.DialogueQuestionsAnswered.Contains(KiarraStory.Support));
@@ -316,7 +323,9 @@ internal sealed class Session : IDisposable
         stamp.Add(player.team.completedSpecialOrders.Contains(Vineyard.Order));
         stamp.Add(player.team.completedSpecialOrders.Contains(Townhouse.Order));
         stamp.Add(player.team.acceptedSpecialOrderTypes.Contains(LinkedFish.Type));
-        stamp.Add(Game1.MasterPlayer.mailReceived.Contains("ccCraftsRoom"));
+        var host = Game1.MasterPlayer;
+        stamp.Add(ReferenceEquals(player, host));
+        foreach (string flag in CeremonyRepairs) stamp.Add(host.mailReceived.Contains(flag));
         // Claire's event flags can change before the theater itself opens.
         stamp.Add(Game1.worldStateIDs?.Contains(Cinema.Built) == true);
         stamp.Add(Game1.worldStateIDs?.Contains(Townhouse.Theater) == true);
@@ -325,6 +334,8 @@ internal sealed class Session : IDisposable
         // visits. Keep those personal flags separate from shared progress.
         void CommunityState(Farmer farmer)
         {
+            stamp.Add(farmer.eventsSeen.Contains("191393"));
+            stamp.Add(farmer.eventsSeen.Contains("502261"));
             stamp.Add(farmer.eventsSeen.Contains(Townhouse.Offer));
             stamp.Add(farmer.eventsSeen.Contains(Townhouse.Start));
             stamp.Add(farmer.eventsSeen.Contains(Townhouse.Update));
@@ -345,7 +356,6 @@ internal sealed class Session : IDisposable
             if (queue.Contains(silent)) stamp.Add(silent);
         }
         CommunityState(player);
-        var host = Game1.MasterPlayer;
         if (!ReferenceEquals(player, host)) CommunityState(host);
         foreach (var farmer in Game1.getAllFarmers())
             if (!ReferenceEquals(farmer, player) && !ReferenceEquals(farmer, host)) CommunityState(farmer);

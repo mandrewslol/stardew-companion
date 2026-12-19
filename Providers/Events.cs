@@ -386,7 +386,10 @@ internal sealed partial class Scanner
             {
                 if (reliable && pending != null)
                     foreach (var match in pending)
-                        if (match.Index == n) match.Request.Capture(queue);
+                        if (match.Index == n && (!match.Request.Ceremony ||
+                            TownCeremony.Ready(keys[n], communityBranch, facts, rain, green,
+                                Game1.eventsSeenSinceLastLocationChange.Contains(match.Request.Scene))))
+                            match.Request.Capture(queue);
                 // A compact scan needs only predecessors of the final requested key.
                 if (n == last) break;
                 try { ReadEntry(keys[n]); }
@@ -951,6 +954,8 @@ internal sealed partial class Scanner
 
     private static (string? Name, string? Pack) EventName(string id, bool sve, bool rsv, bool age)
     {
+        if (id == TownCeremony.Center) return ("Community Center celebration", "Base");
+        if (id == TownCeremony.Joja) return ("Joja ceremony", "Base");
         if (StoryEntrance.Visits.TryGetValue(id,out var opening)) return (opening.Title,"Base");
         if (HomeVisit.Visits.TryGetValue(id,out var home)) return (home.Title,"Base");
         if (age && (id.StartsWith("92800") || id.StartsWith("82800")))

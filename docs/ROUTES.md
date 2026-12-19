@@ -19,6 +19,10 @@ In Expanded, one optional host scene changes friendship before the game lets you
 
 To see the scene anyway, find the Town visit in **F8 → Completion**, read **Show next step** and choose **Follow in Routes**. It gets a trip of its own. Following a larger goal, skipping the reminder or dismissing it keeps the wait in place. Turn off Routes to plan manually. Companion never stops you from entering Town.
 
+### Following a town ceremony
+
+When you follow a ceremony in F8, the trip appears once under Community. The host needs an eligible Town entrance on a dry day. A competing event can push the trip later. After a switch to Joja, completed rooms can count toward its projects. A personal visit is recorded only when the game shows that your farmer saw it. Seeing the event in the guide does not confirm a platform achievement.
+
 ### Following an Expanded project
 
 In **F8 → Completion**, select the story you want to follow. Enable Secrets and Events for hidden visits, select the person under Relationships for friendship scenes and keep Community and Quests enabled for projects and deliveries. You can still use a narrow guide search. Follow uses the eligible tasks behind the selected goal.

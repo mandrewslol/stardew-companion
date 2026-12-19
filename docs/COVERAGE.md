@@ -1,4 +1,6 @@
-# Coverage of 1.3.28
+# Coverage of 1.3.29
+
+The Community checklist checks both town ceremonies against the host’s repairs, purchases, chosen path, local weather and the current entrance order. Follow can use the corresponding Community trip. Changed or ambiguous conditions can leave the event without a verified visit. Personal event history and platform achievements are separate.
 
 On Expanded's Joja path, Follow can trace an optional late-game goal through outstanding town projects, personal visits, the theater and a team delivery. It waits for the actual journal request and personal reward. An unfamiliar event key or order definition can leave the next step unconfirmed. See the [research notes with spoilers](research/EXPANDED.md#before-the-election).
 

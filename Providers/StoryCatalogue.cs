@@ -16,12 +16,25 @@ internal sealed partial class Scanner
             age = Mod("supert.adventureguildexpanded");
         bool Installed(string pack) => pack switch { "SVE" => sve, "RSV" => rsv, "AGE" => age, _ => true };
         var present = new Dictionary<string, int>(1024, StringComparer.Ordinal);
+        string? ceremonyTask = null;
         for (int n = 0; n < Pages.Count; n++)
         {
             var page = Pages[n];
             if (page.Subject is Subject.Journal or Subject.Secrets or Subject.Events)
                 present[page.Id] = n;
+            else if (page is { Id: TownCeremony.CenterTask or TownCeremony.JojaTask, Subject: Subject.Bundles,
+                Active: true, GuideOnly: false, Place: "Town", History: History.Incomplete })
+                ceremonyTask = page.Id;
         }
+        void Ceremony(int index)
+        {
+            var page = Pages[index];
+            Pages[index] = TownCeremony.Guide(page, communityBranch, Game1.IsMasterGame,
+                p.eventsSeen.Contains(TownCeremony.Center), p.eventsSeen.Contains(TownCeremony.Joja),
+                ceremonyTask == (page.Id == "event:" + TownCeremony.Center ? TownCeremony.CenterTask : TownCeremony.JojaTask));
+        }
+        if (present.TryGetValue("event:" + TownCeremony.Center, out int center)) Ceremony(center);
+        if (present.TryGetValue("event:" + TownCeremony.Joja, out int joja)) Ceremony(joja);
 
         bool missedScroll = CommunityProgress.MissedScroll(communityBranch,
             Has("seenJunimoNote") || Has("canReadJunimoText"),
@@ -85,6 +98,7 @@ internal sealed partial class Scanner
                 hidden: true, links: links.ToArray(), source: scene.Pack, guideOnly: true, pack: scene.Pack,
                 catalogue: true, optionalGoal: lostStart, hint: fishing, goalSteps: fishing.Length > 0 &&
                     id == ExpandedFish.Town ? ExpandedFish.Earlier(p.eventsSeen.Contains) : null);
+            if (id is TownCeremony.Center or TownCeremony.Joja) Ceremony(Pages.Count - 1);
             if (FirstYear.OffDay(id, day, unreadableClaire || Partial) && ExpandedRoutesInstalled())
                 Pages[^1] = FirstYear.Guide(Pages[^1], id, Game1.year, season, day, time, JojaClose(),
                     p.eventsSeen.Contains, who => p.friendshipData.TryGetValue(who, out var friend) ? friend.Points : null, dormant: true);

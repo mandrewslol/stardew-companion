@@ -298,6 +298,8 @@ ApproachChecks.Run(Check);
 MarlonLetterChecks.Run(Check);
 EntryPriorityChecks.Run(Check);
 JournalEntryChecks.Run(Check);
+TownCeremonyChecks.Run(Check);
+CeremonyEntryChecks.Run(Check);
 RoutineChecks.Run(Check);
 TaskAccessChecks.Run(Check);
 EligibilityChecks.Run(Check);

@@ -1,4 +1,6 @@
-# Save safety and mod compatibility for 1.3.28
+# Save safety and mod compatibility for 1.3.29
+
+Ceremony checks compare existing Town keys, received flags, personal scene IDs and local weather. Both scans use the same local parser. The guide does not run the game's event commands, issue a reward, submit an achievement or access Steam. The checks for platform calls read installed method metadata during development only.
 
 The Expanded project guide reads event history, existing mail and queues, friendship, the team's current order and the player's participation. It compares those records again during scan checks. Only the offline tests inspect the expansion's method metadata. Companion never invokes the order hook, starts a movie project, transfers resources or issues a reward.
 

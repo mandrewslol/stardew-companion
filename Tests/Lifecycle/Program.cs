@@ -18,6 +18,7 @@ IModHelper Reset()
     Game1.Host = null;
     Game1.Other = null;
     Game1.worldStateIDs.Clear();
+    Game1.eventsSeenSinceLastLocationChange.Clear();
     Game1.netWorldState.Value = new();
     Game1.questOfTheDay = null;
     Game1.fadeToBlackAlpha = 0;
@@ -399,16 +400,20 @@ foreach (string focus in new[] { "Sam", "Claire", "late", "Pierre", "Caroline", 
     Check(visible == (focus == "Sam") && session.RouteReady && session.Board.HasTrip && store.Writes == 0,
         $"only offer provisional directions before a protected visit is requested ({focus})");
 }
+// Keep the farmhand's matching letter throughout. Changing just the host
+// record can open or close a ceremony without changing any collection size.
+string[] ceremonyFlags = { "JojaMember", "ccFishTank", "ccBulletin", "ccPantry", "ccVault", "ccBoilerRoom",
+    "ccCraftsRoom", "jojaFishTank", "jojaPantry", "jojaVault", "jojaBoilerRoom", "jojaCraftsRoom" };
 foreach (string gate in new[] { "LinkedFishesLetter", "75160259", "5553210", "191393", "502261", "ccMovieTheater",
     "6663406", "6663407", "6663408", "morrisTownhouse", "ccMovieTheaterJoja",
     "PlayerWillBuyAuroraVineyard", "746153082", "746153083", "746153084", "AuroraVineyardDeedOfLand",
-    "1000037", "908078", "77759254", "77759294", "7775926", "7775925", "7775927", "ApplesNowHappy" })
+    "1000037", "908078", "77759254", "77759294", "7775926", "7775925", "7775927", "ApplesNowHappy" }.Concat(ceremonyFlags))
 foreach (bool seen in new[] { false, true })
 {
     var store = Reset();
     store.Value = new() { Walkthrough = true };
     Game1.Host = new() { UniqueMultiplayerID = 99 };
-    bool letter = gate is "LinkedFishesLetter" or "PlayerWillBuyAuroraVineyard" or "AuroraVineyardDeedOfLand" or
+    bool letter = ceremonyFlags.Contains(gate) || gate is "LinkedFishesLetter" or "PlayerWillBuyAuroraVineyard" or "AuroraVineyardDeedOfLand" or
         "ApplesNowHappy" or "ccMovieTheater" or "morrisTownhouse" or "ccMovieTheaterJoja";
     var flags = letter ? Game1.Host.mailReceived : Game1.Host.eventsSeen;
     (letter ? Game1.player.mailReceived : Game1.player.eventsSeen).Add(gate);
@@ -470,10 +475,10 @@ foreach (bool seen in new[] { false, true })
     Check(session.RouteReady && session.Board.HasTrip && store.Writes == 0,
         $"stable personal evidence restores routing ({gate}, previously seen {seen})");
 }
-// An order hook can advance on a third farmer. Silent and plain mail
+// A ceremony or order hook can advance on a third farmer. Silent and plain mail
 // can also replace each other without changing the queue length.
-foreach (string gate in new[] { "6663406", "6663407", "6663408", "morrisTownhouse", "ccMovieTheaterJoja", "ccMovieTheater" })
-foreach (string field in gate.StartsWith("66", StringComparison.Ordinal) ? new[] { "scene" } :
+foreach (string gate in new[] { "191393", "502261", "6663406", "6663407", "6663408", "morrisTownhouse", "ccMovieTheaterJoja", "ccMovieTheater" })
+foreach (string field in char.IsDigit(gate[0]) ? new[] { "scene" } :
     new[] { "received", "mailbox", "plain", "silent" })
 {
     var store = Reset();
@@ -586,6 +591,9 @@ foreach (var change in new Action<Farmer>[] {
     f => f.mailReceived[0] = "HasUnlockedSkullDoor",
     f => f.mailReceived[0] = "qiCave",
     f => f.queued.Add("QiChallengeComplete"),
+    f => f.achievements[0] = 36,
+    _ => Game1.eventsSeenSinceLastLocationChange[0] = "191393",
+    _ => Game1.eventsSeenSinceLastLocationChange[0] = "502261",
     f => f.mailReceived[0] = "JojaMember",
     f => f.queued.Add("JojaMember"),
     f => f.queued.Add("JojaMember%&NL&%"),
@@ -635,9 +643,12 @@ foreach (var change in new Action<Farmer>[] {
     Game1.player.queued.Add("unrelated");
     Game1.player.mailbox.Add("unrelated");
     Game1.worldStateIDs.Add("unrelated");
+    Game1.eventsSeenSinceLastLocationChange.Add("unrelated");
+    Game1.player.achievements.Add(1);
     Game1.player.acceptedSpecialOrderTypes.Add("other");
     Game1.player.completedSpecialOrders.Add("other");
     Game1.Host = new();
+    Game1.Host.achievements.Add(36);
     Game1.Host.queued.Add("unrelated");
     Game1.Host.mailbox.Add("unrelated");
     Game1.player.specialOrders.Add(new());
@@ -876,6 +887,7 @@ namespace StardewValley
             if (Other != null) yield return Other;
         }
         public static readonly List<string> worldStateIDs = new();
+        public static readonly List<string> eventsSeenSinceLastLocationChange = new();
         public static Quest? questOfTheDay;
         public static float fadeToBlackAlpha;
         public static ulong uniqueIDForThisGame;
@@ -893,6 +905,7 @@ namespace StardewValley
         public long UniqueMultiplayerID = 42;
         public int deepestMineLevel = 0;
         public HashSet<int> secretNotesSeen = new();
+        public List<int> achievements = new();
         public Farmer team => this;
         public Farmer acceptedDailyQuest => this;
         public bool Value => false;

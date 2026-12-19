@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.28 (`dist/StardewCompanion-1.3.28-37EFC3D8.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `37EFC3D8E5513CD0B935F5A026815DB10CD97A567A002DF6FF6C2D14B79641CD` |
-| Next action | Continue P34 with 1.3.29. Verify both ceremony keys and host access in both scans and connect Follow to each matching live community task. Then cover the independent movie achievement on both paths, Kiwi and Lola. |
+| Release | Stardew Companion 1.3.29 (`dist/StardewCompanion-1.3.29-6E866F6A.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `6E866F6A8647578E271A9A3B76B9B40C750ED28C3514D06ED55850E634B97935` |
+| Next action | Continue P34 with 1.3.30. Check Two Thumbs Up and theater access on both town paths, then review Kiwi and Lola. Consider the next player release after the theater checks. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.29 • Check both town ceremonies before planning a trip
+
+The installed [base and Expanded conditions](research/BASE.md#which-town-ceremony-can-play) agree on the two Town entries. Both scans now check the [exact key and current host conditions](../Core/TownCeremony.cs) before using the live Community task. Follow reaches that same trip from the optional event and respects the queue, role, filters and changes of path. A received room can count toward a later Joja project. A retained Joja payment can block the Center ceremony. Team history, a player's personal event and a platform achievement are separate evidence.
+
+[Verification](TESTS.md#1329-town-ceremonies-on-both-paths) passed the installed data and method comparison, 165,094 offline checks, 1,006 lifecycle assertions with 22 interrupted scans, 664 event cases, 1,953 paths, the read-only review (237 roots, 364 bodies), both previews and package checks. All 1,116 report rows and 845 grouped or linked examples stayed stable. Seven paired runs per profile matched task IDs and order against 1.3.28. Median panel, guide and full times with a substitute scanner were 85.15 → 84.54, 127.07 → 127.08 and 140.15 → 140.72 ms.
+
+No deployment, game launch or live save test. Multiplayer credit, other mods' event replacements and the actual order of simultaneous visits still need owner testing. Next check the movie award independently. Installed MovieTheater.resetLocalState calls getAchievement(36, true) at IL_0009. The current achievement has advice only. Cinema.Directions can name the wrong site before a funded theater opens. Preserve Claire's donation protection in nested Follow and distinguish the lobby event from personal award evidence.
 
 ## 1.3.28 • Follow the early Emporium requirements
 

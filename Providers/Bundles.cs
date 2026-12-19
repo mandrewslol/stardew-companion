@@ -87,7 +87,8 @@ internal sealed partial class Scanner
                 ordered || farmers.Any(f => f.hasOrWillReceiveMail(flag) || Queued(f, flag) ||
                     member && f.mailReceived.Contains(purchase)));
         }
-        bool restored = ceremony || host.hasCompletedCommunityCenter();
+        bool roomsDone = host.hasCompletedCommunityCenter();
+        bool restored = ceremony || roomsDone;
         bool theater = host.hasOrWillReceiveMail("ccMovieTheater");
         bool storeOpen = ceremony && (host.mailReceived.Contains("abandonedJojaMartAccessible") ||
             host.mailReceived.Contains("abandonedJojaMartAccessible%&NL&%")) && !Queued(host, "abandonedJojaMartAccessible");
@@ -98,6 +99,11 @@ internal sealed partial class Scanner
         var step = CommunityProgress.Next(member, joining, projectsDone, restored, ceremony, storeOpen, theater,
             host.mailReceived.Contains, host.eventsSeen.Contains, flag => flag == "canReadJunimoText" ? readable : Has(flag),
             flag => Queued(p, flag), flag => p.mailbox.Contains(flag), Quest);
+        // Another farmer's broadcast history can change shared content.
+        // The host's own entry still checks the six completed rooms.
+        if (ceremony && roomsDone && communityBranch == CommunityBranch.Open &&
+            Game1.IsMasterGame && !host.eventsSeen.Contains(TownCeremony.Center) && step != CommunityStep.Celebration)
+            CommunityTask(CommunityStep.Celebration, festival);
         CommunityTask(step, festival);
         if (step != CommunityStep.None) yield return ScanScope.ReadyRows;
         // Joining removes the tablet investigation, but an accepted visit to

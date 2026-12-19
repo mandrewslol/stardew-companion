@@ -40,6 +40,7 @@ $directOrders = New-StringSet
 . "$PSScriptRoot\BadlandsEvidence.ps1"
 . "$PSScriptRoot\HighlandsEvidence.ps1"
 . "$PSScriptRoot\TownhouseEvidence.ps1"
+. "$PSScriptRoot\CeremonyEvidence.ps1"
 . "$PSScriptRoot\CinemaEvidence.ps1"
 . "$PSScriptRoot\ReefEvidence.ps1"
 . "$PSScriptRoot\VolcanoEvidence.ps1"
@@ -317,8 +318,7 @@ try {
     $purchases = @('ldstr jojaVault','ldstr jojaPantry','ldstr jojaBoilerRoom','ldstr jojaCraftsRoom','ldstr jojaFishTank')
     Assert-MethodEvidence $form '.ctor' ($repairs + 'call StardewValley.Utility::doesAnyFarmerHaveOrWillReceiveMail')
     Assert-MethodEvidence $form 'receiveLeftClick' ($repairs + $purchases + 'call StardewValley.Game1::addMailForTomorrow')
-    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Utility')) 'hasFinishedJojaRoute' (
-        $repairs + $purchases + 'ldstr JojaMember')
+    Assert-CeremonyMethods $game
     Assert-WineMethod $game
     Assert-LolaMethods $game
     Assert-MineralMethods $game
@@ -618,8 +618,7 @@ $townScenes = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Da
 $timedKeys = @($townScenes.Keys -cmatch '^(831125|2481135)/')
 Assert-Story ($timedKeys.Count -eq 2 -and $timedKeys[0] -cmatch '^831125/.*/t 1000 1600($|/)' -and
     $timedKeys[1] -cmatch '^2481135/.*/t 900 1600($|/)') "Town event priority and entry times ($timedKeys)"
-Assert-Story ($townScenes.ContainsKey('611439/j 4/t 800 1300/w sunny/a 0 54/H') -and
-    @($townScenes.Keys -cmatch '^(191393|502261)/').Count -eq 2) 'Community opening, landing and ceremonies'
+Assert-Story ($townScenes.ContainsKey('611439/j 4/t 800 1300/w sunny/a 0 54/H')) 'Community opening and landing'
 $journalDoors = @{
     WizardHouse = @('112/n seenJunimoNote')
     AnimalShop = @('92/e 91/i 78/t 900 1700')
@@ -712,6 +711,7 @@ $known = @{}
 $scriptIndex = New-ScriptEvidence $dll $cm
 $dayEvidence = New-DayEvidence $cm $dll
 $expandedHandoffs = New-StringSet
+$ceremonyPatches = @{}
 foreach ($pack in $roots.Keys) {
     $path = Join-Path $mods $roots[$pack]
     if (!(Test-Path -LiteralPath $path -PathType Container)) { Write-Warning "Skipping unavailable $pack"; continue }
@@ -762,6 +762,11 @@ foreach ($pack in $roots.Keys) {
             if ($patch['Entries'] -isnot [Newtonsoft.Json.Linq.JObject]) { continue }
             foreach ($row in $patch['Entries'].Properties()) {
                 $id = $row.Name
+                if ($pack -ceq 'SVE' -and $name -match '^data/events/' -and $id -cmatch '^(191393|502261)(/|$)') {
+                    $sceneId = $Matches[1]
+                    Assert-Story (!$ceremonyPatches.ContainsKey($sceneId)) "unique Expanded ceremony $sceneId"
+                    $ceremonyPatches[$sceneId] = @{ Patch = $patch; File = [IO.Path]::GetRelativePath($path,$file.FullName).Replace('\','/') }
+                }
                 if ($pack -ceq 'SVE' -and $name -eq 'Data/Events/BusStop' -and $id -ceq '520702/t 600 1600/z spring/z fall/z summer') {
                     Assert-Story ($row.Value.ToString().Split('/') -ccontains 'addQuest 31') 'Expanded bus stop request'
                 }
@@ -841,6 +846,7 @@ foreach ($pack in $roots.Keys) {
     }
     Write-Output "Story $pack additions: $($quests.Count-$q) quests, $($orders.Count-$o) orders, $($entries.Count-$n) event IDs"
 }
+Assert-CeremonyEntries $townScenes $dll $known['SVE'] $ceremonyPatches
 $baseFish = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Fish')
 Assert-PotEvidence $baseOrders $baseObjects $baseFish ($known.ContainsKey('RSV'))
 if ($known['RSV']) { Assert-RidgeFish $known['RSV'] }

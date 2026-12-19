@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.29 Town ceremonies on both paths
+
+1. Compare [both base Town keys and Expanded replacements](../Tests/CeremonyEvidence.ps1), command effects, host mail reads, project alternatives, weather and personal platform checks. A project can be inherited from a previously finished room.
+2. [Test admission](../Tests/CeremonyEntryChecks.cs) with missing room records, one conflicting purchase, membership in transition, a guest, rain, green rain, a recent scene, a festival and absent, altered or duplicate keys. Compare short and full queue observations after earlier events.
+3. [Follow each ceremony](../Tests/TownCeremonyChecks.cs) in the full, Events and Community views. Confirm one physical trip, correct entrance time and removal after personal completion or a change of path. Test hidden details, disabled categories and a competing event all day.
+4. Swap received project flags and recent scenes without changing collection sizes during a [session](../Tests/Lifecycle/Program.cs). Pending owner check on a disposable copy. Compare arrival on a dry day and personal history after the game broadcasts the ceremony, including a guest who was absent.
+
 ## 1.3.28 Expanded projects and order credit
 
 1. Compare the installed [theater counter and Town choices](../Tests/EmporiumEvidence.ps1), [Farm and shop conditions](../Tests/TownhouseEvidence.ps1) and [team order hook](../Tests/ScriptEvidence.ps1). Verify who must have seen each scene, the negative guard, actual delivery, reward and timing.
