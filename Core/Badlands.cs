@@ -12,11 +12,13 @@ internal static class Badlands
     internal const string Gear = "Bring a melee weapon, healing food and an escape option. The crossing is dangerous.";
     internal const string Walk = "Leave the railway at [9,16]. Follow the northern route west toward [32,85], turn south toward [31,132], then reach the cave at [7,134].";
 
+    internal static bool FallbackDate(int day, int year) => day == 28 && year is >= 3 and <= 35;
+
     internal static bool Ready(EventFacts facts)
     {
         var seen = facts.Seen;
         if (!seen("908072")) return false;
-        if (facts.Day == 28 && facts.Year is >= 3 and <= 35) return true;
+        if (FallbackDate(facts.Day, facts.Year)) return true;
         return seen("1337098") && seen("908073") && seen("908074") && seen("908076") &&
             (facts.Mail("jojaMember") || seen("908075") && seen("908077"));
     }

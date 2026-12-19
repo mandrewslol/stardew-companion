@@ -108,6 +108,7 @@ internal sealed partial class Scanner
             helper.GameContent.Load<Dictionary<string, string>>("Data/Events/" + RidgeShrine.Falls)
                 .TryGetValue(RidgeShrine.Scene, out var scene) && scene.Contains("RSV.Opened_Portal", StringComparison.Ordinal))
             Pages[index] = RidgeShrine.Offer(guide, slots, state, id => Name(id), t => permit(t, guide.Id));
+        var searches = new List<string>();
         for (int i = 0; i < slots.Length; i++)
         {
             var site = RidgeShrine.Ring[i];
@@ -119,7 +120,10 @@ internal sealed partial class Scanner
             if (area.map?.GetLayer(layer)?.Tiles[site.X, site.Y] == null) continue;
             var page = RidgeShrine.Search(site, Name(site.Item), slots[i], state, Has("RSV." + site.Flag),
                 RelicGear(site), true, t => permit(t, site.Key));
-            if (page != null) Pages.Add(page);
+            if (page == null) continue;
+            Pages.Add(page);
+            searches.Add(page.Id);
         }
+        if (searches.Count != 0) Pages[index] = Pages[index] with { GoalSteps = searches.ToArray() };
     }
 }

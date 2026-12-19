@@ -1141,7 +1141,8 @@ internal sealed partial class Scanner
             int? count = valid ? order.objectives[0].currentCount.Value : null;
             Add(taskId, Subject.Journal, title ?? "Special order", text, State.Check, History.Incomplete,
                 source: pack, links: new[] { SpiritRoute.Guide }, guideOnly: true, pack: pack, catalogue: !optional,
-                current: count, target: valid ? 5 : null);
+                current: count, target: valid ? 5 : null,
+                goalSteps: count is >= 0 and < 5 && prefs.SecretsEnabled ? new[] { SpiritRoute.Guide } : null);
             if (count is >= 0 and < 5 && prefs.SecretsEnabled)
                 Try("realm route", () => ReadFlames(taskId, count.Value));
             return;

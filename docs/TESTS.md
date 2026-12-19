@@ -226,6 +226,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.7 Expansion goal checks
+
+[PackGoalChecks](../Tests/PackGoalChecks.cs) tests the seven shared lights against personal and alternate scene paths, the host's shrine and four Summit upgrades, live order IDs, and both optional shop unlocks. Follow must skip reference links, respect filters and retire on proof of completion. With no Secrets permission the guide must not disclose a hidden title. Live checks need separate host and farmhand views, pending mail, construction in progress and patched shops.
+
 ## 1.3.6 Departure and pickup checks
 
 [CropPlanChecks](../Tests/CropPlanChecks.cs) refreshes an existing trip at home when a crop reaches its last planting day. It also checks compatible requests, skips, locks, departure away from home and existing appointments. [FutureStockChecks](../Tests/FutureStockChecks.cs) compares a carried gold item with regular stock at one or two pickup sites, including a tight closing window, a fixed route with and without slack, a distant pickup, partial data and a cleared request.

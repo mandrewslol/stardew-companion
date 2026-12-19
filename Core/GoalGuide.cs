@@ -91,6 +91,8 @@ internal sealed partial class TaskBoard
         var choices = new Dictionary<string,string>(StringComparer.Ordinal);
         var targets = new HashSet<string>(StringComparer.Ordinal);
         string? reason = null;
+        string? packHint = null;
+        bool hasPath = false;
         int future = int.MaxValue;
         string? wait = null;
         while (queue.TryDequeue(out var node))
@@ -110,6 +112,9 @@ internal sealed partial class TaskBoard
                 continue;
             }
             targets.Add(p.Id);
+            if (p.GuideOnly && p.Id.StartsWith("pack:", StringComparison.Ordinal) && p.Hint != "")
+                packHint = p.Hint; // prefer the more specific nested milestone
+            else hasPath = true;
             if (book.Pages.TryGetValue(p.Id, out var task) && Consider(task) && (Timed(task) || Preparatory(task)))
                 choices.TryAdd(p.Id, node.Path);
             int days = Math.Max(p.Days ?? 0, p.Seasonal?.Wait ?? 0);
@@ -145,7 +150,10 @@ internal sealed partial class TaskBoard
                 return new(choices[p.Id] + "\n\n" + p.Action + "\n" + string.Join("\n", trip.Leg(0).Concat(trip.PackingFor(0))), p.Id, true);
         }
         string blocker = wait ?? reason ?? (choices.Count > 0 ? "No confirmed trip fits the remaining time and available supplies." :
-            "No next step is confirmed. Check the goal's requirements in the guide.");
+            packHint ?? "No next step is confirmed. Check the goal's requirements in the guide.");
+        // A manual shop check, host action or construction wait has no trip
+        // to follow. Do not switch on unrelated automatic routes for it.
+        if (!hasPath && packHint != null) return new(blocker);
         return new(blocker + "\n\nRoutes can keep checking while you work on other tasks.", null,
             root.History == History.Incomplete || choices.Count > 0 || seen.Count > 1 || wait != null);
     }

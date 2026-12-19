@@ -5,11 +5,17 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.6 (`dist/StardewCompanion-1.3.6-D50529A8.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `D50529A87CB29A658638721C31396C967570BF160A92D94A21251018B257D1FE` |
-| Next action | Continue P34 with 1.3.7 expansion milestones and verified next steps. Then check monster goals, personal completion and shared deliveries. |
+| Release | Stardew Companion 1.3.7 (`dist/StardewCompanion-1.3.7-8402843B.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `8402843BDA7CFDF93898DEFB4F0B26993EB886E113654E217D2E8430EF7B1312` |
+| Next action | Continue P34 with 1.3.8 Guild monster targets on mining trips. Then check personal completion, timed deliveries and seasonal choices. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.7 • Following expansion goals
+
+[Completion](COMPLETION.md) now connects eight opt-in milestones to supported earlier steps or a reason to wait. The two branch-dependent Guild shop unlocks stay in Optional. The route for a shared goal checks the local farmer's visits, the host's progress and live order IDs where needed. A manual shop or construction check alone cannot start an unrelated trip.
+
+Reproduced the required-list error and checked the extra personal visit required by the installed Expanded town connection. Passed 155,471 offline checks including [expansion goal cases](TESTS.md#137-expansion-goal-checks), 287 lifecycle assertions, 644 eligibility checks, 1,953 shortest paths, read-only audit (235 roots and 362 bodies), both previews and package verification. Seven paired runs per profile matched task IDs and order against 1.3.6. Median panel, guide and full times were 79.74 → 80.23, 120.10 → 120.58 and 137.17 → 134.33 ms. The same 896 example IDs were present. Live co-op, personal story branches, staffing and construction timing remain untested.
 
 ## 1.3.6 • Last planting days and spare supplies
 

@@ -20,6 +20,8 @@ Grandpa's Farm has four conditional orders. Frontier Farm has three. Neither map
 
 Additional pages cover forest family requests, town upgrades, challenge shrines, 11 island projects, Field Office donations, the Ridgeside shrine and Summit Farm renovations, the SVE network and two guild expansion shop unlocks. Unknown or unvisitable records stay out of automatic suggestions.
 
+With Secrets enabled, open any of the eight expansion milestones to check the next step. Follow can use a confirmed scene, accepted order, quest or search. It checks the current farmer's prerequisites even when the final unlock is shared. For a host action, construction wait or shop with uncertain staffing, read the instructions on the page. The two branch-dependent Guild shop unlocks appear under Optional. The guide leaves story choices to you.
+
 ## Using the checklist
 
 Open **F8 → Completion**. Choose **Game Perfection** to see the estimate before waivers, waiver credit, all 11 weights and links to related goals. The game checks completion overnight. Multiplayer calculations use shared records or the best individual result in each category. Linked items follow the current farmer. A modified scoring rule or an unavailable record may disagree with the game's tracker.

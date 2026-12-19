@@ -53,6 +53,8 @@ internal static class PackGoalChecks
         const string item = "supert_SlimeHeartSeeds";
         const string gate = "PLAYER_HAS_MAIL Any slimeSeeds";
         var seeds = PackGoals.GuildSeeds(item, gate, true, 500);
+        check(seeds is { OptionalGoal: true } && PackGoals.GuildSeeds(item, gate, false, 500) is { OptionalGoal: true },
+            "story choices must not block the remaining completion list");
         check(seeds is { History: History.Complete, Pack: "AGE" } && seeds.Links!.Contains("event:9280017") &&
             PackGoals.GuildSeeds(item, gate, false, 500)?.History == History.Incomplete,
             "AGE seed availability uses the shared mail outcome");
@@ -65,5 +67,135 @@ internal static class PackGoalChecks
         check(pages.All(p => p.Catalogue && p.GuideOnly && p.Hidden && p.Weight == null && p.Action.Length == 0) &&
             !new Index(pages, false).Pages.Any() && new Index(pages, true).Pages.Count == pages.Length,
             "all pack goals are distinct opt-in catalogue references and never official score rows");
+        Paths(check);
+    }
+
+    private static void Paths(Action<bool, string> check)
+    {
+        var seen = new HashSet<string>();
+        var mail = new HashSet<string>();
+        var active = new HashSet<string>();
+        var player = new PackGoals.Personal(seen.Contains, mail.Contains, active.Contains);
+        var orders = new Dictionary<string, string>();
+        var ridge = new PackGoals.Ridge(true, seen.Contains, key => orders.GetValueOrDefault(key), false);
+        var travel = new TravelState("Town", 900, 7, new(), 1000, Season: "spring");
+        var prefs = new Preferences { CategoriesConfigured = true, SecretsEnabled = true };
+        var board = new TaskBoard(prefs);
+        Page Trip(string id, Subject subject = Subject.Events) => new(id, subject, id, "", State.Today,
+            History.Incomplete, "Town", Hidden: true, Action: "Visit", Trip: new("Town"));
+        void Show(params Page[] pages) => board.Publish(new Index(pages, true, dayOfMonth: 7), travel);
+        Page Grove(bool joja = false) => PackGoals.Nexus(joja, seen.Contains, player);
+        bool Steps(Page p, params string[] ids) => p.GoalSteps != null && ids.ToHashSet().SetEquals(p.GoalSteps);
+
+        // Three introduction milestones, then tower, Backwoods and individual destinations.
+        check(Steps(Grove(), "event:7502582", "event:8050109", "event:6951319"), "grove starts with personal milestones");
+        seen.UnionWith(["7502582", "8050109", "6951319"]);
+        check(Steps(Grove()) && Grove().Hint.Contains("Galaxy"), "no invitation without Galaxy discovery");
+        mail.Add("galaxySword");
+        var grove = Grove();
+        Show(grove, Trip("event:908070"), Trip("event:908071"));
+        check(board.NextStep(grove.Id).StepId == "event:908070" && board.FollowGoal(grove.Id),
+            "only the introduction is a directed grove step");
+        seen.Add("908070");
+        Show(Grove(), Trip("event:908071"));
+        check(board.FollowedGoalId == grove.Id && board.CurrentTrip?.Ids.Contains("event:908071") == true,
+            "follow advances to the tower after the invitation");
+        seen.Add("908071");
+        check(Steps(Grove(), "event:908072"), "Backwoods scene follows tower");
+        seen.UnionWith(["908072", "908073", "908074", "908078"]);
+        check(Steps(Grove(), "event:908075", "event:1111200", "event:1000037"),
+            "community branch first visits exclude vineyard decision and Joja");
+        seen.UnionWith(["1111200", "1000037", "7776012"]);
+        check(Steps(Grove(), "event:908076", "event:908077"), "alternative vineyard light and first visits respected");
+        seen.UnionWith(["908076", "908077"]);
+        Show(Grove(), Trip("event:908090"));
+        check(board.FollowedGoalId == null && Grove().GoalSteps == null, "all seven lights retire the followed milestone");
+        board.SetWalkthrough(false);
+        seen.ExceptWith(["908077", "7776012"]);
+        check(Steps(Grove(true)), "farm membership alone does not establish a personal Joja route");
+        mail.Add("jojaMember");
+        check(Steps(Grove(true), "event:908090", "event:5553214"),
+            "the town connection requires this farmer's first Emporium visit");
+        seen.Add("5553214");
+        check(Steps(Grove(true), "event:908090", "event:908091"), "Joja branch excludes community choices");
+        seen.UnionWith(["908090", "908091"]);
+        seen.Remove("908078");
+        check(Steps(Grove(true), "event:1337098") &&
+            Steps(PackGoals.Nexus(true, seen.Contains, player with { BadlandsDate = true }), "event:908078"),
+            "day 28 fallback avoids unnecessary personal Badlands visits");
+        var team = new HashSet<string>(seen) { "908078" };
+        team.Remove("908074");
+        seen.Clear();
+        check(Steps(PackGoals.Nexus(true, team.Contains, player), "event:908074"),
+            "shared Backwoods progress is enough for the farmhouse light");
+
+        mail.Clear();
+        Page Renovate(int n, PackGoals.Ridge owner, bool busy = false, bool notice = false) =>
+            PackGoals.SummitUpgrade(PackGoals.Upgrades[n], mail.Contains, _ => busy, (_, _) => "", notice, owner);
+        Page Shrine(bool host) => PackGoals.Shrine(false, false, _ => null, mail.Contains, _ => 0, id => id, host);
+        var house = Renovate(0, ridge);
+        var guest = ridge with { Host = false };
+        check(Steps(Shrine(false)) && Steps(Renovate(0, guest)) && Steps(Renovate(1, ridge, busy:true)) &&
+            Steps(Renovate(2, ridge, notice:true)), "host, unfinished construction and mailbox barriers");
+        check(Steps(house, "order-guide:" + PackGoals.CartOrder, PackGoals.ShrineId) &&
+            Enumerable.Range(1, 3).All(i => Steps(Renovate(i, ridge), house.Id)), "shared Summit prerequisites");
+        const string order = "order:" + PackGoals.CartOrder + ".3";
+        orders[PackGoals.CartOrder] = order;
+        var climate = Renovate(1, ridge);
+        Show(climate, Renovate(0, ridge), Trip(order, Subject.Journal), Trip("event:75160263"));
+        check(board.NextStep(climate.Id).StepId == order, "active generation takes precedence over an order guide and scripted scene");
+        mail.Add("RSV.FixedMinecart");
+        var quest = Trip("quest:72860003", Subject.Journal) with { GuideOnly = true, GoalSteps = [RidgeShrine.Guide] };
+        var find = Trip(RidgeShrine.Ring[1].Key, Subject.Secrets);
+        var place = Trip(RidgeShrine.Guide, Subject.Secrets);
+        Show(climate, Renovate(0, ridge), Shrine(true), quest, place with { GuideOnly = true, GoalSteps = [find.Id] }, find);
+        check(board.NextStep(climate.Id).StepId == find.Id, "Summit follows live shrine searches through the accepted quest");
+        board.ToggleSubject(Subject.Journal);
+        check(board.NextStep(climate.Id).StepId == null, "shrine searches respect disabled journal");
+        board.ToggleSubject(Subject.Journal);
+        Show(climate, Renovate(0, ridge), Shrine(true), quest, place);
+        check(board.NextStep(climate.Id).StepId == place.Id, "a confirmed offering replaces the search step");
+        mail.Add("RSV.Opened_Portal");
+        orders[SpiritRoute.Order] = "order:" + SpiritRoute.Order + ".7";
+        check(Steps(Renovate(0, ridge), orders[SpiritRoute.Order]), "Spirit Realm begins after the host opens the portal");
+        seen.Add("75160263");
+        check(Steps(Renovate(0, ridge)) && Steps(Renovate(0, ridge with { OddJobsWaiting = true }), "letter:OddJobsNotice"),
+            "the host's actual inbox distinguishes a mailbox trip from waiting");
+        mail.Add("OddJobsNotice");
+        Show(Renovate(0, ridge), Trip("person:Ian", Subject.People));
+        check(board.NextStep(house.Id) is { StepId:null, CanFollow:false } manual && manual.Explanation.Contains("staffed"),
+            "unverified counter staffing cannot start unrelated automatic routes");
+
+        Page Seeds(bool slime, bool unlocked = false) => PackGoals.GuildSeeds(slime ? "supert_SlimeHeartSeeds" :
+            "supert_ZinniaSeeds", slime ? "PLAYER_HAS_MAIL Any slimeSeeds" : "PLAYER_HAS_MAIL Any zinniaSeeds",
+            unlocked, 100, player)!;
+        check(CompletionCatalogue.Optional(Seeds(true)) && CompletionCatalogue.Optional(Seeds(false)) &&
+            CompletionCatalogue.Optional(Seeds(true, true)) &&
+            Steps(Seeds(true)) && Steps(Seeds(false)), "guild unlocks stay optional without choosing a story or marriage");
+        mail.Add("choseGabriel");
+        seen.Add("9280016");
+        check(Steps(Seeds(true)), "conflicting guild branch blocks Silly even with a stale prior scene");
+        mail.Remove("choseGabriel");
+        mail.Add("choseZinnia");
+        active.Add("928000112");
+        var slime = Seeds(true);
+        var job = Trip("quest:928000112", Subject.Journal) with { Relationships = ["Silly"] };
+        var person = new Page("person:Silly", Subject.People, "Silly", "");
+        Show(slime, person, job, Trip("event:9280017"));
+        check(board.NextStep(slime.Id).StepId == null, "a suppressed journal duplicate cannot bypass relationship focus");
+        board.TogglePerson("Silly");
+        check(board.NextStep(slime.Id).StepId == job.Id && board.FollowGoal(slime.Id), "active guild handoff owns the step");
+        seen.Add("9280017");
+        Show(Seeds(true), job);
+        check(Seeds(true).History == History.Incomplete && board.NextStep(slime.Id).StepId == null,
+            "a personal scene never proves the shared shop reward");
+        Show(Seeds(true, true));
+        check(board.FollowedGoalId == null, "shared shop marker retires the goal");
+        seen.Add("8280008");
+        check(Steps(Seeds(false), "event:8280009"), "Zinnia follows the flower handoff independently of Silly");
+        board.ToggleSubject(Subject.Secrets);
+        Show(Seeds(false), Trip("event:8280009"));
+        check(!board.NextStep(Seeds(false).Id).CanFollow && !board.NextStep(Seeds(false).Id).Explanation.Contains("Zinnia"),
+            "revealing the guide alone cannot expose a secret route");
     }
 }
