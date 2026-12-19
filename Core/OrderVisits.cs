@@ -33,9 +33,13 @@ internal static class OrderVisits
         order.Seasonal is not { Wait: > 0 } && order.Options == 0 && order.Needs is { Length: > 0 };
 
     // A posted offer, an existing fish or an unverified spawn cannot be
-    // used to bypass an observed catch counter. Keep only one timed cast.
+    // used to bypass an observed catch counter. Plan one attempt per order.
     internal static Page? Fishing(Page order, IReadOnlyList<Requirement> fish,
-        Func<Requirement, Trip?> find, TravelState state)
+        Func<Requirement, Trip?> find, TravelState state) =>
+        FishingChoices(order, fish, n => find(n) is { } trip ? new[] { trip } : Array.Empty<Trip>(), state);
+
+    internal static Page? FishingChoices(Page order, IReadOnlyList<Requirement> fish,
+        Func<Requirement, IEnumerable<Trip>> find, TravelState state)
     {
         if (!Eligible(order) || state.Partial || fish.Count is < 1 or > 12) return null;
         return SelectCast(order, fish.Where(n => order.Needs!.Contains(n)), find, state);
@@ -44,7 +48,11 @@ internal static class OrderVisits
     // The counter accepts a mix. The suggested fish only identifies a useful
     // cast in the current window. Other qualifying species count just as well.
     internal static Page? Habitat(Page order, string tag, IEnumerable<Requirement> choices,
-        Func<Requirement, Trip?> find, TravelState state)
+        Func<Requirement, Trip?> find, TravelState state) =>
+        HabitatChoices(order, tag, choices, n => find(n) is { } trip ? new[] { trip } : Array.Empty<Trip>(), state);
+
+    internal static Page? HabitatChoices(Page order, string tag, IEnumerable<Requirement> choices,
+        Func<Requirement, IEnumerable<Trip>> find, TravelState state)
     {
         if (!Eligible(order) || state.Partial || !Orders.HabitatTag(tag) ||
             order.Needs is not { Length: 1 } needs || needs[0].Id != tag ||
@@ -53,8 +61,9 @@ internal static class OrderVisits
     }
 
     private static Page? SelectCast(Page order, IEnumerable<Requirement> fish,
-        Func<Requirement, Trip?> find, TravelState state, Requirement? habitat = null)
+        Func<Requirement, IEnumerable<Trip>> find, TravelState state, Requirement? habitat = null)
     {
+        var retained = new List<(Trip Trip, Requirement? Need)>();
         Requirement? catchNeed = null;
         Trip? best = null;
         int bestStart = int.MaxValue;
@@ -62,27 +71,32 @@ internal static class OrderVisits
         {
             if (!need.Fresh || need.Quantity <= 0 || need.Quality != 0 || need.Bag != 0 || need.Stored != 0 ||
                 !need.Id.StartsWith("(O)", StringComparison.Ordinal) || need.Id.Length <= 3 || need.Id[3] == '-' ||
-                string.IsNullOrWhiteSpace(need.Label) ||
-                find(need) is not { Minutes: 30, Cost: 0 } trip || trip.Choice != "cast:" + need.Id) continue;
-            int walk = RouteTravel.TravelMinutes(state.Origin, trip.Map, state.Access);
-            if (!RouteFacts.Fits(trip, state.Time, state.Gold, walk)) continue;
-            int start = RouteFacts.StartMinute(trip, state.Time, walk);
-            if (start + trip.Minutes >= 26 * 60 || start > bestStart ||
+                string.IsNullOrWhiteSpace(need.Label)) continue;
+            var target = habitat == null ? need : need with { Habitat = habitat.Label };
+            var (trip, start) = GroupStops.PickCast(find(need), state.Origin, state.Time, state.Access, retained, target);
+            if (trip == null) continue;
+            // Across species prefer the tighter deadline after comparing
+            // the best reachable window for each individual fish.
+            if (start > bestStart ||
                 start == bestStart && best != null && (trip.Close > best.Close ||
                     trip.Close == best.Close && string.CompareOrdinal(trip.Choice, best.Choice) >= 0)) continue;
             best = trip;
-            catchNeed = need;
+            catchNeed = target;
             bestStart = start;
         }
         if (best == null || catchNeed == null) return null;
-        if (habitat != null) catchNeed = catchNeed with { Habitat = habitat.Label };
-        string goal = habitat == null ? $"Try to catch {catchNeed.Label}. Still needed for this counter • {catchNeed.Quantity}." :
-            $"Try for {catchNeed.Label}. Any mix of {habitat.Label} counts • {habitat.Quantity} left.";
-        var visit = order with { Needs = new[] { catchNeed }, Place = best.Map, Action = goal,
-            Steps = new[] { $"{RouteTravel.Label(best.Map)} • {Rules.Time(best.Open)} to {Rules.Time(best.Close)}.",
+        var visit = CastVisit(order, best, catchNeed);
+        return GroupStops.CatchAttempt(visit) ? CastSet.Attach(visit, retained, order.Needs) : null;
+    }
+
+    internal static Page CastVisit(Page order, Trip trip, Requirement need)
+    {
+        string goal = need.Habitat == null ? $"Try to catch {need.Label}. Still needed for this counter • {need.Quantity}." :
+            $"Try for {need.Label}. Any mix of {need.Habitat} counts • {need.Quantity} left.";
+        return order with { Needs = new[] { need }, Place = trip.Map, Action = goal,
+            Steps = new[] { $"{RouteTravel.Label(trip.Map)} • {Rules.Time(trip.Open)} to {Rules.Time(trip.Close)}.",
                 goal, "Check all counters in the journal before handing anything in." },
-            Trip = best };
-        return GroupStops.CatchAttempt(visit) ? visit : null;
+            Trip = trip };
     }
 
     internal static Trip Bin(string id) =>

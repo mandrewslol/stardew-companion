@@ -28,7 +28,7 @@ internal static partial class RoutePlanner
     {
         var t = p.Trip!;
         return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice,
-            p.EntryBlocks != null || p.Handoffs != null || t.BeforeLeaving || ExpandedFollowUp.ReservesSlot(p.Id) ||
+            p.EntryBlocks != null || p.Handoffs != null || p.Casts != null || t.BeforeLeaving || ExpandedFollowUp.ReservesSlot(p.Id) ||
             shared?.For(p) != null ? p.Id :
             t.Via ?? p.Harvest?.Building ?? p.Mine?.Key ??
             (t.Choice == "mine:descent" ? t.Note : null),
@@ -107,12 +107,15 @@ internal static partial class RoutePlanner
     private static RoutePlan? DayPlan(TravelState state, Page[] pool, HashSet<string>? linked, SharedGoals? sharing,
         bool requireAll = false)
     {
-        if (pool.Length == 0) return null;
+        // A single order can benefit from different species in the same
+        // itinerary. Its benefit depends on the entire chosen subset.
+        if (pool.Length == 0 || sharing is { Variable: true }) return null;
         List<Page>[]? batches = null;
         int available = 26 * 60 - 1 - Minutes(state.Time);
         bool overfull = false;
         if (pool.Length > IndividualLimit)
         {
+            if (pool.Any(p => p.CastIndex > 0)) return null;
             // Alternate loads are not repeated errands. If they alone
             // overflow the day table, first see whether every actual task
             // fits at its largest load. Otherwise compare smaller loads
@@ -210,7 +213,7 @@ internal static partial class RoutePlanner
             for (int j = 0; j < n; j++)
             {
                 distance[j, i] = RouteTravel.Approach(pool[j].Trip!.Map, trip, state.Access);
-                if (page.Handoffs != null && page.Id == pool[j].Id ||
+                if ((page.Handoffs != null || page.Casts != null) && page.Id == pool[j].Id ||
                     trip.Choice.Length > 0 && pool[j].Trip!.Choice == trip.Choice ||
                     HarvestRoute.Conflict(page, pool[j]) || HighlandKey.Competes(page,pool[j]))
                     incompatible[i] |= 1 << j;

@@ -73,6 +73,7 @@ internal sealed partial class Scanner
         var access = AccessChecks(here, Carried<Axe>());
         var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess(), Partial: Partial);
         Trip? Permit(Trip t) => access(t, page.Id);
+        IEnumerable<Trip> Find(Requirement n) => GroupStops.PermittedCasts(RequestedCasts(page, n.Id), Permit);
         if (parts.Shipment is { } shipment && page.Needs is { Length: 1 } needs && needs[0] == shipment)
         {
             if (OrderVisits.Ship(page, shipment, state, Permit) is { } visit) return visit;
@@ -85,10 +86,10 @@ internal sealed partial class Scanner
             var counter = parts.Catches[0];
             var choices = candidates.Where(id => casts.ContainsKey(id) && !hiddenCasts.Contains(id) && IsFish(id))
                 .Select(id => counter with { Id = id, Label = Name(id) });
-            return OrderVisits.Habitat(page, counter.Id, choices, n => FishingStop(page, n.Id, here, Permit), state)
+            return OrderVisits.HabitatChoices(page, counter.Id, choices, Find, state)
                 ?? page with { State = State.Check, Uncertain = "Confirm a matching fish, fishing window and gear." };
         }
-        if (OrderVisits.Fishing(page, parts.Catches, n => FishingStop(page, n.Id, here, Permit), state) is { } cast)
+        if (OrderVisits.FishingChoices(page, parts.Catches, Find, state) is { } cast)
             return cast;
         if (OrderVisits.Choose(page, parts.Parts, state, Permit) is { } selected)
         {

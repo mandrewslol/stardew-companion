@@ -283,7 +283,8 @@ internal sealed partial class TaskBoard
             (plan == null || plan.DayOrder == dayOrder && CurrentTrip is { } current && current.Ids.SequenceEqual(ids) &&
                 current.Path.Arrival.SequenceEqual(plan.Path.Arrival) && current.Path.Pickups.SequenceEqual(plan.Path.Pickups) &&
                 current.Path.PickupBefore.SequenceEqual(plan.Path.PickupBefore) &&
-                current.Path.Order.Select(p => p.HandoffIndex).SequenceEqual(plan.Path.Order.Select(p => p.HandoffIndex)))) return;
+                current.Path.Order.Select(p => (p.HandoffIndex, p.CastIndex))
+                    .SequenceEqual(plan.Path.Order.Select(p => (p.HandoffIndex, p.CastIndex))))) return;
         if (ids.Length == 0)
         {
             if (!HasTrip) return;
@@ -360,6 +361,7 @@ internal sealed partial class TaskBoard
     private void UpdateTrip(RoutePlan? justPlanned)
     {
         var prior = CurrentTrip;
+        int previousCatches = sharedActions.SharedCatches;
         sharedActions.ClearGroup();
         CurrentPrep = null;
         CurrentTrip = null;
@@ -383,20 +385,25 @@ internal sealed partial class TaskBoard
             {
                 for (int i = 0; i < remaining.Length; i++)
                 {
-                    if (remaining[i].Handoffs is not { } loads) continue;
                     var primary = book!.Pages[remaining[i].Id];
+                    if (primary.Handoffs == null && primary.Casts == null)
+                    {
+                        changedPath |= prior?.Path.Order.Any(p => p.Id == primary.Id && p.Casts != null) == true;
+                        continue;
+                    }
                     if (prior?.Path.Order.FirstOrDefault(p => p.Id == primary.Id) is not { } old)
                     {
                         remaining[i] = primary;
-                        changedPath |= loads.Flexible;
+                        changedPath |= primary.Handoffs?.Flexible == true || primary.Casts?.Flexible == true;
                         continue;
                     }
-                    remaining[i] = loads.Resume(primary, old, out bool changed);
+                    remaining[i] = primary.Casts is { } casts ? casts.Resume(primary, old, out bool changed) :
+                        primary.Handoffs!.Resume(primary, old, out changed);
                     changedPath |= changed;
                 }
                 // A delivery that needed a competing item may have been
                 // skipped or changed. Give the larger load another chance.
-                if (prior != null && remaining.Any(p => p.HandoffIndex > 0))
+                if (prior != null && (previousCatches > 0 || remaining.Any(p => p.HandoffIndex > 0 || p.Casts?.Flexible == true)))
                     changedPath |= HandoffSet.ChangedPartners(prior.Path.Order, remaining);
                 // The same stops can have several legal chest orders. Recheck
                 // today's visible peers before moving a pickup across a window.
@@ -406,8 +413,8 @@ internal sealed partial class TaskBoard
                 {
                     var choices = remaining.Select(p => p.Trip!.Choice).ToHashSet(StringComparer.Ordinal);
                     if (choices.Contains(Volcano.Climb)) choices.Add(LolaOrder.Hunt);
-                    var peers = VisibleTasks.Where(p => p.Trip is { } t && choices.Contains(t.Choice) &&
-                        Timed(p) && Consider(p)).ToArray();
+                    var peers = VisibleTasks.Where(p => p.Trip != null && Timed(p) && Consider(p))
+                        .SelectMany(CastSet.Variants).Where(p => choices.Contains(p.Trip!.Choice)).ToArray();
                     if (SharedGoals.Find(peers, GoalLinks()) is { Timed: true } found) timing = found;
                 }
                 if (dayOrder) CurrentTrip = RoutePlanner.Plan(travel, remaining, preserveOrder: true, timing: timing);
@@ -431,7 +438,7 @@ internal sealed partial class TaskBoard
                         RouteFacts.Minutes(trip.Path.Arrival[end + 1]) - RouteFacts.Minutes(trip.Path.Arrival[end]) -
                         trip.Path.Order[end].Trip!.Minutes,trip.Access)) end++;
             }
-            var row = page.Handoffs == null ? Active.First(t => t.Id == page.Id) : Suggestion.From(page);
+            var row = page.Handoffs == null && page.Casts == null ? Active.First(t => t.Id == page.Id) : Suggestion.From(page);
             var steps = trip.Leg(i).AsEnumerable();
             if (end > start)
                 steps = steps.Append($"Do stops {start + 1} to {end + 1} in one visit before leaving.");
@@ -443,9 +450,13 @@ internal sealed partial class TaskBoard
             Page[]? others = null;
             if (SharedActions.Supported(page))
             {
-                var peers = Active.Concat(Upcoming).Where(s => s.Page.Trip?.Choice == page.Trip!.Choice ||
-                    page.Trip!.Choice==Volcano.Climb && s.Page.Trip?.Choice==LolaOrder.Hunt)
-                    .Select(s => book!.Pages[s.Id]);
+                var peers = page.Trip!.Choice.StartsWith("cast:", StringComparison.Ordinal)
+                    ? VisibleTasks.Where(p => p.Trip != null && !routeIds.Contains(p.Id) &&
+                        (p.Casts != null || p.Trip.Choice == page.Trip.Choice) && Timed(p) && Consider(p))
+                        .SelectMany(p => CastSet.Matching(p, page.Trip))
+                    : Active.Concat(Upcoming).Where(s => s.Page.Trip?.Choice == page.Trip.Choice ||
+                        page.Trip.Choice == Volcano.Climb && s.Page.Trip?.Choice == LolaOrder.Hunt)
+                        .Select(s => book!.Pages[s.Id]);
                 others = sharedActions.Attach(page, trip.Path.Arrival[i], peers, p => Timed(p) && Consider(p));
             }
             if (page.Hunt is { Index:1 } && prefs.SecretsEnabled &&
@@ -535,6 +546,7 @@ internal sealed partial class TaskBoard
                 Page = page with { Steps = steps.ToArray() }
             });
         }
+        changedPath |= previousCatches != sharedActions.SharedCatches;
         ordered.AddRange(Active.Where(s => !trip.Path.Order.Any(p => p.Id == s.Id)));
         Active = ordered.ToArray();
     }

@@ -687,6 +687,10 @@ internal static class RouteTravel
             }
             return false;
         }
+        // Mixed fish orders can match several stops. Score the union only
+        // once all their arrival times are known, in original input order.
+        int[]? starts = timing is { Variable: true } ? new int[n] : null;
+        Benefit maximum = starts == null ? default : timing!.Extra(pages, null);
         void Visit(int depth, int used, int from, int clock, int walked, int remaining,
             int beforeFirst, int beforeSecond, int order, Benefit missed = default)
         {
@@ -699,6 +703,7 @@ internal static class RouteTravel
             int earliest = clock + remaining + walkLeft;
             // A different order can still win by catching an extra window.
             // Missed goals only accumulate, so this bound is monotone.
+            if (depth == n && starts != null) missed += maximum - timing!.Extra(pages, starts, minutes: true);
             int priority = timing == null || bestWalk == Unreachable ? 0 : missed.CompareTo(bestMissed);
             if (earliest >= 26 * 60 || priority > 0 || priority == 0 && (earliest > bestFinish ||
                 earliest == bestFinish && walked + walkLeft >= bestWalk)) return;
@@ -763,6 +768,7 @@ internal static class RouteTravel
                     Triggers(from, Stops[SwampRoute.Maze].Index, SwampRoute.Crossing(Maps[from], clock, clock + leg), used, awaiting)) continue;
                 int finish = pages[i].EntryStart(Math.Max(clock + leg, stop.Open)) + stop.Duration;
                 if (finish > stop.Close || finish >= 26 * 60) continue;
+                if (starts != null) starts[i] = finish - stop.Duration;
                 Visit(depth + 1, used | (1 << i), stop.Map, finish, walked + leg, remaining - stop.Duration,
                     beforeFirst, beforeSecond, order | (i << shift),
                     timing?.For(pages[i]) is { Timed: true } reward ? missed + reward.Missed(finish - stop.Duration) : missed);

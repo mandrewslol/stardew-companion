@@ -185,8 +185,13 @@ internal sealed partial class Scanner
                 Pages[i] = run.Route(page, pick, JournalVisited(run.Visit.Map), t => AccessibleTrip(t, page.Id)) ?? page;
                 continue;
             }
-            // Prebuilt cart visits need the same checks as every other stop.
+            // Recheck every prebuilt catch while the original trip is attached.
             var hint = page.Trip;
+            if (hint?.Choice.StartsWith("cast:", StringComparison.Ordinal) == true && page.Subject == Subject.Journal)
+            {
+                Pages[i] = CastSet.Recheck(page, trip => AccessibleTrip(trip, page.Id));
+                continue;
+            }
             if (hint != null) page = Pages[i] = page with { Trip = null };
             if (page.Seeds is { } seedRun)
             {
@@ -230,11 +235,6 @@ internal sealed partial class Scanner
                         Action = page.Title, Uncertain = "Check whether the pickup is still available." };
                 continue;
             }
-            if (hint?.Choice.StartsWith("cast:", StringComparison.Ordinal) == true && page.Subject == Subject.Journal)
-            {
-                Pages[i] = GroupStops.CastPage(page, AccessibleTrip(hint, page.Id));
-                continue;
-            }
             if (page.GuideOnly || page.Action == "" || page.History == History.Complete ||
                 page.Uncertain != "" || page.Locked != "" || page.PriorCompletion) continue;
             if (page.Subject == Subject.Journal && page.Remaining > 0 &&
@@ -255,8 +255,9 @@ internal sealed partial class Scanner
             if (potMaterials.TryGetValue(page.Id, out var pot)) page = page with { Needs = pot };
             if (fishAttempts.TryGetValue(page.Id, out var fish))
             {
-                // FishingStop already applied the map, access and clock gates.
-                Pages[i] = GroupStops.CastPage(page, FishingStop(page, fish, here, trip => AccessibleTrip(trip, page.Id)));
+                var windows = RequestedCasts(page, fish);
+                Pages[i] = windows.Count == 0 ? GroupStops.CastPage(page, null) :
+                    GroupStops.CastChoices(page, windows, trip => AccessibleTrip(trip, page.Id), here, time, ReadTravelAccess());
                 continue;
             }
             if (hint == null && !routeHints.TryGetValue(page.Id, out hint))

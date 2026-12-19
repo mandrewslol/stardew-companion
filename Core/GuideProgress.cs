@@ -12,7 +12,7 @@ internal sealed class GuideProgress
             if (page.Gift != null && page.Subject == Subject.Journal)
                 return new("gift", page.Current, page.Target, 0, 0, 0, 0, 0, "");
             // A different load can be smaller without completing a counter.
-            var needs = page.Handoffs?.Evidence ?? page.GatherToday ?? page.Needs;
+            var needs = page.Handoffs?.Evidence ?? page.Casts?.Evidence ?? page.GatherToday ?? page.Needs;
             long missing = 0, pickup = 0, quantity = 0;
             if (needs != null)
                 foreach (var n in needs)
@@ -22,6 +22,7 @@ internal sealed class GuideProgress
                     quantity += n.Outstanding;
                 }
             var phase = page.Trip?.Choice ?? "gather";
+            if (page.Casts?.Evidence != null) phase = "order:catch";
             if (page.Hunt is { } hunt) phase+=":"+hunt.Index;
             if (page.Seeds is { } seeds) phase+=":"+seeds.Missing;
             // A sighting disappearing can send the same hunt back to the cave.
@@ -117,7 +118,7 @@ internal sealed class GuideProgress
         lead = page.Id;
         observedAt = RouteFacts.Minutes(state.Time);
         int approach = trip == null ? 0 : RouteTravel.Approach(state.Origin, page.Trip!, state.Access);
-        var selected = page.Handoffs == null ? null : page.Trip;
+        var selected = page.Handoffs == null && page.Casts == null ? null : page.Trip;
         if (visits.TryGetValue(lead, out var existing))
         {
             if (existing.SelectedDoor?.Map != selected?.Map) existing.BestApproach = approach;

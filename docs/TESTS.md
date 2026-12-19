@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.2.62 Fishing choices
+
+- [Independent schedules](../Tests/FishingScheduleChecks.cs) compare 768 combinations of fishing windows, town and beach errands, deadlines and an optional chest. Replay each selected stop and pickup. Require examples where a different location or later window strictly improves the trip.
+- [Mixed orders](../Tests/CastChoiceChecks.cs) compare both permutations of two deadlines in 576 cases. Check overlapping and disjoint intervals, opaque area IDs, withdrawn permissions, the end of the day, changed counters, stalls, retry, a partial scan and a crowded search with 641 choices for 82 tasks.
+- [Panel checks](../Tests/FishingBoardChecks.cs) verify alternate species, areas and counts across refreshes, spoiler settings, category changes, manual pins and skips. [Installed order fixtures](../Tests/JournalRouteAudit.cs) exercise split windows with invented spawn times for eligible fixed fish counters.
+- **Pending owner test** on a disposable copy. While carrying a usable rod, find a journal request with two eligible spots. Compare the proposed spot before and after a nearby errand. Open its details, toggle Fishing, skip the shared visit and check the manual pins. Verify the count and any reporting step against the journal after a real catch.
+
 ## 1.2.61 Special order handoffs
 
 - [Independent schedules](../Tests/OrderScheduleChecks.cs) enumerate 576 combinations of two to four counters, one or two competing deliveries, spare stock, deadlines, chest locations, service windows and recipient or donation rules. Compare deadlines, whole counters, distinct tasks and finish time. Replay every pickup and arrival independently.

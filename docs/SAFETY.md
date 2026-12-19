@@ -1,4 +1,4 @@
-# Save safety and mod compatibility for 1.2.61
+# Save safety and mod compatibility for 1.2.62
 
 **Scope** — Windows, Stardew Valley 1.6.15 and SMAPI 4.5.2. See the [current candidate and hash](STATUS.md) for the latest verified build. The review uses compiled code, installed assembly metadata and isolated tests. Live behavior still needs checking in the owner's game.
 
@@ -22,6 +22,12 @@ SMAPI distinguishes JSON files relative to a mod from data attached to a save. C
 5. [PreferenceSafety.ps1](../Tests/PreferenceSafety.ps1) uses the installed SMAPI data helper and serializer in a disposable workspace fixture. It checks 70 numeric paths, 17 serialized fields, missing and damaged inputs, repeated writes, legacy JSON, session-only secrets, schema changes and three rejected path escapes. The tests compare hashes and modification times for two mock saves, a mock config, another farmer's preferences and a second farm's preferences. A malformed input must remain unchanged after a failed read.
 6. [Session lifecycle fixtures](../Tests/Lifecycle/Program.cs) exercise the actual session, live guard and scheduler with stand-ins for the game, providers and SMAPI. They interrupt reads and publication in eleven ways, check that routes require a new scan after suspension, and cover nested preference callbacks and failed reads and writes. The fixtures never open a real save.
 7. The optional replay opens a main save read-only with external XML resolution disabled. A separate earlier before-and-after comparison matched every file inspected in the live Saves directory. This checks the offline audit itself. Only the [owner test](TESTS.md#owner-testing) can evaluate the running game with the deployed mods.
+
+## 1.2.62 Fishing choices
+
+[Fishing choices](../Core/CastSet.cs) keep ordinary trip descriptions and requirements from the filtered scan. The guide reuses the fishing area ID already read by the catalogue. It never casts, rolls a catch, generates an item, consumes bait or changes a journal counter. Routes cannot spend a forecast catch on another stop. [Progress checks](../Core/GuideProgress.cs) compare underlying counter totals even when the suggested species changes. Choosing a new spot adds no preference field or save data.
+
+[Tests](../Tests/CastChoiceChecks.cs) check withdrawn access, modified location and species, false progress, incomplete scans, stalls and retry. The compiled reader and preference audits still apply. Live callbacks and interactions with patched game methods need in-game testing.
 
 ## 1.2.61 Special order handoffs
 

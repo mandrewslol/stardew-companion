@@ -2,14 +2,24 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Planning only** after the authorized P34 patch, verification and push of 1.2.61. The continuous goal is stopped. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
+| Mode | **Planning only** after P34 1.2.62. The continuous goal stays stopped. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.61 (`dist/StardewCompanion-1.2.61-C1D1B3A2.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `C1D1B3A2D64B4223897DC840ED9E8F5E449392A1B0DBDAFF76BC9724638B6973` |
-| Next action | Await owner direction. A possible P34 follow-up could compare eligible fishing locations and species for an accepted order with the other planned stops and first-catch goals. |
+| Release | Stardew Companion 1.2.62 (`dist/StardewCompanion-1.2.62-F1347AD4.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `F1347AD4B2111899E0DEF9BF7722782D6A44673FE88D4437829B11FA686ECFB7` |
+| Next action | For a future P34 pass, compare eligible gathering detours against timed appointments and pickup costs. Keep uncertain finds separate from supplies on hand. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.62 • Fishing around other appointments
+
+The owner authorized one P34 optimization, verification and push. [The scanner](../Providers/GroupFishing.cs) keeps eligible locations, areas and hours. [CastSet](../Core/CastSet.cs) also retains qualifying species for supported orders. [Routes](../Core/RouteSearch.cs) can choose a later cast, another spot or another target to fit a meeting or advance a first catch. [Scoring](../Core/SharedGoals.cs) and [the panel](../Core/Walkthrough.cs) count each goal once. A different target cannot reset a stalled counter. The refresh checks caught and corrected a missed second first catch after removing a conflicting appointment.
+
+On 2026-12-18, `pwsh -NoProfile -File Build.ps1 -Package` passed with zero compiler warnings and errors. [Tests](TESTS.md#1262-fishing-choices) passed 152,878 checks, including 768 independent errand schedules and 576 mixed-order comparisons, plus 287 lifecycle assertions including 22 interruptions, 641 event eligibility cases and 1,953 shortest paths. Installed definition checks included SVE 1.15.11, RSV 2.5.17 and AGE 2.3.2, 166 vanilla fishing spawns and 82 pack fish rows. The [safety audit](SAFETY.md) retained 235 roots, 362 bodies or signatures and 50 review points. Isolated preferences and both preview modes passed. The verified Vortex archive contains only the mod DLL and manifest.
+
+`Tests/CompareLoading.ps1 -Baseline v1.2.61 -Rounds 17` matched task IDs, order and median first and final update counts in all three profiles. All 1,116 journal records, 76 target slots, 66 harvest inputs and 845 grouped or linked examples were retained. Median final times in milliseconds went from 107.832 to 109.934 for the panel, 167.297 to 168.375 for the guide and 194.043 to 195.142 for all categories. The eight-stop chest search went from 0.142 to 0.145 ms. Eleven runs of the separate 641-choice fishing search had a median of 14.135 ms in the package run. These synthetic measurements cannot establish live farm loading time.
+
+The [bounds](ROUTES.md#implementation-and-verification) allow one attempt per order per group. A visit reserves 30 minutes and never assumes a successful catch. Unknown custom area IDs can distinguish two spots without supplying a readable name. No new quest IDs. Seven script hooks still lack matching definitions. No game launch, real save access or deployment. Actual fishing positions, catches, movement and runtime patches remain unverified.
 
 ## 1.2.61 • Special order handoffs
 

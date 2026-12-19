@@ -140,7 +140,8 @@ internal sealed partial class TaskBoard
     {
         if (book == null) return;
         Sync(book);
-        if (!firstView && CurrentTrip == null && CurrentPrep == null) AdvanceGuide();
+        if (!firstView && (CurrentTrip == null && CurrentPrep == null || changedPath ||
+            CurrentTrip?.Path.Order.Any(p => p.Casts?.Flexible == true) == true)) AdvanceGuide();
     }
 
     private bool Allowed(Page page)

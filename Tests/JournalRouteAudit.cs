@@ -189,8 +189,21 @@ internal static partial class JournalRouteAudit
         Page? result;
         if (parts[0].Kind == "Fish")
         {
-            result = OrderVisits.Fishing(page, needs, n => Allow(new(map, 800, 1500, 30, "cast:" + n.Id)), state);
+            // Use invented split openings for each actual item counter.
+            result = OrderVisits.FishingChoices(page, needs, n => GroupStops.PermittedCasts(
+                GroupStops.CastWindows(n.Id, map, "", "800 1500 1600 2000", 800), Allow), state);
             if (OrderVisits.Fishing(page, needs, _ => null, state) != null) throw new InvalidOperationException(page.Id);
+            if (result != null)
+            {
+                var options = CastSet.Variants(result).ToArray();
+                if (options.Length != needs.DistinctBy(n => n.Id).Count() * 2 || options.Any(p =>
+                    p.Id != page.Id || p.Current != page.Current || p.Target != page.Target ||
+                    !GroupStops.CatchAttempt(p) || !needs.Contains(p.Needs![0]) ||
+                    Allow(p.Trip!) != p.Trip || RoutePlanner.Plan(state, [p]) == null) ||
+                    RoutePlanner.Plan(state, [options[0], options[^1]]) != null ||
+                    CastSet.Recheck(result, _ => null).Trip != null)
+                    throw new InvalidOperationException(page.Id + " invalid fishing alternative");
+            }
         }
         else if (parts[0].Kind == "Ship" && needs.Length == 1)
             result = OrderVisits.Ship(page, needs[0], state, Allow);

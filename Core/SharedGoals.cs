@@ -16,11 +16,23 @@ internal sealed class SharedGoals
     internal sealed class Stop
     {
         private List<(Page Page, Benefit Value)>? timed;
+        private Dictionary<string, (List<Page> Windows, Benefit Value)>? casts;
         internal Benefit Maximum { get; private set; }
-        internal bool Timed => timed != null;
+        internal bool Timed => timed != null || casts != null;
 
         internal void Add(Page lead, Page peer, Benefit value, bool encounter = false)
         {
+            if (peer.Casts is { Flexible: true })
+            {
+                casts ??= new(StringComparer.Ordinal);
+                if (!casts.TryGetValue(peer.Id, out var group))
+                {
+                    casts[peer.Id] = group = (new(), value);
+                    Maximum += value;
+                }
+                group.Windows.Add(peer);
+                return;
+            }
             Maximum += value;
             var trip = lead.Trip!;
             var other = peer.Trip!;
@@ -35,13 +47,50 @@ internal sealed class SharedGoals
             if (timed != null)
                 foreach (var (page, value) in timed)
                     if (!SharedActions.FitsAt(page, minute)) lost += value;
+            if (casts != null)
+                foreach (var (windows, value) in casts.Values)
+                {
+                    bool fits = false;
+                    foreach (var window in windows)
+                        if (SharedActions.FitsAt(window, minute)) { fits = true; break; }
+                    if (!fits) lost += value;
+                }
             return lost;
         }
     }
 
-    private readonly Dictionary<string, Stop> visits = new(StringComparer.Ordinal);
-    internal Stop? For(Page page) => visits.GetValueOrDefault(page.Id);
+    private readonly Dictionary<(string, int), Stop> visits = new();
+    internal Stop? For(Page page) => visits.GetValueOrDefault((page.Id, page.CastIndex));
     internal bool Timed { get; private set; }
+
+    // Two different species can both serve the same mixed order. Credit
+    // it once across the route, and never again if it has its own stop.
+    private sealed class MixedOrder
+    {
+        internal readonly Dictionary<(string, int), List<(Page Peer, Benefit Value)>> Matches = new();
+    }
+    private Dictionary<string, MixedOrder>? mixed;
+    internal bool Variable => mixed != null;
+    internal Benefit Extra(IReadOnlyList<Page> rows, int[]? times, bool minutes = false)
+    {
+        Benefit total = default;
+        if (mixed == null) return total;
+        foreach (var (id, order) in mixed)
+        {
+            Benefit best = default;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var row = rows[i];
+                if (row.Id == id) { best = default; break; }
+                if (!order.Matches.TryGetValue((row.Id, row.CastIndex), out var options)) continue;
+                foreach (var (peer, value) in options)
+                    if (value.CompareTo(best) > 0 && (times == null ||
+                        SharedActions.FitsAt(peer, minutes ? times[i] : RouteFacts.Minutes(times[i])))) best = value;
+            }
+            total += best;
+        }
+        return total;
+    }
 
     internal Benefit Missed(Journey path)
     {
@@ -49,7 +98,7 @@ internal sealed class SharedGoals
         for (int i = 0; i < path.Order.Length; i++)
             if (For(path.Order[i]) is { Timed: true } stop)
                 lost += stop.Missed(RouteFacts.Minutes(path.Arrival[i]));
-        return lost;
+        return Variable ? lost + Extra(path.Order, null) - Extra(path.Order, path.Arrival) : lost;
     }
 
     internal static SharedGoals? Find(Page[] pool, HashSet<string>? linked)
@@ -70,12 +119,23 @@ internal sealed class SharedGoals
         void Add(Page lead, Page peer, bool encounter = false)
         {
             result ??= new();
-            if (!result.visits.TryGetValue(lead.Id, out var stop)) result.visits[lead.Id] = stop = new();
+            var key = (lead.Id, lead.CastIndex);
+            if (!result.visits.TryGetValue(key, out var stop)) result.visits[key] = stop = new();
             // A last-day request should lead an ordinary shared action.
             // A verified longer expedition can instead include the deadline.
             bool urgent = RoutePlanner.Due(peer) && (RoutePlanner.Due(lead) || encounter ||
                 lead.Mine != null || peer.Mine != null || Volcano.Run(lead));
-            stop.Add(lead, peer, new(urgent ? 1 : 0, 1, RoutePlanner.GoalStep(peer, linked) ? 1 : 0), encounter);
+            Benefit value = new(urgent ? 1 : 0, 1, RoutePlanner.GoalStep(peer, linked) ? 1 : 0);
+            if (peer.Casts is { MultipleSpecies: true })
+            {
+                result.mixed ??= new(StringComparer.Ordinal);
+                if (!result.mixed.TryGetValue(peer.Id, out var order)) result.mixed[peer.Id] = order = new();
+                if (!order.Matches.TryGetValue(key, out var options)) order.Matches[key] = options = new();
+                options.Add((peer, value));
+                result.Timed = true;
+                return;
+            }
+            stop.Add(lead, peer, value, encounter);
             result.Timed |= stop.Timed;
         }
         if (groups != null)

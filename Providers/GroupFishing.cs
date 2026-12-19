@@ -33,8 +33,11 @@ internal sealed partial class Scanner
             spot.IgnoreFishData ? "600 2600" : fields.ElementAtOrDefault(5), time);
         if (windows.Count == 0) return;
         if (!casts.TryGetValue(id, out var choices)) casts[id] = choices = new();
-        foreach (var trip in windows)
+        foreach (var window in windows)
+        {
+            var trip = spot.AreaId.Length == 0 ? window : window with { FishArea = spot.AreaId };
             if (!choices.Contains(trip)) choices.Add(trip);
+        }
         if (hidden) hiddenCasts.Add(id);
     }
 
@@ -48,10 +51,10 @@ internal sealed partial class Scanner
         RouteHint(pageId, trip);
     }
 
-    private Trip? FishingStop(Page page, string id, string here, Func<Trip, Trip?> eligible)
+    private IReadOnlyList<Trip> RequestedCasts(Page page, string id)
     {
         if (!casts.TryGetValue(id, out var choices) ||
-            !page.Hidden && hiddenCasts.Contains(id) || FishGate(id) != ("", "")) return null;
-        return GroupStops.ChooseCast(choices, eligible, here, time, ReadTravelAccess());
+            !page.Hidden && hiddenCasts.Contains(id) || FishGate(id) != ("", "")) return Array.Empty<Trip>();
+        return choices;
     }
 }

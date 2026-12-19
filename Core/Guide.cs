@@ -29,6 +29,8 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     internal GiftVisit? Gift { get; init; }
     internal HandoffSet? Handoffs { get; init; }
     internal int HandoffIndex { get; init; }
+    internal CastSet? Casts { get; init; }
+    internal int CastIndex { get; init; }
     internal int Counters => Handoffs?.Count(this) ?? 1;
     internal EntryBlocks? EntryBlocks { get; init; }
     internal int EntryStart(int minute) => EntryBlocks?.Next(minute) ?? minute;

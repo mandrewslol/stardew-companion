@@ -78,6 +78,8 @@ internal static partial class RoutePlanner
         for (int i = 0; i < pages.Count; i++)
         {
             var page = pages[i];
+            for (int j = 0; j < i; j++)
+                if (pages[j].Id == page.Id) return null;
             if (page.Trip is not { } trip || trip.Cost < 0) return null;
             if (!RidgeLanding.Allowed(state,page)) return null;
             if (Volcano.Attempt(page) && (state.Partial || !state.Items.Complete ||
@@ -112,6 +114,6 @@ internal static partial class RoutePlanner
             packing = cost > 0 && journey != null ? new[] { $"Budget {cost:N0}g" } : Array.Empty<string>();
         }
         return journey == null ? null : new(journey, packing, state.Origin, state.Summit, state.Access,
-            preserveOrder || timing != null && journey.Order.Any(p => timing.For(p)?.Timed == true), pickupLines);
+            preserveOrder || timing != null && (timing.Variable || journey.Order.Any(p => timing.For(p)?.Timed == true)), pickupLines);
     }
 }

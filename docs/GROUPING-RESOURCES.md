@@ -10,13 +10,21 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Fishing choices for 1.2.62
+
+An early cast can cost a whole appointment. In one [example](../Tests/FishingBoardChecks.cs), the player starts in town at 8. Fishing there until 8:30 would miss a beach meeting that runs from 8:30 to 9. Walking to the beach first leaves time to fish there after the meeting. If the meeting disappears, the earlier cast becomes useful again.
+
+The [scanner](../Providers/GroupFishing.cs) retains eligible spawns and hours for the [route search](../Core/RouteSearch.cs). An order with several qualifying species can share one of several stops. Count its contribution once across the selected itinerary, check it at actual planned arrival, and give no extra credit if the same order already occupies a slot. [Comparisons](../Tests/CastChoiceChecks.cs) exercise full overlaps, disjoint windows and alternatives beside two different first catches.
+
+The player still needs to catch the fish. Time spent finding the precise tile, bite rates and individual fishing skill can change the actual result. The next area to examine is whether a route should choose between several eligible gathering locations for a single crafting or donation requirement.
+
 ## Competing deliveries for 1.2.61
 
 Choosing the largest load for each order independently can hide a better trip. If the only copy of an item belongs to two proposed deliveries, reserving it for the task due today can leave the rest of a multi-part order available. Another box with the same number of counters can also save a return journey.
 
 [OrderVisits](../Core/OrderVisits.cs) groups complete counters by map and box. Each combination has a service duration, an intersected deadline, directions and stack claims. A fully packed group proves its smaller subsets can fit at that same door when the window is at least as wide. Each subset still needs permission. The [planner](../Core/RouteSearch.cs) counts the order deadline once and rechecks shared supplies for the combined route. A multi-product counter earns one step.
 
-[Independent comparisons](../Tests/OrderScheduleChecks.cs) cover one flexible order and up to two deliveries on a common map. [Additional cases](../Tests/HandoffRouteChecks.cs) cover multiple orders and destinations. A group can make one stop per order. Two distinct destinations for the same order, jointly chosen fishing areas and optimal planning across future days remain separate questions.
+[Independent comparisons](../Tests/OrderScheduleChecks.cs) cover one flexible order and up to two deliveries on a common map. [Additional cases](../Tests/HandoffRouteChecks.cs) cover multiple orders and destinations. A group can make one stop per order. Two distinct destinations for the same order and optimal planning across future days remain separate questions.
 
 ## Shared stops for 1.2.60
 

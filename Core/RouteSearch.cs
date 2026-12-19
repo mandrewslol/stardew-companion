@@ -5,7 +5,7 @@ namespace StardewCompanion;
 internal static partial class RoutePlanner
 {
     private readonly record struct TrialKey(Window Window, string Item, int Quality, int Quantity,
-        string Variant, int Bag, int Stored, bool OneStack, string Unique, int Handoff);
+        string Variant, int Bag, int Stored, bool OneStack, string Unique, int Handoff, int Cast);
 
     private static TrialKey Trial(Page p, HashSet<string>? linked, SharedGoals? sharing)
     {
@@ -14,7 +14,7 @@ internal static partial class RoutePlanner
         var item = p.Needs is { Length: 1 } needs ? needs[0] : null;
         string unique = p.Handoffs != null || p.Options != 0 || p.Needs is { Length: > 1 } || item?.Pool != null ? p.Id : "";
         return new(VisitWindow(p, linked, sharing), item?.Id ?? "", item?.Quality ?? 0, item?.Quantity ?? 0,
-            item?.LotLabel ?? "", item?.Bag ?? 0, item?.Stored ?? 0, item?.OneStack == true, unique, p.HandoffIndex);
+            item?.LotLabel ?? "", item?.Bag ?? 0, item?.Stored ?? 0, item?.OneStack == true, unique, p.HandoffIndex, p.CastIndex);
     }
     internal static int IdleBefore(RoutePlan plan, TravelState state, int index)
     {
@@ -38,7 +38,11 @@ internal static partial class RoutePlanner
     {
         foreach (var task in tasks)
         {
-            if (task.Handoffs is not { Flexible: true } || state.Partial || !state.Items.Complete)
+            if (task.Casts is { Flexible: true } && !state.Partial)
+            {
+                foreach (var option in CastSet.Variants(task)) yield return option;
+            }
+            else if (task.Handoffs is not { Flexible: true } || state.Partial || !state.Items.Complete)
                 yield return task;
             else
                 foreach (var option in HandoffSet.Variants(task)) yield return option;
@@ -47,6 +51,9 @@ internal static partial class RoutePlanner
 
     internal static bool Reconsider(TravelState state, RoutePlan current, Page other)
     {
+        if (other.Casts is { Flexible: true } && !state.Partial)
+            foreach (var option in CastSet.Variants(other))
+                if (option.CastIndex > 0 && ReconsiderStop(state, current, option)) return true;
         if (other.Handoffs is { Flexible: true } && !state.Partial && state.Items.Complete)
             foreach (var option in HandoffSet.Variants(other))
                 if (option.HandoffIndex > 0 && ReconsiderStop(state, current, option)) return true;
@@ -56,6 +63,8 @@ internal static partial class RoutePlanner
     private static bool ReconsiderStop(TravelState state, RoutePlan current, Page other)
     {
         if (other.Trip is not { } trip || Earliest(state, other) == int.MaxValue) return false;
+        if (trip.Choice.StartsWith("cast:", StringComparison.Ordinal) && current.Path.Order.Any(p =>
+            p.Casts is { Flexible: true } && CastSet.Matching(p, trip).Any(v => SharedActions.Compatible(v, other)))) return true;
         if (other.Id==Reef.LateId && Reef.Valid(other) && current.Ids.Contains(Reef.DayId)) return true;
         if (Volcano.Run(other) && current.Path.Order.Any(p=>Volcano.Covers(other,p) || Volcano.Covers(p,other))) return true;
         if (MineRun.CanShare(other) && current.Path.Order.Any(p => MineRun.Covers(other, p) || MineRun.Covers(p, other))) return true;
@@ -168,7 +177,7 @@ internal static partial class RoutePlanner
 
     private static bool Tight(TravelState state, Page p)
     {
-        if (!Advances(p)) return false;
+        if (!Advances(p) || p.Casts is { Flexible: true } casts && casts.CanWait(state)) return false;
         var trip = p.Trip!;
         int limit = Minutes(state.Time) + Approach(state, state.Origin, p) + 60;
         if (p.EntryBlocks == null) return limit + trip.Minutes >= Minutes(trip.Close);
@@ -237,6 +246,14 @@ internal static partial class RoutePlanner
                     goals += extra.Goals;
                 }
             }
+            if (sharing is { Variable: true })
+            {
+                var extra = sharing.Extra(rows, times);
+                deadlines += extra.Due;
+                progress += extra.Steps;
+                shared += extra.Steps;
+                goals += extra.Goals;
+            }
             return (-deadlines, -urgent, -progress, -goals, -shared, -rows.Count);
         }
         ((int, int, int, int, int, int) Priority, int Finish, int Travel, int Saved) Rank(RoutePlan plan)
@@ -246,7 +263,8 @@ internal static partial class RoutePlanner
         }
         var ready = Visits(state, tasks).Where(p => p.Trip != null && (!MineRun.IsRun(p) || MineRun.Verified(p)))
             .Select(p => (Page:p, Earliest:Earliest(state, p)))
-            .Where(x => x.Earliest != int.MaxValue && HasSupplies(x.Page)).DistinctBy(x => (x.Page.Id, x.Page.HandoffIndex))
+            .Where(x => x.Earliest != int.MaxValue && HasSupplies(x.Page))
+            .DistinctBy(x => (x.Page.Id, x.Page.HandoffIndex, x.Page.CastIndex))
             .Select(x => (x.Page, x.Earliest, Urgent: Tight(state, x.Page)))
             .OrderByDescending(x => Due(x.Page))
             .ThenByDescending(x => Advances(x.Page))
@@ -257,9 +275,9 @@ internal static partial class RoutePlanner
         if (ready.Length == 0) return null;
         // A list of alternatives for a single task is never a crowded
         // day. Preserve the standalone winner while it is still feasible.
-        if (ready[0].Page.Handoffs != null && ready.All(x => x.Page.Id == ready[0].Page.Id))
+        if ((ready[0].Page.Handoffs != null || ready[0].Page.Casts != null) && ready.All(x => x.Page.Id == ready[0].Page.Id))
         {
-            foreach (var choice in ready.OrderBy(x => x.Page.HandoffIndex))
+            foreach (var choice in ready.OrderBy(x => x.Page.HandoffIndex).ThenBy(x => x.Page.CastIndex))
                 if (Plan(state, new[] { choice.Page }) is { } single) return single;
             return null;
         }
@@ -320,7 +338,7 @@ internal static partial class RoutePlanner
             static bool Small(Page[] pages)
             {
                 if (pages.Length <= 8) return true;
-                if (pages.Length > 80 || !pages.Any(p => p.Handoffs is { Flexible: true })) return false;
+                if (pages.Length > 80 || !pages.Any(p => p.Handoffs is { Flexible: true } || p.Casts is { Flexible: true })) return false;
                 int combinations = 1;
                 foreach (var task in pages.GroupBy(p => p.Id))
                 {
@@ -407,7 +425,7 @@ internal static partial class RoutePlanner
             bool compareLoads = largest.Counters > 1 || pool.Any(p => p.Handoffs is { Flexible: true });
             var seeds = pool.DistinctBy(p => p.Trip!.Map).Take(3).Prepend(light)
                 .Prepend(largest.Counters > 1 ? largest : pool[0]).Prepend(sharedRun ?? pool[0]).Prepend(pool[0])
-                .Concat(pool).DistinctBy(p => p.Id).Where(Novel).Take(budget).ToArray();
+                .Concat(pool).DistinctBy(p => (p.Id, p.CastIndex)).Where(Novel).Take(budget).ToArray();
             foreach (var seed in seeds)
             {
                 if (budget <= 0 || starts >= 3) break;

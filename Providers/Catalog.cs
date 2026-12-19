@@ -6,7 +6,7 @@ namespace StardewCompanion;
 internal sealed partial class Scanner
 {
     private sealed record FishingSpot(string Map, string? Season, string Condition, int Skill,
-        bool IgnoreFishData, bool MagicBait, string Area, int CatchLimit, bool? CanUseTrainingRod);
+        bool IgnoreFishData, bool MagicBait, string Area, int CatchLimit, bool? CanUseTrainingRod, string AreaId);
     private readonly Dictionary<string, List<string>> offers = new(), recipeShops = new(), forage = new(), geodes = new();
     private readonly Dictionary<string, List<FishingSpot>> spawns = new();
     private readonly Dictionary<string, SeasonWindow> fishWindows = new();
@@ -188,7 +188,7 @@ internal sealed partial class Scanner
                 if (!string.IsNullOrEmpty(spawn.PerItemCondition)) conditions += ", unverified";
                 var spot = new FishingSpot(key, spawn.Season?.ToString(), conditions,
                     spawn.MinFishingLevel, spawn.IgnoreFishDataRequirements, spawn.RequireMagicBait, area, spawn.CatchLimit,
-                    spawn.CanUseTrainingRod);
+                    spawn.CanUseTrainingRod, spawn.FishAreaId ?? "");
                 Record(spawns, spawn.ItemId, spot);
                 if (spawn.RandomItemId != null)
                     foreach (var choice in spawn.RandomItemId) Record(spawns, choice, spot);

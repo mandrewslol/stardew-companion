@@ -5,6 +5,8 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
     string Choice = "", int Cost = 0, string Note = "")
 {
     internal string ReturnBox { get; init; } = "";
+    // Preserve opaque expansion area IDs without putting them in the HUD.
+    internal string FishArea { get; init; } = "";
     // Already inside a room that may not allow re-entry.
     internal bool BeforeLeaving { get; init; }
     // The observed handoff isn't an independent scheduled visit. Clip the

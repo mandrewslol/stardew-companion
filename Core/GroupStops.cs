@@ -42,8 +42,8 @@ internal static class GroupStops
             var routed = page with { Trip = visit };
             if (RouteFacts.Candidate(routed)) return routed;
         }
-        return page.GatherToday == null && page.Trip == null ? page :
-            page with { GatherToday = null, Trip = null };
+        return page.GatherToday == null && page.Trip == null && page.Casts == null ? page :
+            page with { GatherToday = null, Trip = null, Casts = null, CastIndex = 0 };
     }
 
     // One attempt, never a guaranteed catch. Data/Fish lists pairs of
@@ -64,19 +64,60 @@ internal static class GroupStops
         return windows;
     }
 
-    // Keep every interval until door, festival and travel checks have run.
-    // A later local window can lose to a reachable spot that opens sooner.
-    internal static Trip? ChooseCast(IEnumerable<Trip> options, Func<Trip, Trip?> eligible,
+    // Access can narrow the observed window, never replace the spawn.
+    internal static Trip? PermittedCast(Trip option, Func<Trip, Trip?> eligible)
+    {
+        if (eligible(option) is not { } trip || trip.Open < option.Open || trip.Close > option.Close ||
+            !RouteFacts.Fits(trip, trip.Open, null) || RouteFacts.Minutes(trip.Open) + trip.Minutes >= 26 * 60)
+            return null;
+        return trip == option || trip == (option with { Open = trip.Open, Close = trip.Close }) ? trip : null;
+    }
+
+    internal static IEnumerable<Trip> PermittedCasts(IEnumerable<Trip> options, Func<Trip, Trip?> eligible)
+    {
+        foreach (var option in options)
+            if (PermittedCast(option, eligible) is { } trip) yield return trip;
+    }
+
+    internal static Page CastChoices(Page page, IEnumerable<Trip> options, Func<Trip, Trip?> eligible,
         string here, int time, TravelAccess access)
+    {
+        var need = page.Subject == Subject.Journal && page.Needs is { Length: 1 } needs ? needs[0] : null;
+        string id = need?.Id ?? page.Item;
+        if (!page.Active || page.History != History.Incomplete || !id.StartsWith("(O)", StringComparison.Ordinal) ||
+            id.Length <= 3 || id[3] == '-') return CastPage(page, null);
+        if (page.Subject == Subject.Fishing)
+        {
+            if (page.Current > 0 || page.Needs is { Length: > 0 }) return CastPage(page, null);
+        }
+        else if (need is not { Fresh: true, Quantity: > 0, Quality: 0, Bag: 0, Stored: 0 }) return CastPage(page, null);
+        var retained = new List<(Trip Trip, Requirement? Need)>();
+        var (best, _) = PickCast(PermittedCasts(options, eligible), here, time, access, retained, need, page.Item);
+        var primary = CastPage(page, best);
+        return primary.Trip == null ? primary : CastSet.Attach(primary, retained);
+    }
+
+    internal static Trip? ChooseCast(IEnumerable<Trip> options, Func<Trip, Trip?> eligible,
+        string here, int time, TravelAccess access) =>
+        PickCast(PermittedCasts(options, eligible), here, time, access).Trip;
+
+    // Preserve the standalone pick for this species, but keep every other
+    // reachable window available for a route starting with another stop.
+    internal static (Trip? Trip, int Start) PickCast(IEnumerable<Trip> allowed, string here, int time, TravelAccess access,
+        List<(Trip Trip, Requirement? Need)>? retained = null, Requirement? need = null, string? collectionId = null)
     {
         Trip? best = null;
         int bestStart = int.MaxValue, bestWalk = int.MaxValue;
-        foreach (var option in options)
+        string? choice = (need?.Id ?? collectionId) is { } id ? "cast:" + id : null;
+        foreach (var trip in allowed)
         {
-            if (eligible(option) is not { } trip) continue;
+            if (trip is not { Minutes: 30, Cost: 0, Via: null, BeforeLeaving: false, ReturnBox: "" } ||
+                choice != null && trip.Choice != choice) continue;
             int walk = RouteTravel.TravelMinutes(here, trip.Map, access);
             if (!RouteFacts.Fits(trip, time, null, walk)) continue;
             int start = RouteFacts.StartMinute(trip, time, walk);
+            if (start + trip.Minutes >= 26 * 60) continue;
+            retained?.Add((trip, need));
             if (best == null || start < bestStart ||
                 start == bestStart && (walk < bestWalk || walk == bestWalk &&
                     (trip.Close > best.Close || trip.Close == best.Close && string.CompareOrdinal(trip.Map, best.Map) < 0)))
@@ -86,7 +127,7 @@ internal static class GroupStops
                 bestWalk = walk;
             }
         }
-        return best;
+        return (best, bestStart);
     }
 
     internal static Trip? Pot(string habitat, string here) => habitat switch

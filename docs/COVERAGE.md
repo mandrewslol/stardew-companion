@@ -1,6 +1,8 @@
-# Coverage of 1.2.61
+# Coverage of 1.2.62
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
+
+Routes can compare eligible rod fishing areas and hours for requests, first catches and supported special orders. An accepted order can target one of several exact catches or a species matching a supported habitat tag. Only one attempt per order goes into a group. The suggestion can change with other appointments, a gear change, access or weather. Crab pots have separate requirements. An unknown custom area ID can distinguish two spots even when the guide has no readable label for either one. Custom scripts, exact casting positions and catch probability remain limitations.
 
 For accepted [special orders](ROUTES.md), the planner can choose a different valid delivery load, recipient group or box when a second task needs the same supplies or has a closing window. This includes verified deliveries for the Legendary Trio, monster crops, Lola, Daia and the swamp repair. Each order gets one stop per group. The guide can choose another stop after observing new progress. The change covers delivery and donation choices within supported orders. It adds no quest IDs or new story prerequisites.
 

@@ -7,6 +7,7 @@ internal sealed class SharedActions
 {
     private readonly Dictionary<string, Page[]> companions = new(StringComparer.Ordinal);
     private readonly HashSet<string> covered = new(StringComparer.Ordinal);
+    private readonly HashSet<string> sharedCatches = new(StringComparer.Ordinal);
     private sealed record Hold(string Lead, Trip Visit, int Quantity, int? Current, bool Skipped, string? HarvestCounter,
         long Remaining);
     private readonly Dictionary<string, Hold> held = new(StringComparer.Ordinal);
@@ -103,7 +104,7 @@ internal sealed class SharedActions
         {
             if (!MineRun.Covers(lead, p)) return false;
         }
-        else if (t.Note != visit.Note || t.Minutes != visit.Minutes) return false;
+        else if (t.Note != visit.Note || t.FishArea != visit.FishArea || t.Minutes != visit.Minutes) return false;
         if (lead.Mine == null && p.Mine == null && t.Choice == "mine:descent" &&
             p.Current.HasValue && lead.Current.HasValue && p.Current != lead.Current) return false;
         if (p.Harvest != lead.Harvest || t.ReturnBox != "" && t.ReturnBox != visit.ReturnBox || p.Gift != lead.Gift)
@@ -134,13 +135,16 @@ internal sealed class SharedActions
         if (!lead.EntryAvailable(arrival)) return null;
         var visit = lead.Trip!;
         int minute = RouteFacts.Minutes(arrival);
+        bool fishing = visit.Choice.StartsWith("cast:", StringComparison.Ordinal);
         List<Page>? matches = null;
         foreach (var p in visible)
         {
+            if (fishing && sharedCatches.Contains(p.Id)) continue;
             // A single bus ticket gets the player to both sides of the board.
             int? reserved = visit.Choice == FestivalBoard.Choice && p.Trip == visit ? visit.Cost : null;
             if (p.Trip is not { } t || !RouteFacts.Fits(t, t.Open, reserved) || !FitsAt(p, minute) ||
                 !Compatible(lead, p) || !eligible(p)) continue;
+            if (fishing) sharedCatches.Add(p.Id);
             (matches ??= new()).Add(p);
             if (SinglePeer(lead)) break;
         }
@@ -153,6 +157,7 @@ internal sealed class SharedActions
     }
 
     internal bool Covered(string id) => covered.Count > 0 && covered.Contains(id);
+    internal int SharedCatches => sharedCatches.Count;
 
     internal static IEnumerable<string> Directions(Page lead, Page[] others)
     {
@@ -281,13 +286,21 @@ internal sealed class SharedActions
                 p.Harvest == null ? null : p.Needs![0].Id, p.Remaining);
     }
 
-    internal bool Held(Page page, bool deferredOnly = false) =>
-        held.TryGetValue(page.Id, out var hold) && (!deferredOnly || !hold.Skipped) &&
-        (hold.Visit.LastStop || hold.Visit.Choice == ForestHunt.Choice ? page.Trip?.Choice == hold.Visit.Choice :
+    internal bool Held(Page page, bool deferredOnly = false)
+    {
+        if (!held.TryGetValue(page.Id, out var hold) || deferredOnly && hold.Skipped) return false;
+        if (page.Casts != null && page.Trip != hold.Visit)
+        {
+            var same = CastSet.Matching(page, hold.Visit).FirstOrDefault(p => p.Trip == hold.Visit);
+            if (same == null) return false;
+            page = same;
+        }
+        return (hold.Visit.LastStop || hold.Visit.Choice == ForestHunt.Choice ? page.Trip?.Choice == hold.Visit.Choice :
             hold.HarvestCounter == null ? page.Trip == hold.Visit :
             page.Harvest != null && page.Needs?.FirstOrDefault()?.Id == hold.HarvestCounter) &&
         (hold.Skipped || !(page.Current > hold.Current) && (!(hold.Visit.LastStop || page.Mine != null) || page.Remaining >= hold.Remaining) &&
             (page.Needs?.FirstOrDefault()?.Outstanding ?? 0) >= hold.Quantity);
+    }
 
     internal void Check(Index visible, GuideProgress progress, HashSet<string> completed)
     {
@@ -314,6 +327,7 @@ internal sealed class SharedActions
     {
         companions.Clear();
         covered.Clear();
+        sharedCatches.Clear();
     }
 
     internal void Reset(bool newDay = false)
