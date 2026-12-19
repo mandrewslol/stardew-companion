@@ -230,6 +230,24 @@ $game = [Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $GamePath 'Star
 try {
     Assert-MachineMethods $game
     Assert-HuntMethods $game
+    # The pack's condition spelling differs from the actual save flag.
+    # Pin the exact membership key and the pending farm-wide delivery.
+    $mart = $game.MainModule.GetType('StardewValley.Locations.JojaMart')
+    Assert-MethodEvidence $mart 'buyMovieTheater' @('ldstr ccMovieTheater','ldstr ccMovieTheaterJoja',
+        'call StardewValley.Game1::addMailForTomorrow')
+    Assert-MethodEvidence $mart 'answerDialogue' @('ldstr JojaMember','call StardewValley.Game1::addMailForTomorrow',
+        'ldstr 26','callvirt StardewValley.Farmer::removeQuest')
+    $member = ($mart.Methods | Where-Object Name -CEQ 'answerDialogue').Body.Instructions |
+        Where-Object { $_.OpCode.Name -ceq 'ldstr' -and $_.Operand -ceq 'JojaMember' }
+    Assert-Story ($member.Next.OpCode.Name -ceq 'ldc.i4.1' -and $member.Next.Next.OpCode.Name -ceq 'ldc.i4.1' -and
+        $member.Next.Next.Next.Operand.Name -ceq 'addMailForTomorrow') 'membership is queued for all players without a letter'
+    $form = $game.MainModule.GetType('StardewValley.Menus.JojaCDMenu')
+    $repairs = @('ldstr ccVault','ldstr ccPantry','ldstr ccBoilerRoom','ldstr ccCraftsRoom','ldstr ccFishTank')
+    $purchases = @('ldstr jojaVault','ldstr jojaPantry','ldstr jojaBoilerRoom','ldstr jojaCraftsRoom','ldstr jojaFishTank')
+    Assert-MethodEvidence $form '.ctor' ($repairs + 'call StardewValley.Utility::doesAnyFarmerHaveOrWillReceiveMail')
+    Assert-MethodEvidence $form 'receiveLeftClick' ($repairs + $purchases + 'call StardewValley.Game1::addMailForTomorrow')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Utility')) 'hasFinishedJojaRoute' (
+        $repairs + $purchases + 'ldstr JojaMember')
     Assert-WineMethod $game
     Assert-LolaMethods $game
     Assert-MineralMethods $game
@@ -559,6 +577,18 @@ foreach ($pack in $roots.Keys) {
     $path = Join-Path $mods $roots[$pack]
     if (!(Test-Path -LiteralPath $path -PathType Container)) { Write-Warning "Skipping unavailable $pack"; continue }
     $known[$pack] = $path
+    if ($pack -ceq 'SVE') {
+        $morris = Read-CompanionPackJson ([IO.File]::ReadAllText((Join-Path $path 'code/NPCs/Morris.json'))) 'Morris'
+        $desk = 0
+        foreach ($patch in $morris['Changes']) {
+            if ($null -eq $patch['FromFile'] -or $patch['FromFile'].ToString() -notlike '*/MorrisDeskSpeak.tbin') { continue }
+            Assert-Story ($patch['Target'].ToString() -ieq 'Maps/JojaMart' -and
+                $patch['When']['HasSeenEvent'].ToString() -ceq '502261' -and
+                $patch['When']['HasSeenEvent |contains=6665290'].ToString() -ieq 'false') 'Expanded theater desk lock'
+            $desk++
+        }
+        Assert-Story ($desk -eq 1) 'one Expanded desk replacement'
+    }
     if ($pack -ceq 'RSV') { Read-RidgeChoiceObjects $path }
     $reader = New-ContentReader $path
     $q = $quests.Count
@@ -1021,3 +1051,7 @@ if ($known.Count -eq 3) {
 }
 Write-Output "Local story-ids.tsv verified $($records.Count) rows: $($quests.Count) quests, $($orders.Count) orders, $($entries.Count) events, $($missing.Count) hooks from optional farm packs"
 Write-Output 'Static reach only. Include conditions, settings, randomized board offers, removals and DLL behavior can change live availability.'
+if ($known.Count -eq 3) {
+    pwsh -NoProfile -File (Join-Path $PSScriptRoot 'StoryLinks.ps1') -Journal $report -GamePath $GamePath
+    if ($LASTEXITCODE) { throw 'Story reference review failed' }
+}

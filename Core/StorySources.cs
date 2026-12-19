@@ -11,6 +11,11 @@ internal static class StorySources
 {
     internal static readonly IReadOnlyDictionary<string, StorySource> Events = Index();
 
+    // These Content Patcher conditions look at the whole farm. Keep their
+    // guide links without implying a required personal replay.
+    internal static string EarlierLabel(string id) => id is "1000038" or "1337932" or "908074"
+        ? "Earlier scene (any player)" : "Earlier scene";
+
     private static Dictionary<string, StorySource> Index()
     {
         var rows = new Dictionary<string, StorySource>(896, StringComparer.Ordinal);

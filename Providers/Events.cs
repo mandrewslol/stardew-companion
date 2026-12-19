@@ -533,7 +533,7 @@ internal sealed partial class Scanner
                 }
                 if (id == Badlands.Unlock)
                 {
-                    foreach (var prior in Badlands.Required(Has("jojaMember")))
+                    foreach (var prior in Badlands.Required(Has(CommunityProgress.Membership)))
                     {
                         body.Append(facts.Seen(prior) ? "\nMet   " : "\nNeeded   ").Append(facts.EventLabel?.Invoke(prior) ?? prior);
                         links = links.Append("event:" + prior).ToArray();

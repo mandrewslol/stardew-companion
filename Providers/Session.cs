@@ -224,6 +224,18 @@ internal sealed class Session : IDisposable
         stamp.Add(player.mailReceived.Contains("HasUnlockedSkullDoor"));
         stamp.Add(player.mailReceived.Contains("VisitedQuarryMine"));
         stamp.Add(Game1.MasterPlayer.mailReceived.Contains("ccCraftsRoom"));
+        // Purchases queue silent mail for the farm, even with separate
+        // wallets. A second project can replace a letter at the same count.
+        void CommunityMail(Farmer farmer)
+        {
+            stamp.Add(farmer.mailReceived.Contains(CommunityProgress.Membership));
+            var queue = farmer.mailForTomorrow;
+            if (queue.Count > 0)
+                foreach (string flag in CommunityProgress.PendingMail)
+                    if (queue.Contains(flag)) stamp.Add(flag);
+        }
+        CommunityMail(player);
+        if (!ReferenceEquals(player, Game1.MasterPlayer)) CommunityMail(Game1.MasterPlayer);
         void QuestState(Quest? quest)
         {
             if (quest == null) return;

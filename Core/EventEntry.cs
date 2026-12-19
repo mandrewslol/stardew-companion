@@ -294,7 +294,7 @@ internal static class EventEntry
             }
             return visit;
         }
-        if (id is "908090" or "908091" && !f.Mail("jojaMember"))
+        if (id is "908090" or "908091" && !f.Mail(CommunityProgress.Membership))
             return Wait(r with { Safe = false }, "This connection needs the Joja route.");
         if (id == Pondwood.Unlock && r.Map == "Town")
         {
@@ -325,7 +325,7 @@ internal static class EventEntry
                 return Wait(visit, "Finish returning the magic ink to open the southeast path.");
             if (id == "908076" && !any(ForestVisits.FirstSpring))
                 return Wait(visit, "Visit the spring first, then leave and return.");
-            if (id == "908077" && (f.Mail("jojaMember") || !f.Seen(ForestVisits.FirstWoods)))
+            if (id == "908077" && (f.Mail(CommunityProgress.Membership) || !f.Seen(ForestVisits.FirstWoods)))
                 return Wait(visit, "Requires the first woods visit on the Community Center path.");
             return visit;
         }

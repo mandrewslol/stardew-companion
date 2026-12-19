@@ -1,0 +1,57 @@
+# Story routes and completion
+
+**Spoilers in the linked research.** The references describe choices, rewards, hidden areas and endings. They are for testing the guide. Nothing here changes a farm or reveals an entry in the game.
+
+| Reviewed version | Decisions and evidence |
+| --- | --- |
+| [Stardew Valley 1.6.15](BASE.md) | Perfection, town paths, shared repairs, late-game access, missed windows and co-op |
+| [Stardew Valley Expanded 1.15.11](EXPANDED.md) | Town consequences, replacements, conditional scenes, shared milestones and orders |
+| [Ridgeside Village 2.5.17](RIDGESIDE.md) | Boards, transport, story branches, team projects, map changes and relationship choices |
+| [Adventurer’s Guild Expanded 2.3.2](GUILD.md) | Research paths, optional requests, recovery routes, different player roles and shared supplies |
+
+## What the walkthrough should optimize
+
+First identify the player's reachable outcomes. A single playthrough can reach the game's Perfection target without earning both mutually exclusive achievements, dating every candidate or seeing every story variant. Report official progress, other reachable goals, optional stories and unresolved evidence separately. Preserve recorded progress from previous choices. Never mark the alternative completed to make a count balance.
+
+Next find actions that advance those outcomes. A necessary condition for a secret scene may be irrelevant to the player's selected goals. A convenient detour does not become mandatory because it shares a destination. Never automate a permanent story choice. If the only supported route needs a decision, explain the decision within the permitted spoiler scope.
+
+## What the existing links actually do
+
+| Link | Use in Companion | How to disprove an incorrect link |
+| --- | --- | --- |
+| Earlier scene in [StorySources](../../Core/StorySources.cs) | [StoryCatalogue](../../Providers/StoryCatalogue.cs) gives one clue for a dormant scene. | Find a live alternative or another farmer who satisfies that gate. The clue alone cannot schedule a visit. |
+| Quest continuation | [StoryCatalogue](../../Providers/StoryCatalogue.cs) displays nearby stages in both directions. Its quest step selection rejects ambiguous predecessors, incompatible farm types, host restrictions and competing starts. | Start on the other farm type, earn the quest by mail, or load a current journal after skipping a predecessor. |
+| Live scene requirement | [EventRules](../../Core/EventRules.cs) parses effective conditions. [StoryImpact](../../Core/StoryImpact.cs) promotes a single unmet positive predecessor only when the parsed variants agree. | Add a second blocker, a clear alternative, a missing location, a different date, a negative gate or an unverified condition. No automatic boost for an ambiguous dependency. |
+| Follow | [GoalGuide](../../Core/GoalGuide.cs) traverses explicit goal steps, directed prerequisites and selected collections. [Walkthrough](../../Core/Walkthrough.cs) can also favor links from incomplete Perfection or achievement summaries. | Give the page an unrelated link or an excluded prerequisite. Check both Follow and automatic ranking. Never use the reference to bypass a closed branch. |
+| Same trip | [SharedActions](../../Core/SharedActions.cs), [MineRun](../../Core/MineRun.cs) and [RouteBudget](../../Core/RouteBudget.cs) check compatible actions, location, timing and resources. | Give the group one fewer item, a different floor range, a closed gate or a second claim on a consumable. Compare each objective's own counter before and after. |
+
+## Independent comparison of the installed definitions
+
+The 1.3.9 review used [StoryAudit](../../Tests/StoryAudit.ps1) for the inventory and [StoryLinks](../../Tests/StoryLinks.ps1) for an independent comparison of earlier-scene clues against raw data. Each number counts distinct catalogue IDs within a pack. A replacement of a base ID stays in the base row. The last four columns overlap.
+
+| Origin | Quests | Orders | Events | Earlier clues | Multiple raw definitions | Multiple positive prior scenes in a variant | Negative scene gate | Direct patch condition |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Base | 66 | 33 | 177 | 41 | 46 | 4 | 7 | 11 |
+| Expanded | 0 | 15 | 335 | 136 | 62 | 10 | 36 | 172 |
+| Ridgeside | 40 | 35 | 333 | 213 | 21 | 13 | 12 | 26 |
+| Guild Expanded | 24 | 0 | 51 | 39 | 2 | 7 | 1 | 18 |
+| **Total** | **130** | **83** | **896** | **429** | **131** | **34** | **56** | **227** |
+
+* Each event had at least one matching definition. Of 429 clues, 410 matched single positive entry clauses in all examined variants, 16 matched local patch conditions and three matched any-player conditions. See [Content Patcher player scope](https://github.com/Pathoschild/StardewMods/blob/develop/ContentPatcher/docs/author-guide/tokens.md#hasseenevent). All three shared cases are in Expanded.
+* The 17 recorded quest continuations come from nine base and eight Guild Expanded successor links. The scarecrow tutorial is the only convergence in that field. Neither those chains nor the single-clue chains contain a cycle. Most story transitions use other mechanisms, including real journal changes, decisions, event commands, mail and code hooks.
+* All examined variants of 92 events had explicit spouse gates. All were already marked optional or scripted. This check misses relationships gated by friendship, invitations or earlier scenes. The high-friendship report deliberately includes ordinary non-romanceable villagers for manual review.
+* All examined variants of 82 events required the host. At the time of review, 50 lacked an optional or scripted classification. Of these, 41 had a literal broadcast in at least one variant. The [event reference](https://stardewvalleywiki.com/Modding:Event_data) distinguishes a trigger from a broadcast. Check the current farmer's record separately, including after joining late or reconnecting.
+
+The check reads untranslated base files and direct, non-null event entries from the three installed packs. It does not apply patch order, evaluate nested includes, run event bodies, resolve every template, prove a given player can trigger an entry, or identify every possible script-generated task. A matching earlier scene could still be insufficient. An inventory match and a passing [grouping example](../COVERAGE.md) cannot prove a 100% playthrough.
+
+## Regression scenarios in priority order
+
+These are review targets. [Verification notes](../TESTS.md) describe automated checks and [current results](../STATUS.md) identify shipped changes.
+
+1. **Town paths.** Test an undecided farm, some donations, one fully repaired room, a queued switch, membership received, a pending payment, both ceremonies independently and contradictory host records. Include a real outstanding personal visit. An inherited repair must never require a second payment.
+2. **Expansion crossovers.** Recheck every branch after the choice and after the relevant ceremony. Compare a personal scene, host scene, any-player patch, team order and existing character unlock. Retain genuine current progress. Block newly impossible advice across Upcoming, Active, Follow, category summaries, orders and shopping.
+3. **Other irreversible choices.** Compare both research paths, an early decision, each declined invitation, recipe recovery, alternate endings and different farm types. Explicit opt-in can reveal a reference. It cannot reopen a closed path.
+4. **Co-op and timing.** Run the same sequence for the host, an online guest and a later arrival. Vary the queue, mailbox, read letter, access, temporary door closure, season and year. A scene marked seen by a patch may satisfy a gate even when the cutscene never played.
+5. **Efficiency.** Compare independent trips and a combined trip against the same stock, allowance, travel windows and counters. Plan the shared action only when both objectives remain eligible on arrival. Re-evaluate after accepting an offer, spending an item, changing an area or watching a scene.
+
+When evidence conflicts, prefer the effective installed data and observable state. Record the exact discrepancy and a counterexample. Unknown history stays under review. Verify that turning off secrets or a relationship removes all derived hints, including shared shopping lists. Keep the game, saves and installations read-only.

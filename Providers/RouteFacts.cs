@@ -80,7 +80,7 @@ internal sealed partial class Scanner
             "Custom_Ridgeside_SummitFarm" => host.mailReceived.Contains("RSV.FixedMinecart"),
             RidgeShrine.Falls when id == RidgeShrine.Guide => ShrineBridge(),
             "CommunityCenter" => Game1.MasterPlayer.mailReceived.Contains("ccDoorUnlock") &&
-                !Game1.MasterPlayer.mailReceived.Contains("JojaMember"),
+                !Game1.MasterPlayer.mailReceived.Contains(CommunityProgress.Membership),
             "AbandonedJojaMart" => id.StartsWith("bundle:", StringComparison.Ordinal) || id == "community:Store",
             "BoatTunnel" => Has("willyBackRoomInvitation") || Game1.MasterPlayer.mailReceived.Contains("willyBoatFixed"),
             "WizardHouse" => Has("wizardJunimoNote") || Has("canReadJunimoText") || visited || id == "community:next",

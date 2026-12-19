@@ -1,6 +1,14 @@
 # Completion and offline directions
 
-This guide covers 1.3.5. Recipes appear in the cooking and crafting checklists. The optional Wedding Ring is excluded from the totals.
+Recipes appear in the cooking and crafting checklists. The optional Wedding Ring is excluded from the totals.
+
+### Community Center or Joja
+
+Buying items at either store leaves the choice open. While bundles are available, Follow can point you to a donation in an open room to unlock the next one. When the host buys a membership, the guide pauses the old path while the game processes it. Confirmed membership switches the repair checklist to development projects. A completed room keeps its repair. Partially filled rooms give no discount on the [development form](https://stardewvalleywiki.com/Joja_Community_Development_Form).
+
+For a farmhand, the guide checks the host's repairs before recommending payment. A pending purchase or disagreement between records can leave a project in Review. A personal visit already accepted before joining may still be available. An obsolete bundle stops directing Routes after the switch. Manual pins stay saved.
+
+Expanded can also lock the last Joja offer behind a personal story event. Follow respects your event and relationship settings. If the offer is still locked, the guide will hold the purchase until your own scene is recorded.
 
 ## Traveling Cart
 

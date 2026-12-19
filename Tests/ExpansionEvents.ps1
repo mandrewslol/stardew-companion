@@ -693,9 +693,9 @@ if ($installed.SVE) {
     Confirm-Event 908074 $true Now
     $seen.UnionWith([string[]]@('1337098','908073','908074','908076'))
     Confirm-EventRow $paths[0] $false Blocked
-    $null = $flags.Add('jojaMember')
+    $null = $flags.Add('JojaMember')
     Confirm-EventRow $paths[2] $true Now
-    $null = $flags.Remove('jojaMember')
+    $null = $flags.Remove('JojaMember')
     $seen.UnionWith([string[]]@('908075','908077'))
     Confirm-EventRow $paths[0] $true Now
     Confirm-EventRow $paths[1] $true Now
@@ -913,7 +913,7 @@ if ($installed.SVE) {
     Confirm-Event 1000007 $true Now
     $facts.Time = 1200
     $points.Apples = 2499
-    $null = $flags.Add('jojaMember')
+    $null = $flags.Add('JojaMember')
     Confirm-Event 1000007 $false Blocked
     Confirm-Event 7776008 $false Blocked
     Confirm-Event 908077 $false Blocked

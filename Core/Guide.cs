@@ -112,6 +112,8 @@ internal sealed class Preferences
 
 internal sealed class Index
 {
+    private readonly HashSet<string>? gatedRooms;
+    internal bool NeedsOpenRoom(string room) => gatedRooms?.Contains(room) == true;
     private readonly List<Page> panelSecrets = new();
     private bool visibleSpoilers;
     private static bool ConcealedGuild(Page page) => page.Hidden && page.Subject == Subject.Achievements &&
@@ -137,6 +139,13 @@ internal sealed class Index
         Pages = new(pages.TryGetNonEnumeratedCount(out int count) ? count : 0, StringComparer.Ordinal);
         foreach (var page in pages)
         {
+            // Keep only the gate for known repair rooms. Never copy hidden
+            // titles, links or entries into the unrevealed index.
+            if (page is { Subject: Subject.Bundles, Hidden: true, GuideOnly: true, History: History.Incomplete,
+                    Place: "CommunityCenter", GoalSteps.Length: 1, BundleRoom: "Vault" or "Pantry" or "BoilerRoom",
+                    Locked: "", Uncertain: "" } && page.GoalSteps[0] == "community:open" &&
+                page.Id.StartsWith("bundle:", StringComparison.Ordinal))
+                (gatedRooms ??= new(StringComparer.Ordinal)).Add(page.BundleRoom);
             if (page.Subject == Subject.Secrets || page.Hidden && page.RequiresEvent != null ||
                 ConcealedGuild(page) && page.Active && page.History == History.Incomplete && !page.GuideOnly &&
                 (page.Mine?.Combat?.IsGuild == true || page.Id == Volcano.Flames) ||

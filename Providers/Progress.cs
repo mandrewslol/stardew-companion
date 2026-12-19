@@ -226,6 +226,18 @@ internal sealed partial class Scanner
                 uncertain: done || action == "" ? "" : uncertain,
                 goalSteps: !done && nextStep != null ? new[] { nextStep } : null);
         }
+        void RepairGoal(string key, string title, string flag, string room, string place)
+        {
+            var history = communityRepairs.GetValueOrDefault(flag, History.Unknown);
+            string hint = history == History.Complete ? "Repairs are complete on this farm." :
+                history == History.Unknown ? "A repair is pending or farm records differ. Check with the host." :
+                communityBranch == CommunityBranch.Joja ? "Fund the corresponding development project at JojaMart." :
+                communityBranch == CommunityBranch.Open ? "Complete the " + room + " in the Community Center." :
+                "Wait until the farm's current path is confirmed.";
+            Add("unlock:" + key, Subject.Unlocks, title, hint, history == History.Complete ? State.Reference : State.Check,
+                history, place, hidden: !Has("canReadJunimoText") && communityBranch != CommunityBranch.Joja,
+                hint: EventPlace(place));
+        }
         int floor = ProgressPaths.NextFloor(p.deepestMineLevel);
         string? mineQuest = p.questLog.FirstOrDefault(q => q != null && !q.destroy.Value && !q.completed.Value &&
             Orders.MineTarget(q.id.Value ?? "") == floor)?.id.Value;
@@ -246,7 +258,7 @@ internal sealed partial class Scanner
                 "Follow the Initiation entry in your journal, then enter the guild.",
             letter ? "Farm" : "AdventureGuild", !letter && !Has("guildQuest") && !Has("guildMember"),
             new[] { "quest:15", "quest:16" }, action: letter ? "Read the guild invitation" : "", nextStep: initiation);
-        Goal("bus", "Desert bus", Has("ccVault"), "Complete the Vault or the corresponding development project, then visit the bus stop.", "BusStop", !Has("canReadJunimoText") && !Has("JojaMember"));
+        RepairGoal("bus", "Desert bus", "ccVault", "Vault", "BusStop");
         bool expanded = Mod("FlashShifter.StardewValleyExpandedCP");
         // Both Expanded key scenes require the guild introduction. The
         // friendship and mine paths to the later scene are alternatives.
@@ -304,7 +316,7 @@ internal sealed partial class Scanner
         // remains useful once invited, including parts beyond the next visit.
         if (invited && !repaired && !supplied)
             shopping["unlock:boat"] = Pages[^1] with { Needs = parts, Locked = "" };
-        Goal("greenhouse", "Greenhouse", Has("ccPantry"), "Finish the Pantry or its development project. Check the farm after repairs.", "Farm", !Has("canReadJunimoText") && !Has("JojaMember"));
-        Goal("minecarts", "Minecarts", Has("ccBoilerRoom"), "Complete the Boiler Room or the development project.", "BusStop", !Has("canReadJunimoText") && !Has("JojaMember"));
+        RepairGoal("greenhouse", "Greenhouse", "ccPantry", "Pantry", "Farm");
+        RepairGoal("minecarts", "Minecarts", "ccBoilerRoom", "Boiler Room", "BusStop");
     }
 }

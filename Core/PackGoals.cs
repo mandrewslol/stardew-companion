@@ -245,7 +245,7 @@ internal static class PackGoals
 
         if (!seen("908073")) Scene("908073");
         if (!seen("908076")) Scene(seen(ForestVisits.FirstSpring) ? "908076" : ForestVisits.FirstSpring);
-        bool sameBranch = joja == player.Mail("jojaMember");
+        bool sameBranch = joja == player.Mail(CommunityProgress.Membership);
         if (sameBranch)
         {
             if (!seen("908075") && !seen("7776012") && !(joja && seen("908090")))

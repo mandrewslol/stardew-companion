@@ -4,6 +4,9 @@ namespace StardewCompanion;
 
 internal sealed partial class Scanner
 {
+    private CommunityBranch communityBranch = CommunityBranch.Check;
+    private readonly Dictionary<string, History> communityRepairs = new(StringComparer.Ordinal);
+
     private void CommunityTask(CommunityStep step, bool festival)
     {
         if (step == CommunityStep.None) return;
@@ -30,7 +33,8 @@ internal sealed partial class Scanner
         bool waiting = step == CommunityStep.MailTomorrow;
         // The introductory sequence follows the player through the Wizard visit.
         // Later milestones must not resurrect an old, already fulfilled selection.
-        string key = step is CommunityStep.Celebration or CommunityStep.JojaCelebration or CommunityStep.Store
+        string key = step == CommunityStep.Wizard && communityBranch != CommunityBranch.Open
+            ? CommunityProgress.PersonalWizard : step is CommunityStep.Celebration or CommunityStep.JojaCelebration or CommunityStep.Store
             ? "community:" + step : "community:next";
         if (state is State.Now or State.Today)
         {
@@ -56,9 +60,32 @@ internal sealed partial class Scanner
         var host = Game1.MasterPlayer;
         bool Queued(Farmer farmer, string flag) => farmer.mailForTomorrow.Contains(flag) ||
             farmer.mailForTomorrow.Contains(flag + "%&NL&%");
-        bool member = host.mailReceived.Contains("JojaMember") || Has("JojaMember");
-        bool joining = !member && (Queued(host, "JojaMember") || Queued(p, "JojaMember"));
+        var farmers = Game1.getAllFarmers().ToArray();
+        bool Member(Farmer farmer) => farmer.mailReceived.Contains(CommunityProgress.Membership);
         bool ceremony = Utility.HasAnyPlayerSeenEvent("191393");
+        communityBranch = CommunityProgress.Branch(Member(host), farmers.Any(Member),
+            farmers.Any(f => Queued(f, CommunityProgress.Membership)), ceremony, host.eventsSeen.Contains("502261"));
+        bool member = communityBranch == CommunityBranch.Joja;
+        bool joining = communityBranch is CommunityBranch.Joining or CommunityBranch.Check;
+        var projects = new[]
+        {
+            ("ccVault", "Bus repair", 40000, "unlock:bus"), ("ccBoilerRoom", "Minecarts", 15000, "unlock:minecarts"),
+            ("ccCraftsRoom", "Bridge repair", 25000, ""), ("ccPantry", "Greenhouse repairs", 35000, "unlock:greenhouse"),
+            ("ccFishTank", "Panning", 20000, "")
+        };
+        bool movieOrder = member && farmers.Any(f => Queued(f, Townhouse.Theater) || Queued(f, Cinema.Built));
+        bool busy = movieOrder;
+        foreach (var (flag, _, _, _) in projects)
+        {
+            string purchase = "joja" + flag[2..];
+            bool ordered = member && farmers.Any(f => Queued(f, purchase));
+            busy |= ordered;
+            // Joja can remember payment before (or without) a matching
+            // repair. This blocks another purchase without granting access.
+            communityRepairs[flag] = CommunityProgress.Repair(host.mailReceived.Contains(flag),
+                ordered || farmers.Any(f => f.hasOrWillReceiveMail(flag) || Queued(f, flag) ||
+                    member && f.mailReceived.Contains(purchase)));
+        }
         bool restored = ceremony || host.hasCompletedCommunityCenter();
         bool theater = host.hasOrWillReceiveMail("ccMovieTheater");
         bool storeOpen = ceremony && (host.mailReceived.Contains("abandonedJojaMartAccessible") ||
@@ -72,27 +99,32 @@ internal sealed partial class Scanner
             flag => Queued(p, flag), flag => p.mailbox.Contains(flag), Quest);
         CommunityTask(step, festival);
         if (step != CommunityStep.None) yield return ScanScope.ReadyRows;
+        // Joining removes the tablet investigation, but an accepted visit to
+        // the Wizard remains the local player's own objective.
+        if ((joining || member) && CommunityProgress.WizardVisit(
+            p.questLog.Any(q => q is StardewValley.Quests.GoSomewhereQuest visit && visit.id.Value == "1" &&
+                visit.whereToGo.Value == "WizardHouse" && !visit.destroy.Value && !visit.completed.Value),
+            Has("seenJunimoNote"), Has("wizardJunimoNote") || JournalVisited("WizardHouse"), readable,
+            p.eventsSeen.Contains("112")))
+        {
+            CommunityTask(CommunityStep.Wizard, festival);
+            yield return ScanScope.ReadyRows;
+        }
         if (joining) yield break;
         if (member)
         {
-            var farmers = Game1.getAllFarmers().ToArray();
-            var projects = new[]
-            {
-                ("ccVault", "Bus repair", 40000, "unlock:bus"), ("ccBoilerRoom", "Minecarts", 15000, "unlock:minecarts"),
-                ("ccCraftsRoom", "Bridge repair", 25000, ""), ("ccPantry", "Greenhouse repairs", 35000, "unlock:greenhouse"),
-                ("ccFishTank", "Panning", 20000, "")
-            };
             // JojaMart refuses every project until the current order clears.
-            bool busy = projects.Any(j => Queued(p, "joja" + j.Item1[2..]) || Queued(host, "joja" + j.Item1[2..]));
+            int walk = RouteTravel.Approach(RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),
+                CommunityProgress.Order(0), ReadTravelAccess());
             foreach (var (flag, name, price, link) in projects)
             {
-                var status = Conditions.Project(price, funds, farmers.Any(f => f.mailReceived.Contains(flag)),
-                    farmers.Any(f => f.hasOrWillReceiveMail(flag)));
-                bool available = status.state == State.Today && !projectsDone && !p.eventsSeen.Contains("502261") &&
-                    CommunityProgress.CanOrder(Has("JojaMember"), busy, funds, price, time, festival);
-                if (available) RouteHint("project:" + flag,
-                    new("JojaMart", 1000, 2200, 10, "joja", price, "One development project at a time."));
-                string advice = status.state != State.Today ? status.detail : available ?
+                var repair = communityRepairs[flag];
+                var status = Conditions.Project(price, funds, repair == History.Complete, repair == History.Unknown);
+                bool available = status.state == State.Today && !projectsDone && !host.eventsSeen.Contains("502261") &&
+                    !p.eventsSeen.Contains("502261") && CommunityProgress.CanOrder(Member(p), busy, funds, price, time, festival, walk);
+                if (available) RouteHint("project:" + flag, CommunityProgress.Order(price));
+                string advice = repair == History.Unknown ? "A repair is pending or farm records differ. Check with the host." :
+                    status.state != State.Today ? status.detail : available ?
                     "Speak to Morris at JojaMart and choose the project on the development form." :
                     busy ? "A project is already processing. Check again tomorrow." : "Confirm access to the development form.";
                 Add("project:" + flag, Subject.Bundles, name, $"Joja development project • {price:N0}g base cost.\n" +
@@ -103,20 +135,26 @@ internal sealed partial class Scanner
                     guideOnly: !available);
                 yield return 0;
             }
-            if (CommunityProgress.Theater(p.eventsSeen.Contains("502261"),
-                host.mailReceived.Contains("ccMovieTheater") && !Queued(host, "ccMovieTheater"),
-                theater || p.hasOrWillReceiveMail("ccMovieTheater"), funds) is { } cinema)
+            // Expanded replaces the desk action until this farmer has seen
+            // the Town scene. The following farm announcement isn't required.
+            bool? deskOpen = !Mod("FlashShifter.StardewValleyExpandedCP") ? true :
+                ExpandedRoutesInstalled() ? p.eventsSeen.Contains(CommunityProgress.DeskScene) : null;
+            if (CommunityProgress.Theater(p.eventsSeen.Contains("502261"), FinishedTheater(Cinema.Built),
+                movieOrder || theater || farmers.Any(f => f.hasOrWillReceiveMail(Cinema.Built) ||
+                    f.hasOrWillReceiveMail(Townhouse.Theater)), funds, deskOpen) is { } cinema)
             {
                 bool available = cinema.state == State.Today &&
-                    CommunityProgress.CanOrder(Has("JojaMember"), busy, funds, 500000, time, festival);
-                if (available) RouteHint("project:theater", new("JojaMart", 1000, 2200, 10, "joja", 500000));
-                bool offered = cinema.history == History.Incomplete;
-                string detail = !offered ? cinema.detail : $"Talk to Morris at JojaMart. Base price 500,000g. Balance • {Balance}." +
-                    (cinema.state == State.Today ? "" : "\n" + cinema.detail);
+                    CommunityProgress.CanOrder(Member(p), busy, funds, 500000, time, festival, walk);
+                if (available) RouteHint("project:theater", CommunityProgress.Order(500000));
+                string detail = available ? $"Talk to Morris at JojaMart. Base price 500,000g. Balance • {Balance}." :
+                    cinema.state == State.Today ? "Wait until the development counter is available." : cinema.detail;
+                string[]? prerequisite = deskOpen == false && cinema.history == History.Incomplete
+                    ? new[] { "event:" + CommunityProgress.DeskScene } : null;
                 Add("project:theater", Subject.Bundles, "Movie theater", detail,
                     !available && cinema.state == State.Today ? State.Blocked : cinema.state, cinema.history,
-                    offered ? "JojaMart" : "", action: offered ? "Fund the movie theater" : "",
-                    hint: offered ? "JojaMart / 500,000g" : "", guideOnly: !available);
+                    available ? "JojaMart" : "", action: available ? "Fund the movie theater" : "",
+                    hint: available ? "JojaMart / 500,000g" : "", guideOnly: !available,
+                    links: prerequisite, goalSteps: prerequisite);
             }
             yield break;
         }

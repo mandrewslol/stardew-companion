@@ -113,7 +113,7 @@ internal static class PackGoalChecks
         board.SetWalkthrough(false);
         seen.ExceptWith(["908077", "7776012"]);
         check(Steps(Grove(true)), "farm membership alone does not establish a personal Joja route");
-        mail.Add("jojaMember");
+        mail.Add("JojaMember");
         check(Steps(Grove(true), "event:908090", "event:5553214"),
             "the town connection requires this farmer's first Emporium visit");
         seen.Add("5553214");

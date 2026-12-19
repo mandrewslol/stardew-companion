@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.8 (`dist/StardewCompanion-1.3.8-06418FAC.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `06418FACA83DCDA5B6EFB5277084EA12761D5D8E0AA23E100FE039BB139DE3A2` |
-| Next action | Continue P34 with 1.3.9 farm membership, mixed routes, room prerequisites and co-op. Then handle exclusive expansion paths, personal completion, delivery timing and seasonal choices. |
+| Release | Stardew Companion 1.3.9 (`dist/StardewCompanion-1.3.9-ED5249BE.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `ED5249BE1FBE34B448684817614FA7F75191E510CD0A0571B78DECF5D008CC22` |
+| Next action | Continue P34 with 1.3.10. Apply the story research to conditional Expanded records, optional relationships, Guild paths, co-op and note totals. Verify against 1.3.9 before pushing. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.9 • Town decisions and story evidence
+
+The [town guide](COMPLETION.md#community-center-or-joja) switches from donations to projects when farm membership is confirmed. It accounts for inherited repairs, pending decisions, personal Wizard visits, the Expanded theater counter and queued co-op purchases. Follow can work toward a closed room through a visible open donation. A disputed repair cannot steer another donation or payment. Corrected the case of the membership key in Expanded checks.
+
+The [story review](research/README.md) covers the base game and three expansions. StoryAudit now compares 429 guide clues with 896 installed event IDs and checks for cycles. Three any-player clues are labeled in the guide. The comparison also found unresolved optional stories, host triggers and cross-pack gates. It measures the quality of those references, not overall route coverage.
+
+The new disputed-repair regression failed before the fix. An initial queue reader failed the read-only audit and was replaced with targeted flag lookups. The final run passed 156,385 offline checks, 307 lifecycle assertions, 644 event checks, 1,953 paths, the read-only audit (235 roots and 362 bodies), both previews and package checks. Seven paired runs per profile matched 1.3.8 on benchmark task order. Median panel, guide and full times were 81.11 → 81.50, 122.05 → 122.03 and 135.73 → 135.83 ms. The 845 grouped or linked event examples were preserved. Live transitions, desk patches and disconnected farmhands remain untested.
 
 ## 1.3.8 • Guild targets during mine trips
 

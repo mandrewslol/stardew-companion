@@ -24,6 +24,19 @@ internal sealed partial class Scanner
                 present[page.Id] = n;
         }
 
+        bool missedScroll = CommunityProgress.MissedScroll(communityBranch,
+            Has("seenJunimoNote") || Has("canReadJunimoText"),
+            p.hasOrWillReceiveMail("wizardJunimoNote") || p.mailbox.Contains("wizardJunimoNote") ||
+            p.mailForTomorrow.Contains("wizardJunimoNote%&NL&%"), present.ContainsKey("quest:1"),
+            p.eventsSeen.Contains("112"));
+        const string scrollNote = "The farm joined Joja before a personal scroll reading could be confirmed. " +
+            "This path may be unavailable. Check for a Wizard invitation or a different introduction.";
+        if (missedScroll)
+            foreach (var id in new[] { "event:112", "event:75160188" })
+                if (present.TryGetValue(id, out int n) && Pages[n] is { History: not History.Complete } page &&
+                    page.State is State.Blocked or State.Check or State.Reference)
+                    Pages[n] = page with { OptionalGoal = true, RequiresEvent = null, Body = scrollNote + "\n\n" + page.Body };
+
         // Patch conditions and unloaded locations can hide a valid route.
         // Never evaluate scripts, load maps or infer availability from this index.
         int count = 0;
@@ -59,12 +72,15 @@ internal sealed partial class Scanner
             if (scene.After != "")
             {
                 if (!links.Contains("event:" + scene.After)) links.Add("event:" + scene.After);
-                detail += "\nEarlier scene • " + SceneReference(scene.After);
+                detail += "\n" + StorySources.EarlierLabel(id) + " • " + SceneReference(scene.After);
             }
-            if (scene.Optional) detail += "\nThis is a conditional path. Some alternatives exclude one another.";
+            bool lostStart = missedScroll && id is "112" or "75160188";
+            if (lostStart) detail += "\n" + scrollNote;
+            else if (scene.Optional) detail += "\nThis is a conditional path. Some alternatives exclude one another.";
             detail += "\n\nThe current map data does not confirm a visit. This entry is excluded from missing totals.\nEvent ID • " + id;
             Add("event:" + id, Subject.Events, name ?? StorySceneTitle(id, scene), detail,
-                hidden: true, links: links.ToArray(), source: scene.Pack, guideOnly: true, pack: scene.Pack, catalogue: true);
+                hidden: true, links: links.ToArray(), source: scene.Pack, guideOnly: true, pack: scene.Pack,
+                catalogue: true, optionalGoal: lostStart);
             if (++count % 20 == 0) yield return 0;
         }
         yield return 0;
@@ -197,6 +213,26 @@ internal sealed partial class Scanner
                 bool choice = StoryRules.ChoiceQuest(id);
                 string? milestone = StoryRules.Milestone(id, Has, p.eventsSeen.Contains, stumpFixed);
                 bool done = completed.Contains(id) || milestone != null;
+                if (id == "1" && !done && missedScroll)
+                {
+                    Add(key, Subject.Journal, NameOfQuest(id), scrollNote, hidden: true, source: pack, pack: pack,
+                        guideOnly: true, catalogue: true, optionalGoal: true);
+                    return;
+                }
+                if (id == "26" && !done && communityBranch == CommunityBranch.Joja)
+                {
+                    const string retired = "The farm joined Joja. The tablet investigation no longer applies.";
+                    if (present.TryGetValue(key, out int current))
+                    {
+                        Page live = Pages[current];
+                        if (live.History != History.Complete)
+                            Pages[current] = new(key, Subject.Journal, live.Title, retired, Hidden: true,
+                                Source: pack, Pack: pack, GuideOnly: true, Catalogue: true) { OptionalGoal = true };
+                    }
+                    else Add(key, Subject.Journal, NameOfQuest(id), retired, hidden: true, source: pack, pack: pack,
+                        guideOnly: true, catalogue: true, optionalGoal: true);
+                    return;
+                }
                 var links = new List<string>();
                 if (StoryRules.QuestStart(id) is { } first) links.Add("event:" + first);
                 if (StoryRules.QuestEnd(id) is { } last) links.Add("event:" + last);
@@ -259,6 +295,10 @@ internal sealed partial class Scanner
                 {
                     steps.Add(RidgeDaily.Directions(id, p.eventsSeen.Contains(RidgeDaily.NinjaScene)));
                     if (RidgeDaily.Ninja(id)) links.Add("event:" + RidgeDaily.NinjaScene);
+                }
+                else if (id == "1" && communityBranch != CommunityBranch.Open)
+                {
+                    if (!passed) steps.Add("Check the status of your own Wizard invitation.");
                 }
                 else if (StoryRules.QuestHint(id) is { } hint) steps.Add(hint);
                 if (id is "2" or "3" or "4" or "5")

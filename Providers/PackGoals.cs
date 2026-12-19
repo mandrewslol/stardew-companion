@@ -18,7 +18,7 @@ internal sealed partial class Scanner
             Badlands.FallbackDate(day, Game1.year), p.spouse == "Zinnia");
 
         if (Version("FlashShifter.StardewValleyExpandedCP", "1.15.11"))
-            Pages.Add(Goals.Nexus(AnyMail("jojaMember"), AnySeen, player));
+            Pages.Add(Goals.Nexus(AnyMail(CommunityProgress.Membership), AnySeen, player));
         yield return 0;
 
         if (Version("Rafseazz.RidgesideVillage", "2.5.17") && Version("Rafseazz.RSVCP", "2.5.17"))

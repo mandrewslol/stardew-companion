@@ -226,6 +226,16 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.9 Town paths
+
+Check all three tracked repairs with outstanding, pending and contradictory records. Follow must not send a player to an unrelated donation or purchase during a disputed repair. With separate wallets, queue a project or replace an unrelated queued letter on the host during a scan. Verify stale results are discarded. Vary the personal Wizard invitation and the ceremony, desk scene, theater payment and built flags separately. Test the actual Expanded counter after map changes and the guest's own scene in game when available.
+
+With all three expansions, StoryAudit runs [StoryLinks](../Tests/StoryLinks.ps1) after generating the inventory. To repeat the comparison use `pwsh -NoProfile -File Tests/StoryLinks.ps1 -Journal <path-to-story-ids.tsv> -GamePath <game-folder>`. Read [the scope and scenarios](research/README.md) before interpreting counts. An unsupported predecessor, changed any-player scope, unclassified marriage-only scene, absent definition or cycle in the recorded chains fails the check. Conditional, host, high friendship and variant reports are review prompts. A passing comparison cannot certify active patch order or a complete playthrough.
+
+[CommunityChecks](../Tests/CommunityChecks.cs) covers hidden room gates, queued membership, conflicting records, personal visits, co-op repairs, a switch after a completed room and a late arrival. [StoryAudit](../Tests/StoryAudit.ps1) checks membership, project and repair keys in the installed game. Use the game's exact JojaMember spelling in fixtures, including [Expanded event checks](../Tests/ExpansionEvents.ps1). The content pack uses a different spelling in its own conditions.
+
+For live testing compare independent backed-up saves before joining, while membership is pending, on the first morning after joining, and after each town ceremony. Verify each farmer's personal quest history and completed repairs separately. Do not choose a path on the original farm for a test.
+
 ## 1.3.8 Guild hunting
 
 [HuntChecks](../Tests/HuntChecks.cs) covers six groups at 120 mine depths, including the overlaps with descents and independent quest and order counters. Check the installed board membership and mine constructors with [HuntEvidence](../Tests/HuntEvidence.ps1) through the normal verification suite. Lifecycle checks reject a Guild tally changed during scanning. Live checks still need a real hunt, changed floor, killed target, elapsed travel time, a hidden group and an Expanded farm where shadows have changed.

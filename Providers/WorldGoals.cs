@@ -23,7 +23,7 @@ internal sealed partial class Scanner
         var host = Game1.MasterPlayer;
         bool house = host.mailReceived.Contains("pamHouseUpgrade");
         bool routes = host.mailReceived.Contains("communityUpgradeShortcuts");
-        bool eligible = host.mailReceived.Contains("ccIsComplete") || host.mailReceived.Contains("JojaMember")
+        bool eligible = host.mailReceived.Contains("ccIsComplete") || host.mailReceived.Contains(CommunityProgress.Membership)
             || host.hasCompletedCommunityCenter();
         int? timer = locations.OfType<Town>().FirstOrDefault(l => l.Name == "Town")?.daysUntilCommunityUpgrade.Value;
         bool busy = p.daysUntilHouseUpgrade.Value >= 0 || Game1.IsThereABuildingUnderConstruction("Robin");

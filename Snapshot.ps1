@@ -8,7 +8,7 @@ $package = Join-Path $PSScriptRoot "dist\$name.zip"
 if ((Get-FileHash -LiteralPath $package).Hash -ne $PackageHash) { throw 'Wrong candidate' }
 $target = Join-Path $PSScriptRoot "dist\$name-source.zip"
 $files = @('AGENTS.md','README.md','Build.ps1','Snapshot.ps1','ModEntry.cs','StardewCompanion.csproj','manifest.json','.gitignore')
-foreach ($folder in @('Core','Providers','UI','Tests','Tests\Safety','Tests\Lifecycle','docs')) {
+foreach ($folder in @('Core','Providers','UI','Tests','Tests\Safety','Tests\Lifecycle','docs','docs\research')) {
     foreach ($item in Get-ChildItem -File -LiteralPath (Join-Path $PSScriptRoot $folder)) {
         if ($item.Extension -in @('.cs','.csproj','.md','.ps1') -or $item.Name -in @('ReviewedEffects.txt','Panel-preview.png','Route-preview.png')) {
             $files += Join-Path $folder $item.Name

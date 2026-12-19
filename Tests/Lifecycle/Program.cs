@@ -15,6 +15,7 @@ void Check(bool condition, string name)
 IModHelper Reset()
 {
     Game1.player = new();
+    Game1.Host = null;
     Game1.netWorldState.Value = new();
     Game1.questOfTheDay = null;
     Game1.fadeToBlackAlpha = 0;
@@ -399,6 +400,15 @@ foreach (var change in new Action<Farmer>[] {
     f => f.mailReceived[0] = "HasUnlockedSkullDoor",
     f => f.mailReceived[0] = "qiCave",
     f => f.queued.Add("QiChallengeComplete"),
+    f => f.mailReceived[0] = "JojaMember",
+    f => f.queued.Add("JojaMember"),
+    f => f.queued.Add("JojaMember%&NL&%"),
+    _ => Game1.MasterPlayer.mailReceived.Add("JojaMember"),
+    _ => Game1.MasterPlayer.queued.Add("JojaMember%&NL&%"),
+    _ => Game1.MasterPlayer.queued.Add("jojaVault%&NL&%"),
+    _ => Game1.MasterPlayer.queued[0] = "ccMovieTheaterJoja%&NL&%",
+    f => f.queued.Add("ccMovieTheater"),
+    f => f.queued.Add("wizardJunimoNote"),
     f => f.secretNotesSeen.Add(10),
     _ => Game1.netWorldState.Value.activePassiveFestivals.Add("DesertFestival"),
     _ => Game1.netWorldState.Value.lowestMineLevelForOrder.Value = 5,
@@ -416,6 +426,8 @@ foreach (var change in new Action<Farmer>[] {
     Game1.player.questLog.Add(new GoSomewhereQuest());
     Game1.player.questLog.Add(new LostItemQuest());
     Game1.player.mailReceived.Add("other");
+    Game1.Host = new();
+    Game1.Host.queued.Add("unrelated");
     Game1.player.specialOrders.Add(new());
     Game1.player.specialOrders[0].objectives.Add(new StardewValley.SpecialOrders.Objectives.CollectObjective());
     Game1.player.specialOrders[0].objectives.Add(new StardewValley.SpecialOrders.Objectives.DonateObjective());
@@ -641,7 +653,8 @@ namespace StardewValley
             public bool isActive() => Selected;
         }
         public static Farmer player = new();
-        public static Farmer MasterPlayer => player;
+        public static Farmer? Host { get; set; }
+        public static Farmer MasterPlayer => Host ?? player;
         public static Quest? questOfTheDay;
         public static float fadeToBlackAlpha;
         public static ulong uniqueIDForThisGame;
@@ -666,6 +679,7 @@ namespace StardewValley
         public List<SpecialOrder> availableSpecialOrders = new(), specialOrders = new();
         public List<int> acceptedSpecialOrderTypes = new(), eventsSeen = new();
         public List<string> mailReceived = new(), queued = new();
+        public List<string> mailForTomorrow => queued;
         public bool hasSkullKey = false;
         public bool hasOrWillReceiveMail(string key) => mailReceived.Contains(key) || queued.Contains(key);
     }

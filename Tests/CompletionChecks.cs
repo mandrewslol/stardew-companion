@@ -4,6 +4,10 @@ internal static class CompletionChecks
 {
     public static void Run(Action<bool,string> check)
     {
+        check(StorySources.Events.Where(row => StorySources.EarlierLabel(row.Key).Contains("any player"))
+            .Select(row => (row.Key, row.Value.After)).OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .SequenceEqual(new[] { ("1000038", "8050109"), ("1337932", "1925178"), ("908074", "908072") }),
+            "only the three farm-wide introduction hints say another player can meet the condition");
         var input = new Page[] {
             new("perfection", Subject.Perfection, "Score", "", Current: 61, Target: 100),
             new("waivers", Subject.Perfection, "Credit", "", Current: 2),

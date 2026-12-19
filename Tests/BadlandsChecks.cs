@@ -17,7 +17,7 @@ internal static class BadlandsChecks
             for (int i=0;i<needs.Length;i++) if ((mask & (1<<i)) != 0) seen.Add(needs[i]);
             foreach (bool joja in new[] { false,true })
             {
-                var day = facts with { Mail = id=>joja && id=="jojaMember" };
+                var day = facts with { Mail = id=>joja && id=="JojaMember" };
                 bool regular = joja ? (mask&31)==31 : mask==127;
                 check(Ready(day)==regular && Ready(day with { Day=28, Year=2 })==regular &&
                     Ready(day with { Day=27, Year=3 })==regular && Ready(day with { Day=28, Year=36 })==regular,

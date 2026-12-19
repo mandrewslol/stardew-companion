@@ -34,6 +34,15 @@ internal sealed partial class TaskBoard
         _ => null
     };
 
+    private IEnumerable<string> OpenDonations()
+    {
+        if (travel?.Community != CommunityBranch.Open) yield break;
+        foreach (var other in book!.Ordered)
+            if (other.Subject == Subject.Bundles && other.BundleRoom != null && !other.Hidden && !other.GuideOnly &&
+                other.Place == "CommunityCenter" && other.History == History.Incomplete && !other.PriorCompletion &&
+                other.Id.StartsWith("bundle:", StringComparison.Ordinal)) yield return other.Id;
+    }
+
     // Only traverse directed dependencies. Ordinary page links can point to
     // rewards, mutually exclusive choices, related villagers or later quests.
     private IEnumerable<string> GoalChildren(Page page)
@@ -43,23 +52,26 @@ internal sealed partial class TaskBoard
             foreach (string step in page.GoalSteps)
             {
                 if (step != "community:open") yield return step;
-                else foreach (var other in book!.Ordered)
-                    if (other.Subject == Subject.Bundles && other.BundleRoom != null &&
-                        other.Place == "CommunityCenter" && !other.GuideOnly && other.History == History.Incomplete)
-                        yield return other.Id;
+                else foreach (var other in OpenDonations()) yield return other;
             }
         if (CollectionPrefix(page.Id) is { } prefix && page.Links != null)
             foreach (string link in page.Links)
                 if (link.StartsWith(prefix, StringComparison.Ordinal)) yield return link;
-        if (page.Id is "quest:1" or "quest:26") yield return "community:next";
+        if (page.Id == "quest:1" && travel?.Community != CommunityBranch.Open)
+            yield return CommunityProgress.PersonalWizard;
+        else if (page.Id is "quest:1" or "quest:26") yield return "community:next";
         string? room = page.Id switch
         {
             "unlock:bus" => "Vault", "unlock:greenhouse" => "Pantry", "unlock:minecarts" => "BoilerRoom", _ => null
         };
-        if (room == null) yield break;
+        if (room == null || page.History != History.Incomplete ||
+            travel?.Community is CommunityBranch.Joining or CommunityBranch.Check) yield break;
         string project = "project:cc" + room;
         if (GoalPage(project) != null) { yield return project; yield break; }
-        foreach (var bundle in source!.Ordered)
+        if (travel?.Community == CommunityBranch.Joja) yield break;
+        if (source!.NeedsOpenRoom(room))
+            foreach (var other in OpenDonations()) yield return other;
+        foreach (var bundle in source.Ordered)
             if (bundle.BundleRoom == room && bundle.Subject == Subject.Bundles) yield return bundle.Id;
         if (GoalPage("community:next") != null) yield return "community:next";
     }
@@ -81,6 +93,8 @@ internal sealed partial class TaskBoard
     {
         if (travel == null || travel.Partial || firstView || source == null || book == null)
             return new("Wait for the current scan to finish.");
+        if (travel.Community != CommunityBranch.Open && CommunityProgress.Superseded(id))
+            return new("This step isn't available on the farm's current path.");
         if (Target(id) is not { } root) return new("This goal isn't available in the current view. Check your visibility settings.");
         if (root.History == History.Complete || root.PriorCompletion) return new("This goal is already recorded as complete.");
         if (prefs.Dismissed.Contains(root.Id) || prefs.Snoozed.Contains(root.Id))
@@ -185,7 +199,8 @@ internal sealed partial class TaskBoard
     private Page? FocusStep()
     {
         if (FollowedGoalId is not { } id) return null;
-        if (Target(id) is { History: History.Complete } or { PriorCompletion: true })
+        if (travel?.Community == CommunityBranch.Joja && CommunityProgress.Superseded(id) ||
+            Target(id) is { History: History.Complete } or { PriorCompletion: true })
         {
             FollowedGoalId = null;
             return null;

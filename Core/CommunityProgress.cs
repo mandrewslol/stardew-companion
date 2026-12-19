@@ -1,9 +1,37 @@
 namespace StardewCompanion;
 
 internal enum CommunityStep { None, Introduction, Tablet, MailTomorrow, Mailbox, Wizard, Celebration, JojaCelebration, Store }
+internal enum CommunityBranch { Open, Joining, Joja, Check }
 
 internal static class CommunityProgress
 {
+    internal const string Membership = "JojaMember";
+    internal const string DeskScene = "6665290";
+    internal static readonly string[] PendingMail = new[]
+    {
+        Membership, "wizardJunimoNote", "ccMovieTheater", "ccMovieTheaterJoja",
+        "ccVault", "ccBoilerRoom", "ccCraftsRoom", "ccPantry", "ccFishTank",
+        "jojaVault", "jojaBoilerRoom", "jojaCraftsRoom", "jojaPantry", "jojaFishTank"
+    }.SelectMany(flag => new[] { flag, flag + "%&NL&%" }).ToArray();
+
+    // A repair can come from either path. A farmhand's stale flag alone
+    // cannot switch the whole farm or prove a host repair.
+    internal static CommunityBranch Branch(bool hostMember, bool anyMember, bool queued,
+        bool centerCeremony, bool jojaCeremony)
+    {
+        if (hostMember) return centerCeremony ? CommunityBranch.Check : CommunityBranch.Joja;
+        if (queued) return CommunityBranch.Joining;
+        return anyMember || jojaCeremony ? CommunityBranch.Check : CommunityBranch.Open;
+    }
+    internal static History Repair(bool hostDone, bool otherOrPending) =>
+        hostDone ? History.Complete : otherOrPending ? History.Unknown : History.Incomplete;
+    internal static bool Superseded(string id) => id.StartsWith("bundle:", StringComparison.Ordinal) ||
+        id is "community:next" or "community:Celebration" or "community:Store" or "quest:26";
+    internal const string PersonalWizard = "community:Wizard";
+    internal static bool MissedScroll(CommunityBranch branch, bool read, bool letter, bool quest, bool seen) =>
+        branch == CommunityBranch.Joja && !read && !letter && !quest && !seen;
+    internal static bool WizardVisit(bool activeVisit, bool sawNote, bool access, bool alreadyRead, bool sawScene) =>
+        activeVisit && sawNote && access && !alreadyRead && !sawScene;
     internal const string FromBusStop = "Walk east into town from the Bus Stop.";
     internal static readonly Trip Introduction = new("Town", 800, RouteFacts.SceneDeadline(1300),
         RouteFacts.SceneMinutes, "event:Town", Note: FromBusStop);
@@ -52,17 +80,20 @@ internal static class CommunityProgress
         int? required, int finished) =>
         known && readable && (extra ? storeOpen && !theater : !restored && required <= finished);
 
-    public static bool CanOrder(bool member, bool busy, int? money, int price, int time, bool festival) =>
-        member && !busy && money >= price && time < 2200 && !festival;
+    internal static Trip Order(int price) => new("JojaMart", 1000, 2200, 10, "joja", price, "One development project at a time.");
+    public static bool CanOrder(bool member, bool busy, int? money, int price, int time, bool festival, int walk = 0) =>
+        member && !busy && !festival && RouteFacts.Fits(Order(price), time, money, walk);
 
     // The development route's final purchase queues ccMovieTheater for the
     // whole farm. The project remains in the catalogue after the offer ends.
     public static (State state, History history, string detail)? Theater(bool sawCeremony, bool built,
-        bool ordered, int? funds)
+        bool ordered, int? funds, bool? deskOpen = true)
     {
         if (built) return (State.Reference, History.Complete, "The movie theater is built.");
         if (ordered) return (State.Reference, History.Unknown, "Already funded. Check after construction.");
         if (!sawCeremony) return null;
+        if (deskOpen == null) return (State.Reference, History.Unknown, "Check availability at the JojaMart counter.");
+        if (deskOpen == false) return (State.Blocked, History.Incomplete, "The theater offer is still locked at JojaMart.");
         return Conditions.Project(500000, funds, false, false);
     }
 }
