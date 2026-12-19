@@ -3,9 +3,11 @@ namespace StardewCompanion;
 internal static class FirstYear
 {
     internal const string Sam = "733330", Andy = "5000000", AndyFarm = "1111101", Lewis = "1001234",
-        LewisFarm = "1000036", Claire = "3219870", Sophia = "8185290";
-    internal static bool Known(string id) => id is Sam or Andy or AndyFarm or Lewis or LewisFarm or Claire or Sophia;
-    internal static readonly string[] All = { Sam, Andy, AndyFarm, Lewis, LewisFarm, Claire, Sophia };
+        LewisFarm = "1000036", Claire = "3219870", Sophia = "8185290", Garden = "1000010",
+        Summer = "6663410", Promotion = "6663501";
+    internal static bool Known(string id) => id is Sam or Andy or AndyFarm or Lewis or LewisFarm or Claire or Sophia
+        or Garden or Summer or Promotion;
+    internal static readonly string[] All = { Sam, Andy, AndyFarm, Lewis, LewisFarm, Claire, Sophia, Garden, Summer, Promotion };
     private sealed record Visit(string Key, string Map, string Who, int Points, string Label, string Tip, int Last, int Close);
     // Day numbers are one-based within year one. End times are the last
     // inclusive entry tick. Claire uses the currently observed shop hours.
@@ -24,10 +26,21 @@ internal static class FirstYear
         [Claire] = new("/y 1/z fall/z winter/f Claire 50", "JojaMart", "Claire", 50, "Claire at JojaMart",
             "Reach 50 points with Claire. Enter JojaMart during shop hours in the first spring or summer, except Tuesdays and Saturdays. No membership is needed.", 56, 2150),
         [Sophia] = new("/w sunny/c 1/t 600 1500/z winter/z fall/y 1/f Sophia 50", ExpandedFish.River, "Sophia", 50, "Sophia at Blue Moon",
-            "Reach 50 points with Sophia. Keep a backpack slot empty and enter Blue Moon Vineyard from 6 am through 3 pm on a dry day in the first spring or summer. Play through the dialogue for a Quality Sprinkler.", 56, 1500)
+            "Reach 50 points with Sophia. Keep a backpack slot empty and enter Blue Moon Vineyard from 6 am through 3 pm on a dry day in the first spring or summer. Play through the dialogue for a Quality Sprinkler.", 56, 1500),
+        [Garden] = new("/f Leah 70/t 700 1600/w sunny/z winter/z fall/z summer/u 21 22 23 24 25 26 27 28/y 1",
+            "Town", "Leah", 70, "Leah at the community garden",
+            "Reach 70 points with Leah. Enter Town on a dry day from 7 am through 4 pm on Spring 21–28 of year one. Praise the garden for 50 points. Boasting costs 250. Either answer can put a Green Bean in your bag.", 28, 1600),
+        [Summer] = new("/k 191393/w sunny/y 1/z spring/z fall/z winter/u 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28/t 1000 1700",
+            "Town", "", 0, "Summer visit with Lewis and Morris",
+            "Enter Town on a dry day from 10 am through 5 pm on Summer 3–28 of year one, before seeing the Community Center ceremony. No membership or friendship is needed.", 56, 1700),
+        [Promotion] = new("/k 191393/y 1/w sunny/t 900 1600/f MorrisTod 500", "Town", "MorrisTod", 500,
+            "Morris at two hearts",
+            "Enter Town on a dry day from 9 am through 4 pm in year one, before seeing the Community Center ceremony. Reach two hearts with Morris. No membership is needed. For a chance at a Gold Bar, congratulate him on his promotion at the second question. Talk to him before his next scene replaces that reply.", 112, 1600)
     };
     private const string Unknown = "Check the installed first-year visit and its entrance.";
     private const string DaysOff = "Claire's introduction is unavailable on Tuesdays and Saturdays.";
+    internal static bool Matches(string id, string map, string key) =>
+        Visits.TryGetValue(id, out var visit) && visit.Map == map && key == id + visit.Key;
     internal static string? Title(string id) => id == Sam ? null : Visits.GetValueOrDefault(id)?.Label;
     internal static bool Layout(string name)
     {
@@ -58,7 +71,8 @@ internal static class FirstYear
     internal static bool Reference(Page p) => p.GuideOnly && p.Id.StartsWith("event:", StringComparison.Ordinal) &&
         Known(p.Id[6..]) && (p.DueIn.HasValue || p.Excluded);
 
-    internal static bool Jellies(string id, string origin) => id is Sophia or Claire &&
+    internal static bool Daytime(string id) => id is Sophia or Claire or Summer or Promotion or MorrisStory.Shop;
+    internal static bool Jellies(string id, string origin) => Daytime(id) &&
         origin is not ("Beach" or "FishShop" or "BoatTunnel" or "ElliottHouse" or "BeachNightMarket");
 
     // Sophia returns to the vineyard. Claire has no inventory condition,
@@ -70,18 +84,19 @@ internal static class FirstYear
               Cost: 0, Choice: "event:JojaMart", ReturnBox: "" } } &&
         page.Relationships[0] == "Claire" && RouteFacts.Candidate(page);
 
-    private static Route UnknownVisit(Route route) => EventEntry.Check(route with
-        { Safe = false, HasProgressGate = false, RequiredScene = null, ReserveSlot = false, YearOne = false }, Unknown);
+    internal static Route UnknownVisit(Route route) => EventEntry.Check(route with
+        { Safe = false, HasProgressGate = false, RequiredScene = null, ReserveSlot = false, YearOne = false, MorrisShop = false }, Unknown);
 
     // Run after the original key has taken its place in the entrance queue.
     // Even an unselected or altered scene can take priority on this map.
     internal static Route Arrival(Route route, EventFacts f, string id, string key, bool expanded, string origin, TravelAccess access)
     {
-        if (!Visits.TryGetValue(id, out var visit) || id != Sam && !expanded || route.Map != visit.Map ||
-            key != id + visit.Key || f.Day is < 1 or > 28 || f.Year < 1 || Season(f.Season) < 0)
+        if (!Matches(id, route.Map, key) || id != Sam && !expanded ||
+            f.Day is < 1 or > 28 || f.Year < 1 || Season(f.Season) < 0)
             return UnknownVisit(route);
+        var visit = Visits[id];
         route = route with { YearOne = true, Safe = id == Sam && route.Safe, HasProgressGate = true,
-            ReserveSlot = id == Sophia, Relationships = new[] { visit.Who } };
+            ReserveSlot = id == Sophia, Relationships = visit.Who.Length == 0 ? null : new[] { visit.Who } };
         string reason = id == Claire && f.Day % 7 is 2 or 6 ? DaysOff :
             f.Festival == true && !(f.EveningJellies && Jellies(id, origin))
                 ? "Festival access is unconfirmed for this visit." : "";
@@ -110,19 +125,21 @@ internal static class FirstYear
         id == Claire && !skipped && day is >= 1 and <= 28 && day % 7 is 2 or 6;
 
     internal static Page Guide(Page page, string id, int year, string season, int day, int time, int shopClose,
-        Func<string, bool> seen, Func<string, int?> points, bool dormant = false)
+        Func<string, bool> seen, Func<string, int?> points, bool dormant = false, bool morrisClosed = false)
     {
         if (page.Subject != Subject.Events || page.Id != "event:" + id || !Visits.TryGetValue(id, out var visit) ||
             page.Pack != (id == Sam ? "Base" : "SVE") || page.History == History.Complete || seen(id) || page.Excluded ||
             year < 1 || Season(season) < 0 || day is < 1 or > 28) return page;
         int days = visit.Last - (28 * Season(season) + day);
         int last = id == Claire && shopClose == 2000 ? 1950 : visit.Close;
-        string end = visit.Last switch { 28 => "Spring 28", 56 => "Summer 28", _ => "Fall 28" };
+        string end = visit.Last switch { 28 => "Spring 28", 56 => "Summer 28", 84 => "Fall 28", _ => "Winter 28" };
         if (year > 1 || days < 0 || days == 0 && time > last)
             return ExpandedPath.Exclude(page, $"This optional visit ended on {end} of year one. It does not return next year.")
                 with { DueIn = null, Place = "" };
 
         string tip = visit.Tip;
+        if (id == Promotion && morrisClosed)
+            tip = MorrisStory.Closed + " With 500 points already recorded, enter Town on a dry day from 9 am through 4 pm before the end of year one and your own Community Center ceremony.";
         if (id == AndyFarm && !seen(Andy) && days == 0)
             tip = "The first forest entry opens at 7 am, when this visit ends. There is no time for both trips. You can still visit the forest for the seed letter.";
         if (id == Claire && shopClose is 2000 or 2200)
@@ -131,7 +148,7 @@ internal static class FirstYear
             tip += " Use the Forest or Town entrance and avoid the beach festival.";
         if (id == Andy && days > 0 && !seen(AndyFarm))
             tip += " Check for an early farm visit on a later dry morning this spring.";
-        if (id is AndyFarm or LewisFarm)
+        if (id is AndyFarm or LewisFarm or Summer or Garden or Promotion)
             tip += " If another scene plays, check again before leaving and re-entering.";
 
         string? next = null;
@@ -139,16 +156,18 @@ internal static class FirstYear
         // A gift can help a later visit. On the last day there may be
         // rain, a queue, or insufficient time after finding the person.
         // Only follow that final entry once all its gates are observed.
-        else if (days > 0 && visit.Points > 0 && points(visit.Who) is int current && current < visit.Points)
+        else if (days > 0 && visit.Points > 0 && !(id == Promotion && morrisClosed) &&
+            points(visit.Who) is int current && current < visit.Points)
             next = "person:" + visit.Who;
         string[]? links = next == null ? page.Links : (page.Links ?? Array.Empty<string>()).Append(next).Distinct().ToArray();
+        if (id == Promotion && morrisClosed) links = links?.Where(link => link != "person:MorrisTod").ToArray();
         string when = days == 0 ? "Last day" : days <= 3 ? $"By {end}" : "Year one";
         string hint = dormant && id == Claire && day % 7 is 2 or 6 ? DaysOff :
             dormant ? "The current map data does not confirm this visit." : page.Hint;
         if (page.GuideOnly && !dormant && page.Uncertain == "" && page.Locked == "") hint = tip;
         return page with
         {
-            OptionalGoal = true, DueIn = days, Seasonal = null, Relationships = new[] { visit.Who },
+            OptionalGoal = true, DueIn = days, Seasonal = null, Relationships = visit.Who.Length == 0 ? null : new[] { visit.Who },
             Body = $"{when} • {tip}\n\n" + page.Body, Hint = hint,
             Action = page.GuideOnly ? page.Action : when + " • " + visit.Label,
             Steps = page.GuideOnly ? page.Steps : (page.Steps ?? Array.Empty<string>()).Prepend(tip).ToArray(),

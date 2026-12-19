@@ -33,8 +33,8 @@ internal sealed record ExpandedFollowUp(string Id, string Map, string Title, str
                 "order-guide:MorrisTod3", "event:746153085")
         };
 
-    // Only the verified entry map may use the reserved slot. Apples needs
-    // space to trigger the meeting even though the scene awards no item.
+    // Only the verified entry map may use the reserved slot. Even if a
+    // dialogue item would stack, the entry still checks for an empty slot.
     internal static string? SlotMap(string pageId) => pageId switch
     {
         "event:" + Schedule or "event:" + Wand => "Farm",

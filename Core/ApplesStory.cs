@@ -14,7 +14,7 @@ internal static class ApplesStory
         ["7776001"] = new(ForestVisits.West, "/f Apples 500", "Apples • first forest visit",
             "At two hearts, enter Forest West. This first visit can pass silently.", Points: 500),
         [Meeting] = new(ForestVisits.West, "/t 600 1700/w sunny/c 1", "Apples • leave a backpack slot open",
-            "Return to Forest West on a dry day from 6 am through 5 pm. Leave one backpack slot free. The scene can add 50 friendship points.", "7776001"),
+            "Return to Forest West on a dry day from 6 am through 5 pm. Leave one backpack slot free. Play through the conversation for Starfruit and 50 friendship points.", "7776001"),
         ["7776003"] = new(ForestVisits.West, "/e 7776002/f Apples 1000/t 600 1700/w sunny", "Apples • play or decline",
             "At four hearts, return to Forest West on a dry day from 6 am through 5 pm. Playing adds 30 friendship points. Declining costs 125.", Meeting, 1000),
         ["7776004"] = new("Farm", "/f Apples 1500/w sunny", "Apples • six hearts at the farm",

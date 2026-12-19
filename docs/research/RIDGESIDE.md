@@ -36,6 +36,17 @@ For example, E49 identifies an event key at line 49. An arrow below means the pr
 - **Time and ownership.** `H` means the host must trigger the event. Other keys use the visiting player's history unless they explicitly query someone else. `j` checks days played **greater than** the resolved threshold. Apply the pack's install offset even on a farm in year five. `m` is cumulative earnings. `f` is points. `d` excludes weekdays, `u` permits listed dates and `z` excludes seasons. A dialogue still pending can block a scene even after the previous cutscene.
 - **References versus actions.** [StorySources](../../Core/StorySources.cs#L554) supplies map, example predecessor, actor and optional status. Check the full entry key and active variant before using a predecessor. [StoryImpact](../../Core/StoryImpact.cs#L5) limits inference to a common unmet positive condition. [GoalGuide](../../Core/GoalGuide.cs#L38) follows explicit goal steps and event requirements. Plain reference links can point in either direction. [StoryCatalogue](../../Providers/StoryCatalogue.cs#L116) also checks current journal ownership, order key and type. An accepted journal action should replace its duplicate scene or posting.
 
+## Farm crossings with a full backpack
+
+The [installed checks](../../Tests/RidgeSlotEvidence.ps1) trace the following Farm events in E through the default dialogue. Only one can use a given crossing. Treat these as possible new stacks before a later visit that requires a free slot. Current inventory remains authoritative after the event.
+
+| Event | Evidence and possible use of space |
+| --- | --- |
+| 75160064 | E747. Host, 2,000 Aguar points, 75160063, dry 06:00–10:00, one free slot. Both answer paths include object 499. Broadcast. |
+| 75160333 | E1376. Host, 250 Lorenzo points, dry, three free slots. Two base objects and a charm appear across three dialogue segments after the skip point. Broadcast. |
+| 75160446 | E2094 and E2097. Spring 15 or Fall 2, with Irene’s live relationship patch and matching date. One meal chosen from a list. The two dates are alternatives. |
+| 75160455 | E2395. After 75160453, dating Bryle, 2,500 points, 06:00–12:00 and three free slots. Three groups of repeated item tokens can occupy three stacks. |
+
 ## Arrival, transport and public works
 
 The [Cable Car Station guide](https://ridgesidevillage.wiki.gg/wiki/Cable_Car_Station) places the station north of the Bus Stop. Separate the host introduction at the Bus Stop (`75160186`, E129) from the village introduction (`75160086`, E533, dry 06:00–19:00). The latter has no explicit predecessor in its key. The six repeating cable transitions at E15–38 are transport mechanics. [ScriptEvents](../../Core/ScriptEvents.cs#L12) correctly keeps them out of one-time progress.

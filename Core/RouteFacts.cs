@@ -148,7 +148,7 @@ internal static class RouteFacts
             (!expanded || festival || !restrictedAccess || map != Emporium.Map ||
              (scene || id == "event:" + ExpandedFish.Store) &&
              (!scene || id != "event:" + ExpandedFish.Store || trip.Minutes != SceneMinutes || trip.Cost != 0))) return null;
-        if (id is "event:"+Townhouse.Start or "event:"+Vineyard.Start or "event:"+FirstYear.Claire && scene &&
+        if (id is "event:"+Townhouse.Start or "event:"+Vineyard.Start or "event:"+FirstYear.Claire or MorrisStory.ShopPage && scene &&
             (map!="JojaMart" || !expanded || !restrictedAccess || festival))
             return null;
         if (id == "event:"+FirstYear.Sophia && (!expanded || !restrictedAccess || festival ||

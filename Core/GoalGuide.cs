@@ -144,7 +144,8 @@ internal sealed partial class TaskBoard
             if (p is { GuideOnly: true, Pack: "SVE", Subject: Subject.Events, Hidden: true, State: State.Reference,
                 Id: "event:69069247" or "event:1054932", Hint.Length: > 0 } && prefs.SecretsEnabled)
                 reason = p.Hint + " Check again when the scene is available.";
-            if (p is { Subject: Subject.Events, Hint.Length: > 0, Locked: "", Uncertain: "" } && FirstYear.Reference(p))
+            if (p is { Subject: Subject.Events, Hint.Length: > 0, Locked: "", Uncertain: "" } &&
+                (FirstYear.Reference(p) || p is { Id: MorrisStory.ShopPage, GuideOnly: true, OptionalGoal: true, Pack: "SVE" }))
                 reason ??= p.Hint;
             if (p.GuideOnly && p.Id.StartsWith("pack:", StringComparison.Ordinal) && p.Hint != "")
                 packHint = p.Hint; // prefer the more specific nested milestone

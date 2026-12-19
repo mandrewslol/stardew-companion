@@ -35,7 +35,8 @@ internal sealed partial class Scanner
         bool Visited(string map) => p.locationsVisited.Contains(map) || Game1.currentLocation?.Name == map;
         bool sve = Mod("FlashShifter.StardewValleyExpandedCP");
         bool expandedVisits = full && sve && ExpandedRoutesInstalled();
-        if (full && Game1.year == 1 && season != "winter") firstYear = ReadFirstYear();
+        if (full && (Game1.year == 1 || expandedVisits))
+            firstYear = ReadFirstYear();
         if (expandedVisits)
         {
             applesScan = ReadApples();
@@ -63,6 +64,7 @@ internal sealed partial class Scanner
             HotelGuest = hotelGuest,
             JojaClose = sve ? JojaClose() : 2200,
             EveningJellies = expandedVisits && firstYear?.Jellies == true,
+            MorrisSocialClosed = expandedVisits && firstYear?.SocialClosed == true,
             MineTrips = p.timesReachedMineBottom,
             HouseLevel = p.homeLocation.Value == "FarmHouse" ? p.HouseUpgradeLevel : null,
             Walnuts = Game1.netWorldState.Value.GoldenWalnutsFound,
@@ -94,6 +96,10 @@ internal sealed partial class Scanner
             EventLabel = id => EventName(id, sve, rsv, age).Name
         };
         var routes = new Dictionary<string, List<Route>>(full ? 512 : 0, StringComparer.Ordinal);
+        bool tightBag = expandedVisits && facts.FreeSlots is > 0 and <= SlotRewards.Limit;
+        bool guildRewards = tightBag && age && helper.ModRegistry.Get("supert.adventureguildexpanded")?.Manifest.Version.ToString() == "2.3.2";
+        bool ridgeRewards = tightBag && rsv && ShrineInstalled();
+        List<SlotRewards>? rewards = null;
         // Only bounded live keys reach this scan. Retain the affected ID
         // when parsing skips an alternative, never the discarded condition.
         HashSet<string>? unparsed = null;
@@ -103,6 +109,7 @@ internal sealed partial class Scanner
             int slash = key.IndexOf('/');
             string id = (slash < 0 ? key : key[..slash]).Trim();
             if (id == FirstYear.Claire) unreadableClaire = true;
+            ChangedMorris(id);
             (unparsed ??= new(StringComparer.Ordinal)).Add(id);
         }
         var letters = new Dictionary<string, (bool Ready, EntryBlocks? Blocks)>(StringComparer.Ordinal);
@@ -286,7 +293,7 @@ internal sealed partial class Scanner
                             "Confirm the installed Expanded visit and season.");
                     if (full && sve && FarmOrder.Scene(id) && FarmVisit(facts, id, map, key) is { } farm)
                         route = route with { FarmVisit = farm, Safe = false, HasProgressGate = true };
-                    if ((route.Landing!=null || homeVisit!=null || opening!=null || followUp!=null || route.FarmVisit!=null ||
+                    if ((route.Landing!=null || homeVisit!=null || opening!=null || followUp!=null && !route.ReserveSlot || route.FarmVisit!=null ||
                         rsv && RidgeCalendar.Visits.ContainsKey(id)) && route.State is State.Now or State.Today)
                         route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
                     if (Game1.eventsSeenSinceLastLocationChange.Contains(id) && route.State is State.Now or State.Today)
@@ -299,6 +306,8 @@ internal sealed partial class Scanner
                             return;
                         }
                         route = queue.Consider(id, route, time, id == Cinema.Scene && admission?.Stop == Cinema.Buy);
+                        if (tightBag && SlotRewards.Observe(id, key, route, guildRewards, ridgeRewards) is { } reward)
+                            (rewards ??= new()).Add(reward);
                         if (route.EntryBlocks is { } blocks)
                         {
                             var special = id == Volcano.Scene ? summit : id == Cinema.Scene ? admission?.Stop : null;
@@ -313,6 +322,12 @@ internal sealed partial class Scanner
                                 : blocks.Arrival(route, time, sceneOrigin, access, viaFarm, special, ready);
                         }
                     }
+                    // Stepping out of a building may trigger a Farm visit
+                    // before the estimated walk to a task on the Farm.
+                    // Preserve that crossing in the queue before testing
+                    // Lance's remaining window as a separate appointment.
+                    if (followUp != null && route.ReserveSlot)
+                        route = EventEntry.Window(route, sceneOrigin, time, ReadTravelAccess());
                     if (sve && Emporium.Known(id))
                         route = Emporium.Arrival(route, facts, id, key, ExpandedRoutesInstalled(),
                             communityBranch, sceneOrigin, ReadTravelAccess());
@@ -329,6 +344,12 @@ internal sealed partial class Scanner
                         route = VictorStory.Arrival(route, id, key, victorPoints.HasValue, facts, sceneOrigin, ReadTravelAccess());
                     if (FirstYear.Known(id))
                         route = FirstYear.Arrival(route, facts, id, key, expandedVisits, sceneOrigin, ReadTravelAccess());
+                    if (sve && id == MorrisStory.Shop)
+                    {
+                        confirmedMorrisShop = expandedVisits && MorrisStory.Matches(map, key);
+                        if (confirmedMorrisShop)
+                            route = MorrisStory.Arrival(route, facts, sceneOrigin, ReadTravelAccess());
+                    }
                     if (route.State is State.Now or State.Today)
                         triggers[route] = viaFarm || entry.HasRouteGate || route.RequiresPresence
                             ? entry.Conditions : Array.Empty<StoryCache.Clause>();
@@ -352,6 +373,8 @@ internal sealed partial class Scanner
             yield return 0;
         }
         if (!full) yield break;
+        rewards?.RemoveAll(reward => unparsed?.Contains(reward.Id) == true ||
+            !routes.TryGetValue(reward.Id, out var rows) || rows.Count != 1 && !(reward.Id == "75160446" && rows.Count == 2));
         void Publish(string id, List<Route> variants)
         {
             bool seen = p.eventsSeen.Contains(id);
@@ -386,13 +409,27 @@ internal sealed partial class Scanner
                 sve && id==Cinema.Scene ? map=>map==Cinema.Map && (seen || admission?.Stop!=null) :
                 sve && Reef.Place(id)!=null ? map=>map==Reef.Place(id) && (seen || ReefAccess(map)) :
                 sve && id == FirstYear.Sophia ? map => map == ExpandedFish.River && (seen || FirstVineyardOpen()) :
-                sve && id is Townhouse.Start or Vineyard.Start or FirstYear.Claire ? map=>map=="JojaMart" && JojaClose() > 0 :
+                sve && id is Townhouse.Start or Vineyard.Start or FirstYear.Claire or MorrisStory.Shop
+                    ? map=>map=="JojaMart" && JojaClose() > 0 :
                 sve && id == ExpandedFish.Store ? map => map == Emporium.Map &&
                     (seen || Visited("Town") && ReadTravelAccess().EmporiumDoor) :
                 scene is { Script: false } && Interiors.Known(scene.Map) ? FirstVisit(scene.Map) : visited;
             var best = EventRules.Best(variants, access, (int)Game1.season);
             if (!seen && FirstYear.Known(id))
+            {
                 best = FirstYear.Verify(best, variants.Count, unparsed?.Contains(id) == true, access(best.Map));
+                if (!best.YearOne) ChangedMorris(id);
+            }
+            if (!seen && sve && id == MorrisStory.Shop)
+            {
+                if (!confirmedMorrisShop || variants.Count != 1 || unparsed?.Contains(id) == true)
+                {
+                    ChangedMorris(id);
+                    best = FirstYear.UnknownVisit(best);
+                }
+                else if (best.Locked != "" || best.Uncertain != "" || !access(best.Map))
+                    best = best with { HasProgressGate = false };
+            }
             if (!seen && sve && Emporium.Known(id) && (unparsed?.Contains(id) == true ||
                 variants.Count != (id == Emporium.Meeting ? 2 : 1) || variants.Any(Emporium.ChangedKey)))
                 best = Emporium.Unverified(best);
@@ -404,6 +441,8 @@ internal sealed partial class Scanner
                 best = ApplesStory.Verify(best, id, variants, unparsed?.Contains(id) == true, access(best.Map));
             if (!seen && sve && VictorStory.Known(id))
                 best = VictorStory.Verify(best, variants, unparsed?.Contains(id) == true, access(best.Map));
+            if (!seen && best.ReserveSlot && rewards is { Count: > 0 })
+                best = SlotRewards.Protect(best, rewards, facts.FreeSlots.GetValueOrDefault(), sceneOrigin, time, ReadTravelAccess());
             if (sve && id == ExpandedFish.Beach)
                 singleTroutVisit = variants.Count == 1 && best.Map == "Beach" && unparsed?.Contains(id) != true;
             // The pack's town token lives outside the key. Check the same
@@ -467,6 +506,8 @@ internal sealed partial class Scanner
                         first = false;
                     }
             }
+            if (best.Uncertain == SlotRewards.Warning)
+                body.Append("\n\n").Append(SlotRewards.Warning);
             if (!seen && hostOnly == true)
                 body.Append("\n\nYour farmer has no record of this scene. The host's progress is separate.");
             else if (!seen && optional)
@@ -753,7 +794,8 @@ internal sealed partial class Scanner
                 requiresEvent: history == History.Incomplete && scene is { Script: false } && !optional
                     ? StoryImpact.Required(id, variants) : null);
             if (best.YearOne)
-                Pages[^1] = FirstYear.Guide(Pages[^1], id, facts.Year, season, day, time, facts.JojaClose, facts.Seen, facts.Points);
+                Pages[^1] = FirstYear.Guide(Pages[^1], id, facts.Year, season, day, time, facts.JojaClose, facts.Seen,
+                    facts.Points, morrisClosed: facts.MorrisSocialClosed);
         }
         int i = 0;
         var reported=new HashSet<string>(StringComparer.Ordinal);
@@ -886,6 +928,7 @@ internal sealed partial class Scanner
                 _ => null
             }, "RSV");
         if (!sve) return (null, null);
+        if (id == MorrisStory.Shop) return ("Morris at four hearts", "SVE");
         if (FirstYear.Title(id) is { } firstYear) return (firstYear, "SVE");
         if (Vineyard.Title(id) is { } vineyard) return (vineyard, "SVE");
         if (StarfruitStory.Title(id) is { } apples) return (apples, "SVE");

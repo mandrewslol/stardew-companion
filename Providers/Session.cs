@@ -255,6 +255,8 @@ internal sealed class Session : IDisposable
         foreach (string id in ApplesStory.PersonalVisits) stamp.Add(player.eventsSeen.Contains(id));
         foreach (string id in VictorStory.Personal) stamp.Add(player.eventsSeen.Contains(id));
         foreach (string id in FirstYear.All) stamp.Add(player.eventsSeen.Contains(id));
+        stamp.Add(player.eventsSeen.Contains(MorrisStory.Shop));
+        foreach (string id in SlotRewards.Personal) stamp.Add(player.eventsSeen.Contains(id));
         stamp.Add(player.eventsSeen.Contains("2000008"));
         stamp.Add(player.eventsSeen.Contains("2000009"));
         void StarfruitHistory(Farmer farmer)

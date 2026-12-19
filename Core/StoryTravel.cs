@@ -10,9 +10,9 @@ internal static partial class RouteTravel
     // Wait before crossing the risky entrance. Opening the destination
     // later would still send the player through Town too early.
     internal static int SafeDeparture(StoryRisk risk, TravelAccess access, int clock, string from, string to,
-        int leg, Page? page = null)
+        int leg, Page? page = null, Route? slotReward = null)
     {
-        if (risk == 0 || leg == 0) return clock;
+        if (risk == 0 && slotReward == null || leg == 0) return clock;
         if (leg >= Unreachable || !Stops.TryGetValue(from, out var first) || !Stops.TryGetValue(to, out var last))
             return Unreachable;
         var paths = For(access);
@@ -26,11 +26,22 @@ internal static partial class RouteTravel
                 leave = Unreachable;
                 return;
             }
-            if (map != "Town" || leave >= Unreachable) return;
+            if (leave >= Unreachable || map != "Town" && map != slotReward?.Map) return;
             int arrival = leave + offset;
             // A door may enter the map immediately. Travel time to the
             // destination also includes walking after that crossing.
             int earliest = arrival - approach;
+            if (slotReward?.Map == map)
+            {
+                int firstTick = Math.Max(earliest, Minutes(slotReward.Opens));
+                int possible = slotReward.EntryBlocks?.Next(firstTick) ?? firstTick;
+                if (possible <= Math.Min(arrival, Minutes(slotReward.Closes)))
+                {
+                    leave = Unreachable;
+                    return;
+                }
+            }
+            if (map != "Town") return;
             if (to == map && page?.Trip is { Entry: true } stop)
                 arrival = page.EntryStart(Math.Max(arrival, Minutes(stop.Open)));
             if ((risk & StoryRisk.Bridge) != 0 && earliest < 720) leave += 720 - earliest;
@@ -58,7 +69,10 @@ internal static partial class RouteTravel
             // A player standing at the cart can arrive on the same tick.
             // The allowance for walking by Clint belongs after the ride.
             bool immediate = Maps[node] == "Town" && (TownDoor(Maps[prior]) ||
-                access.ValleyCarts && (Maps[prior] == "BusStop" || access.MineCarts && Maps[prior] == "Mine"));
+                access.ValleyCarts && (Maps[prior] == "BusStop" || access.MineCarts && Maps[prior] == "Mine")) ||
+                slotReward != null && (Maps[node] == "Farm" && Maps[prior] is "FarmHouse" or "Greenhouse" or "FarmCave" or "Shed" or "Coop" or "Barn" ||
+                    Maps[node] == ExpandedFish.River && Maps[prior] == "Custom_SophiaHouse" ||
+                    Maps[node] == ForestVisits.West && Maps[prior] is Vineyard.Original or Vineyard.Restored or ForestVisits.Spring);
             Enter(Maps[node], paths.Cost[start][node], immediate ? paths.Cost[prior][node] : 0);
         }
         // Explicit entry via a neighbouring map is a final walking edge.

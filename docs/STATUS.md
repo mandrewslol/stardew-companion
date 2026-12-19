@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.23 (`dist/StardewCompanion-1.3.23-334648F5.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `334648F58EE60A9969B41E215BDD56FB377AB706A4A9E5266A2758693C38A00B` |
-| Next action | Continue P34 with 1.3.24. Verify three remaining first-year Expanded Town opportunities for Leah and Morris, personal versus shared branch conditions, queues and the later conversation reward. Check the downstream JojaMart visit independently. |
+| Release | Stardew Companion 1.3.24 (`dist/StardewCompanion-1.3.24-34D16BD4.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `34D16BD4F637A50E8268E977C10F2430ACE731C99D9403896D5CD20C2B9B8BE9` |
+| Next action | Continue P34 with 1.3.25. Check Expanded Claire 3219890 before the Missing Bundle at the abandoned store, the real theater flag timing and personal ceremony. Verify 3219872–74 across CP alternatives, including the independent Joja variant. Review the Ridgeside 75160326 response and actual friendship scoring afterward. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.24 • First-year Town visits and backpack space
+
+Reproduced the missing first-summer public event and checked [three independent first-year visits](research/EXPANDED.md#town-in-year-one) against Expanded 1.15.11. [FirstYear](../Core/FirstYear.cs) checks the dates, current entrance queue and personal records. The [Morris guide](../Core/MorrisStory.cs) follows the verified two-heart visit, retains its shop continuation in later years and checks shared social access separately. The [scanner](../Providers/Events.cs) and [travel checks](../Core/StoryTravel.cs) allow for [possible items on the way](../Core/SlotRewards.cs), even from filtered events. Corrected the Forest West reward advice.
+
+[Verification](TESTS.md#1324-town-visits-and-backpack-space) passed 163,247 offline checks, 759 lifecycle assertions including 22 interrupted scans, 664 event cases, 1,953 paths, installed map, script and dialogue checks, the read-only audit (237 roots and 364 bodies), both previews and packaging. Preserved 1,116 records, phases and postings, 430 earlier-scene references and 845 grouped or linked examples. Benchmark task IDs and order matched 1.3.23 across seven pairs per profile. Median panel, guide and full times were 81.87 → 82.17, 123.93 → 124.98 and 135.86 → 136.37 ms with a substitute scanner.
+
+No game launch, save test or deployment. Live patch order, schedule changes, dialogue delivery, co-op broadcasts, inventory merging and travel times still need owner testing. The slot calculation covers known crossings on direct approaches to four specific visits. The next review concerns an optional Expanded visit that can disappear with the movie theater. Also follow up on the independent Ridgeside relationship choice in [the research](research/RIDGESIDE.md).
 
 ## 1.3.23 • First-year visits
 

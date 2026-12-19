@@ -5,9 +5,11 @@ namespace StardewCompanion;
 internal sealed partial class Scanner
 {
     private readonly record struct YearFacts(uint Played, int? Sam, int? Andy, int? Lewis, int? Claire, int? Sophia,
-        bool Slot, bool Jellies);
+        int? Leah, int? Morris, bool SocialClosed, int Slots, bool Jellies);
     private YearFacts? firstYear;
     private bool unreadableClaire;
+    private bool confirmedMorrisShop;
+    private HashSet<string>? changedMorris;
     private Dictionary<string,bool>? firstEntrances;
 
     private bool FirstPublicVisit(string map)
@@ -22,15 +24,28 @@ internal sealed partial class Scanner
     private bool ReadPublicVisit(string map) => UniqueLocation(map) && !JournalFestival &&
         FirstYear.PublicExit(map, ExpandedRoutesInstalled(), hub => UniqueLocation(hub) && JournalVisited(hub), MatchingWarp);
 
-    private bool EveningJellies() => Game1.year == 1 && season == "summer" && day == 28 &&
+    private bool EveningJellies() => season == "summer" && day == 28 &&
         Strings("Festivals/FestivalDates").ContainsKey("summer28") &&
         Strings("Festivals/summer28").GetValueOrDefault("conditions") == "Beach/2200 2400";
 
     private YearFacts ReadFirstYear()
     {
         int? Points(string name) => p.friendshipData.TryGetValue(name, out var friend) ? friend?.Points : null;
+        bool closed = MorrisSocialGate() && Utility.HasAnyPlayerSeenEvent("191393");
+        int slots = Math.Min(SlotRewards.Limit + 1, p.MaxItems - p.Items.Count(i => i != null));
+        if (Game1.year > 1)
+            return new(0, null, null, null, null, null, null, Points("MorrisTod"), closed, slots, EveningJellies());
         return new(p.stats.DaysPlayed, Points("Sam"), Points("Andy"), Points("Lewis"), Points("Claire"), Points("Sophia"),
-            p.MaxItems > p.Items.Count(i => i != null), EveningJellies());
+            Points("Leah"), Points("MorrisTod"), closed, slots, EveningJellies());
+    }
+
+    private static bool MorrisSocialGate() => Game1.characterData.TryGetValue("MorrisTod", out var morris) &&
+        morris.CanSocialize == "!PLAYER_HAS_SEEN_EVENT Any 191393" && !morris.PerfectionScore;
+
+    private void ChangedMorris(string id)
+    {
+        if (id is FirstYear.Summer or FirstYear.Promotion or MorrisStory.Shop)
+            (changedMorris ??= new(StringComparer.Ordinal)).Add("event:" + id);
     }
 
     internal bool FirstYearChanged()

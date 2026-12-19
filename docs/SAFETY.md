@@ -1,4 +1,6 @@
-# Save safety and mod compatibility for 1.3.23
+# Save safety and mod compatibility for 1.3.24
+
+The planner checks for pickups using known event keys, the live entrance queue, a backpack count and the estimated route. This comparison runs only when space is tight. It does not inspect an NPC’s live dialogue stack, play a scene, select an answer, reserve a slot or award items. Local verification reads game assembly metadata and the installed packs’ default-language files. The distributed mod keeps no copy of those files.
 
 First-year advice reads the current farmer’s days played, seen events, friendship and free backpack space. It checks loaded entrances and the evening festival record again before publishing. It never runs a festival, dialogue, mail command or reward action. In particular, displaying a line of game dialogue can consume randomness and give items. The guide uses its own descriptions and treats current stock separately from event history.
 

@@ -211,14 +211,18 @@ internal sealed partial class Scanner
             var path = new ExpandedPath(center, communityBranch == CommunityBranch.Joja,
                 p.eventsSeen.Contains("191393"),
                 p.eventsSeen.Contains("7775927") || host.eventsSeen.Contains("7775927"),
-                Game1.characterData.TryGetValue("MorrisTod", out var morris) &&
-                    morris.CanSocialize == "!PLAYER_HAS_SEEN_EVENT Any 191393" && !morris.PerfectionScore,
+                MorrisSocialGate(),
                 !Context.IsMainPlayer, p.mailReceived.Contains(CommunityProgress.Membership));
+            var promotion = confirmedMorrisShop && !seen(FirstYear.Promotion) && changedMorris?.Contains(MorrisStory.TownPage) != true
+                ? Pages.FirstOrDefault(entry => entry.Id == MorrisStory.TownPage) : null;
             for (int i = 0; i < Pages.Count; i++)
                 if (Pages[i].Subject is Subject.Events or Subject.People or Subject.Calendar)
                 {
+                    if (changedMorris?.Contains(Pages[i].Id) == true) continue;
                     var page = Emporium.Guide(path.Review(Pages[i]), communityBranch, !path.Farmhand,
                         layoutUnlocked, path.PersonalJoja, seen);
+                    if (firstYear is { } year && confirmedMorrisShop && page.Id == MorrisStory.ShopPage)
+                        page = MorrisStory.Review(page, promotion, seen(FirstYear.Promotion), year.Morris, !year.SocialClosed);
                     page = Vineyard.Guide(page, communityBranch, !path.Farmhand, seen, mail, protect, vineyardOrder);
                     if (applesScan is { } apples)
                         page = ApplesStory.Guide(page, communityBranch, apples, seen);

@@ -75,6 +75,9 @@ $directOrders = New-StringSet
 . "$PSScriptRoot\VictorEvidence.ps1"
 . "$PSScriptRoot\BridgeEvidence.ps1"
 . "$PSScriptRoot\FirstYearEvidence.ps1"
+. "$PSScriptRoot\FirstTownEvidence.ps1"
+. "$PSScriptRoot\SlotEvidence.ps1"
+. "$PSScriptRoot\RidgeSlotEvidence.ps1"
 . "$PSScriptRoot\FirstVineyardEvidence.ps1"
 # Preserve exact case and leading zeros. Patches can reuse an ID across
 # multiple maps or replace a base row, so collect their evidence together.
@@ -461,6 +464,18 @@ try {
         'ldfld StardewValley.Event::exitLocation','call StardewValley.Game1::warpFarmer')
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Event')) 'endBehaviors' @(
         'ldstr dialogue','call StardewValley.Event::exitEvent')
+    $endOps = ($game.MainModule.GetType('StardewValley.Event').Methods | Where-Object Name -ceq 'endBehaviors').Body.Instructions
+    $dialogue = $null
+    foreach ($op in $endOps) {
+        if ($op.OpCode.Name -ceq 'ldstr' -and $op.Operand -ceq 'dialogue') { $dialogue = $op.Next.Next.Operand }
+    }
+    $calls = [Collections.Generic.List[string]]::new()
+    for ($op = $dialogue; $null -ne $op -and $op.Offset -lt $dialogue.Offset + 180; $op = $op.Next) {
+        if ($op.Operand -is [Mono.Cecil.MethodReference]) {
+            $calls.Add($op.Operand.DeclaringType.Name + '.' + $op.Operand.Name)
+        }
+    }
+    Assert-Story (($calls -join ' ') -cmatch 'Game1\.getCharacterFromName .*NPC\.get_CurrentDialogue Stack.1\.Clear NPC\.get_CurrentDialogue Dialogue\.\.ctor Stack.1\.Push') 'end dialogue replaces the previous line'
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Event')) 'changeLocation' @(
         'call StardewValley.Game1::getLocationRequest','call StardewValley.Game1::warpFarmer')
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Event')) 'answerDialogue' @(
@@ -822,13 +837,18 @@ if ($known['SVE']) {
     Assert-Victor $known['SVE']
     Assert-Bridge $known['SVE'] $GamePath
     Assert-FirstYear $known['SVE']
+    Assert-FirstTown $known['SVE']
+    Assert-SlotRewards $known['SVE'] $known['AGE']
     Assert-FirstVineyard $known['SVE'] $GamePath
     $summerEnd = $cm.Load[Collections.Generic.Dictionary[string,string]]('Data/Festivals/summer28')
     Assert-Story ($summerEnd['conditions'] -ceq 'Beach/2200 2400' -and $baseObjects['621'].Name -ceq 'Quality Sprinkler' -and
+        $baseObjects['188'].Name -ceq 'Green Bean' -and $baseObjects['336'].Name -ceq 'Gold Bar' -and
+        $baseObjects['268'].Name -ceq 'Starfruit' -and
         $baseObjects['745'].Name -ceq 'Strawberry Seeds') 'night festival and first-year reward identities'
 }
 Assert-RidgeForageEvidence $known['RSV'] $baseObjects
 if ($known['RSV']) { Assert-RidgeWalks $known['RSV'] }
+if ($known['RSV']) { Assert-RidgeSlotRewards $known['RSV'] }
 if ($known['RSV']) { Assert-RidgePond $known['RSV'] }
 if ($known['RSV']) { Assert-LinkedFish $known['RSV'] }
 if ($known['SVE']) {

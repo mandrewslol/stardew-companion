@@ -73,6 +73,8 @@ Both farm variants require the current farmer’s E9280008 through Content Patch
 
 The house becomes available through a shared token after any farmer has Q8280021 or has seen E8280021 or E8280022. The Bus Stop overlay uses that token. Farm overlays additionally depend on map and settings. See `content.json` lines 134–153, `Data/maps.json` lines 43–144 and 174–228, and the [maintainer’s map compatibility notes](https://www.nexusmods.com/stardewvalley/articles/2196). [RouteTravel](../../Core/RouteTravel.cs) lines 179–182 uses the Bus Stop. [Providers/RouteFacts.cs](../../Providers/RouteFacts.cs) lines 29–36 checks shared seen events or the local quest. This is conservative for another farmer’s active construction. Verify the effective entrance before inferring a shorter farm route.
 
+Town E9280017 can use two backpack slots while passing through. The broadcast, quest removal, mail marker and seed recipe occur before the skip point. The spoken line at `i18n/default.json` 704 follows it, with separate fruit and seed tokens. See the [script and object checks](../../Tests/SlotEvidence.ps1). Learning the recipe alone cannot prove item receipt.
+
 ## Friendship scenes and late recovery
 
 The two-heart scenes are independent of the four-heart scenes. This makes the order flexible. For example, do the indoor Guild visits while waiting for a dry day or a change of season. For all windows below, recheck building access, event precedence and arrival time. A scene’s nominal start can precede the door opening.

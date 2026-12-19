@@ -157,6 +157,7 @@ internal sealed class Index
                 page.Hidden && page.Subject == Subject.Events && page.Pack == "SVE" &&
                     (Emporium.Reference(page) || Vineyard.Reference(page) || StarfruitStory.Reference(page) || ApplesStory.Reference(page) ||
                     VictorStory.Reference(page) || FirstYear.Reference(page) ||
+                    page.Id == MorrisStory.ShopPage && page.GuideOnly && page.OptionalGoal ||
                     page.Id == "event:" + ExpandedFish.Beach && page.GoalSteps != null ||
                     page.Id is "event:69069247" or "event:1054932" && page.GuideOnly &&
                         page.State == State.Reference && page.Hint != "") ||

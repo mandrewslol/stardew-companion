@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.24 Town visits and backpack space
+
+- Compare the [installed Town conditions and branches](../Tests/FirstTownEvidence.ps1), the game's end-dialogue replacement and the default item IDs. Check the [three first-year visits](../Tests/FirstTownQueueChecks.cs) on all 112 dates. Reverse the queue, hide an earlier entrant, reach Town at 09:50 and 10:00, and repeat after credit.
+- Run the [Morris checks](../Tests/MorrisStoryChecks.cs). Verify an unmet character, shared versus personal ceremony evidence, altered or absent entries, a rainy last day, the store in a later year, an inaccessible door, the evening festival and opt-in F8 Follow. Check that a closed follow-up leaves a separate chosen friendship intact.
+- Compare [Expanded and Guild](../Tests/SlotEvidence.ps1) and [Ridgeside](../Tests/RidgeSlotEvidence.ps1) script evidence. Run the [crossing checks](../Tests/SlotRewardChecks.cs) against exact keys. Include one to four free slots, competing visits, skipped or changed conditions, a same-tick building exit, a starting point already outside, a clear alternate origin, and a later dialogue item. Check that no private name appears in the space warning.
+- Pending owner check on a disposable farm. Compare a host and guest with different town history, entry order after a content refresh, active dialogue before and after another visit, the last daytime shop entrance, skips, inventory merging, and an immediate exit through a building door.
+
 ## 1.3.23 First-year visits
 
 - Verify the [event keys and reward evidence](../Tests/FirstYearEvidence.ps1), [vineyard layouts](../Tests/FirstVineyardEvidence.ps1), public exits and Summer 28 festival conditions against local files. Check the year, personal stats, item and shop behavior from assembly metadata without invoking game logic.
