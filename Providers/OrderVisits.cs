@@ -91,7 +91,7 @@ internal sealed partial class Scanner
         }
         if (OrderVisits.FishingChoices(page, parts.Catches, Find, state) is { } cast)
             return cast;
-        if (OrderVisits.Choose(page, parts.Parts, state, Permit) is { } selected)
+        if (OrderVisits.Choose(page, parts.Parts, state, Permit, observe: TrackedMeeting) is { } selected)
         {
             if (SwampRoute.Repair(page.Id) && MazeForage(page.Needs!) is { } forage)
                 return HandoffSet.Describe(selected, visit => visit.Trip?.Map == SwampRoute.Clearing
@@ -105,6 +105,8 @@ internal sealed partial class Scanner
         if (parts.MissingRecipient || page.Needs?.Any(n => n.OneStack && n.Missing == 0 &&
             !OrderVisits.HasStack(n, stock, here, state.Access)) == true)
             return page with { State = State.Check, Uncertain = "Confirm the recipient and a full stack for each handoff." };
+        if (parts.Parts.Any(s => s.Recipient.Length > 0 && s.Needs.Length > 0 && s.Needs.All(n => n.Missing == 0)))
+            return page with { State = State.Check, Uncertain = "Check the recipient's location and time left to reach them." };
         return page;
     }
 }

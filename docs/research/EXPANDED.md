@@ -44,6 +44,8 @@ The [author's order handler](https://github.com/FlashShifter/StardewValleyExpand
 
 [StoryOrders](../../Core/StoryOrders.cs) separates the ten one-time hooks from board rotation. It checks the installed order type, expected tags, additional conditions and repeatability before inferring closure. For the two Morris requests and the Apples request, an incompatible town path can also close an unstarted entry. A witnessed start, contradictory branch evidence or an actual team order prevents that inference.
 
+The second Marlon order at OtherEvents/SpecialOrder.json lines 1142–1198 needs five direct deliveries to MarlonFay. It is distinct from the rotating three-counter box request. At the Guild, check the actual Marlon tile and passage around the west end of the shop counter. Both Morris orders also use direct deliveries. The theater and membership desk action is irrelevant to these handoffs. The installed [delivery checks](../../Tests/StoryAudit.ps1) pin all seven targets, amounts and tags.
+
 ## Town, woods and vineyard
 
 **Theater counter.** `NPCs/Morris.json` lines 679–758 replace the JojaMart desk action at (23, 25–27) when the current player has seen 502261 but lacks 6665290. The replacement applies on location change. The latter scene needs completed Joja projects, 2,000 points with Morris, dry Town entry from 10:00 to 18:00 and no personal Center ceremony. The desk needs both personal records. The morning announcement 6666291 is informational. Requiring 6665291 for this purchase would create a cycle because that later event already needs the completed theater.

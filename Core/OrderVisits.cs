@@ -5,6 +5,10 @@ namespace StardewCompanion;
 internal sealed record OrderHandIn(string Map, string Recipient, string Box, int Until,
     string Destination, Requirement[] Needs);
 
+// Last handoff first. Keep all the timed sightings, including intermediate
+// recipients, so the scanner can invalidate just the affected alternatives.
+internal sealed record DeliveryLeg(NpcMeeting Point, int Until, DeliveryLeg? Previous);
+
 internal static class OrderVisits
 {
     internal static bool HasStack(Requirement need, Stock stock, string here, TravelAccess access = default) =>
@@ -151,7 +155,8 @@ internal static class OrderVisits
     // the earliest finish including pickups. Each trial goes through the
     // same physical-stack allocator as the subsequent combined trip.
     internal static Page? Choose(Page order, IReadOnlyList<OrderHandIn> parts, TravelState state,
-        Func<Trip, Trip?> permit, int looseItemSlots = int.MaxValue)
+        Func<Trip, Trip?> permit, int looseItemSlots = int.MaxValue,
+        Func<string, string, NpcMeeting?>? observe = null)
     {
         if (!Eligible(order) || parts.Count is < 1 or > 12 || state.Partial) return null;
         var ready = parts.Where(part => part.Map.Length > 0 && part.Until > state.Time &&
@@ -159,6 +164,20 @@ internal static class OrderVisits
             part.Needs.All(n => order.Needs!.Contains(n) && n.Quantity > 0 && n.Missing == 0 && !n.Fresh &&
                 !order.Needs!.Any(other => other.Fresh && (other.Id == n.Id || n.Pool != null)) &&
                 (part.Recipient == "" || n.Quantity == 1 || n.OneStack && HasStack(n, state.Items, state.Origin, state.Access))));
+        // A live delivery always supplies the observer. Donation boxes and
+        // map-only comparisons have no actor positions to read.
+        var points = new Dictionary<(string Map, string Recipient), NpcMeeting>();
+        if (observe != null)
+            ready = ready.Where(part =>
+            {
+                if (part.Recipient == "") return true;
+                if (!RouteFacts.ValidClock(part.Until)) return false;
+                var key = (part.Map, part.Recipient);
+                if (points.ContainsKey(key)) return true;
+                if (observe(key.Recipient, key.Map) is not { } point) return false;
+                points.Add(key, point);
+                return true;
+            });
         Page? winner = null;
         var options = new List<(Page Visit, int Count)>();
         var score = (Count: 0, Finish: int.MaxValue, Walk: int.MaxValue);
@@ -216,10 +235,52 @@ internal static class OrderVisits
         return winner == null || parts.Count == 1 && order.Needs!.Length == 1 ? winner :
             HandoffSet.Attach(winner, order.Needs!, options);
 
+        NpcMeeting Point(OrderHandIn part) => points[(part.Map, part.Recipient)];
+        static int Clock(int minute) => minute / 60 * 100 + minute % 60;
         bool TryVisit(List<OrderHandIn> selected, out Trip? packed, Trip? fullLoad = null)
+        {
+            var first = selected[0];
+            if (observe == null || first.Recipient == "" ||
+                selected.All(s => s.Recipient == first.Recipient && s.Until == first.Until))
+                return TrySequence(selected, out packed, fullLoad);
+            // Keep each person's counters together. A partner stop can change
+            // the best first or last recipient even when solo times tie.
+            var people = selected.OrderBy(s => s.Until).ThenBy(s => Point(s).FromPlayer)
+                .ThenBy(s => s.Recipient, StringComparer.Ordinal).GroupBy(s => s.Recipient).ToArray();
+            if (people.Length == 1) return TrySequence(people[0].ToList(), out packed, fullLoad);
+            if (people.Length > 3)
+            {
+                // Bound larger orders to deadline and proximity passes.
+                var due = people.SelectMany(group => group).ToList();
+                bool ok = TrySequence(due, out packed, fullLoad);
+                var near = people.OrderBy(group => Point(group.First()).FromPlayer).SelectMany(group => group).ToList();
+                if (near.SequenceEqual(due)) return ok;
+                bool other = TrySequence(near, out var extra, fullLoad);
+                packed ??= extra;
+                return ok || other;
+            }
+            // Two or six directions. Keep every feasible sequence as a
+            // variant, without multiplying permutations for repeated items.
+            packed = null;
+            bool valid = false;
+            foreach (var lead in people)
+            foreach (var next in people)
+            {
+                if (lead == next) continue;
+                var sequence = new List<OrderHandIn>(selected.Count);
+                sequence.AddRange(lead);
+                sequence.AddRange(next);
+                if (people.Length == 3) sequence.AddRange(people.First(group => group != lead && group != next));
+                valid |= TrySequence(sequence, out var load, fullLoad);
+                packed ??= load;
+            }
+            return valid;
+        }
+        bool TrySequence(List<OrderHandIn> selected, out Trip? packed, Trip? fullLoad)
         {
             packed = null;
             var first = selected[0];
+            bool delivery = first.Recipient != "" && observe != null;
             var needs = selected.SelectMany(s => s.Needs).ToArray();
             if (needs.Length > order.Needs!.Length) return false;
             if (looseItemSlots != int.MaxValue && needs.Sum(n => (long)n.Collect) > looseItemSlots) return false;
@@ -237,9 +298,38 @@ internal static class OrderVisits
             if (first.Map == SwampRoute.Maze && first.Box != "" && !repair) return false;
             var hint = new Trip(repair ? SwampRoute.Clearing : first.Map, Close: selected.Min(s => s.Until), Minutes: minutes,
                 Note: first.Box == "" ? RouteFacts.Moving : first.Destination);
+            int[]? finishes = null;
+            if (delivery)
+            {
+                // The route planner walks to the first person. Charge the
+                // remaining walks inside this stop, then clip its start so
+                // each handoff finishes by that recipient's own departure.
+                int start = RouteFacts.Minutes(state.Time), latest = 26 * 60;
+                int earliest = start;
+                minutes = 0;
+                DeliveryLeg? last = null;
+                finishes = new int[selected.Count];
+                for (int i = 0; i < selected.Count; i++)
+                {
+                    var counter = selected[i];
+                    var point = Point(counter);
+                    if (last != null) minutes += last.Point.To(point);
+                    earliest = Math.Max(earliest, start + point.FromPlayer - minutes);
+                    minutes += 10;
+                    finishes[i] = minutes;
+                    latest = Math.Min(latest, RouteFacts.Minutes(counter.Until) - minutes);
+                    last = new(point, counter.Until, last);
+                }
+                if (earliest > latest || minutes > 120) return false;
+                hint = hint with { Meeting = Point(first), Deliveries = last, Minutes = minutes,
+                    Open = earliest == start ? hint.Open : Math.Max(hint.Open, Clock(earliest)), Close = Clock(latest + minutes) };
+            }
             var trip = permit(hint);
             if (trip == null || trip.Map != hint.Map || trip.Close > hint.Close || trip.Minutes != minutes ||
+                delivery && (trip.Open < hint.Open || !ReferenceEquals(trip.Meeting, hint.Meeting) ||
+                    !ReferenceEquals(trip.Deliveries, hint.Deliveries)) ||
                 trip.Choice != hint.Choice || trip.Cost != hint.Cost || !RouteFacts.Fits(trip, state.Time, state.Gold)) return false;
+            if (first.Box.Length > 0) trip = trip with { DonationStop = true };
             var visit = order with { Trip = trip, Needs = needs, Place = first.Map };
             // A successful backpack allocation proves every strict subset
             // at the same door with at least as much time. The full load
@@ -261,10 +351,15 @@ internal static class OrderVisits
                 $"Go to {RouteTravel.Label(trip.Map)}." : first.Destination };
             if (forest) steps.Add("Allow extra time to walk between boxes in the forest.");
             if (repair) steps.InsertRange(0, SwampRoute.Directions(state.Origin, SwampRoute.Clearing));
-            foreach (var line in selected)
+            // Work back from the allowed finish, including door closure.
+            // Leave time for every remaining walk and handoff.
+            int latestStart = RouteFacts.Minutes(trip.Close) - minutes;
+            for (int i = 0; i < selected.Count; i++)
             {
+                var line = selected[i];
                 string items = string.Join(", ", line.Needs.Select(n => $"{n.Quantity} x {n.Label}"));
-                steps.Add(line.Box != "" ? $"Donate {items}." : $"Bring {items} to {line.Recipient}.");
+                string by = finishes == null ? "" : $" by {Rules.Time(Clock(latestStart + finishes[i]))}";
+                steps.Add(line.Box != "" ? $"Donate {items}." : $"Bring {items} to {line.Recipient}{by}.");
             }
             if (selected.Count < parts.Count || needs.Length < order.Needs!.Length)
                 steps.Add("This is part of the order. Check the remaining counters in your journal.");

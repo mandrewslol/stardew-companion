@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.11 (`dist/StardewCompanion-1.3.11-5B21E3C8.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `5B21E3C82275E741A2203A169FA083FD65EF3CBB234122A3558AC8E7FBA43748` |
-| Next action | Continue P34 with 1.3.12. Check multi-recipient delivery order against walking time, venue closure and moving recipients. Test a route with three stops that must visit the closest pair together. Check for stale directions after a denied entrance. Then review seasonal fishing. |
+| Release | Stardew Companion 1.3.12 (`dist/StardewCompanion-1.3.12-2653D3ED.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `2653D3ED3A966B8176AD89E7F23ABF1E3016DEA1F18870DC98609F612D67D6A1` |
+| Next action | Continue P34 with 1.3.13. Review last-day seasonal fishing, remaining catch conditions and multi-objective deadlines. Check conflicting story and weather restrictions independently before activating new route advice. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.12 • Timed deliveries
+
+[Order visits](ROUTES.md#implementation-and-verification) account for observed positions, walking between people, individual departures, doors and the starting position for the next errand. The planner compares each visit order for up to three recipients on a map. An invented three-recipient order saved twenty game minutes and met its deadline. A final check in both modes retains verified alternatives and clears obsolete delivery instructions. The Guild counter check also applies to Expanded's direct Marlon deliveries.
+
+[Verification](TESTS.md#1312-timed-deliveries) passed 156,953 offline checks, 311 lifecycle assertions, 646 event checks, 1,953 paths, the read-only audit (235 roots and 362 bodies), both previews and packaging. The comparison retained 1,116 records, phases and postings, 430 earlier-scene references and 845 grouped or linked event examples. A separate rerun of the installed story audit verified twelve delivery targets across four orders and reproduced the same report digest. Seven pairs per profile matched 1.3.11 on benchmark task IDs and order. Median panel, guide and full times were 80.57 → 80.91, 121.26 → 119.94 and 134.27 → 134.09 ms.
+
+No game, save or deployment was opened. Distances are estimates. Larger groups use bounded comparisons. Cross-map approaches, interactions behind furniture, moving NPCs and modified schedules need live testing. Some late Ridgeside and Highlands recipients still lack a verified approach.
 
 ## 1.3.11 • Personal records and special orders
 

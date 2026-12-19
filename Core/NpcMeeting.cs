@@ -21,7 +21,10 @@ internal sealed record NpcMeeting(int X, int Y, int FromPlayer)
     private static int Minutes(int x, int y, int toX, int toY) =>
         (Math.Max(0, Math.Abs(x - toX) + Math.Abs(y - toY) - 2) + 39) / 40 * 10;
 
-    internal bool StillNear(NpcMeeting next) => Minutes(X, Y, next.X, next.Y) == 0;
+    internal int To(NpcMeeting next) => Minutes(X, Y, next.X, next.Y);
+    internal bool StillNear(NpcMeeting next) => To(next) == 0;
+    internal bool StillReachable(NpcMeeting? next) => next != null && X == next.X && Y == next.Y &&
+        next.FromPlayer <= FromPlayer;
 
     // A pickup or unrelated errand cannot make the direct approach faster.
     // Preserve that earliest arrival even if the previous position is unknown.
@@ -36,7 +39,8 @@ internal sealed record NpcMeeting(int X, int Y, int FromPlayer)
     {
         if (target.Meeting is not { } next) return 0;
         if (first) return next.FromPlayer;
-        return previous?.Meeting is { } prior && previous.Map == target.Map
-            ? Minutes(prior.X, prior.Y, next.X, next.Y) : 0;
+        if (previous?.Meeting is not { } prior || previous.Map != target.Map) return 0;
+        // A multi-recipient order leaves the player at the last handoff.
+        return (previous.Deliveries?.Point ?? prior).To(next);
     }
 }

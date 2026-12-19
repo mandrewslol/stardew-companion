@@ -11,6 +11,8 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 
 ### One stop, several goals
 
+For an accepted delivery with several recipients in the same area, open the task to see the visit order. A time beside an item allows for the next walk and any earlier closing time. Hand the items directly to each named person. Check the map again if someone moves. When the guide can confirm only part of an order, it keeps the remaining counters for a later trip.
+
 **Choose a goal in F8.** Open Completion and inspect an individual entry. The next step can be an earlier quest, an event prerequisite, a Community Center room, an ingredient search or an unfinished collection entry. Routes checks observed inventory and travel windows again before offering a trip. A deadline today can take priority. This choice lasts for the current farm session. Turning off Routes also clears it.
 
 A missing record never counts as completion. The guide leaves unrelated links, mutually exclusive choices and unconfirmed triggers out of the path. If a goal is waiting, Routes keeps working on other enabled tasks. Category, villager and spoiler settings still apply. A goal in a disabled category may need that category enabled before Routes can act on it.
@@ -235,6 +237,8 @@ Groups with no recorded kills need explicit Secrets permission. A guide reveal a
 [Donation rules](../Core/DonationRules.cs) identify alternatives from observed stacks. Each open counter receives one [set of candidates](../Core/Stock.cs) tied to the scan. The [packing algorithm](../Core/RouteBudget.cs) can reassign individual units when another stop needs the same stack. It uses the same physical stack for exact items, categories and donation choices. Adding, withdrawing or invalidating stock invalidates the previous matches. A donation set cannot create a cart alert or a farming suggestion.
 
 [Order visits](../Core/OrderVisits.cs) compare complete counters at the same box or with recipients on the same map. Up to five counters at a destination get every combination. For six through twelve, the planner tries the full set, two sequences based on supplies and closing times, individual counters and loads leaving one counter out. Orders with more than twelve handoffs stay outside this search.
+
+For a selected load with two or three recipients, the planner tests both or all six visit orders. It groups each person's items, keeps feasible directions for comparison with other appointments and starts the next local walk from the last recipient. For more people, it compares deadline order and proximity order. Each handoff gets ten game minutes. A walk on one map uses ten minutes per forty tiles of horizontal plus vertical distance beyond interaction range. This estimates movement without resolving obstacles. On another map the entrance-to-person distance can be unknown. The guide never tries to predict someone's next location by executing their schedule.
 
 [Alternative visits](../Core/HandoffSet.cs) share one task ID, one deadline and one set of progress records. Each handoff advances one counter even when it takes several items. The planner checks the whole itinerary against available stacks, including pickups and other orders. It can place a shorter visit while you wait for another door to open. When only your current presence proves access to a room, finish that delivery before leaving for supplies.
 

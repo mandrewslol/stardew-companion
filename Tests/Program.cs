@@ -185,6 +185,7 @@ ExpandedFollowUpChecks.Run(Check);
 FarmOrderChecks.Run(Check);
 GoalGuideChecks.Run(Check);
 OrderSelectionChecks.Run(Check);
+DeliveryReviewChecks.Run(Check);
 StoryOrderChecks.Run(Check);
 RidgeErrandChecks.Run(Check);
 CellarChecks.Run(Check);

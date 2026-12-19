@@ -78,9 +78,8 @@ internal sealed partial class Scanner
                 var state=new TravelState(here,time,day,stock,funds,Access:ReadTravelAccess(),Partial:Partial);
                 var permit=AccessChecks(here,false);
                 int slots=Math.Max(0,p.MaxItems-p.Items.Count(i=>i!=null));
-                page=page with { Body=page.Body+$"\n\nMarlon was at {EventPlace(where)}. Check again before {Rules.Time(end)}." };
                 if (LegendaryTrio.Handoff(page,state,slots,where,(int)tile.X,(int)tile.Y,end,
-                    t=>permit(t,page.Id)) is { } visit) return visit;
+                    t=>permit(t,page.Id), TrackedMeeting) is { } visit) return visit;
             }
         }
         string hint=page.Needs!.Any(n=>n.Missing==0)

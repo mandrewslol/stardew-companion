@@ -503,8 +503,9 @@ internal sealed class Session : IDisposable
         yield return 0;
         if (Stale()) yield break;
         int revision = visibilityRevision;
-        var next = new Index(snapshot, Revealed, baseline || scanner.Partial || scanner.SkippedRecords ? null : Book,
+        Index PrepareIndex() => new(snapshot, Revealed, baseline || scanner.Partial || scanner.SkippedRecords ? null : Book,
             Only, dayOfMonth: Game1.dayOfMonth, here: Here);
+        var next = PrepareIndex();
         yield return 0;
         if (Stale() || revision != visibilityRevision) yield break;
         if (scanner.HarvestChanged() || scanner.GuildChanged())
@@ -512,6 +513,10 @@ internal sealed class Session : IDisposable
             dirty = true;
             yield break;
         }
+        // A recipient can leave between the provider pass and this last
+        // update. Reindex only if the final observations changed a row.
+        if (scanner.ReviewMeetings(snapshot)) next = PrepareIndex();
+        if (Stale() || revision != visibilityRevision) yield break;
         var travel = scanner.Travel(next.Here);
         if (Stale() || revision != visibilityRevision || InputsChanged()) yield break;
         if (Stale() || revision != visibilityRevision) yield break;

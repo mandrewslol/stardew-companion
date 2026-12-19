@@ -189,6 +189,9 @@ internal sealed partial class Scanner
             }
             // Recheck every prebuilt catch while the original trip is attached.
             var hint = page.Trip;
+            // Keep the original load attached for the final door and NPC
+            // review at publication, including on a compact manual scan.
+            if (page.Handoffs != null || hint is { DonationStop: true } or { Deliveries: not null }) continue;
             if (hint?.Choice.StartsWith("cast:", StringComparison.Ordinal) == true && page.Subject == Subject.Journal)
             {
                 Pages[i] = CastSet.Recheck(page, trip => AccessibleTrip(trip, page.Id));
@@ -311,10 +314,7 @@ internal sealed partial class Scanner
                 Pages[i] = page with { State = State.Check, GuideOnly = true, Action = "", Steps = null };
             if (trip == null) continue;
             var routed = page with { Trip = trip };
-            if (routed.Handoffs is { } handoffs)
-                routed = handoffs.Recheck(routed, option => AccessibleTrip(option, routed.Id));
             if (RouteFacts.Candidate(routed)) Pages[i] = climbing?.Guide(routed) ?? routed;
         }
-        ReviewMeetings();
     }
 }

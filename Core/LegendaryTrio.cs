@@ -46,7 +46,7 @@ internal static class LegendaryTrio
         (Highlands.Summit,62,5) or ("Mine",23,7) or ("Railroad",14,19 or 20) or ("Town",35,99);
 
     internal static Page? Handoff(Page order,TravelState state,int slots,string map,int x,int y,int until,
-        Func<Trip,Trip?> permit)
+        Func<Trip,Trip?> permit, Func<string,string,NpcMeeting?>? observe = null)
     {
         if (!FieldHunt.Owns(order.Id) ||
             order.Target!=3 || order.Current is not (>=0 and <3) || order.Days!=null || order.Harvest!=null ||
@@ -56,7 +56,7 @@ internal static class LegendaryTrio
             !At(map,x,y) || !RouteFacts.ValidClock(until) || until<=state.Time) return null;
         var parts=needs.Where(n=>n.Missing==0)
             .Select(n=>new OrderHandIn(map,Recipient,"",until,"",new[]{n})).ToArray();
-        if (OrderVisits.Choose(order,parts,state,permit,slots) is not { } visit) return null;
+        if (OrderVisits.Choose(order,parts,state,permit,slots,observe) is not { } visit) return null;
         string location=map==Guild ? Counter : $"Find Marlon at {RouteTravel.Label(map)} [{x}, {y}].";
         return HandoffSet.Describe(visit, stop =>
         {

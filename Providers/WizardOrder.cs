@@ -73,9 +73,10 @@ internal sealed partial class Scanner
                 Action = "Take " + job.Name + " to the Wizard", Hint = EventPlace(map) };
             var delivery = new OrderHandIn(map, "Wizard", "", meet.Close, "", ready.Needs);
             var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess(), Partial: Partial);
-            if (OrderVisits.Choose(ready, new[] { delivery }, state, t => permit(t, record.Id)) is not { } stop)
+            if (OrderVisits.Choose(ready, new[] { delivery }, state, t => permit(t, record.Id),
+                observe: TrackedMeeting) is not { } stop)
                 return Check("Confirm the Wizard's location and time to pick up the item.");
-            return stop with { Action = ready.Action, Body = ready.Body + "\n" + string.Join("\n", stop.Steps!) };
+            return stop with { Action = ready.Action };
         }
         int close = job.LatestFinish(meet, ReadTravelAccess());
         if (close == 0 || job.Days == 1 && phase == WizardStep.Descend)

@@ -1,10 +1,12 @@
-# Coverage of 1.3.11
+# Coverage of 1.3.12
 
 [Goal tracking](../Core/GoalGuide.cs) follows verified dependencies only. A missing page, ambiguous start, unsupported script, out-of-date scan or unavailable prerequisite can leave a goal without a current step. The planner checks at most 2,048 distinct dependency IDs and 64 eligible candidate trips per goal lookup.
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
 [Personal goals](COMPLETION.md#personal-achievements) use local evidence even when another farmer has completed a corresponding collection. The guide recognizes completion or closure evidence for ten event-created Expanded orders and twelve Ridgeside projects. It also checks six Guild crafting recipes. An altered prerequisite, unsupported script, missing history or absent reward can leave a goal under review.
+
+The [delivery planner](ROUTES.md#implementation-and-verification) checks the current map, observed positions, remaining schedule window, estimated walks, stack availability and door access. It can withdraw a stale visit or keep a different confirmed load. A passing check cannot guarantee that a character will remain stationary, a tile can be reached or a private map is accessible.
 
 Routes can compare eligible rod fishing areas and hours for requests, first catches and supported special orders. An accepted order can target one of several exact catches or a species matching a supported habitat tag. Only one attempt per order goes into a group. The suggestion can change with other appointments, a gear change, access or weather. Crab pots have separate requirements. An unknown custom area ID can distinguish two spots even when the guide has no readable label for either one. Custom scripts, exact casting positions and catch probability remain limitations.
 

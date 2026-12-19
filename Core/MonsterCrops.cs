@@ -55,14 +55,14 @@ internal static class MonsterCrops
     // An actual handoff can close several counters. Otherwise an observed
     // ripe plant is a useful action even when Lance isn't accessible today.
     internal static Page? Next(Page order, TravelState state, int slots, string map, int until,
-        IEnumerable<HarvestSpot> ripe, Func<Trip,Trip?> permit)
+        IEnumerable<HarvestSpot> ripe, Func<Trip,Trip?> permit, Func<string,string,NpcMeeting?>? observe = null)
     {
         if (!Valid(order) || state.Partial || !state.Items.Complete || slots<0) return null;
         var needs=order.Needs!;
         if (map!="" && until>state.Time && RouteFacts.ValidClock(until))
         {
             var parts=needs.Where(n=>n.Missing==0).Select(n=>new OrderHandIn(map,Key,"",until,"",new[]{n})).ToArray();
-            if (OrderVisits.Choose(order,parts,state,permit,slots) is { } visit)
+            if (OrderVisits.Choose(order,parts,state,permit,slots,observe) is { } visit)
             {
                 string lead=map switch
                 {

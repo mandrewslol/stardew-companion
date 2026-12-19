@@ -51,7 +51,7 @@ internal static class HandoffRouteChecks
             { Order: [var due, var drop], Finish: 950, TravelMinutes: 30 } && due == beach &&
             drop.Id == destinations.Id && drop.Place == "Beach" && drop.Needs is [var item] && item == b,
             "an equal-count alternate box along the route saves a return journey to Town");
-        var filtered = destinations.Handoffs!.Recheck(destinations, t => t.Map == "Beach" ? null : t);
+        var filtered = HandoffSet.ReviewDeliveries(destinations, (_, _) => 0, t => t.Map == "Beach" ? null : t);
         check(HandoffSet.Variants(filtered).Count() == 1 &&
             RoutePlanner.Search(state, [filtered, beach])?.Path is { Order: [_, var inland], Finish: 1020 } &&
             inland.Id == destinations.Id && inland.Place == "Town",
@@ -129,5 +129,53 @@ internal static class HandoffRouteChecks
         check(board.CurrentTrip?.Path is { Finish: 920, Order: [var before, var timed] } &&
             before.Id == first.Id && before.Needs is [var spare] && spare == b && timed.Id == appointment.Id,
             "a newly available smaller load can fit in a short wait without delaying the existing handoff");
+        MovingRecipients(check, state, a, b);
+    }
+
+    private static void MovingRecipients(Action<bool, string> check, TravelState state, Requirement a, Requirement b)
+    {
+        static NpcMeeting At(int x) => NpcMeeting.Observe(x, 10, (50, 10))!;
+        var order = new Page("order:Example.22", Subject.Journal, "Two errands", "Both counters", State.Today,
+            History.Incomplete, Action: "Deliver", Needs: [a, b], Current: 0, Target: 2);
+        Page Load(int second, int until) => OrderVisits.Choose(order,
+            [new("Town", "Alma", "", until, "", [a]), new("Town", "Bran", "", until, "", [b])],
+            state, t => t, observe: (who, _) => At(who == "Alma" ? 10 : second))!;
+        static Page Partner(int x, int open) => new("quest:meeting", Subject.Journal, "Meet a friend", "",
+            State.Today, History.Incomplete, Action: "Visit", Trip: At(x).Attach(new("Town", open, 1030), 900));
+        var board = new TaskBoard(new Preferences { Walkthrough = true });
+        void Publish(Page load, Page partner) =>
+            board.Publish(new Index([load, partner], false, dayOfMonth: state.Day), state);
+
+        // Both directions finish the standalone order at 9:50. The second
+        // appointment moves to the other end of the map, equally far from us.
+        Publish(Load(90, 950), Partner(90, 950));
+        check(board.CurrentTrip?.Path is { Finish: 1000, Order: [{ HandoffIndex: 0, Needs: [var left, var right] }, _] }
+            && left == a && right == b, "the primary pair ends beside the follow-up meeting");
+        Publish(Load(90, 950), Partner(10, 950));
+        check(board.CurrentTrip?.Path is { Finish: 1000, Order: [{ Needs: [var first, var last] }, _] } &&
+            first == b && last == a && board.ActiveRows is [var visit, _] && visit.Page.Needs![0] == b,
+            "a moved partner reverses the displayed pair instead of walking back for twenty minutes");
+        int revision = board.GuideSequence;
+        Publish(Load(90, 950), Partner(10, 950));
+        check(board.GuideSequence == revision && board.CurrentTrip?.Path.Finish == 1000,
+            "identical fresh observations keep the chosen direction stable");
+
+        // The earlier deadline permits only one handoff. The selected stop
+        // and partner stay still. Only the unused recipient changes position.
+        board = new TaskBoard(new Preferences { Walkthrough = true });
+        var before = Load(0, 930);
+        var after = Load(120, 930);
+        var appointment = Partner(120, 930);
+        Publish(before, appointment);
+        check(before.Trip == after.Trip && before.Needs is [var primary] && primary == a &&
+            after.Needs is [var same] && same == a && HandoffSet.Variants(before).Count() == 2 &&
+            HandoffSet.Variants(after).Count() == 2 && board.CurrentTrip?.Path is
+                { Finish: 1000, Order: [{ HandoffIndex: 0 }, _] },
+            "the nearest single handoff remains the standalone winner in both snapshots");
+        Publish(after, appointment);
+        check(board.CurrentTrip?.Path is { Finish: 940, Order: [{ Needs: [var chosen], Current: 0 }, _] } &&
+            chosen == b && board.ActiveRows is [var row, _] && row.Page.Needs!.Single() == b &&
+            row.Page.Steps is { } steps && steps.Any(s => s.Contains("Bran")) && !steps.Any(s => s.Contains("Alma")),
+            "a moved alternate can save twenty minutes without taking credit for the other delivery");
     }
 }

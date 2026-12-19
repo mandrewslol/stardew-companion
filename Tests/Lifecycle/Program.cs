@@ -129,6 +129,21 @@ foreach (var change in transitions)
     Check(!ReferenceEquals(before, session.Book) && session.RouteReady && store.Writes == 0,
         "a stable Guild observation allows the scan to recover");
 }
+foreach (bool automatic in new[] { false, true })
+{
+    var store = Reset();
+    store.Value = new() { Walkthrough = automatic };
+    using var session = new Session(store, new());
+    Scanner.StaleMeeting = true;
+    for (uint i = 1; i < 12; i++) session.Tick(i);
+    Check(session.Book.Pages["test"] is { GuideOnly: true, Trip: null, State: State.Check } && store.Writes == 0,
+        "the final index reflects a withdrawn delivery after the last yield");
+    Scanner.StaleMeeting = false;
+    session.Invalidate(true);
+    for (uint i = 12; i < 50; i++) session.Tick(i);
+    Check(session.Book.Pages["test"].Trip?.Map == "Farm" && store.Writes == 0,
+        "a later confirmed meeting restores the row in either mode");
+}
 #endif
 {
     var store = Reset();
@@ -714,7 +729,7 @@ namespace StardewCompanion
             Reads = Releases = 0;
             First = Finish = Probe = Release = null;
             Funds = 100;
-            Fault = SkipOptional = Omit = Early = Pickup = StalePickup = StaleGuild = Machine = false;
+            Fault = SkipOptional = Omit = Early = Pickup = StalePickup = StaleGuild = Machine = StaleMeeting = false;
             AfterEarly = null;
         }
         public List<Page> Pages { get; } = new();
@@ -724,6 +739,13 @@ namespace StardewCompanion
         public bool HarvestChanged() => StalePickup;
         public static bool StalePickup;
         public bool GuildChanged() => StaleGuild;
+        public static bool StaleMeeting;
+        public bool ReviewMeetings(Page[] snapshot)
+        {
+            if (!StaleMeeting || snapshot.Length == 0) return false;
+            snapshot[0] = snapshot[0] with { Trip = null, State = State.Check, Action = "", GuideOnly = true };
+            return true;
+        }
         public static bool StaleGuild;
         public bool SkippedRecords => SkipOptional;
         public IEnumerable<int> Run()

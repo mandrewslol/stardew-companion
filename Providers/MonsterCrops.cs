@@ -113,13 +113,12 @@ internal sealed partial class Scanner
             if (!near || !InteriorAccess(where)) where="";
         }
         int until=PersonWindow(MonsterCrops.Key,where);
-        if (until>time) page=page with { Body=page.Body+$"\n\nLance was at {EventPlace(where)}. Check again before {Rules.Time(until)}." };
         int slots=Math.Max(0,p.MaxItems-p.Items.Count(item=>item!=null));
         var state=new TravelState(here,time,day,stock,funds,Access:ReadTravelAccess(),Partial:Partial);
         var permit=AccessChecks(here,false);
         var chosen=MonsterCrops.Next(page,state,slots,where,until,
             observations.Keys.Where(s=>s.Kind==HarvestKind.Grab && MonsterCrops.Lines.Any(l=>l.Product==s.Item) && StillPresent(s)),
-            t=>permit(t,page.Id));
+            t=>permit(t,page.Id), TrackedMeeting);
         if (chosen?.Harvest is { } spot) chosenSpots.Add(spot);
         if (chosen!=null) return chosen;
         if (PlantMonsterCrops(page,state,slots,t=>permit(t,page.Id)) is { } planting) return planting;

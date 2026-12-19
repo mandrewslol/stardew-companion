@@ -41,23 +41,54 @@ internal sealed partial class Scanner
         return NpcMeeting.Observe(position.X, position.Y, here);
     }
 
-    private Trip MeetingTrip(string person, Trip visit)
+    private NpcMeeting? DeliveryPosition(string person, string map)
     {
-        if (MeetingPosition(person, visit.Map) is not { } point) return visit with { Close = 0 };
-        (meetingChecks ??= new(ReferenceEqualityComparer.Instance))[point] = (person, visit.Map);
-        return point.Attach(visit, time);
+        var point = MeetingPosition(person, map);
+        if (point != null && person == LegendaryTrio.Recipient && map == LegendaryTrio.Guild &&
+            (!ExpandedRoutesInstalled() || !LegendaryTrio.At(map, point.X, point.Y) || !MarlonCounter())) return null;
+        return point;
     }
+
+    private NpcMeeting? TrackedMeeting(string person, string map)
+    {
+        if (DeliveryPosition(person, map) is not { } point) return null;
+        (meetingChecks ??= new(ReferenceEqualityComparer.Instance))[point] = (person, map);
+        return point;
+    }
+    private Trip MeetingTrip(string person, Trip visit) =>
+        TrackedMeeting(person, visit.Map)?.Attach(visit, time) ?? visit with { Close = 0 };
 
     // Discard a stale stop without discarding every other task or forcing
     // the entire scan to retry whenever one villager walks away.
-    private void ReviewMeetings()
+    internal bool ReviewMeetings(Page[] snapshot)
     {
-        if (meetingChecks == null) return;
-        for (int i = 0; i < Pages.Count; i++)
+        bool changed = false;
+        Func<Trip, string, Trip?>? access = null;
+        // Keep per-sighting identity. Two actors may stand on the same tile.
+        // A changed point could alter every internal walk and time window.
+        Dictionary<NpcMeeting, int>? confirmed = null;
+        int Through(NpcMeeting point, string map)
         {
-            var page = Pages[i];
+            if (meetingChecks == null || !meetingChecks.TryGetValue(point, out var sighting) || sighting.Map != map) return 0;
+            confirmed ??= new(ReferenceEqualityComparer.Instance);
+            if (confirmed.TryGetValue(point, out int end)) return end;
+            end = point.StillReachable(DeliveryPosition(sighting.Person, map))
+                ? ObservedWindow(sighting.Person, map, 2600) : 0;
+            confirmed.Add(point, end);
+            return end;
+        }
+        for (int i = 0; i < snapshot.Length; i++)
+        {
+            var page = snapshot[i];
+            if (page.Handoffs != null || page.Trip is { DonationStop: true } or { Deliveries: not null })
+            {
+                access ??= AccessChecks(RouteFacts.Origin(Game1.currentLocation?.Name ?? ""), Carried<StardewValley.Tools.Axe>());
+                snapshot[i] = HandoffSet.ReviewDeliveries(page, Through, option => access(option, page.Id));
+                changed |= !ReferenceEquals(snapshot[i], page);
+                continue;
+            }
             if (page.Trip is not { Meeting: { } point } trip) continue;
-            if (meetingChecks.TryGetValue(point, out var sighting) && sighting.Map == trip.Map &&
+            if (meetingChecks != null && meetingChecks.TryGetValue(point, out var sighting) && sighting.Map == trip.Map &&
                 ObservedWindow(sighting.Person, trip.Map, trip.Close) >= trip.Close &&
                 MeetingPosition(sighting.Person, trip.Map) is { } now && point.StillNear(now))
             {
@@ -65,11 +96,14 @@ internal sealed partial class Scanner
                 var revised = now.Attach(trip, time);
                 if (RouteFacts.Fits(revised, time, funds))
                 {
-                    Pages[i] = page with { Trip = revised, Gift = page.Gift is { } gift ? gift with { Visit = revised } : null };
+                    snapshot[i] = page with { Trip = revised, Gift = page.Gift is { } gift ? gift with { Visit = revised } : null };
+                    changed = true;
                     continue;
                 }
             }
-            Pages[i] = page with { Trip = null, Gift = null };
+            snapshot[i] = page with { Trip = null, Gift = null };
+            changed = true;
         }
+        return changed;
     }
 }

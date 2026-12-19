@@ -32,11 +32,158 @@ internal static class OrderVisitChecks
     public static void Run(Action<bool, string> check)
     {
         Handoffs(check);
+        Recipients(check);
+        RecipientOrder(check);
         StockAndTiming(check);
         Fishing(check);
         ProofsAndBoards(check);
         Selections(check);
         Shipping(check);
+    }
+
+    private static void Recipients(Action<bool, string> check)
+    {
+        var state = Snapshot(Item(A), Item(B), Item(C));
+        var a = Need(state, A);
+        var b = Need(state, B);
+        var c = Need(state, C);
+        var near = NpcMeeting.Observe(0, 0, (0, 0))!;
+        var far = NpcMeeting.Observe(83, 0, (0, 0))!;
+        NpcMeeting? Locate(string who, string map) => map != "Town" ? null : who switch
+        {
+            "Near" => near, "Far" => far, _ => null
+        };
+        Page? Pick(params OrderHandIn[] parts) => OrderVisits.Choose(
+            Order(parts.SelectMany(s => s.Needs).ToArray()), parts, state, t => t, observe: Locate);
+        var early = Give(a, "Near", until: 910);
+        var late = Give(b, "Far", until: 950);
+        check(Pick(late with { Until = 930 }) == null &&
+            Pick(late with { Until = 940 })?.Trip is { Open: 930, Minutes: 10 } &&
+            Pick(Give(a, "Lost")) == null && Pick(Give(a, "Far", "Beach")) == null,
+            "walk to the first order recipient, reject an absent or transferred actor");
+        var stored = Snapshot(Item(B, map: "Town"));
+        var stack = Need(stored, B);
+        Page? Collect(int end) => OrderVisits.Choose(Order(stack), [Give(stack, "Far", until: end)],
+            stored, t => t, observe: Locate);
+        check(Collect(940) == null && Collect(950) != null, "order pickup and walk both precede the handoff");
+        var pair = Pick(late, early)!;
+        check(pair is { Counters: 2, Trip: { Minutes: 50, Close: 950 } } && pair.Needs![0] == a &&
+            pair.Steps![1].Contains("Near") && pair.Steps[2].Contains("Far") &&
+            RoutePlanner.Plan(state, [pair])?.Path.Finish == 950 &&
+            Pick(early, late with { Until = 940 })?.Counters == 1,
+            "an earlier departure applies at that handoff, a missed second deadline splits the order");
+        check(Pick(late, early with { Until = 1000 }) is { Counters: 2, Trip.Meeting.FromPlayer: 0 },
+            "a nearby handoff en route can save a pair that earliest departure first cannot fit");
+        var back = new Page("quest:back", Subject.Journal, "Return", "", State.Today, History.Incomplete,
+            "Town", Action: "Return", Trip: near.Attach(new("Town", Close: 1030), 900));
+        check(RoutePlanner.Plan(state, [pair, back], preserveOrder: true)?.Path.Finish == 1030 &&
+            RoutePlanner.Plan(state, [pair, back with { Trip = back.Trip! with { Close = 1020 } }],
+                preserveOrder: true) == null, "the next errand starts at the last handoff");
+        check(Pick(late, Give(c, "Far", until: 950)) is { Counters: 2, Trip.Minutes: 20 },
+            "two counters for one recipient require only one approach");
+
+        var alone = HandoffSet.ReviewDeliveries(pair, (point, _) => point == near ? 910 : 940);
+        var alternate = HandoffSet.ReviewDeliveries(pair, (point, _) => point == far ? 950 : 0);
+        check(alone.Counters == 1 && alone.Needs!.Single() == a && !alone.Handoffs!.Flexible &&
+            alternate.Counters == 1 && alternate.Needs!.Single() == b && alternate.Trip?.Meeting == far &&
+            alternate.Handoffs!.Evidence.Length == 2 && HandoffSet.Variants(alternate).Count() == 1,
+            "a changed departure or stale first recipient preserves only current alternatives and full evidence");
+        check(HandoffSet.ReviewDeliveries(pair, (_, _) => 0) is { Trip: null, Handoffs: null, GuideOnly: true,
+            History: History.Incomplete, Current: 0, Steps: null } &&
+            HandoffSet.ReviewDeliveries(Pick(late)!, (_, _) => 0).Trip == null,
+            "lost observations remove directions without granting order credit");
+        var box = Pick(Deposit("South", a, b), Give(c, "Far"))!;
+        var boxOnly = HandoffSet.ReviewDeliveries(box, (_, _) => 0);
+        check(boxOnly.Trip is { Note: "Use South", DonationStop: true } &&
+            HandoffSet.Variants(boxOnly).Count() == 1 && pair.Trip is { DonationStop: false },
+            "a box winner cannot preserve an obsolete NPC alternate");
+        var equal = NpcMeeting.Observe(0, 0, (0, 0))!;
+        var together = OrderVisits.Choose(Order(a, b), [Give(a, "A"), Give(b, "B")], state, t => t,
+            observe: (who, _) => who == "A" ? near : equal)!;
+        check(HandoffSet.ReviewDeliveries(together, (point, _) => ReferenceEquals(point, equal) ? 1800 : 0)
+            .Needs!.Single() == b, "coincident tiles never substitute for recipient identity");
+        check(OrderVisits.Choose(Order(a), [early], state, t => t with { Meeting = null }, observe: Locate) == null &&
+            OrderVisits.Choose(Order(a), [early], state, t => t with { Deliveries = null }, observe: Locate) == null,
+            "door checks cannot discard a meeting or internal delivery proof");
+
+        string trophy = LegendaryTrio.Drops[0].Id;
+        var local = Snapshot(Item(trophy));
+        var marlon = Order(Need(local, trophy)) with { Id = "order:LegendaryTrio.73", Current = 2, Target = 3 };
+        Page? Trophy(int end) => LegendaryTrio.Handoff(marlon, local, 1, "Town", 35, 99, end, t => t,
+            (who, map) => who == LegendaryTrio.Recipient && map == "Town" ? NpcMeeting.Observe(35, 99, (35, 16)) : null);
+        check(Trophy(930) == null && Trophy(940)?.Trip is { Meeting.FromPlayer: 30, Open: 930 },
+            "Marlon's verified town tile requires the walk before handing over a trophy");
+        string crop = MonsterCrops.Lines[0].Product;
+        var grown = Snapshot(Item(crop));
+        var lance = Order(Need(grown, crop)) with { Id = "order:Lance.8", Current = 3, Target = 4 };
+        check(MonsterCrops.Next(lance, grown, 1, "Town", 930, [], t => t, (_, _) => far) == null &&
+            MonsterCrops.Next(lance, grown, 1, "Town", 940, [], t => t, (_, _) => far)?.Trip?.Meeting == far,
+            "Lance's delivery observes the same walk while preserving harvest alternatives");
+
+        // Independent local distances and service times for equal deadlines.
+        int Walk(int tiles) => (Math.Max(0, tiles - 2) + 39) / 40 * 10;
+        int[] tiles = [0, 2, 3, 42, 43, 82, 83, 120];
+        foreach (int x in tiles)
+        foreach (int y in tiles)
+        {
+            var load = OrderVisits.Choose(Order(a, b), [Give(a, "X"), Give(b, "Y")], state, t => t,
+                observe: (name, _) => name == "X" ? NpcMeeting.Observe(x, 0, (0, 0)) : NpcMeeting.Observe(0, y, (0, 0)))!;
+            int duration = Math.Min(Walk(x), Walk(y)) + 20 + Walk(x + y);
+            check(load.Counters == 2 && RoutePlanner.Plan(state, [load])?.Path.Finish ==
+                900 + duration / 60 * 100 + duration % 60, $"same-order walk and two handoffs • {x}/{y}");
+        }
+    }
+
+    private static void RecipientOrder(Action<bool, string> check)
+    {
+        var state = Snapshot(Item(A), Item(B), Item(C));
+        var a = Need(state, A);
+        var b = Need(state, B);
+        var c = Need(state, C);
+        // All three first approaches tie. Going from A to B and back to C
+        // misses 10am, but A and C can be served without an extra walk.
+        NpcMeeting? Trio(string person, string map) => person switch
+        {
+            "A" => NpcMeeting.Observe(0, 40, (40, 40)),
+            "B" => NpcMeeting.Observe(80, 40, (40, 40)),
+            "C" => NpcMeeting.Observe(1, 39, (40, 40)),
+            _ => null
+        };
+        OrderHandIn[] all = [Give(a, "A", until: 1000), Give(b, "B", until: 1000), Give(c, "C", until: 1000)];
+        var full = OrderVisits.Choose(Order(a, b, c), all, state, t => t, observe: Trio)!;
+        check(full is { Counters: 3, Trip: { Minutes: 50, Close: 1000 }, Steps.Length: 4 } &&
+            RoutePlanner.Plan(state, [full])?.Path.Finish == 1000 &&
+            full.Steps[1].EndsWith("9:20 am.") && full.Steps[2].EndsWith("9:30 am.") &&
+            full.Steps[3].EndsWith("10:00 am.") &&
+            HandoffSet.Variants(full).Count(p => p.Counters == 3) == 4,
+            "preserve the four complete sequences that keep a nearby recipient pair together");
+        var withoutMiddle = HandoffSet.ReviewDeliveries(full, (point, _) => point.Y == 39 ? 0 : 1000);
+        check(withoutMiddle.Counters == 2 && withoutMiddle.Handoffs!.Evidence.Length == 3 &&
+            HandoffSet.Variants(withoutMiddle).All(p => !p.Needs!.Contains(c)),
+            "an intermediate recipient moving invalidates every affected sequence and preserves both remaining deliveries");
+
+        var left = NpcMeeting.Observe(10, 0, (50, 0))!;
+        var right = NpcMeeting.Observe(90, 0, (50, 0))!;
+        var tied = OrderVisits.Choose(Order(a, b), [Give(a, "A", until: 950), Give(b, "B", until: 950)],
+            state, t => t, observe: (name, _) => name == "A" ? left : right)!;
+        var partner = new Page("quest:local", Subject.Journal, "Meet", "", State.Today, History.Incomplete,
+            "Town", Action: "Meet", Trip: left.Attach(new("Town", Open: 950, Close: 1000), 900));
+        check(tied.Needs![0] == a && RoutePlanner.Plan(state, [tied, partner], preserveOrder: true) == null &&
+            RoutePlanner.Search(state, [tied, partner])?.Path is { Finish: 1000, Order: [var reverse, var last] } &&
+            reverse.Id == tied.Id && reverse.Counters == 2 && reverse.Needs![0] == b && last.Id == partner.Id,
+            "reverse an equally fast delivery pair to finish at the next appointment");
+
+        var room = state with { Origin = "FishShop", Time = 1640 };
+        var order = Order(a, b);
+        Trip? Door(Trip t) => RouteFacts.Access(t, false, false, true, true, false, false, 4, true, order.Id);
+        Page? Deliver(TravelState at) => OrderVisits.Choose(order,
+            [Give(a, "Clerk", "FishShop"), Give(b, "Clerk", "FishShop")], at, Door,
+            observe: (_, _) => NpcMeeting.Observe(20, 3, (20, 3)));
+        check(Deliver(room) is { Counters: 2, Trip.Close: 1700, Steps: [_, var one, var two] } &&
+            one.EndsWith("4:50 pm.") && two.EndsWith("5:00 pm.") &&
+            Deliver(room with { Time = 1650 }) is { Counters: 1, Steps: [_, var single, _] } &&
+            single.EndsWith("5:00 pm.") && Deliver(room with { Time = 1700 }) == null,
+            "the shop closes before the recipient leaves, so deadlines reserve time for all remaining handoffs");
     }
 
     private static void Selections(Action<bool, string> check)

@@ -1088,7 +1088,6 @@ internal sealed partial class Scanner
                     else
                     {
                         if (!board) place = map;
-                        routes.Add($"{recipient} was last seen at {EventPlace(map)}.");
                         links.Add("person:" + recipient);
                     }
                 }

@@ -20,6 +20,18 @@ function Assert-Story([bool]$valid, [string]$label) {
 function New-StringSet {
     return ,([Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal))
 }
+
+# A board's requester, a counter tile and a delivery recipient can be
+# different. Pin the direct targets independently of charted travel times.
+$deliveryChecks = @{
+    'RSV.SpecialOrder.PikaDeliver' = @('Richard 1 item_zesty_tuna','Ezekiel 1 item_arugula_roll',
+        'Lorenzo 1 item_fried_fish_a_la_ridge','Maive 1 item_fried_mountain_greens','Olga 1 item_ridge_fruity_plate')
+    'MarlonFay2' = @('MarlonFay 100 item_void_essence','MarlonFay 80 item_solar_essence','MarlonFay 50 item_slime',
+        'MarlonFay 40 item_bat_wing','MarlonFay 30 item_bug_meat')
+    'MorrisTod2' = @('MorrisTod 60 item_iron_bar')
+    'MorrisTod3' = @('MorrisTod 1 item_aurora_vineyard_property_deed')
+}
+$directOrders = New-StringSet
 . "$PSScriptRoot\OrderChoices.ps1"
 . "$PSScriptRoot\HarvestEvidence.ps1"
 . "$PSScriptRoot\MineEvidence.ps1"
@@ -680,6 +692,16 @@ foreach ($pack in $roots.Keys) {
                     }
                     '^data/specialorders$' {
                         if (!$orders.ContainsKey($id)) { $orders[$id] = @{Pack=$pack} }
+                        if ($deliveryChecks.Keys -ccontains $id) {
+                            $counterKeys = [Collections.Generic.List[string]]::new()
+                            foreach ($line in $row.Value['Objectives']) {
+                                Assert-Story ([string]$line['Type'] -ceq 'Deliver') "direct delivery $id"
+                                $counterKeys.Add(('{0} {1} {2}' -f [string]$line['Data']['TargetName'],
+                                    [string]$line['RequiredCount'],[string]$line['Data']['AcceptedContextTags']))
+                            }
+                            Assert-Story (($counterKeys -join '|') -ceq ($deliveryChecks[$id] -join '|')) "delivery recipients and amounts $id"
+                            [void]$directOrders.Add($id)
+                        }
                         if ($pack -ceq 'SVE' -and $id -ceq 'Olivia') { Assert-CellarOrder $row.Value }
                         if ($pack -ceq 'SVE' -and $id -ceq 'Lance') { Assert-MonsterCrops $row.Value $path }
                         if ($pack -ceq 'SVE' -and $id -ceq 'HenchmanHouseRepaired') { Assert-SwampOrder $row.Value }
@@ -735,6 +757,10 @@ if ($known['SVE']) { Assert-Volcano $known['SVE'] $dll $cm }
 if ($known['SVE']) { Assert-TrioEvidence $known['SVE'] }
 if ($known['SVE']) { Assert-MarlonEvidence $known['SVE'] $dll }
 if ($known['AGE']) { Assert-GuildRecipeEvidence $known['AGE'] }
+foreach ($job in $deliveryChecks.Keys) {
+    $packId = if ($job.StartsWith('RSV.')) { 'RSV' } else { 'SVE' }
+    if ($known[$packId]) { Assert-Story ($directOrders.Contains($job)) "installed delivery $job" }
+}
 Assert-HuntInventory $known
 Assert-MachineEvidence $cm $baseOrders $baseObjects ($known.ContainsKey('SVE'))
 Assert-CollectionEvidence $cm $baseOrders $known['SVE']

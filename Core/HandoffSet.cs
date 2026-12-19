@@ -51,8 +51,19 @@ internal sealed class HandoffSet
         changed = prior.Handoffs is not { } old || !old.Matches(prior) ||
             !Matches(primary) || stops.Length != old.stops.Length ||
             !SameNeeds(old.Evidence, Evidence) ||
-            stops[i].Trip != old.stops[i].Trip || !stops[i].Steps.SequenceEqual(old.stops[i].Steps);
+            !SameStops(old.stops);
         return changed || i == 0 ? primary : stops[i].Apply(primary, i);
+    }
+
+    // A previously unselected recipient may have moved closer, making
+    // another order of visits preferable even if the first stop is unchanged.
+    private bool SameStops(Stop[] prior)
+    {
+        for (int i = 0; i < stops.Length; i++)
+            if (stops[i].Trip != prior[i].Trip || stops[i].Count != prior[i].Count ||
+                !SameNeeds(prior[i].Needs, stops[i].Needs) || !stops[i].Steps.SequenceEqual(prior[i].Steps))
+                return false;
+        return true;
     }
 
     private static bool SameNeeds(Requirement[]? first, Requirement[]? second)
@@ -103,15 +114,41 @@ internal sealed class HandoffSet
         return primary with { Handoffs = new(set.id, set.Evidence, options) };
     }
 
-    // Repeat the provider's final door check on every alternate. A
-    // changed or missing permit is never replaced by an older window.
-    internal Page Recheck(Page primary, Func<Trip, Trip?> permit)
+    // The selected visit can fail its final check too. Keep only current
+    // combinations of people, positions and doors, including box alternatives.
+    internal static Page ReviewDeliveries(Page page, Func<NpcMeeting, string, int> through,
+        Func<Trip, Trip?>? permit = null)
     {
-        if (!Matches(primary)) return primary with { Handoffs = null };
-        if (!Flexible) return primary;
-        var kept = new List<Stop> { stops[0] };
-        for (int i = 1; i < stops.Length; i++)
-            if (permit(stops[i].Trip) == stops[i].Trip) kept.Add(stops[i]);
-        return kept.Count == stops.Length ? primary : primary with { Handoffs = new(id, Evidence, kept.ToArray()) };
+        bool Current(Trip trip)
+        {
+            for (var leg = trip.Deliveries; leg != null; leg = leg.Previous)
+                if (through(leg.Point, trip.Map) < leg.Until) return false;
+            return permit == null || permit(trip) == trip;
+        }
+        var set = page.Handoffs;
+        if (set == null)
+        {
+            if (page.Trip is { } stop && Current(stop) && RouteFacts.Candidate(page)) return page;
+        }
+        else if (set.Matches(page) && page.HandoffIndex == 0 && RouteFacts.Candidate(page))
+        {
+            List<Stop>? retained = null;
+            for (int i = 0; i < set.stops.Length; i++)
+            {
+                var option = set.stops[i];
+                if (Current(option.Trip)) retained?.Add(option);
+                else retained ??= set.stops.Take(i).ToList();
+            }
+            if (retained == null) return page;
+            if (retained.Count > 0)
+                return retained[0].Apply(page, 0) with { Handoffs = new(set.id, set.Evidence, retained.ToArray()) };
+        }
+        return page with
+        {
+            Trip = null, Handoffs = null, HandoffIndex = 0, Place = "", Steps = null, Hint = "", Action = "",
+            Needs = set?.id == page.Id ? set.Evidence : page.Needs, GatherToday = null, GuideOnly = true,
+            State = State.Check, Uncertain = page.Locked != "" || page.Uncertain != "" ? page.Uncertain :
+                "Confirm access and delivery timing in the journal before leaving."
+        };
     }
 }

@@ -443,7 +443,7 @@ internal sealed partial class TaskBoard
                     var primary = book!.Pages[remaining[i].Id];
                     if (primary.Handoffs == null && primary.Casts == null)
                     {
-                        changedPath |= prior?.Path.Order.Any(p => p.Id == primary.Id && p.Casts != null) == true;
+                        changedPath |= prior?.Path.Order.Any(p => p.Id == primary.Id && (p.Casts != null || p.Handoffs != null)) == true;
                         continue;
                     }
                     if (prior?.Path.Order.FirstOrDefault(p => p.Id == primary.Id) is not { } old)
@@ -458,7 +458,7 @@ internal sealed partial class TaskBoard
                 }
                 // A delivery that needed a competing item may have been
                 // skipped or changed. Give the larger load another chance.
-                if (prior != null && (previousCatches > 0 || remaining.Any(p => p.HandoffIndex > 0 || p.Casts?.Flexible == true)))
+                if (prior != null && (previousCatches > 0 || remaining.Any(p => p.Handoffs?.Flexible == true || p.Casts?.Flexible == true)))
                     changedPath |= HandoffSet.ChangedPartners(prior.Path.Order, remaining);
                 // The same stops can have several legal chest orders. Recheck
                 // today's visible peers before moving a pickup across a window.

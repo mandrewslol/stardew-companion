@@ -7,7 +7,7 @@ param([ValidateRange(1,31)][int]$Rounds = 9,
         'v1.2.25','v1.2.26','v1.2.27','v1.2.28','v1.2.29','v1.2.30','v1.2.31','v1.2.32','v1.2.33','v1.2.34','v1.2.35','v1.2.36',
         'v1.2.37','v1.2.38','v1.2.39','v1.2.40','v1.2.41','v1.2.42','v1.2.43','v1.2.44','v1.2.45','v1.2.46','v1.2.47','v1.2.48','v1.2.49',
         'v1.2.50','v1.2.51','v1.2.52','v1.2.53','v1.2.54','v1.2.55','v1.2.56','v1.2.57','v1.2.58','v1.2.59','v1.2.60','v1.2.61',
-        'v1.2.62','v1.2.63','v1.2.64','v1.2.65','v1.2.66','v1.2.67','v1.2.68','v1.2.69','v1.3.0','v1.3.1','v1.3.2','v1.3.3','v1.3.4','v1.3.5','v1.3.6','v1.3.7','v1.3.8','v1.3.9','v1.3.10')][string]$Baseline = 'v1.3.10',
+        'v1.2.62','v1.2.63','v1.2.64','v1.2.65','v1.2.66','v1.2.67','v1.2.68','v1.2.69','v1.3.0','v1.3.1','v1.3.2','v1.3.3','v1.3.4','v1.3.5','v1.3.6','v1.3.7','v1.3.8','v1.3.9','v1.3.10','v1.3.11')][string]$Baseline = 'v1.3.11',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -134,6 +134,7 @@ $reportHashes = @{
 # reference. All journal phases, grouping and counter fields stay pinned.
 $storyReviewHash = '3AB2EFC1CE72F2B4CEB865698BA2B259B85A8E7C7A919C48A07E5A97608B1352'
 $sameJournal = @{
+    'v1.3.11' = 'e70cdbd31a25ec0d7e03c1c3c738bf9a6bb514c8'
     'v1.3.10' = 'f8553f19df433c1a00a756f1cf18797d24dbe2f7'
     'v1.3.9' = 'c0a45a6917e8cb7904b6f0ee8de39047fd627d9e'
     'v1.3.8' = '4a0189a5e1a24520077e9ec887b1e8ddbfeea925'
