@@ -23,6 +23,8 @@ Launch through SMAPI and load your farm. Companion waits for Stardew to draw the
 
 ## First use
 
+**Follow one goal.** Press **F8**, open **Completion** and select a goal. Choose **Show next step** to see what you can do now, what still blocks the goal or when to check again. **Follow in Routes** keeps that goal in mind while planning nearby errands. If the goal has to wait, the regular walkthrough continues. Stop following from F8, switch off Routes or leave the farm session. Your manual list and pins stay intact.
+
 **Follow a walkthrough.** Click **Routes** at the bottom of the checklist or check **Routes** in **F8**. The two tabs become one **Active** list. Open each numbered task for directions and supplies. If a shop is closing soon, the guide can send you there before a later chest pickup. Green brackets and **Together** mark errands you can do in one visit. If two requests need different wild plants, the guide can suggest a place to look for both.
 
 **Work on several goals at once.** A stop marked **2 goals** might combine a hunt with a trip to the next mine elevator. If you're already heading to the frozen floors, the guide can remind you to look for Dust Sprites and bats on the same descent. Open the stop to see what each request still needs. The checklist updates each counter separately.

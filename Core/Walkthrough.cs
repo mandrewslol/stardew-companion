@@ -213,6 +213,7 @@ internal sealed partial class TaskBoard
 
     public void SetWalkthrough(bool enable, bool ready = true)
     {
+        if (!enable) FollowedGoalId = null;
         if (Walkthrough == enable) return;
         if (enable) CommitSnoozes();
         Expanded = null;
@@ -246,10 +247,12 @@ internal sealed partial class TaskBoard
     private void ChooseNext()
     {
         if (travel == null || book == null) return;
+        var focus = FocusStep();
         // Keep a working trip stable. Reconsider when an urgent new task
         // arrives, a timed step supersedes gathering, or a visit no longer fits.
         bool Extra(Page p) => !routeIds.Contains(p.Id) && Timed(p) && !sharedActions.Covered(p.Id) && Consider(p);
-        if (CurrentTrip is { } current && !changedPath && !RoutePlanner.Waiting(current, travel) &&
+        if (CurrentTrip is { } current && (focus == null || routeIds.Contains(focus.Id)) &&
+            !changedPath && !RoutePlanner.Waiting(current, travel) &&
             !VisibleTasks.Any(p => Extra(p) && RoutePlanner.Reconsider(travel, current, p)))
         {
             if (RoutePlanner.FillWait(travel, current, VisibleTasks.Where(Extra)) is { } filled)
@@ -273,6 +276,8 @@ internal sealed partial class TaskBoard
         if (waiting && prep != null) plan = null;
         if (plan != null && prep is { Map: not null, Order.Length: > 1 } && !deadline)
             plan = null;
+        if (focus != null && !deadline && !sow)
+            ApplyFocus(focus, pool, ref plan, ref prep);
         if (plan != null) prep = null;
         SetGroup(plan, prep);
     }

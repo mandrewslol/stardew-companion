@@ -33,6 +33,8 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     internal CastSet? Casts { get; init; }
     internal int CastIndex { get; init; }
     internal string? RequiresEvent { get; init; }
+    internal string[]? GoalSteps { get; init; }
+    internal string? BundleRoom { get; init; }
     internal int RouteValue { get; init; }
     internal int Counters => Handoffs?.Count(this) ?? 1;
     internal EntryBlocks? EntryBlocks { get; init; }

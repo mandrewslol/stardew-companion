@@ -106,6 +106,73 @@ internal sealed partial class Scanner
             { Length: > 0 } title and not "..." ? title : "Quest " + id;
         bool meadowlands = Game1.whichFarm == 7 && Game1.whichModFarm?.Id == "MeadowlandsFarm";
         bool stumpFixed = Game1.worldStateIDs.Contains("forestStumpFixed");
+        bool hostVillage = rsv && Game1.IsMasterGame && ShrineInstalled();
+        bool guild = age && helper.ModRegistry.Get("supert.adventureguildexpanded")?.Manifest.Version.ToString() == "2.3.2";
+        bool expanded = sve && ExpandedRoutesInstalled() &&
+            helper.ModRegistry.Get("FlashShifter.SVECode")?.Manifest.Version.ToString() == "1.15.11";
+
+        // A live journal handoff owns its scene. The catalogue index alone
+        // cannot confirm a map entry, so only follow pages from the live scan.
+        string[]? SceneStep(string scene)
+        {
+            if (p.eventsSeen.Contains(scene)) return null;
+            string? journal = null;
+            bool Active(string id)
+            {
+                string key = "quest:" + id;
+                if (!present.TryGetValue(key, out int n) || Pages[n].History != History.Incomplete) return false;
+                journal = key;
+                return true;
+            }
+            if (JournalRoutes.Duplicates(scene, Active) && journal != null) return new[] { journal };
+            string key = "event:" + scene;
+            return present.ContainsKey(key) ? new[] { key } : null;
+        }
+
+        string[]? QuestStep(string id, string pack)
+        {
+            // Mail and branching scenes can be alternate starts. They are
+            // useful guide links, but don't commit a route to one of them.
+            if (id is "1" or "26" or "92800071" or "92800072" or "92800082" or "8280020" ||
+                mail.ContainsKey(id) || pack == "Other" || pack == "AGE" && !guild || pack == "RSV" && !hostVillage)
+                return null;
+            string? start = StoryRules.QuestStart(id);
+            if (!previous.TryGetValue(id, out var parents)) return start == null ? null : SceneStep(start);
+            if (start != null) return null;
+            string? before = null;
+            foreach (var prior in parents)
+            {
+                if (StoryRules.FarmRoute(prior.Id, meadowlands) != null || StoryRules.BranchQuest(prior.Id, Has) != null)
+                    continue;
+                if (before != null || prior.Host && !Game1.IsMasterGame || StoryRules.QuestPack(prior.Id) != pack ||
+                    StoryRules.DailyQuest(prior.Id) || StoryRules.ChoiceQuest(prior.Id) || StoryRules.DormantQuest(prior.Id) ||
+                    completed.Contains(prior.Id)) return null;
+                before = "quest:" + prior.Id;
+            }
+            return before == null ? null : new[] { before };
+        }
+
+        string[]? OrderStep(string key, string type)
+        {
+            if (StoryRules.OrderStart(key) is not { } start) return null;
+            string? end = StoryRules.OrderEnd(key);
+            if (key.StartsWith("RSV.UntimedSpecialOrder.", StringComparison.Ordinal))
+            {
+                if (!hostVillage || end != null && p.eventsSeen.Contains(end)) return null;
+                const string crystal = "RSV.UntimedSpecialOrder.ColorCrystal";
+                if (key.StartsWith(crystal, StringComparison.Ordinal) && key[crystal.Length..] is not
+                    ("Red" or "Orange" or "Yellow" or "Green" or "Blue" or "Purple" or "Gray")) return null;
+                string expected = key switch
+                {
+                    DaiaOrder.Key => DaiaOrder.Type, SpiritRoute.Order => "QF:RSVNonexistent", _ => "RSVNonexistent"
+                };
+                if (type != expected) return null;
+            }
+            else if (!expanded || type != MonsterCrops.Type || Utility.HasAnyPlayerSeenEvent(start) ||
+                end != null && Utility.HasAnyPlayerSeenEvent(end)) return null;
+            return SceneStep(start);
+        }
+
         foreach (string id in quests.Keys.Union(completed, StringComparer.Ordinal))
         {
             if (!StoryCache.ValidId(id)) continue;
@@ -140,6 +207,12 @@ internal sealed partial class Scanner
                     {
                         Source = pack, Pack = pack, Catalogue = !daily && !choice &&
                             !(id == "72860005" && present.ContainsKey("quest:72860002")),
+                        GoalSteps = live.History != History.Incomplete ? live.GoalSteps : id switch
+                        {
+                            "130" when live.Links?.Contains(IslandTrade.Key) == true => new[] { IslandTrade.Key },
+                            "72860003" when live.Links?.Contains(RidgeShrine.Guide) == true => new[] { RidgeShrine.Guide },
+                            _ => live.GoalSteps
+                        },
                         Links = (live.Links ?? Array.Empty<string>()).Concat(links).Distinct().ToArray(),
                         Body = (live.History == History.Complete ? "Completed journal step." :
                             live.Subject == Subject.Secrets ? "Current clue." : "Active in your journal.") + "\n\n" + live.Body
@@ -204,11 +277,12 @@ internal sealed partial class Scanner
                 }
                 if (daily) text.Add("Repeatable. This request is excluded from story totals.");
                 text.Add("Quest ID • " + id);
+                bool catalogue = !daily && (passed || !choice && !StoryRules.DormantQuest(id) &&
+                    StoryRules.FarmRoute(id, meadowlands) == null && StoryRules.BranchQuest(id, Has) == null);
                 Add(key, choice || id is "2" or "3" or "4" or "5" ? Subject.Secrets : Subject.Journal,
                     title, string.Join("\n\n", text), history: passed ? History.Complete : History.Unknown,
                     hidden: true, links: links.Distinct().ToArray(), source: pack, guideOnly: true, pack: pack,
-                    catalogue: !daily && (passed || !choice && !StoryRules.DormantQuest(id) &&
-                        StoryRules.FarmRoute(id, meadowlands) == null && StoryRules.BranchQuest(id, Has) == null));
+                    catalogue: catalogue, goalSteps: catalogue && !passed && parts.Length > 0 ? QuestStep(id, pack) : null);
             });
             if (++count % 12 == 0) yield return 0;
         }
@@ -268,11 +342,14 @@ internal sealed partial class Scanner
                         goal = "\n\n" + description;
                     else goal = "\n\nThe exact request depends on the posted version.";
                 }
+                bool catalogue = !StoryRules.DormantOrder(key, type, data.RequiredTags);
                 Add("order-guide:" + key, Subject.Journal, "Order • " + title,
                     state + requester + goal + "\n\n" + info + "\n" + duration + "\n\nOrder ID • " + key,
                     history: optional || !string.IsNullOrWhiteSpace(data.Condition) ? History.Unknown : History.Incomplete,
                     hidden: true, links: links.Distinct().ToArray(), source: pack, guideOnly: true, pack: pack,
-                    catalogue: !StoryRules.DormantOrder(key, type, data.RequiredTags));
+                    catalogue: catalogue, goalSteps: catalogue && !active && !data.Repeatable &&
+                        string.IsNullOrWhiteSpace(data.Condition) && !journalOrders.ContainsKey(key) &&
+                        !p.team.completedSpecialOrders.Contains(key) ? OrderStep(key, type) : null);
             });
             if (++count % 10 == 0) yield return 0;
         }

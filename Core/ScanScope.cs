@@ -12,7 +12,7 @@ internal static class ScanScope
     }
     // The compact providers already read current quests, bundles, unlocks,
     // their supply chains and today's travel facts.
-    public static bool Full(TaskBoard board) => TaskBoard.Categories.Any(s =>
+    public static bool Full(TaskBoard board) => board.FollowedGoalId != null || TaskBoard.Categories.Any(s =>
         s is not (Subject.Journal or Subject.Bundles or Subject.Unlocks) && board.Enabled(s));
 
     internal const int ReadyRows = -1;

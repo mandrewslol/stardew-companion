@@ -145,6 +145,21 @@ internal sealed partial class Scanner
                 int? threshold = Conditions.BundleGate(parts[0]);
                 bool door = extra || host.mailReceived.Contains("ccDoorUnlock") || Game1.currentLocation?.Name == "CommunityCenter";
                 bool accessible = door && CommunityProgress.CanDonate(known, readable, extra, restored, storeOpen, theater, threshold, finished);
+                // Room keys come from this farm's bundle data. Remixes can change
+                // names and slot numbers. The threshold counts finished bundles,
+                // so any open bundle can advance it until the room is available.
+                string[]? goalSteps = null;
+                if (known && !complete && !accessible && !theater)
+                {
+                    if (extra && step is CommunityStep.Celebration or CommunityStep.Store)
+                        goalSteps = new[] { "community:" + step };
+                    else if (!readable && (extra && storeOpen || !extra && !restored && threshold != null) &&
+                        step is CommunityStep.Introduction or CommunityStep.Tablet or CommunityStep.MailTomorrow or
+                            CommunityStep.Mailbox or CommunityStep.Wizard)
+                        goalSteps = new[] { "community:next" };
+                    else if (!extra && !restored && readable && door && threshold > finished)
+                        goalSteps = new[] { "community:open" };
+                }
                 var links = new List<string>();
                 var needs = new List<Requirement>();
                 var steps = new List<string>();
@@ -197,7 +212,8 @@ internal sealed partial class Scanner
                     !accessible && !complete, links.ToArray(), source: "Saved bundles",
                     action: (complete ? "Completed " : ready > 0 ? "Donate to " : "Prepare ") + fields[0],
                     hint: $"{parts[0]} / {done} of {need}", steps: steps.ToArray(), needs: needs.ToArray(),
-                    options: Math.Max(0, need - done), guideOnly: !accessible || complete || (needs.Count == 0 && ready == 0));
+                    options: Math.Max(0, need - done), guideOnly: !accessible || complete || (needs.Count == 0 && ready == 0),
+                    goalSteps: goalSteps, bundleRoom: known && (extra || threshold != null) ? parts[0].Replace(" ", "") : null);
             });
             yield return 0;
         }

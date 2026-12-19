@@ -307,6 +307,19 @@ internal sealed partial class CompanionConfig : IClickableMenu
         switch (row)
         {
             case 0:
+                if (board.FollowedGoalId is { } goalId)
+                {
+                    // The goal can outlive a particular event or quest page.
+                    // Keep the stop control available without revealing its ID.
+                    int actionWidth = r.Width < 294 ? 108 : 158;
+                    string title = session.Book.Pages.TryGetValue(goalId, out var goal) &&
+                        (prefs.SecretsEnabled || !goal.Hidden && goal.Subject != Subject.Secrets)
+                        ? "Following   " + goal.Title : "Following a goal";
+                    Text(b, new(caption.X, r.Y, r.Width - actionWidth - 26, r.Height), title, Leaf, .97f);
+                    Button(b, new(r.Right - actionWidth - 6, r.Center.Y - 19, actionWidth, 38),
+                        r.Width < 294 ? "Stop goal" : "Stop following", board.StopFollowing);
+                    break;
+                }
                 Text(b, caption, "Task panel", Bark, 1.06f);
                 if (!Compact)
                     Text(b, new(r.Right - 258, r.Y, 246, r.Height), "For this farmer and farm", Ink, .86f);

@@ -143,5 +143,80 @@ internal static class JournalInteractionChecks
         menu.update(new GameTime());
         check(Game1.activeClickableMenu == null && Game1.keyboardDispatcher.Subscriber == null,
             "leaving the session closes the journal and releases text focus");
+        GoalPreview(check);
+    }
+
+    private static void GoalPreview(Action<bool, string> check)
+    {
+        var step = new Page("quest:step", Subject.Journal, "Visit town", "By the fountain.", State.Today,
+            History.Incomplete, Action: "Meet in town", Trip: new("Town"), Catalogue: true);
+        var goal = new Page("quest:goal", Subject.Journal, "Bridge", "Finish the bridge.", State.Blocked,
+            History.Incomplete, GuideOnly: true, Catalogue: true) { GoalSteps = [step.Id] };
+        foreach (var (w, h) in new[] { (320, 320), (520, 440), (1280, 720) })
+        {
+            Game1.uiViewport = (w, h);
+            var session = new Session([goal, step]);
+            var board = session.Board;
+            board.Publish(session.Book, new("Town", 900, session.Book.DayOfMonth, new(), 500));
+            var guide = new JournalMenu(session, SButton.F8, new CompletionSelection("All", Subject.Journal));
+            Game1.activeClickableMenu = guide;
+            var frame = new SpriteBatch();
+            void Draw()
+            {
+                frame = new();
+                guide.update(new GameTime());
+                guide.draw(frame);
+                check(frame.Rectangles.All(r => r.X >= 0 && r.Y >= 0 && r.Width > 0 && r.Height > 0 &&
+                    r.Right <= w && r.Bottom <= h), $"goal controls fit {w}x{h}");
+            }
+            void Click(string label)
+            {
+                var point = frame.Labels.First(l => l.Text == label).At;
+                guide.receiveLeftClick((int)point.X + 1, (int)point.Y + 4);
+                Draw();
+            }
+            Draw();
+            if (w < 912) Click(goal.Title);
+            string show = w == 320 ? "Next step" : "Show next step";
+            Click(show);
+            check(frame.Shows("Open step") && frame.Shows("Follow in Routes") && !frame.Shows("Pin") &&
+                board.FollowedGoalId == null && session.Writes == 0, "preview is read-only and isolates controls");
+            var first = frame;
+            int measurements = Game1.smallFont.Measurements;
+            Draw();
+            check(frame.Calls.SequenceEqual(first.Calls) && Game1.smallFont.Measurements == measurements,
+                "unchanged preview reuses text layout");
+            if (w == 320)
+            {
+                guide.receiveKeyPress(Keys.PageDown);
+                Draw();
+                check(!frame.Calls.SequenceEqual(first.Calls), "compact guidance scrolls independently");
+            }
+            Click("Open step");
+            check(frame.Shows("By the fountain."), "open the prerequisite detail from the preview");
+            guide.receiveKeyPress(Keys.Escape);
+            Draw();
+            check(frame.Shows("Finish the bridge."), "return to the selected completion goal");
+            Click(show);
+            session.RouteReady = false;
+            Click("Follow in Routes");
+            check(!frame.Shows("Follow in Routes") && session.Writes == 0 && board.FollowedGoalId == null,
+                "a refresh after drawing prevents following a stale goal");
+            session.RouteReady = true;
+            Draw();
+            Click("Follow in Routes");
+            check(frame.Shows("Stop following") && board.Walkthrough && board.FollowedGoalId == goal.Id &&
+                session.Writes == 1 && session.Prefs.TaskIds.Count == 0 && session.Prefs.Pins.Count == 0,
+                "follow enables Routes and leaves the manual list and pins alone");
+            var config = new CompanionConfig(session, SButton.F8);
+            Game1.activeClickableMenu = config;
+            frame = new();
+            config.draw(frame);
+            var stop = frame.Labels.Single(l => l.Text == (w == 320 ? "Stop goal" : "Stop following")).At;
+            config.receiveLeftClick((int)stop.X + 1, (int)stop.Y + 4);
+            check(board.Walkthrough && board.FollowedGoalId == null && session.Writes == 1,
+                "F8 releases the session goal without disabling ordinary routes or writing settings");
+            Game1.activeClickableMenu = null;
+        }
     }
 }

@@ -11,6 +11,10 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 
 ### One stop, several goals
 
+**Choose a goal in F8.** Open Completion and inspect an individual entry. The next step can be an earlier quest, an event prerequisite, a Community Center room, an ingredient search or an unfinished collection entry. Routes checks observed inventory and travel windows again before offering a trip. A deadline today can take priority. This choice lasts for the current farm session. Turning off Routes also clears it.
+
+A missing record never counts as completion. The guide leaves unrelated links, mutually exclusive choices and unconfirmed triggers out of the path. If a goal is waiting, Routes keeps working on other enabled tasks. Category, villager and spoiler settings still apply. A goal in a disabled category may need that category enabled before Routes can act on it.
+
 When two plans cover the same urgent work and number of goals, Routes can favor a scene that more of your enabled storylines need. Open the stop to see how many later scenes depend on it. Each of those scenes still has to pass its own checks when you arrive.
 
 If you need several copies of an item, open the task for a comparison of the available sources. The guide subtracts what you carry, supplies in storage and ready output before comparing learned recipes. A familiar shop may have a cheaper listing that covers the remaining quantity. Check price, hours and actual stock before going.

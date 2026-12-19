@@ -226,6 +226,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.0 Following a goal
+
+[Goal checks](../Tests/GoalGuideChecks.cs) exercise cycles, gated rooms, the development alternative, filtered collections, event prerequisites, order acceptance, delayed tasks, skipped stops, deadlines, partial scans and completed records. [Menu interactions](../Tests/JournalInteractionChecks.cs) cover preview navigation, scrolling, stale clicks, starting and stopping at three viewport sizes. In game, check a mid-quest change, travel after an overnight unlock and the manual list after switching modes.
+
 ## 1.2.69 Optional farms and reward delivery
 
 [Farm tests](../Tests/FarmOrderChecks.cs) cover the 21 distinct scenes, all 15 objective counters, the two deed paths, early and late offers, layout mismatches, team evidence, box identifiers, hidden references and combined handoffs. The [script evidence](../Tests/ScriptEvidence.ps1) matches each start and end to the installed expansion module. [Reward evidence](../Tests/HighlandsEvidence.ps1) checks the two scripts, the separate marker, spawn data and compiled item references. [Visit tests](../Tests/ExpandedFollowUpChecks.cs) check slot reservation, retirement and grouping. Compare the local journal with 1.2.68 and expect the seven classifications in the separate script report to change.

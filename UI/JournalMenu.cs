@@ -39,6 +39,12 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     private int taskRevision = -1, drawnRevision = -1;
     private string? taskPage;
     private bool upcoming, tracked;
+    private string? previewId;
+    private int previewOffset, previewRows;
+    private GoalCard? preview;
+    private sealed record GoalCard(int Revision, bool Ready, bool Partial, string? StepId, bool CanFollow,
+        (string Text, Color Color)[] Lines);
+    private bool GoalReady => s.Indexed && s.RouteReady && !s.Partial;
     private int wrapWidth;
     private int Left => xPositionOnScreen + 32;
     private int Top => yPositionOnScreen + 30;
@@ -75,6 +81,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     private void Resize()
     {
         buttons.Clear();
+        preview = null;
         viewport = (Game1.uiViewport.Width, Game1.uiViewport.Height);
         if (!MenuFits) { Dispose(); return; }
         width = Math.Min(Game1.uiViewport.Width - 8, 1280);
@@ -95,6 +102,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     private void Filter(bool reset)
     {
         buttons.Clear();
+        preview = null;
         if (lastBook != s.Book) icons.Clear();
         wrapped = null;
         lastBook = s.Book;
@@ -138,6 +146,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
             if (page == null) reading = false;
             first = Math.Clamp(first, 0, Math.Max(0, results.Length - visibleRows));
         }
+        if (reset || page?.Id != previewId) previewId = null;
     }
     public override void update(GameTime time)
     {
@@ -165,7 +174,8 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
     {
         if (!Ready()) return;
         buttons.Clear();
-        if (confirm) confirm = false;
+        if (previewId != null) previewId = null;
+        else if (confirm) confirm = false;
         else if (popup != 0) popup = 0;
         else if (input.Selected) input.Selected = false;
         else if (trail.Count > 0)
@@ -191,6 +201,18 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         if (input.Selected) { if (k == Keys.Enter || k == Keys.Tab) input.Selected = false; return; }
         if (confirm || popup != 0) return;
         if (k.ToString() == key.ToString()) { exitThisMenu(); return; }
+        if (previewId != null)
+        {
+            switch (k)
+            {
+                case Keys.Up: ScrollPreview(-1); break;
+                case Keys.Down: ScrollPreview(1); break;
+                case Keys.PageUp: ScrollPreview(-previewRows); break;
+                case Keys.PageDown: ScrollPreview(previewRows); break;
+                case Keys.Back: Back(); break;
+            }
+            return;
+        }
         switch (k)
         {
             case Keys.Tab: case Keys.OemQuestion: input.Selected = true; break;
@@ -243,6 +265,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         if (!Ready() || confirm || direction == 0) return;
         buttons.Clear();
         int delta = direction < 0 ? 1 : -1;
+        if (previewId != null) { ScrollPreview(delta * 3); return; }
         if (popup != 0) { dropFirst = Math.Max(0, dropFirst + delta); return; }
         if (Narrow ? reading : detail.Contains(Game1.getMousePosition())) ScrollDetail(delta * 3);
         else ScrollList(delta * 2);
@@ -375,6 +398,7 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         if (!ReferenceEquals(measuredFont, Font))
         {
             measuredFont = Font;
+            preview = null;
             wrapped = null;
             labels.Clear();
             buttonLabels.Clear();
@@ -382,6 +406,12 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         }
         buttons.Clear();
         Fill(b, new(0, 0, Game1.uiViewport.Width, Game1.uiViewport.Height), Color.Black * .58f);
+        if (previewId != null && page?.Id == previewId)
+        {
+            DrawGoalCard(b, page);
+            drawMouse(b);
+            return;
+        }
         drawTextureBox(b, xPositionOnScreen, yPositionOnScreen, width, height, Color.White);
         int x = Left, y = Top, w = Inner;
         int titleWidth = Math.Min(235, w / 3);
@@ -499,8 +529,21 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
         var p = page;
         int x = detail.X + 16, w = detail.Width - 32, y = detail.Y + 12;
         bool compact = detail.Height < 165;
-        int pad = Icon(b, p, x, y, compact ? 28 : 52);
-        Text(b, compact ? p.Title + " / " + p.Label : p.Title, x + pad, y, w - pad, Rust, compact ? 1f : 1.1f);
+        bool goal = selection != null && (p.Subject == Subject.Perfection || CompletionCatalogue.Goal(p));
+        int pad = goal && w < 330 ? 0 : Icon(b, p, x, y, compact ? 28 : 52);
+        int titleWidth = w - pad;
+        if (goal)
+        {
+            int span = w < 330 ? 108 : 158;
+            titleWidth -= span + 8;
+            Button(b, new(x + w - span, y - 5, span, 34), w < 330 ? "Next step" : "Show next step", () =>
+            {
+                previewId = p.Id;
+                preview = null;
+                previewOffset = 0;
+            }, true);
+        }
+        Text(b, compact ? p.Title + " / " + p.Label : p.Title, x + pad, y, titleWidth, Rust, compact ? 1f : 1.1f);
         if (!compact)
         {
             string place = p.Place.Replace('|', ',').Replace("Custom_", "").Replace('_', ' ');
@@ -557,5 +600,111 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
             Button(b, new(x + bw + 6, y, bw, 38), s.Prefs.Dismissed.Contains(p.Id) ? "Restore" : "Dismiss", () => { s.Prefs.Dismiss(p.Id); s.Save(); Filter(true); });
         Button(b, new(x + w - 84, y, 39, 38), "^", () => ScrollDetail(-rows), offset > 0);
         Button(b, new(x + w - 40, y, 40, 38), "v", () => ScrollDetail(rows), offset < maxOffset);
+    }
+
+    // Opening the preview never selects a goal. Preserve the search and
+    // reading position while showing only steps from the current scan.
+    private GoalCard ReadGoal(Page goal, int w)
+    {
+        var lines = new List<(string, Color)>();
+        void Paragraph(string text, Color color)
+        {
+            foreach (string line in Wrap(text.Replace('•', '-'), w)) lines.Add((line, color));
+        }
+        string? step = null;
+        bool canFollow = false;
+        if (GoalReady)
+        {
+            var advice = s.Board.NextStep(goal.Id);
+            string body = advice.Explanation;
+            int end = body.IndexOf('\n');
+            if (advice.StepId != null && end > 0 && body.StartsWith(goal.Title, StringComparison.Ordinal))
+            {
+                Paragraph(body[..end], Leaf);
+                body = body[end..].TrimStart();
+            }
+            else Paragraph(goal.Title, Leaf);
+            Paragraph(body, Ink);
+            if (advice.StepId is { } id && id != goal.Id && s.Book.Pages.ContainsKey(id)) step = id;
+            canFollow = advice.CanFollow;
+        }
+        else
+        {
+            Paragraph(goal.Title, Leaf);
+            Paragraph(s.Partial ? "Partial scan. Check again after a full scan." : "Checking your farm...", Rust);
+        }
+
+        bool following = s.Board.FollowedGoalId == goal.Id;
+        if (following || canFollow)
+        {
+            lines.Add(("", Ink));
+            if (!following)
+                Paragraph(s.Board.FollowedGoalId == null ? "Follow this goal to turn on Routes. Your manual list stays saved."
+                    : "Following this goal replaces your current goal.", Rust);
+            Paragraph("Your route adapts as you play. When the goal has to wait, normal routes continue.", Ink);
+            Paragraph("Follow until you stop, turn off Routes or leave this session.", Rust);
+        }
+        return new(s.Board.Revision, GoalReady, s.Partial, step, canFollow, lines.ToArray());
+    }
+
+    private void ScrollPreview(int delta) => previewOffset = Math.Clamp(previewOffset + delta, 0,
+        Math.Max(0, (preview?.Lines.Length ?? 0) - previewRows));
+
+    private void DrawGoalCard(SpriteBatch b, Page goal)
+    {
+        int w = Math.Min(Inner, 684);
+        if (preview == null || preview.Revision != s.Board.Revision ||
+            preview.Ready != GoalReady || preview.Partial != s.Partial)
+            preview = ReadGoal(goal, w - 6);
+        var card = preview;
+        bool following = s.Board.FollowedGoalId == goal.Id;
+        bool split = w < 448 && (following || card.CanFollow);
+        int controls = split ? 92 : 46;
+        const int lineHeight = 28;
+        int maxLines = Math.Max(1, (height - 60 - 60 - controls) / lineHeight);
+        previewRows = Math.Clamp(card.Lines.Length, Math.Min(5, maxLines), maxLines);
+        ScrollPreview(0);
+        int h = 60 + previewRows * lineHeight + controls;
+        int x = (Game1.uiViewport.Width - w) / 2, y = (Game1.uiViewport.Height - h) / 2;
+        drawTextureBox(b, x - 30, y - 30, w + 60, h + 60, Color.White);
+        bool paging = card.Lines.Length > previewRows;
+        Text(b, following ? "Following" : "Next step", x, y + 6, w - (paging ? 94 : 0), Rust, 1.16f);
+        if (paging)
+        {
+            Button(b, new(x + w - 86, y, 40, 36), "^", () => ScrollPreview(-previewRows), previewOffset > 0);
+            Button(b, new(x + w - 40, y, 40, 36), "v", () => ScrollPreview(previewRows),
+                previewOffset + previewRows < card.Lines.Length);
+        }
+        Fill(b, new(x, y + 43, w, 2), Edge);
+        for (int i = 0; i < previewRows && i + previewOffset < card.Lines.Length; i++)
+        {
+            var line = card.Lines[i + previewOffset];
+            Text(b, line.Text, x, y + 52 + i * lineHeight, w, line.Color, .94f);
+        }
+        int bottom = y + h - 41;
+        int side = Math.Min(98, (w - 6) / 3);
+        Button(b, new(x, bottom, side, 40), "Back", Back);
+        if (card.StepId is { } id)
+            Button(b, new(x + side + 6, bottom, Math.Min(143, w - side - 6), 40), "Open step", () =>
+            {
+                if (!GoalReady || !s.Book.Pages.TryGetValue(id, out var next)) return;
+                trail.Push((goal.Id, offset));
+                page = next;
+                offset = 0;
+                reading = true;
+                previewId = null;
+            });
+        if (!following && !card.CanFollow) return;
+        int followWidth = split ? w : Math.Min(214, w - 256);
+        var action = new Rectangle(x + w - followWidth, split ? bottom - 46 : bottom, followWidth, 40);
+        if (following)
+            Button(b, action, "Stop following", () => { s.Board.StopFollowing(); previewOffset = 0; preview = null; });
+        else if (card.CanFollow)
+            Button(b, action, "Follow in Routes", () =>
+            {
+                if (!GoalReady || !s.Board.FollowGoal(goal.Id)) return;
+                previewOffset = 0;
+                preview = null;
+            }, true);
     }
 }

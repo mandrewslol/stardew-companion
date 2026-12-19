@@ -195,45 +195,55 @@ internal sealed partial class Scanner
     private void Milestones()
     {
         void Goal(string key, string title, bool done, string hint, string place, bool secret = false, string[]? links = null,
-            string action = "", string[]? steps = null, string uncertain = "")
+            string action = "", string[]? steps = null, string uncertain = "", string? nextStep = null)
         {
             Add("unlock:" + key, Subject.Unlocks, title, done ? "Recorded as unlocked.\n" + hint : hint,
                 done ? State.Reference : State.Check, done ? History.Complete : History.Incomplete, place, secret, links,
                 action: done ? "" : action, hint: EventPlace(place), steps: done ? null : steps,
-                uncertain: done || action == "" ? "" : uncertain);
+                uncertain: done || action == "" ? "" : uncertain,
+                goalSteps: !done && nextStep != null ? new[] { nextStep } : null);
         }
         int floor = ProgressPaths.NextFloor(p.deepestMineLevel);
+        string? mineQuest = p.questLog.FirstOrDefault(q => q != null && !q.destroy.Value && !q.completed.Value &&
+            Orders.MineTarget(q.id.Value ?? "") == floor)?.id.Value;
         bool resetLift = Game1.netWorldState.Value.lowestMineLevelForOrder.Value >= 0;
         Goal("mines", "Mine progress", p.deepestMineLevel >= 120,
             $"Deepest level recorded • {p.deepestMineLevel}. Reach floor 120 in the mountain mine. Check the elevator every five floors.", "Mine",
-            action: p.deepestMineLevel > 0 && !p.questLog.Any(q => q != null && !q.destroy.Value && !q.completed.Value &&
-                Orders.MineTarget(q.id.Value ?? "") == floor) ? $"Reach mine floor {floor}" : "",
+            action: p.deepestMineLevel > 0 && mineQuest == null ? $"Reach mine floor {floor}" : "",
             uncertain: resetLift ? "The active order uses a separate elevator. Check the entrance." :
                 PickaxeObserved ? "" : "No pickaxe located in checked storage.",
             steps: resetLift ? null : new[] { "Bring your pickaxe and food to the mountain mine.",
                 floor > 5 ? $"Check the elevator for floor {floor - 5}." : "Start at the entrance.",
-                $"Take ladders down to floor {floor}." });
+                $"Take ladders down to floor {floor}." }, nextStep: mineQuest == null ? null : "quest:" + mineQuest);
         bool ActiveQuest(string id) => p.questLog.Any(q => q != null && !q.destroy.Value && !q.completed.Value && q.id.Value == id);
-        bool letter = ProgressGates.GuildLetter(Has("guildMember"), p.mailbox.Contains("guildQuest"),
-            ActiveQuest("15") || ActiveQuest("16"));
+        string? initiation = ActiveQuest("15") ? "quest:15" : ActiveQuest("16") ? "quest:16" : null;
+        bool letter = ProgressGates.GuildLetter(Has("guildMember"), p.mailbox.Contains("guildQuest"), initiation != null);
         Goal("guild", "Adventurer's Guild", Has("guildMember"),
             letter ? "Read the guild invitation in your mailbox. Follow the new journal entry." :
                 "Follow the Initiation entry in your journal, then enter the guild.",
             letter ? "Farm" : "AdventureGuild", !letter && !Has("guildQuest") && !Has("guildMember"),
-            new[] { "quest:15", "quest:16" }, action: letter ? "Read the guild invitation" : "");
+            new[] { "quest:15", "quest:16" }, action: letter ? "Read the guild invitation" : "", nextStep: initiation);
         Goal("bus", "Desert bus", Has("ccVault"), "Complete the Vault or the corresponding development project, then visit the bus stop.", "BusStop", !Has("canReadJunimoText") && !Has("JojaMember"));
         bool expanded = Mod("FlashShifter.StardewValleyExpandedCP");
+        // Both Expanded key scenes require the guild introduction. The
+        // friendship and mine paths to the later scene are alternatives.
+        string? sewerStep = !expanded || !ExpandedRoutesInstalled() || p.eventsSeen.Contains("1090501") ||
+            p.eventsSeen.Contains("1090502") ? null : p.eventsSeen.Contains("1000034") ? "event:1090501" :
+            Has("guildMember") ? "event:1000034" : "unlock:guild";
         Goal("sewer", "Sewer access", p.hasRustyKey, expanded ?
             "See Marlon's introduction in the guild. Return to Adventurer Summit with five hearts with Marlon, or from Year 2 after clearing the Mines. Some festival days exclude the scene. Check the current event guide for the loaded route." :
             "Donate 60 items to the museum and check for a visit from Gunther.", "Sewer", true,
-            expanded ? new[] { "event:1000034", "event:1090501", "person:MarlonFay", "unlock:mines" } : new[] { "achievement:28" });
+            expanded ? new[] { "event:1000034", "event:1090501", "person:MarlonFay", "unlock:mines" } : new[] { "achievement:28" },
+            nextStep: sewerStep);
         bool inCave = Game1.currentLocation?.Name == "SkullCave";
         bool festival = inCave && DesertFestivalWindow();
-        bool door = ProgressGates.SkullDoor(p.hasSkullKey, Has("HasUnlockedSkullDoor"), inCave, festival, ActiveQuest("19"));
+        bool skullQuest = ActiveQuest("19");
+        bool door = ProgressGates.SkullDoor(p.hasSkullKey, Has("HasUnlockedSkullDoor"), inCave, festival, skullQuest);
         Goal("skull", "Skull Cavern", Has("HasUnlockedSkullDoor"), "Retrieve the key on mine floor 120, then visit the desert cave." +
             (Mod("SkullCavernElevator") ? " The elevator mod is loaded. Check unlocked stops in the cave." : ""), "SkullCave",
             !JournalVisited("SkullCave"), new[] { "unlock:bus", "unlock:mines", "quest:19" },
-            action: door ? "Unlock the cave door" : "", steps: door ? new[] { "Interact with the locked door using the Skull Key." } : null);
+            action: door ? "Unlock the cave door" : "", steps: door ? new[] { "Interact with the locked door using the Skull Key." } : null,
+            nextStep: !p.hasSkullKey && p.deepestMineLevel < 120 ? "unlock:mines" : skullQuest ? "quest:19" : null);
         // BoatTunnel queues mail for each donation. Its effects can precede the
         // overnight repair, so separate supplies already accepted from boat access.
         var host = Game1.MasterPlayer;
