@@ -158,6 +158,8 @@ Audit [grouping](ROUTES.md) across the base game and supported expansions. Impro
 
 ### P34 • Continuous route optimization
 
+The supported walkthrough is single-player. Check the game's actual conditions, including host and farm flags when they govern a solo farm. Do not expand scope to co-op route coordination or multiplayer testing.
+
 Start story changes with the [story research](research/README.md). Trace the choice, alternatives, who owns each flag, when it takes effect, what the game counts and what the installed expansion actually replaces. Test the other choice, a partially advanced farm and an already completed farm. Keep standalone discoveries separate from travel suggestions. A guide link, shared map or high score in a test fixture cannot establish a gameplay prerequisite.
 
 The owner restarted P34 after 1.2.11. Complete actionable walkthrough guidance and grouping for each reachable quest, special order and event phase in the base game, SVE, RSV, AGE and other supported content. Group compatible activities, including combat with mining. Check dependencies, exact targets, access, restrictions and separate completion. Document evidence for inactive, exclusive, unreachable and solo-only cases. Keep unknowns open. A paired example alone cannot establish a complete walkthrough. Compare against independent examples and the previous patch. Protect manual choices, spoilers and save safety. For each significant change increment the patch, run [release checks](TESTS.md), retain the Vortex ZIP and source snapshot locally and push verified source and tag. Stop at verified coverage or available usage limits.

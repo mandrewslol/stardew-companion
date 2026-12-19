@@ -15,6 +15,7 @@ internal sealed partial class Scanner
         var world = Game1.netWorldState.Value;
         var farmers = Game1.getAllFarmers().Where(f => f != p && f.isCustomized.Value).Prepend(p).ToArray();
         var results = new Dictionary<string, PerfectionCount>();
+        var friends = new Dictionary<string, int>();
         void Goal(string key, int? current, int? target, string instructions, IEnumerable<string> links)
         {
             var (_, title, weight) = PerfectionRules.Criteria.Single(x => x.Key == key);
@@ -25,7 +26,9 @@ internal sealed partial class Scanner
             Add("perfection:" + key, Subject.Perfection, title,
                 $"{progress}  •  {weight}% of Perfection\n\n{instructions}",
                 n.Known ? State.Reference : State.Check, n.Progress, links: children,
-                goalSteps: key == "monsters" ? children : null,
+                goalSteps: key == "monsters" ? children :
+                    key == "friendship" && n.Progress == History.Incomplete && children.Contains("person:Kiwi")
+                        ? KiwiStory.Friendship(kiwiScan, friends["Kiwi"], kiwiIntroduction) : null,
                 guideOnly: true, pack: "Base", current: n.Known ? current : null, target: target,
                 weight: weight, catalogue: true);
         }
@@ -93,7 +96,6 @@ internal sealed partial class Scanner
             Pages.Where(x => x.Id.StartsWith("slay:", StringComparison.Ordinal) && x.History != History.Complete).Select(x => x.Id));
         yield return 0;
 
-        var friends = new Dictionary<string, int>();
         var personIndex = new Dictionary<string, int>(StringComparer.Ordinal);
         for (int i = 0; i < Pages.Count; i++)
             if (Pages[i].Subject == Subject.People) personIndex.TryAdd(Pages[i].Id, i);
@@ -181,7 +183,24 @@ internal sealed partial class Scanner
             _ when unlock?.Contains("FinishedGuild") == true => "Follow the guild expansion project. The host's guild completion letter triggers this arrival.",
             _ => ""
         };
-        if (gate is { } scene)
+        // Great Friends checks points. Kiwi's personal introduction controls
+        // ordinary social access, while another farmer can change the schedule.
+        bool kiwi = name == "Kiwi" && Mod("Rafseazz.RSVCP");
+        if (kiwi)
+        {
+            if (points >= required)
+                route = "You need no further visits with Kiwi for Great Friends.";
+            else if (kiwiScan is { Social: true })
+                route = "Your farmer can socialize with Kiwi. Check the friendship page for today's opportunities.";
+            else if (kiwiScan is { Standard: true, Social: false } && kiwiIntroduction != null)
+            {
+                links.Add("event:" + KiwiStory.Intro);
+                route = "Check the linked cliff introduction for your farmer's requirements. Another farmer can change Kiwi's schedule before you can socialize.";
+            }
+            else
+                route = "Kiwi's current social access is unconfirmed. Existing friendship points still count.";
+        }
+        else if (gate is { } scene)
         {
             links.Add("event:" + scene.Event);
             route += "\n" + scene.Who + " must see the linked story scene. " + (scene.Event switch
@@ -197,7 +216,6 @@ internal sealed partial class Scanner
                 "75160263" => "Progress the Spirit Realm story. This scene requires a scripted trigger.",
                 "75160338" => "Reach four hearts with Maive and follow her story into the Purple Mansion.",
                 "75160386" => "After the preceding scene, visit the Hike on a sunny Thursday before 2 pm.",
-                "75160188" => "After the wizard's introduction, visit the Ridgeside cliff.",
                 "94620000" => "Check the farm in fall or winter.",
                 _ => "Check the scene page for any additional requirements."
             });
@@ -207,12 +225,13 @@ internal sealed partial class Scanner
         if (name == "Krobus") links.Add("unlock:sewer");
         if (name == "Sandy") links.Add("unlock:bus");
         if (name == "MarlonFay") links.Add("event:1000034");
-        if (unlock?.Contains("FinishedGuild") == true) links.Add("event:9280002");
+        if (!kiwi && unlock?.Contains("FinishedGuild") == true) links.Add("event:9280002");
         string hint = "friend-guide:" + name;
+        var access = kiwi ? KiwiStory.Friendship(kiwiScan, required, kiwiIntroduction) : null;
         if (route.Length > 0)
             Add(hint, Subject.Perfection, title + " • friendship access", route.Trim() +
-                "\nThese are story prerequisites. Current availability depends on the active route and installed content.",
-                hidden: true, guideOnly: true, links: links.Append("person:" + name).ToArray());
+                (kiwi ? status : "\nThese are story prerequisites. Current availability depends on the active route and installed content."),
+                hidden: true, guideOnly: true, links: links.Append("person:" + name).ToArray(), goalSteps: access);
         string[] extra = route.Length > 0 ? new[] { hint, "perfection:friendship" } : new[] { "perfection:friendship" };
         if (index < 0)
             Add("person:" + name, Subject.People, title, "Social access unconfirmed." + status,
@@ -220,7 +239,8 @@ internal sealed partial class Scanner
         else
         {
             var person = Pages[index];
-            Pages[index] = person with { Body = person.Body + status, Links = extra.Concat(person.Links ?? Array.Empty<string>()).ToArray() };
+            Pages[index] = person with { Body = person.Body + status, GoalSteps = access ?? person.GoalSteps,
+                Links = extra.Concat(person.Links ?? Array.Empty<string>()).ToArray() };
         }
     }
 }

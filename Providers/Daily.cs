@@ -192,7 +192,11 @@ internal sealed partial class Scanner
 
     private IEnumerable<int> People()
     {
-        if (full && ShrineInstalled()) kiarraScan = ReadKiarra();
+        if (full && ShrineInstalled())
+        {
+            kiarraScan = ReadKiarra();
+            kiwiScan = ReadKiwi();
+        }
         bool mapMarkers = Mod("Bouhm.NPCMapLocations");
         var farmers = Game1.getAllFarmers().ToArray();
         bool AnySeen(string id) => farmers.Any(farmer => farmer.eventsSeen.Contains(id));
@@ -210,6 +214,16 @@ internal sealed partial class Scanner
                     Game1.MasterPlayer.eventsSeen.Contains, AnySeen);
                 bool located = loc.Length > 0 && Familiar(loc);
                 var gate = TaskAccess.SocialAccess(social, loc.Length > 0, located);
+                bool insideOnly = false;
+                if (located && loc == DaiaOrder.Map)
+                {
+                    if (!NinjaDoor())
+                    {
+                        if (gate.Locked == "") gate = (NinjaHouse.Unavailable, "");
+                    }
+                    else if (Game1.currentLocation?.Name == loc)
+                        insideOnly = NinjaHouse.InsideOnly(NinjaEntry(), time);
+                }
                 bool hasTastes = Game1.NPCGiftTastes.TryGetValue(key, out var tastes);
                 bool acceptsGifts = social != false && data.CanReceiveGifts && hasTastes;
                 string title = Label(data.DisplayName, Place(key));
@@ -256,7 +270,7 @@ internal sealed partial class Scanner
                         .Where(id => id.StartsWith("(O)") && stock.Count(id) > 0 &&
                             Game1.objectData.TryGetValue(id[3..], out var obj) && obj.CanBeGivenAsGift)
                         .OrderByDescending(id => stock.Bag(id) > 0).Take(6).ToArray();
-                    gift = personal.FirstOrDefault();
+                    gift = insideOnly ? personal.FirstOrDefault(id => stock.Bag(id) > 0) : personal.FirstOrDefault();
                     foreach (string loved in personal)
                     {
                         info += "\n\nLoved gift • " + Name(loved) + "\n" + stock.Summary(loved);

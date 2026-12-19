@@ -440,6 +440,7 @@ foreach (string gate in new[] { "69069247", "1056732", "75160260", "75160264", "
     "Island_Resort", "ccMovieTheaterJoja", "191393",
     "502261", "ccMovieTheater", "3219871", "3219872", "3219873", "3219874", "3219875", "3219876", "3219890",
     "75160325", "75160326", "75160327", "75160328", "75160365", "75160366", "75160367",
+    "112", "75160188", "75160177", "75160178", "75160179", "75160180", "75160255",
     "7776001", "7776002", "7776003", "7776004", "7776005", "7776006", "7776007", "77760017", "7776008", "7776009",
     "2000000", "2000050", "2000001", "2000002", "2000003", "2000004", "4000001", "2000008", "2000009",
     "733330", "5000000", "1111101", "1001234", "1000036", "3219870", "8185290",
@@ -528,7 +529,7 @@ foreach (string field in char.IsDigit(gate[0]) ? new[] { "scene" } :
         "a teammate's fourth donation refreshes the last slot without mail or local inventory changes");
 }
 foreach (string door in new[] { "path", "store", "ledger", "emporium", "vineyard", "plaque", "apples", "east",
-    "first-year", "blue-moon", "kiarra" })
+    "first-year", "blue-moon", "kiarra", "kiwi" })
 {
     var store = Reset();
     store.Value = new() { Walkthrough = true };
@@ -597,6 +598,14 @@ foreach (var change in new Action<Farmer>[] {
     f => f.movieMutex.Locked = true,
     f => f.mailReceived[0] = "canReadJunimoText",
     f => f.mailReceived[0] = "wizardJunimoNote",
+    f => f.mailReceived[0] = "seenJunimoNote",
+    f => f.mailReceived[0] = "RSV.CompleteDaiaQuest",
+    _ => Game1.MasterPlayer.eventsSeen.Add("75160255"),
+    _ => Game1.MasterPlayer.mailReceived.Add("RSV.CompleteDaiaQuest"),
+    _ => Game1.MasterPlayer.mailbox[0] = "RSV.CompleteDaiaQuest",
+    _ => Game1.MasterPlayer.queued[0] = "RSV.CompleteDaiaQuest",
+    _ => Game1.worldStateIDs[0] = "RSV.CompleteDaiaQuest",
+    _ => Game1.eventsSeenSinceLastLocationChange[0] = "112",
     f => f.mailReceived[0] = "ccMovieTheater%&NL&%",
     f => f.mailReceived[0] = "ccMovieTheaterJoja%&NL&%",
     f => f.mailReceived[0] = "morrisTownhouse%&NL&%",
@@ -991,6 +1000,7 @@ namespace StardewCompanion
         public bool FirstYearChanged() => StaleAccess == "first-year";
         public bool FirstVineyardChanged() => StaleAccess == "blue-moon";
         public bool KiarraChanged() => StaleAccess == "kiarra";
+        public bool KiwiChanged() => StaleAccess == "kiwi";
         public static bool StaleDoor;
         public static bool StaleMeeting;
         public bool ReviewMeetings(Page[] snapshot)

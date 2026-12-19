@@ -257,6 +257,17 @@ internal sealed class Session : IDisposable
         stamp.Add(player.hasOrWillReceiveMail("canReadJunimoText"));
         stamp.Add(player.mailReceived.Contains("wizardJunimoNote"));
         stamp.Add(player.mailbox.Contains("wizardJunimoNote"));
+        stamp.Add(player.mailReceived.Contains("seenJunimoNote"));
+        stamp.Add(player.eventsSeen.Contains("112"));
+        stamp.Add(Game1.eventsSeenSinceLastLocationChange.Contains("112"));
+        foreach (string id in KiwiStory.Personal) stamp.Add(player.eventsSeen.Contains(id));
+        stamp.Add(player.eventsSeen.Contains(NinjaHouse.Reopen));
+        stamp.Add(player.mailReceived.Contains(DaiaOrder.End));
+        stamp.Add(Game1.MasterPlayer.eventsSeen.Contains(NinjaHouse.Reopen));
+        stamp.Add(Game1.MasterPlayer.mailReceived.Contains(DaiaOrder.End));
+        stamp.Add(Game1.MasterPlayer.mailbox.Contains(DaiaOrder.End));
+        stamp.Add(Game1.MasterPlayer.mailForTomorrow.Contains(DaiaOrder.End));
+        stamp.Add(Game1.worldStateIDs?.Contains(DaiaOrder.End) == true);
         foreach (string id in KiarraStory.Personal) stamp.Add(player.eventsSeen.Contains(id));
         stamp.Add(player.DialogueQuestionsAnswered.Contains(KiarraStory.Oppose));
         stamp.Add(player.DialogueQuestionsAnswered.Contains(KiarraStory.Support));
@@ -662,7 +673,7 @@ internal sealed class Session : IDisposable
         if (scanner.HarvestChanged() || scanner.GuildChanged() || scanner.RidgePathsChanged() ||
             scanner.EmporiumChanged() || scanner.VineyardChanged() || scanner.StoreChanged() || scanner.LedgerChanged() ||
             scanner.StarfruitChanged() || scanner.ApplesChanged() || scanner.VictorChanged() ||
-            scanner.FirstYearChanged() || scanner.FirstVineyardChanged() || scanner.KiarraChanged())
+            scanner.FirstYearChanged() || scanner.FirstVineyardChanged() || scanner.KiarraChanged() || scanner.KiwiChanged())
         {
             dirty = true;
             yield break;

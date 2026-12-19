@@ -1,4 +1,6 @@
-# Coverage of 1.3.30
+# Coverage of 1.3.31
+
+Companion supports single-player farms. In Ridgeside, Follow checks an introduction separately from the friendship needed for later visits. A pending Wizard invitation can survive joining Joja. The guide checks a temporary closure before grouping errands inside a familiar building. [Details with spoilers](research/RIDGESIDE.md#kiwi-and-the-wizard)
 
 Follow can now trace a hidden achievement through either town path. The guide checks shared repairs, personal access and the ticket required for entry. Enable Secrets and Achievements for the trip. An optional Expanded visit can share admission when both are enabled and the timing fits. Custom ticket offers and conflicting progress may leave the next step unconfirmed. [Details with spoilers](research/BASE.md#one-theater-two-construction-paths)
 

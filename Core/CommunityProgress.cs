@@ -34,8 +34,16 @@ internal static class CommunityProgress
     internal const string PersonalWizard = "community:Wizard";
     internal static bool MissedScroll(CommunityBranch branch, bool read, bool letter, bool quest, bool seen) =>
         branch == CommunityBranch.Joja && !read && !letter && !quest && !seen;
-    internal static bool WizardVisit(bool activeVisit, bool sawNote, bool access, bool alreadyRead, bool sawScene) =>
-        activeVisit && sawNote && access && !alreadyRead && !sawScene;
+    // The scroll can be read before a switch to Joja, even on the same
+    // afternoon. An invitation survives independently of the town route.
+    internal static CommunityStep Invitation(bool sawNote, bool alreadyRead, bool sawScene,
+        bool queued, bool inbox, bool received, bool activeVisit, bool visited)
+    {
+        if (!sawNote || alreadyRead || sawScene) return CommunityStep.None;
+        if (received || activeVisit && visited) return CommunityStep.Wizard;
+        if (inbox) return CommunityStep.Mailbox;
+        return queued ? CommunityStep.MailTomorrow : CommunityStep.None;
+    }
     internal const string FromBusStop = "Walk east into town from the Bus Stop.";
     internal static readonly Trip Introduction = new("Town", 800, RouteFacts.SceneDeadline(1300),
         RouteFacts.SceneMinutes, "event:Town", Note: FromBusStop);

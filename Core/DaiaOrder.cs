@@ -72,7 +72,9 @@ internal static class DaiaOrder
             order.Locked != "" || order.Uncertain != "" || order.History != History.Incomplete ||
             flowers is < 0 or > 25 || mask is < 0 or > All) return Keep(order);
         int given = System.Numerics.BitOperations.PopCount((uint)mask);
-        var info = new List<string> { $"New mistblooms {flowers}/25 • donated {given}/9.", Deposit };
+        bool local = state.Origin == Map;
+        string directions = local ? NinjaHouse.LocalDeposit : Deposit;
+        var info = new List<string> { $"New mistblooms {flowers}/25 • donated {given}/9.", directions };
         if (flowers < 25) info.Add(Lines[0].Tip + " Stored flowers do not advance this count.");
         var available = new List<OrderHandIn>();
         var missing = new HashSet<int>();
@@ -84,7 +86,7 @@ internal static class DaiaOrder
             var need = state.Items.SelectLots(line.Item, line.Name, 1, l => l.PlainObject && !l.QuestItem &&
                 l.Category == 0 && l.Number > 0 && RouteBudget.Usable(l, state.Origin, ""));
             if (need.Missing == 0)
-                available.Add(new(Map, "", Box, 2000, Deposit, new[] { need }));
+                available.Add(new(Map, "", Box, local ? 2600 : 2000, directions, new[] { need }));
             else missing.Add(i);
             info.Add(line.Name + " • " + (need.Bag > 0 ? "In backpack." : need.Stored > 0 ? "In storage." : line.Tip));
         }

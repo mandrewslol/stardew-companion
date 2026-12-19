@@ -156,7 +156,7 @@ internal sealed class Index
                 page.Id.StartsWith("bundle:", StringComparison.Ordinal))
                 (gatedRooms ??= new(StringComparer.Ordinal)).Add(page.BundleRoom);
             if (page.Subject == Subject.Secrets || page.Hidden && page.RequiresEvent != null ||
-                KiarraStory.Reference(page) || TownCeremony.Reference(page) || Cinema.Personal(page) ||
+                KiarraStory.Reference(page) || KiwiStory.Reference(page) || TownCeremony.Reference(page) || Cinema.Personal(page) ||
                 page.Hidden && page.Subject == Subject.Events && page.Pack == "SVE" &&
                     (Emporium.Reference(page) || MorrisProjects.Reference(page) || Vineyard.Reference(page) || StarfruitStory.Reference(page) || ApplesStory.Reference(page) ||
                     VictorStory.Reference(page) || FirstYear.Reference(page) || ClaireStory.Reference(page) ||

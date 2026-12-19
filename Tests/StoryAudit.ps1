@@ -62,6 +62,7 @@ $directOrders = New-StringSet
 . "$PSScriptRoot\FriendshipEvidence.ps1"
 . "$PSScriptRoot\KiarraEvidence.ps1"
 . "$PSScriptRoot\KiarraDoors.ps1"
+. "$PSScriptRoot\KiwiEvidence.ps1"
 . "$PSScriptRoot\HuntEvidence.ps1"
 . "$PSScriptRoot\CellarEvidence.ps1"
 . "$PSScriptRoot\LolaEvidence.ps1"
@@ -878,6 +879,7 @@ if ($known['RSV']) { Assert-RidgeSlotRewards $known['RSV'] }
 if ($known['RSV']) {
     Assert-Kiarra $known['RSV']
     Assert-KiarraDoors $known['RSV']
+    Assert-Kiwi $known['RSV'] $known['SVE']
 }
 if ($known['RSV']) { Assert-RidgePond $known['RSV'] }
 if ($known['RSV']) { Assert-LinkedFish $known['RSV'] }

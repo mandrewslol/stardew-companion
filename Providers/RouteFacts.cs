@@ -64,6 +64,8 @@ internal sealed partial class Scanner
         var host = Game1.MasterPlayer;
         bool HasAccess(string map, string id, bool visited) => map switch
         {
+            _ when id == "event:" + KiwiStory.Intro => map == RidgeCalendar.Cliff && KiwiCliff(),
+            DaiaOrder.Map => NinjaEntry(),
             _ when id.StartsWith("event:", StringComparison.Ordinal) && KiarraStory.Find(id[6..]) is { } visit =>
                 map == visit.Map && KiarraDoor(map),
             _ when StoryEntrance.First(id) => OpeningDoor(id[6..],map),
@@ -122,10 +124,6 @@ internal sealed partial class Scanner
             bool atMap = here == hint.Map;
             if (expanded && hint.Map is ExpandedFish.Bridge or CellarOrder.House && (!atMap || hint.Entry) &&
                 !StoryEntranceOpen(hint.Map)) return null;
-            if (atMap && here == DaiaOrder.Map &&
-                (id == linkedRequest || hint.Choice == "board:" + LinkedFish.Type) &&
-                !(ninjaReturn ??= NinjaOutside()))
-                hint = hint with { BeforeLeaving = true };
             if (Pondwood.Local(hint.Map) && !Pondwood.Local(here))
             {
                 if (!hint.Entry || hint.Cost != 0) return null;
@@ -155,6 +153,14 @@ internal sealed partial class Scanner
                     RouteFacts.GreenhouseEntrance(id, hint, host.mailReceived.Contains("RSV.HauntedGHFix"),
                         host.eventsSeen.Contains("75160266"))
                 : HasAccess(hint.Map, id, visited) || FriendshipAccess(hint.Map, visited);
+            if (id == "event:" + KiwiStory.Intro &&
+                (!restricted || hint.Map != RidgeCalendar.Cliff || !hint.Entry)) return null;
+            if (hint.Map == DaiaOrder.Map)
+            {
+                if (atMap && !NinjaDoor() ||
+                    NinjaHouse.Visit(hint, atMap, visited, NinjaEntry(), time) is not { } visit) return null;
+                hint = visit;
+            }
             bool nightVisit = festival && firstYear?.Jellies == true && hint.Entry &&
                 id.StartsWith("event:", StringComparison.Ordinal) && FirstYear.Jellies(id[6..], here);
             var trip = RouteFacts.Access(hint, expanded, earlyShop, visited, atMap, festival && !nightVisit, wednesday, day, restricted, id,

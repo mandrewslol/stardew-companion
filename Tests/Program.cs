@@ -217,6 +217,8 @@ ClaireBundleChecks.Run(Check);
 FriendReopenChecks.Run(Check);
 KiarraDoorChecks.Run(Check);
 KiarraChecks.Run(Check);
+NinjaDoorChecks.Run(Check);
+KiwiChecks.Run(Check);
 FirstYearChecks.Run(Check);
 FirstYearPriorityChecks.Run(Check);
 FirstTownQueueChecks.Run(Check);

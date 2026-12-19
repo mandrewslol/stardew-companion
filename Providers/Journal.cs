@@ -43,6 +43,7 @@ internal sealed partial class Scanner
     {
         if (name.Length == 0 || !npcs.TryGetValue(name, out var npc) || npc.IsInvisible ||
             !npcMaps.TryGetValue(name, out var map) || !Familiar(map)) return "";
+        if (map == DaiaOrder.Map && !NinjaDoor()) return "";
         // A familiar map name alone doesn't establish access to a restricted room.
         if (!JournalVisited(map) && map is "ElliottHouse" or "LeahHouse" or "Railroad" or "BathHouse_Entry") return "";
         return map;
@@ -449,6 +450,9 @@ internal sealed partial class Scanner
                 place = map;
                 detail += "\nLast observed at " + EventPlace(map) + ".";
             }
+            else if (locateTarget && remaining == 0 && npcMaps.GetValueOrDefault(target) == DaiaOrder.Map &&
+                npcs.GetValueOrDefault(target) is { IsInvisible: false } && JournalVisited(DaiaOrder.Map) && !NinjaDoor())
+                locked = NinjaHouse.Unavailable;
             else if (locateTarget && remaining == 0 && (item == "" || stock.Bag(item) >= quantity))
                 uncertain = "Recipient location or access unconfirmed.";
         }
@@ -470,6 +474,9 @@ internal sealed partial class Scanner
             }
             int bag = stock.Bag(item);
             State access = target != "" && place == Game1.currentLocation?.Name ? State.Now : State.Check;
+            if (!board && q is ItemDeliveryQuest && place == DaiaOrder.Map && access == State.Now &&
+                NinjaHouse.InsideOnly(NinjaEntry(), time) && !NinjaHouse.CanHandOver(need, stock))
+                locked = "Bring the requested stack when the entrance reopens or the person moves.";
             var answer = Rules.Delivery(quantity, bag, stock.Complete ? stock.Count(item) - bag : null, stock.Locations(item), access);
             detail += "\n\n" + Need(item, quantity) + "\n" + (need.OneStack ? need.Action : answer.Action);
             state = answer.State;

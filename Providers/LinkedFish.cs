@@ -48,13 +48,27 @@ internal sealed partial class Scanner
         for (int i = 0; i < LinkedFish.Count; i++) yield return "fish:" + LinkedFish.Item(i)[3..];
     }
 
-    private bool NinjaOutside() => UniqueLocation(DaiaOrder.Ridge) && JournalVisited(DaiaOrder.Ridge) &&
-        DaiaOrder.Door(false, InteriorTile, MatchingWarp);
+    private bool NinjaOutside()
+    {
+        if (!ShrineInstalled() || !UniqueLocation(DaiaOrder.Map) || !UniqueLocation(DaiaOrder.Ridge)) return false;
+        var host = Game1.MasterPlayer;
+        return NinjaHouse.Entrance(JournalVisited(DaiaOrder.Ridge), NinjaFlag(host), host.eventsSeen.Contains(NinjaHouse.Reopen),
+            InteriorTile, MatchingWarp);
+    }
 
-    private bool NinjaDoor() => ShrineInstalled() && UniqueLocation(DaiaOrder.Map) && JournalVisited(DaiaOrder.Map) &&
-        (Game1.currentLocation?.Name == DaiaOrder.Map || NinjaOutside());
+    // HasFlag on the host checks the plain flag. A silent queued letter
+    // has a different ID until the game delivers it.
+    private static bool NinjaFlag(Farmer host) => host.mailReceived.Contains(DaiaOrder.End) ||
+        host.mailbox.Contains(DaiaOrder.End) || host.mailForTomorrow.Contains(DaiaOrder.End) ||
+        Game1.worldStateIDs?.Contains(DaiaOrder.End) == true;
 
-    private bool NinjaPosting() => p.eventsSeen.Contains(LinkedFish.Intro) && NinjaDoor() &&
+    private bool NinjaEntry() => ninjaReturn ??= NinjaOutside();
+
+    private bool NinjaDoor() => Game1.currentLocation?.Name == DaiaOrder.Map
+        ? ShrineInstalled() && UniqueLocation(DaiaOrder.Map) && Game1.currentLocation == firstLocation[DaiaOrder.Map]
+        : time < 2000 && JournalVisited(DaiaOrder.Map) && NinjaEntry();
+
+    private bool NinjaPosting() => p.eventsSeen.Contains(LinkedFish.Intro) && !JournalFestival && NinjaDoor() &&
         InteriorTile(DaiaOrder.Map, 3, 4, false) == "RSVSpecialOrderBoard " + LinkedFish.Type;
 
     private bool LinkedDeposit(SpecialOrder order) => NinjaDoor() && FirstBoxOwner(order, DaiaOrder.Box) &&

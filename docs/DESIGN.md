@@ -7,6 +7,7 @@ See [coverage](COVERAGE.md) for the implemented subset and verification limits.
 | Topic | Direction agreed with the owner |
 | --- | --- |
 | Starting point | Add the guide mid-save. Reconstruct evidence from the current game, including content added by expansions. No new farm or historical tracking requirement. |
+| Supported play | Single-player only. Co-op and split-screen play are unsupported. Keep existing defensive checks for shared records. Focus route development, verification and release decisions on solo play. |
 | Player experience | A searchable wiki and contextual assistant. Start with Quests, Community and Unlocks. Apply the same effort rules across all enabled categories. Upcoming estimates the easiest actions first. The player chooses categories and can track goals manually or enable automatic groups. The searchable guide remains alphabetical. |
 | Spoilers | Hide secrets by default. A search is never consent to reveal a secret. Offer explicit reveals. |
 | Integrity | The companion must leave save data and progression untouched. Removing it must require no save repair or migration. |

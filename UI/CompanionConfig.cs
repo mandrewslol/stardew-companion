@@ -320,9 +320,9 @@ internal sealed partial class CompanionConfig : IClickableMenu
                         r.Width < 294 ? "Stop goal" : "Stop following", board.StopFollowing);
                     break;
                 }
-                Text(b, caption, "Task panel", Bark, 1.06f);
+                Text(b, caption, Compact ? "Single-player only" : "Task panel", Bark, 1.06f);
                 if (!Compact)
-                    Text(b, new(r.Right - 258, r.Y, 246, r.Height), "For this farmer and farm", Ink, .86f);
+                    Text(b, new(r.Right - 258, r.Y, 246, r.Height), "Single-player only", Ink, .86f);
                 break;
             case 1:
                 Check(b, r, "Show the task panel", prefs.PanelVisible, () =>

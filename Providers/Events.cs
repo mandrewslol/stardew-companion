@@ -130,7 +130,7 @@ internal sealed partial class Scanner
         Func<string, string[]> split = Event.SplitPreconditions;
         // The exact indexed entrance can justify a first visit. Keep the
         // original visit check for spoilers and for every other variant.
-        bool Confirmed(string map) => map == SpiritRoute.Map ? SpiritEntrance() :
+        bool Confirmed(string map) => map == DaiaOrder.Map ? NinjaEntry() : map == SpiritRoute.Map ? SpiritEntrance() :
             Visited(map) && (!Interiors.Known(map) || InteriorAccess(map));
         Func<string, bool> visited = Confirmed;
         Func<string, bool> FirstVisit(string example) =>
@@ -361,7 +361,7 @@ internal sealed partial class Scanner
                             communityBranch, applesScan.GetValueOrDefault(), sceneOrigin, ReadTravelAccess());
                     if (sve && VictorStory.Known(id))
                         route = VictorStory.Arrival(route, id, key, victorPoints.HasValue, facts, sceneOrigin, ReadTravelAccess());
-                    if (rsv && KiarraStory.Find(id) != null)
+                    if (rsv && (KiarraStory.Find(id) != null || KiwiStory.Find(id) != null || id == NinjaHouse.Reopen))
                         route = EventEntry.Window(route with { Safe = false }, sceneOrigin, time, ReadTravelAccess());
                     if (claire != null && ClaireStory.Title(id) != null)
                         route = EventEntry.Window(route, sceneOrigin, time, ReadTravelAccess());
@@ -386,7 +386,8 @@ internal sealed partial class Scanner
             {
                 if (reliable && pending != null)
                     foreach (var match in pending)
-                        if (match.Index == n && (!match.Request.Ceremony ||
+                        if (match.Index == n && (match.Request.Scene != "112" || JournalEntry.WizardReady(facts, green,
+                            Game1.eventsSeenSinceLastLocationChange.Contains("112"))) && (!match.Request.Ceremony ||
                             TownCeremony.Ready(keys[n], communityBranch, facts, rain, green,
                                 Game1.eventsSeenSinceLastLocationChange.Contains(match.Request.Scene))))
                             match.Request.Capture(queue);
@@ -419,8 +420,10 @@ internal sealed partial class Scanner
                 if (!route.Safe || !Visited(route.Map)) { safe = false; break; }
             StorySources.Events.TryGetValue(id, out var scene);
             var kiarra = rsv ? KiarraStory.Find(id) : null;
+            var kiwi = rsv ? KiwiStory.Find(id) : null;
             bool? hostOnly = EventRules.HostOnlyForGuest(facts.Host, variants, Partial || unparsed?.Contains(id) == true);
             Func<string, bool> access = id == "0" ? map => map == TownVisit.Museum && MuseumEntrance() :
+                kiwi != null ? map => map == kiwi.Map && (seen || (id == KiwiStory.Intro ? KiwiCliff() : Confirmed(map))) :
                 kiarra != null ? map => map == kiarra.Map && (seen || KiarraDoor(map)) :
                 !seen && firstYear.HasValue && id is FirstYear.Sam or FirstYear.Andy or FirstYear.Lewis
                     ? map => scene?.Map == map && FirstPublicVisit(map) :
@@ -444,6 +447,16 @@ internal sealed partial class Scanner
                     (seen || Visited("Town") && ReadTravelAccess().EmporiumDoor) :
                 scene is { Script: false } && Interiors.Known(scene.Map) ? FirstVisit(scene.Map) : visited;
             var best = EventRules.Best(variants, access, (int)Game1.season);
+            if (id == "112" || kiwi != null || rsv && id == NinjaHouse.Reopen)
+            {
+                bool verified = (id == "112" || kiwiScan.HasValue) && KiwiStory.Confirmed(id, best.Map, variants.Count,
+                    unparsed?.Contains(id) == true, eventCache.GetValueOrDefault(best.Map));
+                if (verified) confirmedKiwi.Add(id);
+                if (!seen && kiwi != null) best = KiwiStory.Verify(best, verified, access(best.Map));
+                if (!seen && id == NinjaHouse.Reopen && !verified)
+                    best = EventEntry.Check(best with { Safe = false, HasProgressGate = false, RequiredScene = null },
+                        "Confirm the current Ridge visit.");
+            }
             if (sve && !seen && id == Cinema.Scene && !Cinema.SceneKey(eventCache.GetValueOrDefault(Cinema.Map),
                 variants.Count, unparsed?.Contains(id) == true))
             {
@@ -911,6 +924,7 @@ internal sealed partial class Scanner
         KiarraDoors.Store => "Heaps Store",
         KiarraDoors.Upstairs => "Heaps Store upstairs",
         RidgeLanding.Station => "Cable car station",
+        RidgeCalendar.Cliff => "Ridgeside cliff",
         "Custom_Ridgeside_RSVNinjaHouse" => "Ninja House",
         "Custom_Ridgeside_RidgeForest" => "Ridge Forest",
         RidgeVisits.House => "Cliff house",
@@ -980,6 +994,7 @@ internal sealed partial class Scanner
                 "9280020" => "True Slime Energy",
                 _ => null
             }, "AGE");
+        if (rsv && KiwiStory.Find(id) is { } kiwi) return (kiwi.Title, "RSV");
         if (rsv && KiarraStory.Find(id) is { } kiarra) return (kiarra.Title, "RSV");
         if (rsv && (id.StartsWith("7516") || id.StartsWith("9462")))
             return (id switch

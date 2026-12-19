@@ -2,6 +2,8 @@
 
 Click **Routes** at the bottom of the task panel, even while a task is expanded. The checkbox in **F8** controls the same setting for this farmer. Turn Routes off at any time to return to the manual tabs.
 
+Routes support single-player farms. If a story event temporarily closes a building, the guide can still suggest handing over items you already have inside. It waits for the door to reopen before planning a return trip from a chest elsewhere.
+
 ## Follow the walkthrough
 
 1. With Routes on, the checklist shows one adaptive **Active** list. At startup an independent first action may appear while the route is being calculated.

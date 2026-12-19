@@ -2,6 +2,8 @@
 
 Stardew Companion is an in-game walkthrough for players working toward 100% in Stardew Valley. It reads your current farm, shows what you can do next, and groups errands into trips so you can spend less time going back and forth.
 
+**Single-player only.** Co-op and split-screen play are unsupported. On shared farms, the checklist may show the wrong next step or miss progress made by another player.
+
 Say you have a delivery in town and a parsnip for the Community Center sitting in a chest. Companion can tell you which chest to visit, which stop to make first, and roughly when you’ll get there. Finish the trip and the walkthrough picks the next one.
 
 ![A route with two errands in town, directions and a shared foraging list](docs/Route-preview.png)

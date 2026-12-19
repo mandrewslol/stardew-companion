@@ -254,7 +254,10 @@ internal static class RouteFacts
             "Sewer" or "AbandonedJojaMart" or "Custom_Ridgeside_PikaHouse" or "Custom_Ridgeside_BlairHouse" or
             "Custom_Ridgeside_EzekielHouse" or "Custom_Ridgeside_LolaShed" or "Custom_Ridgeside_MaddieHouse") return null;
 
-        var (open, close) = HarvestRoute.Interior(map) &&
+        // Ninja House hours govern the outside door. Local visits marked
+        // before leaving still obey the NPC or task's own deadline below.
+        var (open, close) = map == DaiaOrder.Map && atMap && trip.BeforeLeaving ? (600, 2600) :
+            HarvestRoute.Interior(map) &&
             (trip.Choice==MonsterPlanting.Choice || trip.Choice.StartsWith("harvest:", StringComparison.Ordinal))
             && (restrictedAccess || atMap) ? (600, 2600) : Hours(map, expanded, earlyShop, atMap);
         if (expanded && map == "JojaMart")

@@ -1,8 +1,8 @@
 {
   "Name": "Stardew Companion",
   "Author": "Stardew Companion",
-  "Version": "1.3.30",
-  "Description": "Work toward 100% in Stardew Valley with a checklist that shows what to do next and groups nearby tasks into trips as you play.",
+  "Version": "1.3.31",
+  "Description": "Work toward 100% with a checklist that shows what to do next and groups nearby tasks into trips. Single-player only. Co-op is unsupported.",
   "UniqueID": "Local.StardewCompanion",
   "EntryDll": "StardewCompanion.dll",
   "MinimumApiVersion": "4.5.2",

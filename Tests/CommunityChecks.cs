@@ -117,13 +117,21 @@ internal static class CommunityChecks
             !CommunityProgress.CanOrder(true, false, 40000, 40000, 2150, false, 10) &&
             !CommunityProgress.CanOrder(true, false, 40000, 40000, 1000, true),
             "walk, service time and festivals gate manual development orders");
-        check(CommunityProgress.WizardVisit(true, true, true, false, false) &&
-            !CommunityProgress.WizardVisit(false, true, true, false, false) &&
-            !CommunityProgress.WizardVisit(true, false, true, false, false) &&
-            !CommunityProgress.WizardVisit(true, true, false, false, false) &&
-            !CommunityProgress.WizardVisit(true, true, true, true, false) &&
-            !CommunityProgress.WizardVisit(true, true, true, false, true),
+        CommunityStep Invitation(bool note = true, bool read = false, bool seen = false, bool queued = false,
+            bool inbox = false, bool received = false, bool active = false, bool visited = false) =>
+            CommunityProgress.Invitation(note, read, seen, queued, inbox, received, active, visited);
+        check(Invitation(active: true, visited: true) == CommunityStep.Wizard &&
+            Invitation(visited: true) == CommunityStep.None && Invitation(active: true) == CommunityStep.None &&
+            Invitation(note: false, active: true, received: true) == CommunityStep.None &&
+            Invitation(read: true, received: true) == CommunityStep.None &&
+            Invitation(seen: true, active: true, received: true) == CommunityStep.None,
             "membership alone never offers the tower, a personal active visit can survive joining");
+        check(Invitation(queued: true) == CommunityStep.MailTomorrow &&
+            Invitation(inbox: true, queued: true) == CommunityStep.Mailbox &&
+            Invitation(received: true) == CommunityStep.Wizard &&
+            Invitation(note: false, inbox: true) == CommunityStep.None &&
+            Invitation(seen: true, inbox: true) == CommunityStep.None,
+            "read the scroll and switch to Joja before opening the letter, then follow the invitation in order");
         var prefs = new Preferences { CategoriesConfigured = true, Pins = ["bundle:1"], TaskIds = ["bundle:1"] };
         var board = new TaskBoard(prefs);
         var state = new TravelState("Town", 900, 7, new(), 50000, Season: "spring");

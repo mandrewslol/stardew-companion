@@ -1,4 +1,6 @@
-# Save safety and mod compatibility for 1.3.30
+# Save safety and mod compatibility for 1.3.31
+
+The Ridgeside checks read existing friendship points, event records, letters, map actions and return warps. They never open mail, run a scene, use the door, submit donations or change social access. The installed pack comparison runs only in the offline test suite. Single-player is the supported mode.
 
 The admission check reads existing map actions, mail, achievement records, the movie week, the screening lock and data assets. It never enters a location, locks the theater, spends a ticket, selects a movie or opens a shop. The game's movie selection helper can change the forced movie ID. Companion reads the catalogue directly. The offline audit inspects method metadata without calling the entry or award routines.
 

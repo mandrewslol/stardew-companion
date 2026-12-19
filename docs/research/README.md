@@ -11,6 +11,8 @@
 
 ## What the walkthrough should optimize
 
+The supported playthrough is single-player. Earlier co-op observations document how the game stores progress. Host conditions, personal records and shared repairs can still have different meanings on a solo farm.
+
 First identify the player's reachable outcomes. A single playthrough can reach the game's Perfection target without earning both mutually exclusive achievements, dating every candidate or seeing every story variant. Report official progress, other reachable goals, optional stories and unresolved evidence separately. Preserve recorded progress from previous choices. Never mark the alternative completed to make a count balance.
 
 Next find actions that advance those outcomes. A necessary condition for a secret scene may be irrelevant to the player's selected goals. A convenient detour does not become mandatory because it shares a destination. Never automate a permanent story choice. If the only supported route needs a decision, explain the decision within the permitted spoiler scope.
@@ -61,7 +63,7 @@ The presence of a page in the catalogue proves neither a reachable action nor a 
 1. The [Expanded election aftermath](EXPANDED.md#host-town-visits-and-personal-entry) can affect three friendships on Town entry. [Crossing tests](../../Tests/EmporiumGuardChecks.cs) and [pickup tests](../../Tests/GuardedPickupChecks.cs) cover unrelated errands, side doors, pickups, the last unsafe entry and the first safe one. Only a host with verified keys, prerequisites and opted-in warnings changes the plan. Explicitly following this one visit remains possible.
 2. The [Emporium prerequisites](EXPANDED.md#before-the-election) now lead from 6665291 to the independent personal Town visit, theater and construction update. [Follow tests](../../Tests/MorrisProjectChecks.cs) cover the team order, current generation, silent reward, narrower F8 views and the two optional visits.
 3. [Both ceremonies](BASE.md#which-town-ceremony-can-play) have their own prerequisites and one eligible Community trip. [The theater](BASE.md#one-theater-two-construction-paths) can open on either path. [Follow](../../Tests/MovieGoalChecks.cs) checks the actual construction path, admission and personal award independently of Expanded's lobby event. A protected last donation stays on hold.
-4. Check Kiwi after a pre-scroll switch to Joja. Compare 75160188, the live social gate and actual friendship points for 75160177–80. A player with enough points can still satisfy a key. Preserve completed visits, other ways to recover social access and the game's own Great Friends calculation.
+4. [Kiwi and the Wizard](RIDGESIDE.md#kiwi-and-the-wizard) distinguish switching before reading the scroll from switching before the letter arrives. [Tests](../../Tests/KiwiChecks.cs) preserve later visits with sufficient points and keep the game's own Great Friends calculation.
 5. Revisit the rainy-day Lola scenes 75160091–93, the rings order and the 2,500 point trade in Ridgeside. Separate an earlier scene occupying a door from a condition actually required by the next visit.
 
 ## Regression scenarios in priority order

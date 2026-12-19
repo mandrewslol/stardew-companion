@@ -13,6 +13,26 @@ internal sealed class JournalEntry
     internal bool Constrained => blocks != null;
     internal bool Ceremony => scene is TownCeremony.Center or TownCeremony.Joja;
     internal string Scene => scene;
+    internal const string WizardKey = "112/n seenJunimoNote";
+
+    // A second way to enter can change both the queue and the story path.
+    internal static int Unique(string[]? keys, string id, string expected)
+    {
+        if (keys == null) return -1;
+        int index = -1;
+        string prefix = id + "/";
+        for (int i = 0; i < keys.Length; i++)
+        {
+            string key = keys[i];
+            if (key != id && !key.StartsWith(prefix, StringComparison.Ordinal)) continue;
+            if (index >= 0 || key != expected) return -1;
+            index = i;
+        }
+        return index;
+    }
+
+    internal static bool WizardReady(EventFacts facts, bool? green, bool recent) =>
+        facts.Mail("seenJunimoNote") && !facts.Seen("112") && !recent && green == false && facts.Festival == false;
 
     internal JournalEntry(string scene, Trip visit, string? exactKey = null)
     {
@@ -24,6 +44,7 @@ internal sealed class JournalEntry
     internal int Position(string[] keys)
     {
         if (Ceremony) return Map == "Town" ? TownCeremony.Position(keys, scene) : -1;
+        if (scene == "112") return Map == "WizardHouse" ? Unique(keys, scene, WizardKey) : -1;
         if (exactKey != null) return Array.IndexOf(keys, exactKey);
         string prefix = scene + "/";
         return Array.FindIndex(keys, key => key == scene || key.StartsWith(prefix, StringComparison.Ordinal));

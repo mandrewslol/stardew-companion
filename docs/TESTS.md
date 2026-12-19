@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.31 The scroll and the Ninja House
+
+1. Check [installed event keys and the door overlay](../Tests/KiwiEvidence.ps1), replies, social conditions, schedules, reward and Wizard replacement. Run [the branch cases](../Tests/KiwiChecks.cs) before choosing a path, after joining Joja, after seeing the Wizard and after reaching the point targets. Include alternate keys, an earlier Town scene, the last usable entry, secrets off and the F8 focus filter.
+2. [Switch paths with a letter pending](../Tests/CommunityChecks.cs). Check tomorrow's mail, the mailbox and the personal visit. Test a changed Wizard key, no scroll and completed history. Follow from Great Friends without requiring later optional events.
+3. [Check the Ninja House](../Tests/NinjaDoorChecks.cs) before and after the temporary closure. Include a stale tile, re-entry, carried donations, gifts, separate stacks and an outside chest. Change the personal conditions, door evidence or friendship before publication in the [lifecycle checks](../Tests/Lifecycle/Program.cs).
+4. Pending owner test on a disposable solo farm. Compare the actual invitation and cliff access on the two town routes, the live door after the Ridge event and the F8 single-player notice.
+
 ## 1.3.30 Theater construction and personal admission
 
 1. Compare [installed conditions](../Tests/CinemaEvidence.ps1) for the personal award, weekly limit, ticket, box office, two base map overlays, three Expanded facades and both lobby exits. Check the conditional lobby scene independently.

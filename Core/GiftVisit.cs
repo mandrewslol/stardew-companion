@@ -23,6 +23,7 @@ internal sealed record GiftVisit(string Key, string Name, Trip Visit, string Ite
     {
         IEnumerable<Option> Options(GiftRecipient person)
         {
+            if (person.Visit.BeforeLeaving && person.Visit.Map != state.Origin) yield break;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (string id in requireLove ? person.Loves : person.Loves.Concat(person.Likes))
             {
@@ -31,6 +32,9 @@ internal sealed record GiftVisit(string Key, string Name, Trip Visit, string Ite
                 if (lots.Any(l => !l.PlainObject || l.QuestItem || l.Number <= 0)) continue;
                 foreach (var lot in lots)
                 {
+                    // Reassigning a carried gift must not introduce a chest
+                    // detour through a door that no longer permits entry.
+                    if (person.Visit.BeforeLeaving && !lot.Carried) continue;
                     int walk = lot.Carried ? RouteTravel.TravelMinutes(state.Origin, person.Visit.Map, state.Access) :
                         RouteTravel.TravelMinutes(state.Origin, lot.Location, state.Access) + RouteTravel.PickupMinutes +
                         RouteTravel.TravelMinutes(lot.Location, person.Visit.Map, state.Access);

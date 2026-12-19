@@ -164,7 +164,7 @@ internal sealed partial class TaskBoard
                 p is { Id: MorrisProjects.Request, Pack: "SVE", Hidden: true, GuideOnly: true, Hint.Length: > 0 }))
                 reason = p.Hint;
             if (p is { Subject: Subject.Events, Hint.Length: > 0, Locked: "", Uncertain: "" } &&
-                (FirstYear.Reference(p) || ClaireStory.Reference(p) || KiarraStory.Reference(p) ||
+                (FirstYear.Reference(p) || ClaireStory.Reference(p) || KiarraStory.Reference(p) || KiwiStory.Reference(p) ||
                     p is { Id: MorrisStory.ShopPage, GuideOnly: true, OptionalGoal: true, Pack: "SVE" }))
                 reason ??= p.Hint;
             if (p.GuideOnly && p.Id.StartsWith("pack:", StringComparison.Ordinal) && p.Hint != "")

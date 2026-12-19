@@ -19,7 +19,8 @@ internal static class JournalEntryChecks
         var dinnerTrip = new Trip("SamHouse", Choice: "event:SamHouse");
         var dinner = new JournalEntry("94", dinnerTrip);
         check(community.Position(["6114390/x", "611439/H", "611439"]) == 1 &&
-            wizard.Position(["1120", "112/"]) == 1 && wizard.Map == StorySources.Events["112"].Map &&
+            wizard.Position(["1120", JournalEntry.WizardKey]) == 1 && wizard.Map == StorySources.Events["112"].Map &&
+            wizard.Position(["1120", "112/"]) == -1 && wizard.Position([JournalEntry.WizardKey, "112/H"]) == -1 &&
             dinner.Position(["951", "95/e 93", "94/e 93"]) == 2 && dinner.Position(["94"]) == 0 &&
             new JournalEntry("95", dinnerTrip).Position(["94/e 93", "95/e 93"]) == 1,
             "community and the current year's dinner use their own position in the map's queue");

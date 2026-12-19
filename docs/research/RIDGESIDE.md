@@ -174,6 +174,12 @@ D2963 checks **current** `75160188` for social access. `Assets/Schedules/Kiwi.js
 
 The heart sequence is Ninja House at 500 points 08:00–11:00 (`75160177`, E681), Bus Stop at 1,000 on a dry day after that meeting (`75160178`, E113), Town at 1,500 on a dry night after the Bus Stop (`75160179`, E803), then Wizard House at 2,000 after Town (`75160180`, E820). The Town window opens at **20:00** in the installed key, earlier than the 22:00 summary in the public guide. The 500-point entry does not itself name the Cliff event. Treat the Cliff as a social prerequisite, allowing independently observed access. Exclude the commented `75160408` and `75160410` block at E2145–2208.
 
+In 1.3.31 the [installed data check](../../Tests/KiwiEvidence.ps1) compares the five entrances, both schedules, the branch at E803–804, the temporary door overlay, trade and Expanded's Wizard replacement. Both Town answers leave the same scene prerequisite for the Tower. The trade at the Mystic Falls of Sacrifice has its own 2,500-point condition and costs 50 Spiritual Essence. Neither the reply nor the trade determines the Great Friends score.
+
+Reading the scroll and switching to Joja that afternoon can leave the invitation queued. [CommunityProgress](../../Core/CommunityProgress.cs) keeps the personal letter, mailbox and visit distinct from any town ceremony. The scene still needs the exact current Wizard key and personal note. [Follow](../../Core/KiwiStory.cs) can reach the introduction from an unfinished Great Friends goal with Secrets and Events enabled. The later heart visits use the selected people filter.
+
+The Ninja House closes after the host flag and before the Ridge follow-up. [Door checks](../../Tests/NinjaDoorChecks.cs) require the normal live entrance and return even after that follow-up. An item already carried inside can still be donated. A trip outside to get supplies would require a new entry.
+
 ### Torts and the two parallel prerequisites
 
 E593 starts `75160280` on a dry nonwinter weekend, 12:00–16:00, with positive points for Philip, Shiro **and** Yuuma. Follow E135, 597 and 1114 through `75160281`, `75160282` and rainy `75160283`. The chain then splits.

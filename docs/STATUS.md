@@ -4,12 +4,21 @@
 | --- | --- |
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
+| Supported play | Single-player only as of 1.3.31. Keep the co-op disclaimer. Prioritize solo routes and preserve existing safety checks. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.30 (`dist/StardewCompanion-1.3.30-7F6B107C.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `7F6B107CA8D4D86035D587275E51E29756F212EC46F20D1FF7944DBF7A146458` |
-| Next action | Continue P34 with 1.3.31. Check Kiwi and the Ninja House door in docs/research/RIDGESIDE.md, then Lola and the shed. |
+| Release | Stardew Companion 1.3.31 (`dist/StardewCompanion-1.3.31-07A3E924.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `07A3E924F73D40D2E29806DC7E398C3E3EE0EED025F90C44E2857777725C9817` |
+| Next action | Continue P34 with 1.3.32. Retire closed storyline missions throughout the solo walkthrough and check Expanded order cutoffs. Then check Lola and the shed. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.31 • A saved invitation and the Ninja House door
+
+[The Ridgeside review](research/RIDGESIDE.md#kiwi-and-the-wizard) separates the scroll, the surviving Wizard invitation, personal scene, social access and point thresholds. [Follow](../Core/KiwiStory.cs) can use the verified introduction for Great Friends while protecting hidden goals. A switch to Joja before the letter arrives keeps the personal mail step. [The entrance check](../Core/NinjaHouse.cs) accounts for a temporary closure, the return warp, re-entry and work possible with items in hand. F8, README and the manifest now identify single-player as the supported mode.
+
+[Verification](TESTS.md#1331-the-scroll-and-the-ninja-house) passed the installed pack audit, 165,386 offline checks, 1,078 lifecycle assertions including 22 interruptions, 664 event cases, 1,953 paths, read-only audit (238 roots and 365 bodies), both previews and the two-file package check. All 1,116 records and 845 grouped or linked examples stayed stable. Seven pairs per profile matched task IDs and order against 1.3.30. Median panel, guide and full times with the substitute scanner were 85.34 → 85.17, 128.09 → 127.10 and 138.48 → 139.35 ms. No deployment, game launch or live save test. Actual door refresh, mail timing and in-game display remain unverified.
+
+The owner prioritized permanent story choices and retiring unavailable missions throughout the guide. Review found that confirmed exclusions still appear as optional or missing in some views. Check the shared index, retained pins and Follow, outstanding order records and the rainy-day scene that can close early. Keep temporary restrictions and uncertain history distinct.
 
 ## 1.3.30 • One visit on either town path
 

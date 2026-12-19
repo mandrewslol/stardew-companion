@@ -35,7 +35,8 @@ internal sealed partial class Scanner
         bool waiting = step == CommunityStep.MailTomorrow;
         // The introductory sequence follows the player through the Wizard visit.
         // Later milestones must not resurrect an old, already fulfilled selection.
-        string key = step == CommunityStep.Wizard && communityBranch != CommunityBranch.Open
+        string key = communityBranch != CommunityBranch.Open &&
+            step is CommunityStep.Wizard or CommunityStep.MailTomorrow or CommunityStep.Mailbox
             ? CommunityProgress.PersonalWizard : step is CommunityStep.Celebration or CommunityStep.JojaCelebration or CommunityStep.Store
             ? "community:" + step : "community:next";
         if (state is State.Now or State.Today)
@@ -110,16 +111,19 @@ internal sealed partial class Scanner
             CommunityTask(CommunityStep.Celebration, festival);
         CommunityTask(step, festival);
         if (step != CommunityStep.None) yield return ScanScope.ReadyRows;
-        // Joining removes the tablet investigation, but an accepted visit to
-        // the Wizard remains the local player's own objective.
-        if ((joining || member) && CommunityProgress.WizardVisit(
-            p.questLog.Any(q => q is StardewValley.Quests.GoSomewhereQuest visit && visit.id.Value == "1" &&
-                visit.whereToGo.Value == "WizardHouse" && !visit.destroy.Value && !visit.completed.Value),
-            Has("seenJunimoNote"), Has("wizardJunimoNote") || JournalVisited("WizardHouse"), readable,
-            p.eventsSeen.Contains("112")))
+        if (joining || member)
         {
-            CommunityTask(CommunityStep.Wizard, festival);
-            yield return ScanScope.ReadyRows;
+            const string letter = "wizardJunimoNote";
+            var personal = CommunityProgress.Invitation(Has("seenJunimoNote"), readable, p.eventsSeen.Contains("112"),
+                p.mailForTomorrow.Contains(letter), p.mailbox.Contains(letter), Has(letter),
+                p.questLog.Any(q => q is StardewValley.Quests.GoSomewhereQuest visit && visit.id.Value == "1" &&
+                    visit.whereToGo.Value == "WizardHouse" && !visit.destroy.Value && !visit.completed.Value),
+                JournalVisited("WizardHouse"));
+            if (personal != CommunityStep.None)
+            {
+                CommunityTask(personal, festival);
+                yield return ScanScope.ReadyRows;
+            }
         }
         if (joining) yield break;
         if (member)

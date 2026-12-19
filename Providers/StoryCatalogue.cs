@@ -17,6 +17,7 @@ internal sealed partial class Scanner
         bool Installed(string pack) => pack switch { "SVE" => sve, "RSV" => rsv, "AGE" => age, _ => true };
         var present = new Dictionary<string, int>(1024, StringComparer.Ordinal);
         string? ceremonyTask = null;
+        string? wizard = null;
         for (int n = 0; n < Pages.Count; n++)
         {
             var page = Pages[n];
@@ -25,6 +26,8 @@ internal sealed partial class Scanner
             else if (page is { Id: TownCeremony.CenterTask or TownCeremony.JojaTask, Subject: Subject.Bundles,
                 Active: true, GuideOnly: false, Place: "Town", History: History.Incomplete })
                 ceremonyTask = page.Id;
+            else if (page is { Subject: Subject.Bundles, History: History.Incomplete })
+                wizard ??= KiwiStory.WizardStep(communityBranch, page.Id);
         }
         void Ceremony(int index)
         {
@@ -36,18 +39,27 @@ internal sealed partial class Scanner
         if (present.TryGetValue("event:" + TownCeremony.Center, out int center)) Ceremony(center);
         if (present.TryGetValue("event:" + TownCeremony.Joja, out int joja)) Ceremony(joja);
 
-        bool missedScroll = CommunityProgress.MissedScroll(communityBranch,
+        bool missedScroll = confirmedKiwi.Contains("112") && CommunityProgress.MissedScroll(communityBranch,
             Has("seenJunimoNote") || Has("canReadJunimoText"),
             p.hasOrWillReceiveMail("wizardJunimoNote") || p.mailbox.Contains("wizardJunimoNote") ||
             p.mailForTomorrow.Contains("wizardJunimoNote%&NL&%"), present.ContainsKey("quest:1"),
             p.eventsSeen.Contains("112"));
-        const string scrollNote = "The farm joined Joja before a personal scroll reading could be confirmed. " +
-            "This path may be unavailable. Check for a Wizard invitation or a different introduction.";
-        if (missedScroll)
-            foreach (var id in new[] { "event:112", "event:75160188" })
-                if (present.TryGetValue(id, out int n) && Pages[n] is { History: not History.Complete } page &&
-                    page.State is State.Blocked or State.Check or State.Reference)
-                    Pages[n] = page with { OptionalGoal = true, RequiresEvent = null, Body = scrollNote + "\n\n" + page.Body };
+        if (missedScroll && present.TryGetValue("event:112", out int scroll) &&
+            Pages[scroll] is { History: not History.Complete, State: State.Blocked or State.Check or State.Reference } reading)
+            Pages[scroll] = reading with { OptionalGoal = true, RequiresEvent = null, Body = KiwiStory.Scroll + "\n\n" + reading.Body };
+        if (rsv)
+        {
+            // An accepted journal visit owns this entrance while active.
+            string reopen = present.ContainsKey("quest:72860002") ? "quest:72860002" :
+                present.ContainsKey("quest:72860005") ? "quest:72860005" : "event:" + NinjaHouse.Reopen;
+            foreach (string id in KiwiStory.Personal)
+                if (present.TryGetValue("event:" + id, out int index))
+                {
+                    Pages[index] = KiwiStory.Guide(Pages[index], id, kiwiScan, confirmedKiwi.Contains,
+                        p.eventsSeen.Contains, missedScroll, wizard, reopen);
+                    if (id == KiwiStory.Intro && confirmedKiwi.Contains(id)) kiwiIntroduction = Pages[index];
+                }
+        }
 
         // Patch conditions and unloaded locations can hide a valid route.
         // Never evaluate scripts, load maps or infer availability from this index.
@@ -90,13 +102,11 @@ internal sealed partial class Scanner
                 if (!links.Contains("event:" + scene.After)) links.Add("event:" + scene.After);
                 detail += "\n" + StorySources.EarlierLabel(id) + " • " + SceneReference(scene.After);
             }
-            bool lostStart = missedScroll && id is "112" or "75160188";
-            if (lostStart) detail += "\n" + scrollNote;
-            else if (scene.Optional) detail += "\nThis is a conditional path. Some alternatives exclude one another.";
+            if (scene.Optional) detail += "\nThis is a conditional path. Some alternatives exclude one another.";
             detail += "\n\nThe current map data does not confirm a visit. This entry is excluded from missing totals.\nEvent ID • " + id;
             Add("event:" + id, Subject.Events, name ?? StorySceneTitle(id, scene), detail,
                 hidden: true, links: links.ToArray(), source: scene.Pack, guideOnly: true, pack: scene.Pack,
-                catalogue: true, optionalGoal: lostStart, hint: fishing, goalSteps: fishing.Length > 0 &&
+                catalogue: true, hint: fishing, goalSteps: fishing.Length > 0 &&
                     id == ExpandedFish.Town ? ExpandedFish.Earlier(p.eventsSeen.Contains) : null);
             if (id is TownCeremony.Center or TownCeremony.Joja) Ceremony(Pages.Count - 1);
             if (FirstYear.OffDay(id, day, unreadableClaire || Partial) && ExpandedRoutesInstalled())
@@ -214,7 +224,7 @@ internal sealed partial class Scanner
                 bool done = completed.Contains(id) || milestone != null;
                 if (id == "1" && !done && missedScroll)
                 {
-                    Add(key, Subject.Journal, NameOfQuest(id), scrollNote, hidden: true, source: pack, pack: pack,
+                    Add(key, Subject.Journal, NameOfQuest(id), KiwiStory.Scroll, hidden: true, source: pack, pack: pack,
                         guideOnly: true, catalogue: true, optionalGoal: true);
                     return;
                 }

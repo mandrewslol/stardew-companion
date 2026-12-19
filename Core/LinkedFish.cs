@@ -62,8 +62,10 @@ internal static class LinkedFish
         if (page.Needs is not { Length: > 0 } needs || !Remaining(page, needs) || state.Partial) return Wait(page);
         if (box && needs.Any(n => n.Missing == 0))
         {
+            bool local = state.Origin == DaiaOrder.Map;
             var loads = needs.Where(n => n.Missing == 0).Select(n => new OrderHandIn(
-                DaiaOrder.Map, "", DaiaOrder.Box, 2000, DaiaOrder.Deposit, new[] { n })).ToArray();
+                DaiaOrder.Map, "", DaiaOrder.Box, local ? 2600 : 2000, local ? NinjaHouse.LocalDeposit : DaiaOrder.Deposit,
+                new[] { n })).ToArray();
             if (OrderVisits.Choose(page, loads, state, permit, Math.Max(0, slots)) is { } delivery)
                 return delivery;
         }
