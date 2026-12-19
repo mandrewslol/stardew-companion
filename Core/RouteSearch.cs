@@ -145,7 +145,7 @@ internal static partial class RoutePlanner
             from = pickup;
         }
         var stop = path.Order[index].Trip!;
-        int local = from == stop.Map ? NpcMeeting.Walk(last, stop, index == 0) : 0;
+        int local = RouteTravel.LocalApproach(state.Origin, path.Order, index, path);
         return Math.Max(0, spare - RouteTravel.Approach(from, stop, state.Access) - local);
     }
     internal static bool Waiting(RoutePlan plan, TravelState state) => IdleBefore(plan, state, 0) > 120;

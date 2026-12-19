@@ -42,6 +42,7 @@ function New-StringSet {
 . "$PSScriptRoot\RidgeForageEvidence.ps1"
 . "$PSScriptRoot\RidgeErrandEvidence.ps1"
 . "$PSScriptRoot\ShrineEvidence.ps1"
+. "$PSScriptRoot\GuideEvidence.ps1"
 . "$PSScriptRoot\MachineEvidence.ps1"
 . "$PSScriptRoot\HuntEvidence.ps1"
 . "$PSScriptRoot\CellarEvidence.ps1"
@@ -820,6 +821,7 @@ foreach ($pack in 'SVE','RSV') {
     $asm = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($file.FullName)
     try {
         Assert-ScriptModule $scriptIndex $pack $asm $file.DirectoryName
+        Assert-GuideEvidence $pack $asm $known[$pack]
         if ($pack -ceq 'SVE') { Assert-ShadowConditions $asm }
         if ($pack -ceq 'RSV') { Assert-ShrineEvidence $asm $known['RSV'] $file.DirectoryName }
         foreach ($type in $asm.MainModule.Types) {

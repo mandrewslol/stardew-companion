@@ -24,6 +24,60 @@ internal static class AcquisitionGuideChecks
             AcquisitionGuide.MailRecipe("Text %item cookingRecipe %%") == null &&
             AcquisitionGuide.MailRecipe("Text %item craftingRecipe Bad") == null,
             "order mail recognizes explicit recipes without inventing an implicit friendship award");
+        const string ginger = "Example %item cookingRecipe Gingerbread Man %%";
+        var recipeRows = new List<string> { "cook:Gingerbread Man" };
+        check(AcquisitionGuide.SusanLetter(true, ginger, recipeRows) &&
+            !AcquisitionGuide.SusanLetter(false, ginger, recipeRows) &&
+            !AcquisitionGuide.SusanLetter(true, null, recipeRows) &&
+            !AcquisitionGuide.SusanLetter(true, ginger, new List<string> { "craft:Gingerbread Man" }) &&
+            !AcquisitionGuide.SusanLetter(true, ginger.Replace("Man", "House"), recipeRows) &&
+            DayLetter.ByMail["SusanCooking"].Advice == AcquisitionGuide.SusanAdvice &&
+            AcquisitionGuide.SusanAdvice.Contains("spring"),
+            "Susan's recipe requires the exact letter and output and allows the morning after winter 28");
+        var preferences = new Preferences { CategoriesConfigured = true };
+        var board = new TaskBoard(preferences);
+        var susan = new Page("person:Susan", Subject.People, "Susan", "");
+        var letter = DayLetter.ByMail["SusanCooking"];
+        var recipe = new Page(AcquisitionGuide.SusanRecipe, Subject.Cooking, "Example recipe", "",
+            State.Blocked, History.Incomplete, Hidden: true, GuideOnly: true) { GoalSteps = new[] { letter.Id } };
+        var travel = new TravelState("Town", 800, 1, new(), 100, Access: new());
+        GoalStep Next(bool inbox, bool sent, bool read)
+        {
+            var mail = letter.Observe(true, inbox, sent, read, true, true)!;
+            board.Publish(new Index(new[] { recipe, mail, susan }, true, dayOfMonth: 1, here: travel.Origin), travel);
+            return board.NextStep(recipe.Id);
+        }
+        check(!Next(true, false, false).CanFollow, "recipe links respect spoiler protection");
+        preferences.SecretsEnabled = true;
+        check(Next(true, false, false).StepId == null, "recipe links respect selected villagers");
+        preferences.FocusedPeople.Add("Susan");
+        check(Next(false, true, false).StepId == null && Next(true, false, false).StepId == letter.Id &&
+            Next(false, false, true) is { StepId: null, CanFollow: true },
+            "only the observed inbox offers a route and reading a letter does not prove cooking");
+        foreach (var (name, suffix) in new[] { ("Springtime_Primetime", "Spring"),
+            ("Summer_Mountain_Blessing", "Summer"), ("Autumnal_Serenity", "Fall"), ("Winter_Night_Feast", "Winter") })
+        {
+            string season = suffix.ToLowerInvariant(), dish = "(O)Rafseazz.RSVCP_" + name;
+            string flag = "RSV.Pika" + suffix, order = "RSV.SpecialOrder.ExoticIngredients-" + season;
+            string terms = "PLAYER_HAS_MAIL Current " + flag, food = "SEASON " + season + ", " + terms;
+            check(AcquisitionGuide.PikaSale("RSVPikaRecipes", dish, true, terms) == (season, flag, order) &&
+                AcquisitionGuide.PikaSale("RSVPikaShop", dish, false, food) == (season, flag, order) &&
+                AcquisitionGuide.PikaSale("RSVPikaShop", dish, false, terms) == null &&
+                AcquisitionGuide.PikaSale("RSVPikaRecipes", dish, true, food) == null &&
+                AcquisitionGuide.PikaSale("RSVPikaRecipes", dish + "_changed", true, terms) == null &&
+                AcquisitionGuide.PikaSale("RSVPikaRecipes", dish, true, terms + ", EXTRA") == null &&
+                AcquisitionGuide.PikaSale("RSVPikaShop", dish, true, terms) == null,
+                "Pika's exact food, recipe and order flags • " + season);
+            string live = "order:" + order + ".123";
+            var pending = AcquisitionGuide.PikaSource(season, order, false, false, null);
+            var accepted = AcquisitionGuide.PikaSource(season, order, false, false, live);
+            check(pending.GoalStep == "order-guide:" + order && pending.Links.Single() == pending.GoalStep &&
+                accepted.GoalStep == live && accepted.Links.Single() == live &&
+                AcquisitionGuide.PikaSource(season, order, true, false, live).GoalStep == null &&
+                AcquisitionGuide.PikaSource(season, order, false, true, live).GoalStep == null &&
+                AcquisitionGuide.PikaSource(season, order, true, true, null).Links.Length == 0,
+                "only an unmet order links to the matching attempt or its guide • " + season);
+        }
         check(AcquisitionGuide.CommandRecipe("addCraftingRecipe supert_Example") == "craft:supert_Example" &&
             AcquisitionGuide.CommandRecipe("addCookingRecipe \"Two Words\"") == "cook:Two Words" &&
             AcquisitionGuide.CommandRecipe("speak Person \"addCraftingRecipe Secret\"") == null,

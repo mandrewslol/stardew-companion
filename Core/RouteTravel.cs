@@ -32,6 +32,26 @@ internal static class RouteTravel
         return from == trip.Map && trip.Entry ? ReentryMinutes : TravelMinutes(from, trip.Map, access);
     }
 
+    // Replay at most five stops and two pickups. An ordinary local errand
+    // takes time but provides no new position. A map crossing breaks the chain.
+    internal static int LocalApproach(string origin, Page[] order, int index, Journey? path = null)
+    {
+        var target = order[index].Trip!;
+        if (target.Meeting == null || target.Entry || target.Via != null) return 0;
+        for (int i = index; i >= 0; i--)
+        {
+            if (path != null)
+                for (int k = 0; k < path.Pickups.Length; k++)
+                    if (path.PickupBefore[k] == i && path.Pickups[k] != target.Map) return 0;
+            if (i == 0) break;
+            var prior = order[i - 1].Trip!;
+            if (prior.Map != target.Map) return 0;
+            if (prior.Meeting != null) return NpcMeeting.Walk(prior, target, false);
+            if (prior.Entry || prior.Via != null) return 0;
+        }
+        return origin == target.Map ? target.Meeting.FromPlayer : 0;
+    }
+
     static RouteTravel()
     {
         var links = new List<(int A, int B, int Minutes)>();
@@ -668,8 +688,15 @@ internal static class RouteTravel
             while (position > 0)
             {
                 int prior = (encoded >> (3 * --position)) & 7;
-                if (prior < n) return NpcMeeting.Walk(pages[prior].Trip, visit, false);
-                if ((prior == n ? firstNode : secondNode) != visits[target].Map) return 0;
+                if (prior >= n)
+                {
+                    if ((prior == n ? firstNode : secondNode) != visits[target].Map) return 0;
+                    continue;
+                }
+                if (visits[prior].Map != visits[target].Map) return 0;
+                var previousStop = pages[prior].Trip!;
+                if (previousStop.Meeting != null) return NpcMeeting.Walk(previousStop, visit, false);
+                if (previousStop.Entry || previousStop.Via != null) return 0;
             }
             return visits[target].Map == home ? visit.Meeting.FromPlayer : 0;
         }

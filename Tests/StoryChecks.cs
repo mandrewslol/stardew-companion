@@ -61,6 +61,49 @@ internal static class StoryChecks
             StoryRules.QuestPack("72860001") == "RSV" && StoryRules.QuestPack("72860088") == "Other" &&
             StoryRules.DailyQuest("72860501") && StoryRules.DailyQuest("72861029") && !StoryRules.DailyQuest("72860005"),
             "RSV rotating quests are outside the story path");
+        foreach (int n in Enumerable.Range(72860500, 3).Concat(Enumerable.Range(72861000, 30)))
+        {
+            string request = n.ToString();
+            bool ninja = n < 72861000;
+            check(StoryRules.DailyQuest(request) && RidgeDaily.Ninja(request) == ninja &&
+                RidgeDaily.HistoryNote(request).Contains("Repeatable") != ninja &&
+                RidgeDaily.Directions(request, false).Contains(ninja ? "6,6" : "109,40") &&
+                RidgeDaily.Directions(request, false).Contains("next morning") == ninja &&
+                !RidgeDaily.Directions(request, true).Contains("next morning"),
+                "Ridgeside request board, introduction and repeat status • " + request);
+        }
+        const string species = "(O)Rafseazz.RSVCP_Ridgeside_Bass";
+        check(RidgeDaily.Fishing("80000000", "Carmen", species, 2, 7, true, false) &&
+            RidgeDaily.Fishing("80000000", "Carmen", species[3..], 2, 7, true, false) &&
+            RidgeDaily.Fishing("80000000", "Carmen", "132", 1, 1, true, false) &&
+            !RidgeDaily.Fishing("80000000", "Carmen", null, 2, 7, true, false) &&
+            !RidgeDaily.Fishing("80000000", "Carmen", "(T)132", 2, 7, true, false) &&
+            RidgeDaily.Fishing("80000000", "Carmen", "(O)132", 1, 1, true, false) &&
+            !RidgeDaily.Fishing("80000000", "Carmen", species, 2, 7, true, true) &&
+            !RidgeDaily.Fishing("80000000", "Carmen", species, 2, 7, false, false) &&
+            !RidgeDaily.Fishing("80000000", "Other", species, 2, 7, true, false) &&
+            !RidgeDaily.Fishing("80000000", "Carmen", "(O)999", 2, 7, true, false) &&
+            !RidgeDaily.Fishing("80000000", "Carmen", species, 2, 8, true, false) &&
+            !RidgeDaily.Fishing("80000000", "Carmen", species, 0, 7, true, false) &&
+            !RidgeDaily.Fishing("80000001", "Carmen", species, 2, 7, true, false) &&
+            StoryRules.QuestPack("80000000") == "Other", "Carmen's live generated request requires all evidence");
+        string carmen = RidgeDaily.Key(species, 112, 7);
+        check(carmen == RidgeDaily.Key(species, 113, 6) &&
+            carmen == RidgeDaily.Key(species[3..], 113, 6) &&
+            RidgeDaily.Key("132", 112, 7) == RidgeDaily.Key("(O)132", 113, 6) &&
+            carmen != RidgeDaily.Key(species, 113, 7) && carmen != RidgeDaily.Key("(O)132", 112, 7) &&
+            !carmen.StartsWith("board:", StringComparison.Ordinal),
+            "Carmen's overlapping catch assignments keep separate keys across days and boards");
+        foreach (string target in new[] { "Carmen", "Willy" })
+        {
+            var catching = RidgeDaily.CatchStep("Example fish", 1, 2, target);
+            var reporting = RidgeDaily.CatchStep("Example fish", 2, 2, target);
+            check(!catching.Report && catching.Detail.Contains("1/2") && !catching.Detail.Contains(target) &&
+                reporting.Report && reporting.Detail.Contains("Report to " + target) && !reporting.Detail.Contains("Catch") &&
+                !RidgeDaily.CatchStep("Example fish", 0, 0, target).Report &&
+                !RidgeDaily.CatchStep("Example fish", 2, 2, "").Report,
+                "only confirmed finished catches direct the player to " + target);
+        }
         check(StoryRules.OrderPack("Emily") == "Base" && StoryRules.OrderPack("MorrisTod3") == "SVE" &&
             StoryRules.OrderPack("RSV.UntimedSpecialOrder.HauntedGH") == "RSV" &&
             StoryRules.OrderPack("MorrisTod30") == "Other", "order source retains shared base ID");

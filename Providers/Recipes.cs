@@ -47,6 +47,7 @@ internal sealed partial class Scanner
         if (yieldCount > 1) body.Append($" Makes {yieldCount} per batch.");
         var links = ItemLinks(id).ToList();
         int? broadcast = null;
+        string[]? learnSteps = null;
         if (!learned && count == 0)
         {
             string[] source = (f.ElementAtOrDefault(cooking ? 3 : 4) ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -71,6 +72,8 @@ internal sealed partial class Scanner
             }
             if (unlockHints.TryGetValue(pageId, out var routes))
             {
+                if (hints.Count == 0 && routes.Count == 1 && routes[0].GoalStep is { } learn)
+                    learnSteps = new[] { learn };
                 foreach (var route in routes)
                 {
                     hints.Add(route.Text);
@@ -157,6 +160,6 @@ internal sealed partial class Scanner
             recipeAccess: station && (!placedCookoutKit || enduring || ready),
             locked: learned && count == 0 ? gate.Locked : "", uncertain: learned && count == 0 ? gate.Uncertain : "",
             pack: pack, current: count > 0 ? 1 : 0, target: 1,
-            catalogue: cooking || key != "Wedding Ring");
+            catalogue: cooking || key != "Wedding Ring", goalSteps: learnSteps);
     }
 }

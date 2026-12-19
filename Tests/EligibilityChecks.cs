@@ -40,6 +40,38 @@ internal static class EligibilityChecks
         fish[1] = "49";
         check(Preview(false, null) == true && Preview(false, false) == false,
             "training rod accepts difficulty below 50 unless the spawn forbids it");
+        var tackle = new Stock();
+        var trainee = new Lot("(T)TrainingRod", 1, 0, 0, "Training Rod", "", "Backpack", true);
+        var pole = new Lot("(T)Example", 1, 0, 0, "Example Pole", "Farm", "Blue chest", false);
+        var examples = new List<Lot> { trainee, pole };
+        var poleObject = new object();
+        tackle.Add(trainee);
+        var trainingOnly = RodKit.Read(tackle, examples);
+        fish[1] = "null";
+        check(trainingOnly.Found && trainingOnly.Choose(false, fish, true) == (false, null) &&
+            trainingOnly.Choose(false, fish, false).Allowed == null &&
+            trainingOnly.Choose(null, fish, true).Allowed == null &&
+            trainingOnly.Choose(true, fish, true).Rod == trainee,
+            "a null difficulty respects explicit training gates and unavailable storage");
+        tackle.Observe(poleObject, pole);
+        var storage = RodKit.Read(tackle, examples);
+        check(storage.Choose(false, fish, true).Rod == pole &&
+            storage.Choose(false, fish, true).Rod?.Carried == false &&
+            RodKit.Bring(pole).Contains("Blue chest") && RodKit.Bring(pole).Contains("Example Pole"),
+            "required rod in storage gets pickup directions and no immediate cast");
+        fish[1] = "40";
+        check(storage.Choose(null, fish, true).Rod == trainee &&
+            storage.Choose(false, fish, true).Rod == pole, "prefer an eligible carried training rod");
+        fish[1] = "50";
+        check(storage.Choose(null, fish, true).Rod == pole, "difficulty 50 needs the standard rod");
+        tackle.Observe(poleObject, pole);
+        check(!tackle.Complete && RodKit.Read(tackle, examples).Choose(null, fish, tackle.Complete).Rod == null,
+            "a withdrawn chest alias cannot supply the rod");
+        var carried = pole with { Carried = true, Container = "Backpack", Location = "" };
+        tackle.Add(carried);
+        examples.Add(carried);
+        check(RodKit.Read(tackle, examples).Choose(false, fish, tackle.Complete).Rod == carried &&
+            !RodKit.Bring(carried).Contains("chest"), "an observed compatible backpack rod supports the cast");
         check(TaskAccess.FishingEquipment(false, false, true, true, true, true).Locked.Length > 0 &&
             TaskAccess.FishingEquipment(false, true, false, false, false, true) == ("", ""),
             "a pot cannot substitute for a rod and acquiring a rod unlocks ordinary routes");

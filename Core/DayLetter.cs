@@ -63,7 +63,7 @@ internal sealed record DayLetter(string Mail,string Title,string Advice,string P
         yield return new("EmberNightInvitation","Ember Night invitation","Check your mailbox after Winter 27.",Pack:"RSV");
         yield return new("OlgaSOLetter","Olga's recipe reward","Read the order reward and check for Matcha Latte the next morning.",Pack:"RSV");
         yield return new("AguarSOLetter","Aguar's recipe reward","Read the order reward and check for the Ridgeside warp totem recipe the next morning.",Pack:"RSV");
-        yield return new("SusanCooking","Susan's winter recipe","Reach three hearts with Susan and check the mailbox in winter.","Susan",Pack:"SVE");
+        yield return new("SusanCooking","Susan's winter recipe",AcquisitionGuide.SusanAdvice,"Susan",Pack:"SVE");
         yield return new("HenchmanMarshTonics","Marsh tonic letter","See the Henchman's previous scene (1337737), then check the mailbox.",Pack:"SVE");
     }
 

@@ -10,7 +10,7 @@ See [coverage](COVERAGE.md) for the implemented subset and verification limits.
 | Player experience | A searchable wiki and contextual assistant. Start with Quests, Community and Unlocks. Apply the same effort rules across all enabled categories. Upcoming estimates the easiest actions first. The player chooses categories and can track goals manually or enable automatic groups. The searchable guide remains alphabetical. |
 | Spoilers | Hide secrets by default. A search is never consent to reveal a secret. Offer explicit reveals. |
 | Integrity | The companion must leave save data and progression untouched. Removing it must require no save repair or migration. |
-| Delivery | Build against the local Windows Steam installation. Produce a standalone ZIP in this workspace for the owner to install and test through Vortex. |
+| Delivery | Build against the local Windows Steam installation. Keep a local Vortex ZIP and matching source snapshot per patch. Tag patches in order and attach the verified mod ZIP to the GitHub release at the end of the 1.3 series. The owner handles installation and live testing. |
 | Connectivity | The original offline requirement stands. The owner raised conversational AI as an idea. No API, key, subscription, or transfer of game data has been approved. |
 | Efficient walkthroughs | Minimize repeated errands with [an optional walkthrough and grouped trips](ROUTES.md). Treat the times as estimates until tested on a farm. |
 

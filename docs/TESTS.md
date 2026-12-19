@@ -226,6 +226,12 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.5 Expansion guides
+
+The final pass adds regression cases for last-day crops sharing a request with wood, a required item conflict alongside spare donations, walking between villagers with a stop in between and reporting a catch only after the final fish.
+
+[Installed evidence](../Tests/GuideEvidence.ps1) checks seasonal mail, recipe output, fishing restrictions, order rewards, shop conditions, counter positions, board access and generated requests against the supported pack versions. [Acquisition tests](../Tests/AcquisitionGuideChecks.cs), [equipment tests](../Tests/EligibilityChecks.cs) and [request tests](../Tests/StoryChecks.cs) use invented player state. Live checks still include the winter rollover, per-farmer unlocks, overlapping assignments, collecting rewards and moving a compatible pole from a chest into the backpack.
+
 ## 1.3.4 Moving recipients
 
 [Meeting checks](../Tests/NpcMeetingChecks.cs) compare 100 pairs of tile positions with independent arrival and service times. They cover last departures, storage, gifts, arrivals, skips and different maps. Live checks should include crossing an NPC's next departure, following them between rooms and retrieving a gift close to closing time.

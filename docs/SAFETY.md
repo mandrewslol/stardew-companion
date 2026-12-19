@@ -1,4 +1,4 @@
-# Save safety and mod compatibility for 1.3.4
+# Save safety and mod compatibility for 1.3.5
 
 The current walkthrough goal exists only on the session's task board. Previewing it uses the filtered guide and current travel snapshot. Enabling Routes uses the same preference as the existing checkbox. No goal, secret or search history is saved.
 

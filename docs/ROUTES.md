@@ -31,7 +31,7 @@ Each fishing stop allows half an hour for an attempt. Check the journal before l
 
 ### Looking ahead
 
-For deliveries, conversations and gifts, Routes uses recent sightings and checks for the next scheduled departure. On the same map it allows about ten game minutes per 40 tiles beyond talk range. Walls, terrain and later movement can change the actual walk. Check the map before heading out.
+For ordinary journal deliveries, individual conversations and gifts, Routes uses recent sightings and checks for the next scheduled departure. On the same map it allows about ten game minutes per 40 tiles beyond talk range. Group introductions and special-order deliveries still use location and time windows. Walls, terrain and later movement can change the actual walk. Check the map before heading out.
 
 Expand the first stop for planting, next-day mail, shipping and deadlines. **Days to look ahead** covers up to seven days. The guide shows up to three reminders per date, pairs compatible checks in public areas and flags shared supplies across deadlines. A reminder is a prompt to check again that morning. Weather, access and your supplies may change.
 

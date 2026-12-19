@@ -2,14 +2,22 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **P34 implementation authorized through 1.3.5**. Verify against each previous patch, package locally and push each version in sequence. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
+| Mode | **Planning only** after P34. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.4 (`dist/StardewCompanion-1.3.4-98B8186B.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `98B8186BB1DC9FFCC9A26390C918795FFD54199545D9102D0B64E5707577BB51` |
-| Next action | Continue with 1.3.5 obscure content. Keep patch tags and publish the combined GitHub release with the 1.3.5 ZIP. |
+| Release | Stardew Companion 1.3.5 (`dist/StardewCompanion-1.3.5-6B581E1F.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `6B581E1FD128B005E1DEDFDF00C5A84A95C1B53D4CD1266F485BFA2F3044C422` |
+| Next action | Series complete. Await owner feedback on the packaged build. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.5 • Expansion directions and final route checks
+
+[Acquisition directions](COMPLETION.md) connect the remaining recipe from the original survey to its winter mail trigger. Four seasonal orders have separate food and recipe counter rules. [Ridgeside requests](../Core/RidgeDaily.cs) distinguish both rotating boards and generated fishing jobs. The guide waits for journal evidence before treating private offers as accepted. [Fishing gear](../Core/TaskAccess.cs) distinguishes stored rods from compatible poles in the backpack. The final review corrected local walking across intermediate stops, unrelated extra donations during supply conflicts, mixed crop priority and premature fishing handoffs.
+
+The release build, both previews and [expansion checks](TESTS.md#135-expansion-guides) passed with zero compiler warnings or errors. There were 155,420 checks, 287 lifecycle assertions, 644 eligibility cases and 1,953 paths. The safety review covered 235 roots and 362 bodies or signatures. The journal comparison, 845 grouped or linked examples and synthetic task IDs and order held. Seven paired runs per profile against 1.3.4 gave median final milliseconds of 80.843 to 80.759 for the panel, 120.785 to 121.236 for the guide and 134.645 to 134.903 for all categories. These measurements cover synthetic scans only. No live farm test, installation or deployment.
+
+The [1.3 release](https://github.com/mandrewslol/stardew-companion/releases/tag/v1.3.5) is the player download for this series. Earlier patches remain tagged. Live travel, third-party changes, private offer selection and historical completion still need in-game confirmation.
 
 ## 1.3.4 • Allow time to reach a villager
 

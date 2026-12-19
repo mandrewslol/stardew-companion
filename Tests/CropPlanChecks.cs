@@ -34,6 +34,26 @@ internal static class CropPlanChecks
         check(outlook.Contains("Last start today") && outlook.Contains("Spring 26, Year 1 • Last start") &&
             outlook.Contains("Berry seeds in the greenhouse"),
             "both last-start reminders survive publication of one multi-crop request");
+        var another = gate.Apply(request with { Id = "quest:wood", Needs = [wood], DueIn = 3 }, false, null, out _);
+        var flexible = new Page("errand", Subject.Journal, "Visit town", "", State.Today, History.Incomplete,
+            Action: "Visit town", Trip: new("Town"));
+        TaskBoard WithWood(Page delivery, params Page[] extras)
+        {
+            var result = new TaskBoard(prefs);
+            result.Publish(new Index(new[] { delivery, another }.Concat(extras), false, dayOfMonth: 24),
+                new("Farm", 900, 24, new Stock(), 0, Season: "spring"));
+            return result;
+        }
+        var priority = WithWood(gate.Apply(request with { DueIn = 7 }, false, null, out _), flexible);
+        string details = string.Join("\n", priority.Rows.SelectMany(r => r.Directions()));
+        check(priority.CurrentPrep?.Reason.StartsWith("Gather Root", StringComparison.Ordinal) == true &&
+            priority.CurrentPrep.Order.Single().Id == request.Id &&
+            details.Contains("Gather Wood together • 1 more by Spring 27, Year 1") && details.Contains("2 more in all"),
+            "a last-day root outranks shared wood while both wood claims remain in the weekly forecast");
+        var tomorrow = gate.Apply(request with { Needs = [wood, berry], DueIn = 7 }, false, null, out _);
+        check(WithWood(tomorrow).CurrentPrep?.Reason.StartsWith("Gather Berry", StringComparison.Ordinal) == true &&
+            WithWood(tomorrow, flexible).CurrentTrip?.Ids.Single() == flexible.Id,
+            "a berry cutoff tomorrow applies only to the berry and cannot make wood preempt a flexible departure");
         var tight = gate.Apply(request, false, 7, out _);
         check(MaterialGate.Sowings(tight).Count(s => s.Latest == 0) == 2 &&
             gate.Apply(request, false, 6, out _) is { GatherToday: null, PlantingStarts: null, State: State.Check } &&

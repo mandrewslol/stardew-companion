@@ -27,6 +27,7 @@ internal sealed class RouteBudget
     private int work = 200_000;
     private int extraWork = 20_000;
     private FutureUse?[]? later;
+    private int[]? requiredUsage;
     private bool preserve;
     private int cost;
     private static readonly int[,] None = new int[0, 0];
@@ -355,11 +356,18 @@ internal sealed class RouteBudget
     {
         if (!bundles.Any(b => b.Limit > 1 && b.Ready.Length > 1)) return;
         preserve = later != null;
+        // A required handoff may have already used part of a future request.
+        // Don't worsen that deficit with extras, or let it suppress unrelated
+        // donations. Keep the original estimate intact for the warning.
+        if (preserve) requiredUsage = new int[lots.Count];
         // Extra donations must not force a detour that could spoil the trip.
         var allowed = new HashSet<string>(StringComparer.Ordinal);
         for (int row = 0; row < claims.Count; row++)
         foreach (int slot in claims[row].Slots)
+        {
+            if (requiredUsage != null) requiredUsage[slot] += used[row, slot];
             if (used[row, slot] > 0 && !lots[slot].Carried) allowed.Add(lots[slot].Location);
+        }
         int first = claims.Count - bundles.Count;
         for (int i = 0; i < bundles.Count; i++)
         {
@@ -387,7 +395,8 @@ internal sealed class RouteBudget
         var free = new int[lots.Count];
         for (int i = 0; i < lots.Count; i++)
             if (lots[i].Carried || allowed == null || allowed.Contains(lots[i].Location))
-                free[i] = lots[i].Number - (preserve ? later![i]?.Count ?? 0 : 0);
+                free[i] = preserve && later![i] is { } hold
+                    ? Math.Max(lots[i].Number - hold.Count, requiredUsage?[i] ?? 0) : lots[i].Number;
         int[] seen = new int[claims.Count];
         int visit = 0;
         int Move(int row, int count, bool bagOnly)

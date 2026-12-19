@@ -236,6 +236,7 @@ internal sealed partial class Scanner
         // quest classes' synchronized parts instead, including before first view.
         if (board && !Posted(q, desc)) return;
         string place = "", item = "", target = "";
+        bool locateTarget = true;
         int quantity = 0;
         long remaining = 0;
         int? mineDepth = null, mineTarget = null;
@@ -259,7 +260,9 @@ internal sealed partial class Scanner
                 remaining = Math.Max(0, (long)f.numberToFish.Value - f.numberFished.Value);
                 if (f.numberFished.Value < f.numberToFish.Value) collect = f.ItemId.Value;
                 target = f.target.Value ?? "";
-                detail = $"Catch {Name(f.ItemId.Value)}. Progress {f.numberFished.Value}/{f.numberToFish.Value}. Report to {target}.";
+                (detail, locateTarget) = RidgeDaily.CatchStep(Name(f.ItemId.Value), f.numberFished.Value,
+                    f.numberToFish.Value, target);
+                if (f.numberFished.Value < 0 || remaining == 0 && !locateTarget) uncertain = detail;
                 links.AddRange(ItemLinks(f.ItemId.Value));
                 break;
             case ResourceCollectionQuest r:
@@ -405,12 +408,12 @@ internal sealed partial class Scanner
         if (target.Length > 0)
         {
             links.Add("person:" + target);
-            if (RecipientMap(target) is { Length: > 0 } map)
+            if (locateTarget && RecipientMap(target) is { Length: > 0 } map)
             {
                 place = map;
                 detail += "\nLast observed at " + EventPlace(map) + ".";
             }
-            else if (remaining == 0 && (item == "" || stock.Bag(item) >= quantity))
+            else if (locateTarget && remaining == 0 && (item == "" || stock.Bag(item) >= quantity))
                 uncertain = "Recipient location or access unconfirmed.";
         }
         if (collect is { Length: > 0 } && remaining > 0)
@@ -436,6 +439,15 @@ internal sealed partial class Scanner
             state = answer.State;
             links.AddRange(ItemLinks(item));
         }
+        string? carmen = null;
+        if (!board && id == RidgeDaily.Carmen && q is FishingQuest fishing && q.GetType() == typeof(FishingQuest) &&
+            fishing.ItemId.Value is { } species && RidgeDaily.Fishing(id, target, species, fishing.numberToFish.Value,
+                q.daysLeft.Value, ShrineInstalled(), definitions.ContainsKey(id)))
+        {
+            carmen = RidgeDaily.Key(species, WorldDate.GetDaysPlayed(Game1.year, Game1.season, day), q.daysLeft.Value);
+            title = "Fishing for Carmen • " + Name(species);
+            if (!q.completed.Value && q.daysLeft.Value == 0) uncertain = "Check the deadline in your journal.";
+        }
         if (title.Length == 0) title = target.Length > 0 ? "Request from " + target : "Journal request";
         if (detail.Length == 0) { detail = "Check the in-game journal for the next step."; state = State.Check; }
         if (desc.Length > 0 && !detail.StartsWith(desc)) detail += "\n\n" + desc;
@@ -453,7 +465,7 @@ internal sealed partial class Scanner
         else if (q.daysLeft.Value > 0) detail = $"Days left • {q.daysLeft.Value}\n\n" + detail;
         // A slay request has the same tracking key before and after its report unlocks.
         string identityTarget = q is SlayMonsterQuest ? "" : target;
-        string key = board ? "board:" + WorldDate.GetDaysPlayed(Game1.year, Game1.season, day) :
+        string key = carmen != null ? carmen : board ? "board:" + WorldDate.GetDaysPlayed(Game1.year, Game1.season, day) :
             q.dailyQuest.Value ? "board:" + q.dayQuestAccepted.Value :
             "quest:" + (id.Length > 0 ? id : $"{q.questType.Value}.{identityTarget}.{q.dayQuestAccepted.Value}");
         if (board) offerIds.Add(key);
@@ -479,7 +491,7 @@ internal sealed partial class Scanner
         {
             if (errand != null) steps.AddRange(errand.Directions());
             else if (place != "" && !board) steps.Add("Go to " + EventPlace(place) + ".");
-            if (target != "" && !board && Mod("Bouhm.NPCMapLocations"))
+            if (locateTarget && target != "" && !board && Mod("Bouhm.NPCMapLocations"))
                 steps.Add("Check the map for their marker in NPC Map Locations.");
             if (id == "21") steps.Add("Enter Marnie's shop with the Cave Carrot between 9 am and 5 pm.");
             else if (id == "22") steps.Add("Enter Jodi's house carrying the bass between 6 and 7:50 pm.");
@@ -499,7 +511,7 @@ internal sealed partial class Scanner
             else if (need != null && need.Missing > 0) SeasonalRequest(key, need.Id, false);
             if (board || q.daysLeft.Value > 0) limits[key] = board ? 2 : q.daysLeft.Value;
         }
-        string pack = StoryRules.QuestPack(id);
+        string pack = carmen == null ? StoryRules.QuestPack(id) : "RSV";
         if (board)
             RouteHint(key, new("Town", Choice: "board:daily", Note: RouteFacts.Board));
         else if (!q.completed.Value && locked == "" && uncertain == "" && q is ItemHarvestQuest &&
@@ -551,10 +563,10 @@ internal sealed partial class Scanner
             action: action, hint: hint, days: !board && q.daysLeft.Value == 1 ? 0 : null, steps: steps.ToArray(),
             needs: q.completed.Value ? null : need == null ? materials : new[] { need },
             remaining: materials == null ? remaining : 0,
-            distance: board || target == "" ? null : DistanceTo(target, place),
+            distance: board || !locateTarget || target == "" ? null : DistanceTo(target, place),
             guideOnly: !TaskAccess.Journal(board, id), uncertain: uncertain, locked: locked, pack: pack,
             current: mineDepth, target: mineTarget,
-            catalogue: !board && !q.dailyQuest.Value && !StoryRules.DailyQuest(id) && id.Length > 0);
+            catalogue: carmen == null && !board && !q.dailyQuest.Value && !StoryRules.DailyQuest(id) && id.Length > 0);
     }
 
     private (string Uncertain, string Locked) QuestGate(Quest quest, string id, Requirement? need, long remaining, bool forestHunt)

@@ -2,7 +2,7 @@ namespace StardewCompanion;
 
 // Potential sources are reference material. They never grant a purchase,
 // location, recipe, or collectable drop to the availability checker.
-internal sealed record AcquisitionHint(string Text, string[] Links, bool Restricted = false);
+internal sealed record AcquisitionHint(string Text, string[] Links, bool Restricted = false, string? GoalStep = null);
 
 internal static class AcquisitionGuide
 {
@@ -123,14 +123,41 @@ internal static class AcquisitionGuide
         (points >= hearts * 250 ? "Heart requirement met. Check the mailbox." :
             $"{points / 250} hearts now, {hearts * 250 - points} more points needed. Then check the mail.");
 
-    public static string? MailHint(string key) => key switch
+    internal const string SusanRecipe = "cook:Gingerbread Man";
+    internal const string SusanOutput = "(O)FlashShifter.StardewValleyExpandedCP_Gingerbread_Man";
+    internal const string SusanAdvice = "Have three hearts with Susan at the end of a winter day. Check the mailbox the next morning, even if spring has begun.";
+
+    internal static bool SusanLetter(bool expanded, string? text, List<string>? recipes) =>
+        expanded && !string.IsNullOrEmpty(text) && MailRecipe(text) == SusanRecipe &&
+        recipes?.Contains(SusanRecipe) == true;
+
+    // Only the dishes have an extra season condition. The order grants a
+    // per-farmer flag without sending a letter to pick up.
+    internal static (string Season, string Flag, string Order)? PikaSale(string shop, string id, bool recipe, string? terms)
     {
-        "RSV.PikaSpring" => "Complete Pika's spring order first.",
-        "RSV.PikaSummer" => "Complete Pika's summer order first.",
-        "RSV.PikaFall" => "Complete Pika's fall order first.",
-        "RSV.PikaWinter" => "Complete Pika's winter order first.",
-        _ => null
-    };
+        if (shop != (recipe ? "RSVPikaRecipes" : "RSVPikaShop")) return null;
+        string? suffix = id switch
+        {
+            "(O)Rafseazz.RSVCP_Springtime_Primetime" => "Spring",
+            "(O)Rafseazz.RSVCP_Summer_Mountain_Blessing" => "Summer",
+            "(O)Rafseazz.RSVCP_Autumnal_Serenity" => "Fall",
+            "(O)Rafseazz.RSVCP_Winter_Night_Feast" => "Winter",
+            _ => null
+        };
+        if (suffix == null) return null;
+        string season = suffix.ToLowerInvariant(), flag = "RSV.Pika" + suffix;
+        string condition = (recipe ? "" : "SEASON " + season + ", ") + "PLAYER_HAS_MAIL Current " + flag;
+        return terms == condition ? (season, flag, "RSV.SpecialOrder.ExoticIngredients-" + season) : null;
+    }
+
+    internal static AcquisitionHint PikaSource(string season, string order, bool unlocked, bool completed, string? live)
+    {
+        if (unlocked) return new("Your farmer has the order unlock.", Array.Empty<string>());
+        if (completed) return new("The team finished the order. Check your farmer's unlock at the counter.", Array.Empty<string>());
+        string link = live ?? "order-guide:" + order;
+        return new($"Complete Pika's {season} ingredient order from the Ridgeside special orders board first.",
+            new[] { link }, GoalStep: link);
+    }
 
     public static string? Resource(string key) => key switch
     {

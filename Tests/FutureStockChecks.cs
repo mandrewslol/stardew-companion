@@ -37,6 +37,14 @@ internal static class FutureStockChecks
         var category = first with { Id = "-75", Label = "Vegetable" };
         check(Pack(donate with { Needs = [category] }, later).Contains("Pea"),
             "alias claims see the same reserved physical stacks");
+        var wood = bean with { Id = "(O)Wood", Label = "Wood", Number = 1 };
+        stock.Add(wood);
+        var plain = new Requirement(wood.Id, wood.Label, 1, 1, 0, "");
+        string extra = Pack(forced with { Id = "bundle:3" },
+            donate with { Id = "bundle:2", Title = "More", Needs = [second, plain], Options = 2 }, later);
+        check(extra.Contains("Pea (gold) for More") && extra.Contains("Wood (gold) for More") &&
+            extra.Split("Also needed for Later").Length == 2,
+            "a required conflict cannot block an unrelated spare donation or suppress its warning • " + extra);
         foreach (var skipped in new[] { later with { Hidden = true }, later with { DueIn = 6 },
             later with { Days = 3 }, later with { History = History.Complete }, later with { Uncertain = "Hidden" },
             later with { Options = 1 }, later with { Locked = "Door" }, later with { DueIn = null },

@@ -150,6 +150,7 @@ internal static partial class RoutePlanner
         foreach (int count in capacity) cells += states / (count + 1) * count;
         if (cells > MaxCells) return null;
         var distance = new int[n + 1, n];
+        int[]? localMeetings = null;
         var incompatible = new int[n];
         var open = new int[n];
         var close = new int[n];
@@ -211,11 +212,12 @@ internal static partial class RoutePlanner
                 rewards![i] = reward;
                 if (reward.Timed) timed |= 1 << i;
             }
-            distance[n, i] = RouteTravel.Approach(state.Origin, trip, state.Access) + NpcMeeting.Walk(null, trip, true);
+            distance[n, i] = RouteTravel.Approach(state.Origin, trip, state.Access);
             for (int j = 0; j < n; j++)
             {
-                distance[j, i] = RouteTravel.Approach(pool[j].Trip!.Map, trip, state.Access) +
-                    NpcMeeting.Walk(pool[j].Trip, trip, false);
+                distance[j, i] = RouteTravel.Approach(pool[j].Trip!.Map, trip, state.Access);
+                if (trip.Meeting != null && pool[j].Trip!.Map == trip.Map)
+                    (localMeetings ??= new int[n])[j] |= 1 << i;
                 if ((page.Handoffs != null || page.Casts != null) && page.Id == pool[j].Id ||
                     trip.Choice.Length > 0 && pool[j].Trip!.Choice == trip.Choice ||
                     HarvestRoute.Conflict(page, pool[j]) || HighlandKey.Competes(page,pool[j]))
@@ -259,13 +261,15 @@ internal static partial class RoutePlanner
         // Bound the extra arrival times just like the main state table.
         // A saturated search falls back to the ordinary group planner.
         int arrivalBudget = MaxCells;
-        // Only paths that actually miss a shared window need an extra
-        // label. Keep equal losses together and bound all extra labels.
-        Dictionary<(int, int, Benefit), Arrivals>? delayed = null;
-        bool AdmitLate(int i, int slot, Benefit loss, int end, int walked, bool exact)
+        // After an ordinary local errand, equal arrival times can still
+        // imply different walks to the next person. Preserve just that
+        // last position until the final local meeting, under the same cap
+        // as missed shared windows. n is the player, -1 is unknown.
+        Dictionary<(int, int, Benefit, int), Arrivals>? delayed = null;
+        bool AdmitExtra(int i, int slot, Benefit loss, int position, int end, int walked, bool exact)
         {
             delayed ??= new();
-            var key = (i, slot, loss);
+            var key = (i, slot, loss, position);
             delayed.TryGetValue(key, out var labels);
             if (!labels.Admit(end, walked, exact)) return false;
             delayed[key] = labels;
@@ -284,7 +288,7 @@ internal static partial class RoutePlanner
             }
             return false;
         }
-        void Visit(int code, int mask, int from, int count, int clock, int travel, int funds, int urgent, int progress, int linkedSteps,
+        void Visit(int code, int mask, int from, int position, int count, int clock, int travel, int funds, int urgent, int progress, int linkedSteps,
             int combined = 0, Benefit missed = default, int appointments = 0)
         {
             for (int i = 0; i < n && arrivalBudget > 0; i++)
@@ -306,7 +310,9 @@ internal static partial class RoutePlanner
                 string previous = from == n ? state.Origin : pool[from].Trip!.Map;
                 if (trip.Via is { } via && previous != via && Triggers(previous, via,
                     clock + RouteTravel.TravelMinutes(previous,via,state.Access),mask)) continue;
-                bool crossingMap = leg > 0 && (previous != trip.Map || trip.Meeting == null);
+                bool crossingMap = leg > 0;
+                if (!crossingMap && trip.Meeting != null && position >= 0)
+                    leg = NpcMeeting.Walk(position == n ? null : pool[position].Trip, trip, position == n);
                 if (entries != 0 && crossingMap && !trip.Entry && Triggers(previous, trip.Map, clock + leg, mask)) continue;
                 if (entries != 0 && crossingMap && trip.Map == SwampRoute.Clearing &&
                     Triggers(previous, SwampRoute.Maze, SwampRoute.Crossing(previous, clock, clock + leg), mask)) continue;
@@ -331,12 +337,15 @@ internal static partial class RoutePlanner
                     lost = rewards![i]!.Missed(end - trip.Minutes);
                     losses += lost;
                 }
-                if (losses.Steps == 0)
+                int carry = !crossingMap && trip.Meeting == null && localMeetings != null &&
+                    (localMeetings[i] & ~next) != 0 ? position : -1;
+                bool extraLabel = losses.Steps != 0 || carry >= 0;
+                if (!extraLabel)
                 {
                     if (!seen[i][slot].Admit(end, walked, exactClock)) continue;
                 }
-                else if (!AdmitLate(i, slot, losses, end, walked, exactClock)) continue;
-                if ((exactClock || losses.Steps != 0) && --arrivalBudget == 0) return;
+                else if (!AdmitExtra(i, slot, losses, carry, end, walked, exactClock)) continue;
+                if ((exactClock || extraLabel) && --arrivalBudget == 0) return;
                 if (count < order.Length) order[count] = batches?[i][taken[i]] ?? pool[i];
                 int shared = combined, deadlines = urgent + due[i], actions = progress + steps[i], targets = linkedSteps + goals[i];
                 if (rewards?[i] is { } bonus)
@@ -358,12 +367,12 @@ internal static partial class RoutePlanner
                 }
                 if ((terminal & (1 << i)) != 0) continue;
                 taken[i]++;
-                Visit(code + stride[i], next, i, count + 1, end, walked, funds - charge, deadlines,
+                Visit(code + stride[i], next, i, trip.Meeting != null ? i : carry, count + 1, end, walked, funds - charge, deadlines,
                     actions, targets, shared, losses, tight);
                 taken[i]--;
             }
         }
-        Visit(0, 0, n, 0, Minutes(state.Time), 0, Math.Max(0, state.Gold.GetValueOrDefault()), 0, 0, 0);
+        Visit(0, 0, n, n, 0, Minutes(state.Time), 0, Math.Max(0, state.Gold.GetValueOrDefault()), 0, 0, 0);
         if (arrivalBudget == 0 || best.Count == 0 || requireAll && -best.Count != total) return null;
         if (-best.Count < prefix.Length) Array.Resize(ref prefix, -best.Count);
         // Consider *all* appointments together before dropping a distant
@@ -373,7 +382,7 @@ internal static partial class RoutePlanner
         {
             var stop = prefix[i].Trip!;
             int arrival = cursor + RouteTravel.Approach(i == 0 ? state.Origin : prefix[i-1].Trip!.Map,
-                stop, state.Access) + NpcMeeting.Walk(i == 0 ? null : prefix[i - 1].Trip, stop, i == 0);
+                stop, state.Access) + RouteTravel.LocalApproach(state.Origin, prefix, i);
             int start = prefix[i].EntryStart(Math.Max(arrival, Minutes(stop.Open)));
             if (i > 0 && start - arrival > 120) { keep = i; break; }
             cursor = start + stop.Minutes;

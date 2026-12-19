@@ -14,7 +14,10 @@ namespace StardewCompanion;
 internal sealed partial class Scanner
 {
     private readonly Dictionary<string, int> toolLevels = new();
-    private bool hasRod, hasStandardRod;
+    private readonly List<Lot> observedRods = new();
+    private RodKit rods;
+    private bool hasRod => rods.Found;
+    private bool StandardRodCarried => rods.Standard?.Carried == true;
     private bool placedCookoutKit;
     // The normal ItemId getter can migrate a legacy net field. Skip unresolved items instead.
     private static string? ExistingId(Item item) =>
@@ -54,6 +57,7 @@ internal sealed partial class Scanner
             catch (Exception ex) { Error("world", ex); stock.Complete = false; }
             yield return 0;
         }
+        rods = RodKit.Read(stock, observedRods);
         int i = 0;
         // Pond requests depend on storage that may be in a later location.
         foreach (var site in sites)
@@ -114,12 +118,7 @@ internal sealed partial class Scanner
             if (ExistingId(item) is not { } id) { stock.Complete = false; continue; }
             int quality = item.Quality;
             if (quality < 0) { stock.Complete = false; continue; }
-            if (item is StardewValley.Tools.FishingRod)
-            {
-                hasRod = true;
-                hasStandardRod |= id != "(T)TrainingRod";
-            }
-            stock.Observe(item, new(id, item.Stack, quality, item.Category, Variant(item, id), location, label, bag)
+            var lot = new Lot(id, item.Stack, quality, item.Category, Variant(item, id), location, label, bag)
             {
                 PlainObject = IsPlainObject(item),
                 PlainRing = item is Ring && item.GetType() == typeof(Ring),
@@ -131,7 +130,9 @@ internal sealed partial class Scanner
                 JuiceParent = id == "(O)350" && item is StardewValley.Object juice &&
                     juice.preserve.Value == StardewValley.Object.PreserveType.Juice ?
                     juice.preservedParentSheetIndex.Value : null
-            });
+            };
+            stock.Observe(item, lot);
+            if (item is StardewValley.Tools.FishingRod) observedRods.Add(lot);
             if (item is Tool t) toolLevels.TryAdd(id, t.UpgradeLevel);
         }
     }

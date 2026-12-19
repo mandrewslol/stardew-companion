@@ -106,7 +106,8 @@ internal sealed partial class Scanner
             { Length: > 0 } title and not "..." ? title : "Quest " + id;
         bool meadowlands = Game1.whichFarm == 7 && Game1.whichModFarm?.Id == "MeadowlandsFarm";
         bool stumpFixed = Game1.worldStateIDs.Contains("forestStumpFixed");
-        bool hostVillage = rsv && Game1.IsMasterGame && ShrineInstalled();
+        bool ridge = rsv && ShrineInstalled();
+        bool hostVillage = ridge && Game1.IsMasterGame;
         bool guild = age && helper.ModRegistry.Get("supert.adventureguildexpanded")?.Manifest.Version.ToString() == "2.3.2";
         bool guildChoicePending = guild && !Has("choseGabriel") && !Has("choseZinnia");
         bool expanded = sve && ExpandedRoutesInstalled() &&
@@ -174,6 +175,17 @@ internal sealed partial class Scanner
             return SceneStep(start);
         }
 
+        // A bare completion topic cannot identify the species or the current
+        // offer. Keep the generated fishing request separate from story IDs.
+        if (ridge && !quests.ContainsKey(RidgeDaily.Carmen))
+        {
+            completed.Remove(RidgeDaily.Carmen);
+            if (!p.questLog.Any(q => q != null && !q.destroy.Value && q.id.Value == RidgeDaily.Carmen))
+                Add(RidgeDaily.FishingGuide, Subject.Journal, "Rotating request • Fishing for Carmen",
+                    RidgeDaily.TownBoard + " Carmen can request a seasonal catch. Check the species and quantity on " +
+                    "the board, then catch fresh fish and report to her within seven days. Today's offer is unconfirmed.",
+                    hidden: true, links: new[] { "person:Carmen" }, source: "RSV", guideOnly: true, pack: "RSV");
+        }
         foreach (string id in quests.Keys.Union(completed, StringComparer.Ordinal))
         {
             if (!StoryCache.ValidId(id)) continue;
@@ -243,7 +255,12 @@ internal sealed partial class Scanner
                     text.Add("Goal • " + goal);
 
                 var steps = new List<string>();
-                if (StoryRules.QuestHint(id) is { } hint) steps.Add(hint);
+                if (daily && ridge)
+                {
+                    steps.Add(RidgeDaily.Directions(id, p.eventsSeen.Contains(RidgeDaily.NinjaScene)));
+                    if (RidgeDaily.Ninja(id)) links.Add("event:" + RidgeDaily.NinjaScene);
+                }
+                else if (StoryRules.QuestHint(id) is { } hint) steps.Add(hint);
                 if (id is "2" or "3" or "4" or "5")
                     links.Add(id == "2" ? "secret:tunnel" : "quest:" + (int.Parse(id) - 1));
                 if (choice) links.Add("secret:necklace");
@@ -276,7 +293,7 @@ internal sealed partial class Scanner
                     text.Add("Related scene • " + SceneReference(end));
                     if (StoryRules.AlternateEnd(id) is { } other) text.Add("Alternative scene • " + SceneReference(other));
                 }
-                if (daily) text.Add("Repeatable. This request is excluded from story totals.");
+                if (daily) text.Add(ridge ? RidgeDaily.HistoryNote(id) : "Rotating request. Excluded from story totals.");
                 text.Add("Quest ID • " + id);
                 bool catalogue = !daily && (passed || !choice && !StoryRules.DormantQuest(id) &&
                     StoryRules.FarmRoute(id, meadowlands) == null && StoryRules.BranchQuest(id, Has) == null);

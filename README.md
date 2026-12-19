@@ -12,7 +12,7 @@ Say you have a delivery in town and a parsnip for the Community Center sitting i
 
 Built for **Stardew Valley 1.6.15** on Windows with **SMAPI 4.5.2**. You can start on an existing farm. Stardew Valley Expanded, Ridgeside Village and Adventurer’s Guild Expanded are optional.
 
-If you downloaded the source from GitHub, [build the mod ZIP](#rebuild-and-verify) first. If you already have the mod ZIP, you’re ready to install.
+[Download the latest release](https://github.com/mandrewslol/stardew-companion/releases/latest) and choose the **StardewCompanion** ZIP under **Assets**. GitHub’s **Source code** downloads are for developers.
 
 Close the game and back up your farm. When updating, keep a copy of `preferences/` and `config.json` from the old mod folder.
 
@@ -24,6 +24,8 @@ Launch through SMAPI and load your farm. Companion waits for Stardew to draw the
 ## First use
 
 **Follow one goal.** Press **F8**, open **Completion** and select a goal. Choose **Show next step** to see what you can do now, what still blocks the goal or when to check again. **Follow in Routes** keeps that goal in mind while planning nearby errands. If the goal has to wait, the regular walkthrough continues. Stop following from F8, switch off Routes or leave the farm session. Your manual list and pins stay intact.
+
+**Plan the week.** Expand the first stop to see upcoming deadlines, planting days and errands worth checking together. Set **Days to look ahead** in F8. The packing list can suggest an alternative bundle donation when a later request needs the same item.
 
 **Follow a walkthrough.** Click **Routes** at the bottom of the checklist or check **Routes** in **F8**. The two tabs become one **Active** list. Open each numbered task for directions and supplies. If a shop is closing soon, the guide can send you there before a later chest pickup. Green brackets and **Together** mark errands you can do in one visit. If two requests need different wild plants, the guide can suggest a place to look for both.
 
@@ -82,7 +84,7 @@ On Traveling Cart days, look for items that could help with a task. **Cart forec
 
 ## Rebuild and verify
 
-This repository distributes source code. To build the Vortex ZIP, use PowerShell 7 and the .NET 10 SDK on Windows with the game and SMAPI installed. Run this command from the project folder.
+To build your own Vortex ZIP, use PowerShell 7 and the .NET 10 SDK on Windows with the game and SMAPI installed. Run this command from the project folder.
 
 ```powershell
 pwsh -NoProfile -File .\Build.ps1 -Package

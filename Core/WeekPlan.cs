@@ -8,9 +8,26 @@ internal sealed partial class TaskBoard
         p is { Subject: Subject.Journal, History: History.Incomplete, Posting: false, DueIn: >= 0 } &&
         p.State != State.Check ? p.DueIn.GetValueOrDefault() : int.MaxValue;
 
-    private static int SowBy(Page p) =>
-        p.PlantingStart == null ? int.MaxValue :
-        MaterialGate.Sowings(p).FirstOrDefault()?.Latest ?? int.MaxValue;
+    // MaterialGate places the direct crops first in GatherToday, in the same
+    // order as PlantingStarts. A legacy single start has no sibling mapping.
+    private static int CropSlots(Page page) => page.PlantingStart == null ? 0 :
+        page.PlantingStarts?.Length ?? page.GatherToday!.Length;
+
+    private static int SowBy(Page page, string? item = null)
+    {
+        if (page.PlantingStart == null || item == "" || page.GatherToday == null) return int.MaxValue;
+        if (item == null) return MaterialGate.Sowings(page).FirstOrDefault()?.Latest ?? int.MaxValue;
+        // Validate the slot against the current page. Invalidated sowings
+        // can disappear from the sequence without moving their siblings.
+        int count = Math.Min(CropSlots(page), page.GatherToday.Length);
+        for (int i = 0; i < count; i++)
+        {
+            if (page.GatherToday[i].Id != item) continue;
+            var start = page.PlantingStarts?[i] ?? page.PlantingStart;
+            if (start.Latest is int day && MaterialGate.Sowings(page).Any(s => ReferenceEquals(s, start))) return day;
+        }
+        return int.MaxValue;
+    }
 
     // Called on the already checked pool. A small tie preference only touches
     // feasible visits. RoutePlanner still owns packing, money and appointments.
@@ -24,9 +41,9 @@ internal sealed partial class TaskBoard
 
     // Rank the whole shared preparation by its tightest real constraint. A
     // protected planting can still have a quest cutoff even with no season limit.
-    private int PrepareBy(Page page)
+    private int PrepareBy(Page page, string? item = null)
     {
-        int day = Math.Min(RequestEnd(page), SowBy(page));
+        int day = Math.Min(RequestEnd(page), SowBy(page, item));
         return day <= Math.Clamp(prefs.ForecastDays, 1, 7) && OutlookReady ? day : int.MaxValue;
     }
 
@@ -34,8 +51,8 @@ internal sealed partial class TaskBoard
     // snapshot. Do not sum individual shortfalls, which each spend the same bag.
     private static string? SharedWeekSupply(IEnumerable<(Page Page, int Day)> jobs, TravelState state)
     {
-        var claims = jobs.Where(j => j.Page.Options == 0 && j.Page.PlantingStart == null)
-            .SelectMany(j => j.Page.GatherToday!.Select(n => (j.Page.Id, j.Day, Need: n)))
+        var claims = jobs.Where(j => j.Page.Options == 0)
+            .SelectMany(j => j.Page.GatherToday!.Skip(CropSlots(j.Page)).Select(n => (j.Page.Id, j.Day, Need: n)))
             .Where(c => c.Need is { Missing: > 0, Fresh: false, Quality: 0, LotLabel: "", Pool: null,
                 ShipmentLeft: null, Bag: >= 0, Stored: >= 0 } &&
                 c.Need.Id.StartsWith("(O)", StringComparison.Ordinal) && c.Need.Id.Length > 3 && c.Need.Id[3] != '-');

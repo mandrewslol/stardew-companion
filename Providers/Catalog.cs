@@ -289,7 +289,7 @@ internal sealed partial class Scanner
             if (Game1.objectData.TryGetValue(key, out var data)) yield return new(key, data);
         }
     }
-    private static string ShopName(string shop) => shop switch
+    private string ShopName(string shop) => shop switch
     {
         "SeedShop" => "Pierre's",
         "FishShop" => "Willy's",
@@ -309,6 +309,8 @@ internal sealed partial class Scanner
         "QiGemShop" => "Qi's Walnut Room",
         "Festival_FlowerDance_Pierre" => "Pierre at the Flower Dance",
         "Festival_SpiritsEve_Pierre" => "Pierre at Spirit's Eve",
+        "RSVPikaShop" when ShrineInstalled() => "Pika's food counter in Ridgeside Village, east of the recipe counter",
+        "RSVPikaRecipes" when ShrineInstalled() => "Pika's recipe counter in Ridgeside Village, west of the food counter",
         "RSVPikaShop" or "RSVPikaRecipes" => "Pika's counter in Ridgeside Village",
         "RSVMalayaShop" or "RSVMalayaRecipes" => "Malaya at the Log Cabin Hotel",
         "RSVJericShop" => "Jeric's farm in Ridgeside",
@@ -566,7 +568,7 @@ internal sealed partial class Scanner
                 new[] { how, bait, "Check the pot tomorrow." });
         }
         int level = p.GetUnmodifiedSkillLevel(1);
-        var routes = new List<(string Map, State State, string Detail, string Where, string Terms, FishSeasons Dates)>();
+        var routes = new List<(string Map, State State, string Detail, string Where, string Terms, FishSeasons Dates, Lot? Rod)>();
         bool seenRoute = false, allExhausted = true, allRodBlocked = true, allSkillBlocked = true;
         if (spawns.TryGetValue(id, out var spots))
         {
@@ -577,7 +579,7 @@ internal sealed partial class Scanner
                 var weather = LocalWeather(spot.Map);
                 bool ordinary = OrdinarySeasons(spot.Map);
                 bool exhausted = spot.CatchLimit >= 0 && caught >= spot.CatchLimit;
-                bool? rodAllowed = TaskAccess.TrainingRod(!hasRod || hasStandardRod, spot.CanUseTrainingRod, f);
+                var (rodAllowed, rod) = rods.Choose(spot.CanUseTrainingRod, f, stock.Complete);
                 bool lowSkill = level < spot.Skill || !spot.IgnoreFishData &&
                     int.TryParse(f.ElementAtOrDefault(12), out int skill) && level < skill;
                 if (familiar)
@@ -600,14 +602,15 @@ internal sealed partial class Scanner
                     RouteFacts.FishingSubstituted(spot.Map, Replacements().Market, Replacements().Desert);
                 if (substituted && state is State.Now or State.Today) state = State.Check;
                 if (gear == ("", "") && state is State.Now or State.Today && (caught == 0 || requestedFish.Contains(id)))
-                    RegisterCast(id, spot, f, hidden);
+                    RegisterCast(id, spot, f, hidden, rod);
                 string label = exhausted ? "Catch limit reached" : rodAllowed == false ? "Training rod not accepted" :
+                    rodAllowed == null ? "Check rod compatibility or find a standard rod" :
                     substituted ? "Check the festival map" :
                     state switch { State.Now => "Open window", State.Today => "Later today",
                     State.Blocked => "Outside requirements", _ => "Check conditions" };
                 string where = Place(spot.Map) + spot.Area;
                 routes.Add((spot.Map, state, where + " • " + label +
-                    (result.Detail.Length > 0 ? " • " + result.Detail : ""), where, result.Detail, dates));
+                    (result.Detail.Length > 0 ? " • " + result.Detail : ""), where, result.Detail, dates, exhausted ? null : rod));
             }
         }
         string detail = "";
@@ -617,7 +620,8 @@ internal sealed partial class Scanner
             detail += $"\nFish in the Mines on floor {floor}. Check floor access.";
         }
         if (routes.Count == 0 && detail.Length == 0) detail = "\nNo verified fishing spot in the available guide data.";
-        if (routes.Count != 0) detail += "\n\n" + string.Join("\n\n", routes.Select(r => r.Detail).Distinct());
+        if (routes.Count != 0) detail += "\n\n" + string.Join("\n\n", routes.Select(r =>
+            r.Rod is { Carried: false } ? r.Detail + " • " + RodKit.Bring(r.Rod) : r.Detail).Distinct());
         detail += "\n\nChecks base skill only. Buffs, gear, special bait and events can change catches. Confirm access and casting position.";
         State best = routes.Any(r => r.State == State.Now) ? State.Now : routes.Any(r => r.State == State.Today) ? State.Today
             : routes.Count == 0 || routes.Any(r => r.State == State.Check) || id == "(O)162" ? State.Check : State.Blocked;
@@ -625,8 +629,10 @@ internal sealed partial class Scanner
         string[]? steps = null;
         if (best is State.Now or State.Today)
         {
-            var first = routes.First(r => r.State == best);
-            steps = new[] { "Bring a fishing rod.", first.Detail, "Cast in the listed window." };
+            int carried = routes.FindIndex(r => r.State == best && r.Rod?.Carried == true);
+            var first = carried < 0 ? routes.First(r => r.State == best) : routes[carried];
+            if (carried > 0) maps = maps.Prepend(first.Map).Distinct();
+            steps = new[] { RodKit.Bring(first.Rod), first.Detail, "Cast in the listed window." };
         }
         else if (id is not ("(O)158" or "(O)161" or "(O)162"))
         {
@@ -638,7 +644,7 @@ internal sealed partial class Scanner
                 fishWindows[id] = window;
                 var first = routes[index];
                 maps = maps.Prepend(first.Map).Distinct();
-                steps = new[] { "Bring a rod to " + first.Where + ".", "Check local weather and time.",
+                steps = new[] { RodKit.Bring(first.Rod) + " Go to " + first.Where + ".", "Check local weather and time.",
                     first.Terms, window.Preview ? "Cast when conditions match." : "Confirm skill and other requirements." };
                 detail = "\n" + window.Explain() + " Check local conditions that day." + detail;
             }

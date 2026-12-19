@@ -1,6 +1,9 @@
 namespace StardewCompanion;
 
-internal sealed record Preparation(Page[] Order, string Reason, string? Map = null, string[]? Totals = null);
+internal sealed record Preparation(Page[] Order, string Reason, string? Map = null, string[]? Totals = null)
+{
+    internal string CropItem { get; init; } = "";
+}
 
 internal sealed partial class TaskBoard
 {
@@ -82,19 +85,26 @@ internal sealed partial class TaskBoard
         }
         int Distance(string map) => map == "" || travel == null ? int.MaxValue :
             RouteTravel.TravelMinutes(travel.Origin, map, travel.Access);
+        // A last planting day belongs to the exact crop, never an unrelated
+        // item, special lot or foraging location on the same request.
+        static string CropItem((string Id, string Name, string Map) key) => key.Name == "" ? key.Id : "";
         var best = groups.OrderByDescending(g => g.Value.Any(p => p.Days == 0))
-            .ThenByDescending(g => g.Value.Any(StartsToday)).ThenBy(g => g.Value.Min(PrepareBy))
+            .ThenByDescending(g => g.Value.Any(p => StartsToday(p) && SowBy(p, CropItem(g.Key)) == 0))
+            .ThenBy(g => g.Value.Min(p => PrepareBy(p, CropItem(g.Key))))
             .ThenByDescending(g => g.Value.Count)
             .ThenByDescending(g => g.Key.Map == "" ? 0 : g.Value.Sum(p => ForageNeeds(p, g.Key.Map).Count()))
             .ThenBy(g => Distance(g.Key.Map)).ThenBy(g => g.Key.Map, StringComparer.Ordinal).FirstOrDefault();
         if (best.Value == null) return null;
-        var pages = best.Value.OrderByDescending(p => p.Days == 0).ThenByDescending(StartsToday)
-            .ThenBy(PrepareBy).Take(5).ToArray();
+        string item = CropItem(best.Key);
+        var pages = best.Value.OrderByDescending(p => p.Days == 0)
+            .ThenByDescending(p => StartsToday(p) && SowBy(p, item) == 0)
+            .ThenBy(p => PrepareBy(p, item)).Take(5).ToArray();
         var totals = SharedShortages(pages, best.Key);
         if (best.Key.Map != "")
             return new(pages, "Forage in " + RouteTravel.Label(best.Key.Map), best.Key.Map, totals);
         var need = pages[0].GatherToday!.First(n => n.Id == best.Key.Id && n.LotLabel == best.Key.Name);
-        return PrepareSupply(new(pages, "Gather " + need.Label + " • check quantities and quality for each task.", Totals: totals), need);
+        return PrepareSupply(new(pages, "Gather " + need.Label + " • check quantities and quality for each task.",
+            Totals: totals) { CropItem = item }, need);
     }
 
     // Two goals needing three each with one in stock need five more, even
@@ -274,8 +284,8 @@ internal sealed partial class TaskBoard
         bool gather = flexible && focus == null && pool.Any(p => Preparatory(p) && PrepareBy(p) <= 1);
         var prep = plan == null || waiting || sow || gather || plan.Path.Order.All(p => p.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal))
             ? Prepare(pool) : null;
-        if (sow && prep != null && prep.Order.Any(StartsToday)) plan = null;
-        if (gather && prep != null && prep.Order.Any(p => PrepareBy(p) <= 1) &&
+        if (sow && prep != null && prep.Order.Any(p => SowBy(p, prep.CropItem) == 0)) plan = null;
+        if (gather && prep != null && prep.Order.Any(p => PrepareBy(p, prep.CropItem) <= 1) &&
             (prep.Order.Any(p => RequestEnd(p) == 0) || prep.Order.Count(p => RequestEnd(p) <= prefs.ForecastDays) >= 2))
             plan = null;
         if (waiting && prep != null && SearchDuringWait(plan!, 0) != null) prep = null;

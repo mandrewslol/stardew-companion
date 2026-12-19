@@ -1,6 +1,7 @@
 using StardewValley;
 using StardewValley.GameData.Machines;
 using StardewValley.GameData.Shops;
+using StardewValley.GameData.SpecialOrders;
 
 namespace StardewCompanion;
 
@@ -12,6 +13,9 @@ internal sealed partial class Scanner
     private readonly Dictionary<string, List<AcquisitionHint>> unlockHints = new();
     private readonly Dictionary<string, (string Text, bool Restricted)> firstSource = new();
     private bool rsvForage, sveForage;
+    private IReadOnlyDictionary<string, SpecialOrderData>? guideOrders;
+    private IReadOnlyDictionary<string, SpecialOrderData> GuideOrders =>
+        guideOrders ??= DataLoader.SpecialOrders(Game1.content);
 
     private void OriginHint(string? item, string text, bool restricted, params string[] links)
     {
@@ -21,10 +25,26 @@ internal sealed partial class Scanner
         if (!hints.Any(h => h.Text == text)) hints.Add(new(text, links, restricted));
     }
 
-    private void UnlockHint(string pageId, string text, params string[] links)
+    private void UnlockHint(string pageId, string text, params string[] links) =>
+        UnlockSource(pageId, new(text, links));
+
+    private void UnlockSource(string pageId, AcquisitionHint source)
     {
         if (!unlockHints.TryGetValue(pageId, out var hints)) unlockHints[pageId] = hints = new();
-        if (!hints.Any(h => h.Text == text)) hints.Add(new(text, links));
+        if (!hints.Any(h => h.Text == source.Text)) hints.Add(source);
+    }
+
+    private AcquisitionHint? PikaSource(string shop, string id, ShopItemData sale)
+    {
+        if (AcquisitionGuide.PikaSale(shop, id, sale.IsRecipe, sale.Condition) is not { } gate ||
+            !ShrineInstalled() || !GuideOrders.TryGetValue(gate.Order, out var order) ||
+            order is not { OrderType: "RSVTownSO", Requester: "Pika" } ||
+            order.RequiredTags != "season_" + gate.Season + ", !dropbox_RSVPikaHouse" ||
+            order.Rewards?.Any(r => r is { Type: "Mail", Data: { } fields } &&
+                fields.GetValueOrDefault("MailReceived") == gate.Flag && fields.GetValueOrDefault("NoLetter") == "true") != true)
+            return null;
+        return AcquisitionGuide.PikaSource(gate.Season, gate.Order, Has(gate.Flag),
+            p.team.completedSpecialOrders.Contains(gate.Order), journalOrders.GetValueOrDefault(gate.Order));
     }
 
     private void GuideSale(string key, ShopData shop, ShopItemData sale, bool familiar)
@@ -38,6 +58,8 @@ internal sealed partial class Scanner
         var terms = new List<string>();
         var links = new List<string>();
         bool conditional = !string.IsNullOrWhiteSpace(sale.PerItemCondition);
+        var pika = !conditional && key is ("RSVPikaShop" or "RSVPikaRecipes") ? PikaSource(key, id, sale) : null;
+        if (pika != null) links.AddRange(pika.Links);
         if (AcquisitionGuide.DirectId(sale.TradeItemId) is { } trade)
         {
             terms.Add($"trade {Name(trade)} x{sale.TradeItemAmount} ({stock.Count(trade)} in known stock)");
@@ -50,8 +72,7 @@ internal sealed partial class Scanner
         {
             if (CatalogRules.ShopTerms(clause) is { Length: > 0 } simple) terms.Add(simple);
             else if (clause == "IS_MULTIPLAYER") terms.Add("multiplayer only");
-            else if (clause.StartsWith("PLAYER_HAS_MAIL Current ") && AcquisitionGuide.MailHint(clause["PLAYER_HAS_MAIL Current ".Length..]) is { } gate)
-                terms.Add(gate);
+            else if (pika != null && clause.StartsWith("PLAYER_HAS_MAIL Current ", StringComparison.Ordinal)) continue;
             else if (clause.StartsWith("PLAYER_HAS_CRAFTING_RECIPE Current "))
             {
                 string before = clause["PLAYER_HAS_CRAFTING_RECIPE Current ".Length..].Trim('"');
@@ -62,6 +83,7 @@ internal sealed partial class Scanner
         }
         if (conditional) terms.Add("additional conditions");
         string description = ShopName(key) + (terms.Count == 0 ? "" : " • " + string.Join(" • ", terms));
+        string prerequisite = pika == null ? "" : pika.Text + " ";
         if (sale.IsRecipe)
         {
             // Some packs supply unqualified IDs for big craftable recipes.
@@ -69,10 +91,12 @@ internal sealed partial class Scanner
                 products.TryGetValue("(BC)" + id[3..], out recipes);
             if (recipes != null)
                 foreach (string page in recipes)
-                    UnlockHint(page, "Check the recipe stock at " + description + ".", links.ToArray());
+                    UnlockSource(page, new(prerequisite + "Check the recipe stock at " + description + ".",
+                        links.ToArray(), GoalStep: recipes.Count == 1 && page.StartsWith("cook:", StringComparison.Ordinal)
+                            ? pika?.GoalStep : null));
         }
         else if (!familiar || conditional || links.Count > 0 || shop.Currency != 0)
-            OriginHint(id, "Check " + description + ".", true, links.ToArray());
+            OriginHint(id, prerequisite + "Check " + description + ".", true, links.ToArray());
     }
 
     private IEnumerable<int> AdditionalSources()
@@ -226,9 +250,16 @@ internal sealed partial class Scanner
     private void RecipeMail()
     {
         var mail = DataLoader.Mail(Game1.content);
+        if (AcquisitionGuide.SusanLetter(ExpandedRoutesInstalled(), mail.GetValueOrDefault("SusanCooking"),
+            products.GetValueOrDefault(AcquisitionGuide.SusanOutput)))
+        {
+            var letter = DayLetter.ByMail["SusanCooking"];
+            UnlockSource(AcquisitionGuide.SusanRecipe, new(letter.Advice, new[] { letter.Id, "person:Susan" },
+                GoalStep: letter.Id));
+        }
         var orderPages = Pages.Where(p => p.Id.StartsWith("order:", StringComparison.Ordinal) ||
             p.Id.StartsWith("finished:", StringComparison.Ordinal)).Select(p => p.Id).ToArray();
-        foreach (var (key, order) in DataLoader.SpecialOrders(Game1.content))
+        foreach (var (key, order) in GuideOrders)
         {
             if (order.Rewards == null) continue;
             foreach (var reward in order.Rewards)

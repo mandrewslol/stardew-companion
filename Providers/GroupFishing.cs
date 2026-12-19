@@ -1,5 +1,4 @@
 using StardewValley;
-using StardewValley.Tools;
 
 namespace StardewCompanion;
 
@@ -12,9 +11,6 @@ internal sealed partial class Scanner
     private readonly Dictionary<string, List<Trip>> casts = new(StringComparer.Ordinal);
     private readonly HashSet<string> hiddenCasts = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Requirement[]> potMaterials = new(StringComparer.Ordinal);
-    private bool? standardRodCarried;
-    private bool StandardRodCarried => standardRodCarried ??= p.Items.OfType<FishingRod>()
-        .Any(rod => ExistingId(rod) is { } id && id != "(T)TrainingRod" && stock.Bag(id) > 0);
 
     private void FishAttempt(string pageId, string item)
     {
@@ -23,12 +19,10 @@ internal sealed partial class Scanner
         requestedFish.Add(id);
     }
 
-    private void RegisterCast(string id, FishingSpot spot, string[] fields, bool hidden)
+    private void RegisterCast(string id, FishingSpot spot, string[] fields, bool hidden, Lot? selectedRod)
     {
-        // The mine lobby is not a fishing floor.
-        if (spot.Map == "Mine") return;
-        if (!StandardRodCarried && (stock.Bag("(T)TrainingRod") == 0 ||
-            TaskAccess.TrainingRod(false, spot.CanUseTrainingRod, fields) != true)) return;
+        // A stored rod needs pickup first. The mine lobby is not a fishing floor.
+        if (selectedRod?.Carried != true || spot.Map == "Mine") return;
         var windows = GroupStops.CastWindows(id, spot.Map, spot.Area,
             spot.IgnoreFishData ? "600 2600" : fields.ElementAtOrDefault(5), time);
         if (windows.Count == 0) return;

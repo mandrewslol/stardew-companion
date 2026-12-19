@@ -1,5 +1,42 @@
 namespace StardewCompanion;
 
+// Keep just the best observed example of each rod type, preferring the
+// backpack. Inventory aliases may have withdrawn a lot since it was seen.
+internal readonly record struct RodKit(Lot? Standard, Lot? Training)
+{
+    internal bool Found => Standard != null || Training != null;
+
+    internal static RodKit Read(Stock stock, List<Lot> observed)
+    {
+        Lot? standard = null, training = null;
+        foreach (var rod in observed)
+        {
+            if (!stock.Get(rod.Id).Any(active => ReferenceEquals(active, rod))) continue;
+            if (rod.Id == "(T)TrainingRod")
+            {
+                if (training == null || !training.Carried && rod.Carried) training = rod;
+            }
+            else if (standard == null || !standard.Carried && rod.Carried) standard = rod;
+        }
+        return new(standard, training);
+    }
+
+    internal (bool? Allowed, Lot? Rod) Choose(bool? canTrain, string[] fish, bool complete)
+    {
+        if (Standard?.Carried == true) return (true, Standard);
+        bool? training = TaskAccess.TrainingRod(false, canTrain, fish);
+        if (Training?.Carried == true && training == true) return (true, Training);
+        if (Standard != null) return (true, Standard);
+        // The general equipment gate covers an entirely missing rod.
+        if (Training == null) return (true, null);
+        if (training == true) return (true, Training);
+        return (complete ? training : null, null);
+    }
+
+    internal static string Bring(Lot? rod) => rod == null ? "Bring a compatible fishing rod." :
+        rod.Carried ? "Use your " + rod.Label + "." : "Pick up " + rod.Label + " from " + rod.Container + ".";
+}
+
 // Check eligibility separately from cost, visibility and date. Items can still
 // be acquired for accessible bundles and live quests.
 internal static class TaskAccess
@@ -26,7 +63,7 @@ internal static class TaskAccess
     {
         if (standard) return true;
         if (allowed.HasValue) return allowed;
-        return int.TryParse(fish.ElementAtOrDefault(1), out int difficulty) ? difficulty < 50 : null;
+        return int.TryParse(fish.ElementAtOrDefault(1), out int difficulty) && difficulty >= 0 ? difficulty < 50 : null;
     }
 
     public static (string Locked, string Uncertain) FishingEquipment(bool trap, bool rod, bool pot,

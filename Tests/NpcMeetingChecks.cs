@@ -81,6 +81,39 @@ internal static class NpcMeetingChecks
         void Publish(params Page[] rows) => board.Publish(new Index(rows, false), state);
         var ordinary = new Page("ordinary", Subject.Journal, "Ordinary", "", State.Today, History.Incomplete,
             Place: "Town", Action: "Visit town", Trip: new("Town"));
+        var firstFar = Meet("firstFar", 83, 0, 940);
+        var back = Meet("back", 0, 0, 1030);
+        var errand = ordinary with { Trip = new("Town", 940, 950) };
+        var ordered = new[] { firstFar, errand, back };
+        var local = RoutePlanner.Plan(state, ordered, preserveOrder: true);
+        check(local != null && local.Path.Arrival.SequenceEqual(new[] { 930, 940, 1020 }) &&
+            local.Path is { TravelMinutes: 60, Finish: 1030 } && RoutePlanner.IdleBefore(local, state, 2) == 0,
+            "a same-map errand preserves the walk back to the next villager");
+        check(RoutePlanner.Plan(state, new[] { firstFar, errand, Meet("earlyBack", 0, 0, 1000) },
+            preserveOrder: true) == null, "an intervening local errand cannot rescue a missed departure");
+        var held = back with { Trip = back.Trip! with { Open = 1040, Close = 1100 } };
+        var waiting = RoutePlanner.Plan(state, new[] { firstFar, errand, held }, preserveOrder: true);
+        check(waiting != null && RoutePlanner.IdleBefore(waiting, state, 2) == 20,
+            "only actual waiting after the return walk is spare time");
+        var afterPickup = RouteTravel.Plan("Town", 900, new[] { firstFar, errand, Meet("last", 0, 0, 1040) },
+            new[] { "Town" }, preserveOrder: true, firstNeeds: 4);
+        check(afterPickup is { TravelMinutes: 60, Finish: 1040 } && afterPickup.PickupBefore.Single() == 2 &&
+            RoutePlanner.IdleBefore(new(afterPickup, [], "Town", false, default, false, []), state, 2) == 0,
+            "a local pickup after an unpositioned errand retains both walks and charges handling once");
+        var awayErrand = ordinary with { Place = "Beach", Trip = new("Beach") };
+        var reset = RoutePlanner.Plan(state, new[] { firstFar, awayErrand, Meet("return", 0, 0, 1100) },
+            preserveOrder: true);
+        check(reset is { Path.TravelMinutes: 90, Path.Finish: 1100 } && RoutePlanner.IdleBefore(reset, state, 2) == 0,
+            "leaving the map resets the old NPC position");
+        var atStart = Meet("atStart", 0, 0, 910);
+        var earlyErrand = ordinary with { Trip = new("Town", 910, 920) };
+        check(RoutePlanner.Search(state, new[] { atStart, earlyErrand, far })?.Ids.Length == 2 &&
+            RoutePlanner.Search(state, new[] { atStart, earlyErrand, Meet("later", 83, 0, 1000) })?.Path is
+                { Order.Length: 3, TravelMinutes: 30, Finish: 1000 },
+            "whole-day search and fixed-order replay agree across the expiry boundary");
+        var initialErrand = RoutePlanner.Plan(state, new[] { ordinary, Meet("later", 83, 0, 950) }, preserveOrder: true);
+        check(initialErrand is { Path.TravelMinutes: 30, Path.Finish: 950 } &&
+            RoutePlanner.IdleBefore(initialErrand, state, 1) == 0, "a first ordinary errand preserves the player's approach");
         var arrived = Meet("visitor", 0, 0, 1300);
         Publish(ordinary);
         Publish(ordinary, arrived);

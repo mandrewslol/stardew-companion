@@ -1,6 +1,6 @@
 # Completion and offline directions
 
-Use 0.8.0 or later. The initial 0.7.0 display mixed recipe rows into the Perfection breakdown. Later versions keep recipes within the cooking and crafting checklists and exclude the optional Wedding Ring.
+This guide covers 1.3.5. Recipes appear in the cooking and crafting checklists. The optional Wedding Ring is excluded from the totals.
 
 ## Traveling Cart
 
@@ -24,7 +24,7 @@ Additional pages cover forest family requests, town upgrades, challenge shrines,
 
 Open **F8 → Completion**. Choose **Game Perfection** to see the estimate before waivers, waiver credit, all 11 weights and links to related goals. The game checks completion overnight. Multiplayer calculations use shared records or the best individual result in each category. Linked items follow the current farmer. A modified scoring rule or an unavailable record may disagree with the game's tracker.
 
-Choose **All visible goals**, **Base game**, **Stardew Valley Expanded**, **Ridgeside Village**, **Adventurer's Guild Expanded** or **Other content** for a wider checklist. Choose a subject and search, or open **All subjects**. Outstanding includes missing and unverified entries. Use **Review** for unknown history, **Missing** for recorded gaps, and **All** to include finished pages. Use the arrows or wheel to read longer pages and follow links. The Completion button returns to the selected section. **Add to Active** appears on currently eligible Upcoming tasks. It leaves the in-game journal alone.
+Choose **All visible goals**, **Base game**, **Stardew Valley Expanded**, **Ridgeside Village**, **Adventurer's Guild Expanded** or **Other content** for a wider checklist. Choose a subject and search, or open **All subjects**. **Outstanding** combines **Missing** and **Review**. These filters and **Complete** exclude optional goals. Use **All** for the entire visible list. Use the arrows or wheel to read longer pages and follow links. The Completion button returns to the selected section. **Add to Active** appears on eligible Upcoming tasks. With Routes on, the button says **Save manually**. Both leave your in-game journal alone.
 
 The fraction counts completed goals among visible goals with known history. Gold on the bar marks unverified records. **Known done** means every confirmed goal is complete but some history still needs review. Check the **Optional** filter for alternate paths and repeatable orders. Completing an optional order can still unlock a reward. The game’s Perfection calculation is separate. HUD filters and dismissals leave the catalogue available. Counts vary with installed content and spoiler settings.
 
@@ -34,8 +34,19 @@ The fraction counts completed goals among visible goals with known history. Gold
 
 - The original [story index](../Core/StorySources.cs) distinguished 892 identifiers including 845 possible entry scenes and 47 scripted or repeatable records. The latter include two directly triggered RSV milestones with additional guidance. The [current audit](COVERAGE.md#story-route-coverage) includes four additional SVE IDs recovered from a document that begins with a comment. A static entry cannot establish whether the installed conditions allow the scene on this farm.
 - The initial inspection identified 130 distinct quest definition IDs and 83 order IDs across base and pack data before conditional removals. Effective journal and order records override reference pages. Missing historical evidence remains reviewable.
-- The acquisition guide connects recipes to sources, inventory, processing, shops, skills, gifts and seasons. Static inspection found potential learning routes for 321 of 322 distinct rows checked. SVE Gingerbread Man was unconfirmed. Store conditions and recipe grants can change. All 72 base fishing collection entries had a spawn, trap rule or mine hint.
+- The acquisition guide connects recipes to sources, inventory, processing, shops, skills, gifts and seasons. The earlier survey found potential learning routes for 321 of 322 rows. The [expansion checks](../Tests/GuideEvidence.ps1) now identify a source for the remaining recipe. This is source coverage for that survey. Live shop conditions and recipe grants can change. All 72 base fishing collection entries had a spawn, trap rule or mine hint.
 - [Walnut checks](../Tests/WalnutChecks.cs) cover 130 rewards across 69 sources. The build compares keys and capped counts to the installed hut hint method. Credit from an automatic purchase can obscure individual history.
 - Character and item ownership uses internal IDs and pack namespaces. Mods can replace base records, alias keys or hide the true source. The checklist cannot enumerate arbitrary code-only quests. There is no verified universal expansion percentage.
+
+<details>
+<summary>Expansion spoilers for recipes and rotating requests</summary>
+
+The [Expanded winter trigger](https://github.com/FlashShifter/StardewValleyExpanded/blob/7481ed586043802876d047d09aeaa3a6b7834858/Stardew%20Valley%20Expanded/%5BCP%5D%20Stardew%20Valley%20Expanded/code/Other/Mail.json#L77-L91) checks for three hearts with Susan at the end of a winter day. The Gingerbread Man recipe can arrive the next morning, including Spring 1. Reading the letter and cooking the dish are separate checks.
+
+Pika’s seasonal orders in Ridgeside Village unlock recipes at the western counter. The food counter to the east also checks the season. A team order record alone cannot establish your farmer’s unlock.
+
+Ridgeside’s [day-start code](https://github.com/Rafseazz/Ridgeside-Village-Mod/blob/1f3bf6d73039d4b7bec7c9d70a0a1e7ea971f6b9/Ridgeside%20SMAPI%20Component%202.0/RidgesideVillage/Questing/QuestController.cs#L228-L250) and [request selection](https://github.com/Rafseazz/Ridgeside-Village-Mod/blob/1f3bf6d73039d4b7bec7c9d70a0a1e7ea971f6b9/Ridgeside%20SMAPI%20Component%202.0/RidgesideVillage/Questing/QuestFactory.cs#L12-L146) use private offers. Both boards can be empty. The guide explains where to check without generating a posting or inferring completion. Active fishing requests for Carmen use species and due day to distinguish assignments.
+
+</details>
 
 The primary references are the local game assembly, loaded assets and installed packs. Background checks for scoring and directions used the Stardew Valley Wiki pages on [Perfection](https://stardewvalleywiki.com/Perfection), [Golden Walnuts](https://stardewvalleywiki.com/Golden_Walnut), [the Field Office](https://stardewvalleywiki.com/Island_Field_Office), [quests](https://stardewvalleywiki.com/Quests) and [Ginger Island](https://stardewvalleywiki.com/Ginger_Island). The mod has no web dependency.
