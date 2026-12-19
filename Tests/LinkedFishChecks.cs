@@ -55,7 +55,7 @@ internal static class LinkedFishChecks
             check(variants.Length == (season is 0 or 3 ? 8 : 7) && variants.All(v =>
                 v.Needs is [var need] && missing[Array.IndexOf(all, need)] != season &&
                 v.Action.Contains(need.Label) && v.Steps!.Contains(LinkedFish.Credit) &&
-                v.Trip!.Choice == "cast:" + need.Id && v.Casts!.Evidence!.SequenceEqual(all) &&
+                v.Trip!.Choice == "cast:" + need.Id && v.Current == page.Current && v.Target == page.Target &&
                 RoutePlanner.Plan(state, [v]) != null), "only current-season attempts from an empty bag " + season);
         }
         for (int mask = 0; mask < 1024; mask++)

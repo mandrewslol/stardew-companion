@@ -47,15 +47,6 @@ internal static class RidgeCalendar
         return true;
     }
 
-    internal static bool Together(Trip first,Trip second,int gap,TravelAccess access)
-    {
-        if (!second.Entry || second.Map is not (Village or Hike) || first.Map is not (Cliff or Station or "BusStop")) return false;
-        int minimum=RouteTravel.TravelMinutes(first.Map,second.Map,access);
-        // A minecart may shorten the village leg. Only bracket the
-        // consecutive stops when waiting adds at most one tick.
-        return minimum<RouteTravel.Unreachable && gap>=minimum && gap<=minimum+10;
-    }
-
     public static Route? Read(EventFacts f,string map,string key,bool? rain,bool installed)
     {
         if (!EventRules.IsEntryKey(key)) return null;

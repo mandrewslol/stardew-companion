@@ -12,6 +12,8 @@ internal sealed record GrowSite(string Map, string Place, bool Pot = false)
     internal static bool Greenhouse(string map) =>
         map is "Greenhouse" or Loft or RidgeVisits.Greenhouse or Phantom;
 
+    internal static bool Interior(string map) => Greenhouse(map) || map is "Shed" or "Barn" or "Coop";
+
     internal static bool Soil(string map, bool outdoors, bool ignoresSeason, bool canPlant, bool open) =>
         open && canPlant && ignoresSeason && (outdoors ? map == "IslandWest" : Greenhouse(map));
 

@@ -51,14 +51,6 @@ internal static class MachineChecks
         check(RoutePlanner.Plan(here, [visit, first]) == null &&
             RoutePlanner.Plan(here, [visit, Pick(job, machine with { X = 7 })!]) != null,
             "different machines require distinct tiles");
-        var progress = new GuideProgress();
-        progress.Follow(here, RoutePlanner.Plan(here, [first]), null);
-        var moved = Pick(job, machine with { Units = 1, X = 10 })!;
-        progress.Check(new Index([moved]), here with { Time = 1100 });
-        check(progress.Deferred(first.Id), "a different machine alone cannot reset a stalled route");
-        var advanced = Pick(job with { Needs = [stone with { Quantity = 3 }] }, machine)!;
-        progress.Check(new Index([advanced]), here with { Time = 1110 });
-        check(!progress.Deferred(first.Id), "journal progress reopens the collection task");
         var festival = job with { Id = "order:DesertFestivalMarlon3.1", Needs = [stone with { Id = "(O)749" }] };
         var statue = machine with { Machine = "(BC)127", Item = "(O)749", Category = 0, Units = 1 };
         check(Pick(festival, statue) == null && Pick(festival with { Days = 0 }, statue) != null &&

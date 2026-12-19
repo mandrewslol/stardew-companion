@@ -173,10 +173,10 @@ internal static partial class JournalRouteAudit
             Page? Try(Func<Requirement, Trip?> find) => habitat
                 ? OrderVisits.Habitat(page, need.Id, choices, find, state)
                 : OrderVisits.Fishing(page, choices, find, state);
-            if (Try(_ => null) != null || Try(n => new(map, 600, 700, 30, "cast:" + n.Id)) != null ||
-                Try(_ => new(map, 800, 1500, 30, "cast:(O)wrong")) != null)
+            if (Try(_ => null) != null || Try(n => new(map, 600, 700, Choice: "cast:" + n.Id)) != null ||
+                Try(_ => new(map, 800, 1500, Choice: "cast:(O)wrong")) != null)
                 throw new InvalidOperationException(page.Id + " invalid fishing window or target");
-            var cast = Try(n => Permit(new(map, 800, 1500, 30, "cast:" + n.Id), state, page.Id));
+            var cast = Try(n => Permit(new(map, 800, 1500, Choice: "cast:" + n.Id), state, page.Id));
             return cast?.Needs is { Length: 1 } selected && choices.Contains(selected[0] with { Habitat = null }) &&
                 selected[0].Habitat == (habitat ? need.Label : null) && Pair(cast, state);
         }

@@ -188,18 +188,12 @@ internal static class DaiaChecks
             Notes().Contains("1 left") && Notes().Contains("[76,120]"), "both hunts remain after the relic order leaves");
         Show(first with { History = History.Complete }, Fight(Order(20)), relics);
         check(Notes().Contains("30 left") && !Notes().Contains("Freddie"), "journal counters retire independently");
-        var progress = new GuideProgress();
-        progress.Follow(state, RoutePlanner.Plan(state, [first]), null);
-        progress.Check(new Index([first]), state with { Time = 1300 });
-        progress.Check(new Index([cave]), state with { Time = 1310 });
-        check(progress.Deferred(first.Id), "an alternate search alone does not clear a stalled hunt");
-        progress.Check(new Index([Job(hunt) with { Remaining = 0, Trip = new("Town") }]), state with { Time = 1320 });
-        check(!progress.Deferred(first.Id), "ready report releases the hunt");
         var sharing = new SharedActions();
         sharing.Attach(first, 900, [order], _ => true);
-        sharing.HoldTogether(first.Id, false);
-        check(sharing.Held(Fight(Order(19), new(30, 80))) && !sharing.Held(Fight(Order(20))),
-            "moving targets do not undo deferrals, counter changes do");
+        sharing.HoldTogether(first.Id);
+        check(sharing.Held(Fight(Order(19), new(30, 80))) && sharing.Held(Fight(Order(20))) &&
+            !sharing.Held(order with { Trip = new("Town") }),
+            "a deliberate skip follows the hunt until its reporting step");
     }
 
     private static void CompareWalks(Action<bool,string> check)

@@ -72,15 +72,6 @@ internal static class FirstYear
     internal static bool Jellies(string id, string origin) => Daytime(id) &&
         origin is not ("Beach" or "FishShop" or "BoatTunnel" or "ElliottHouse" or "BeachNightMarket");
 
-    // Sophia returns to the vineyard. Claire has no inventory condition,
-    // purchase, friendship change from Sophia or item handoff to reserve.
-    internal static bool ShopAfterVineyard(Page page) => page is
-        { Id: "event:" + Claire, Subject: Subject.Events, Pack: "SVE", DueIn: >= 0, Days: 0, Active: true,
-          OptionalGoal: true, Hidden: true, Relationships: { Length: 1 }, Needs: null,
-          Trip: { Map: "JojaMart", Entry: true, Open: 1000, Close: 2010 or 2210, Minutes: RouteFacts.SceneMinutes,
-              Cost: 0, Choice: "event:JojaMart", ReturnBox: "" } } &&
-        page.Relationships[0] == "Claire" && RouteFacts.Candidate(page);
-
     internal static Route UnknownVisit(Route route) => EventEntry.Check(route with
         { Safe = false, HasProgressGate = false, RequiredScene = null, ReserveSlot = false, YearOne = false, MorrisShop = false }, Unknown);
 

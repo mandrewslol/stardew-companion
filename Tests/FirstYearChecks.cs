@@ -156,7 +156,7 @@ internal static class FirstYearChecks
         var unrevealed = new Page(claire.PageId,Subject.Events,"Unloaded","", Hidden:true, Pack:"SVE", GuideOnly:true);
         var offDay = FirstYear.Guide(unrevealed, claire.Id, 1, "summer", 27, 700, 2000, seen.Contains, f.Points, true);
         check(offDay is { Trip: null, DueIn: 1, GuideOnly: true } && offDay.Hint.Contains("Saturday") &&
-            !FirstYear.ShopAfterVineyard(offDay) && FirstYear.Guide(unrevealed, claire.Id, 2, "spring", 2,
+            FirstYear.Guide(unrevealed, claire.Id, 2, "spring", 2,
                 700, 2200, seen.Contains, f.Points, true).Excluded, "a dormant weekday can explain the date without scheduling it");
         var waiting = morning.Page(f, morning.Read(f));
         check(waiting.GoalSteps is ["event:5000000"] && waiting.GuideOnly &&
@@ -204,17 +204,16 @@ internal static class FirstYearChecks
         var vineyard = sophia.Page(night, sophia.Read(night));
         var shop = claire.Page(night, claire.Read(night));
         var shortShop = claire.Page(night, claire.Read(night with { JojaClose = 2000 }));
-        check(FirstYear.ShopAfterVineyard(shortShop) && !FirstYear.ShopAfterVineyard(shop with { DueIn = null }) &&
-            !FirstYear.ShopAfterVineyard(shop with { History = History.Complete }) &&
-            !FirstYear.ShopAfterVineyard(shop with { Trip = shop.Trip! with { Map = "Town" } }) &&
-            RoutePlanner.Plan(lastDay,[vineyard,shortShop])?.Path.Arrival.SequenceEqual([1440,1600]) == true &&
+        check(RoutePlanner.Plan(lastDay,[shortShop]) != null &&
+            RoutePlanner.Plan(lastDay,[vineyard,shortShop]) == null &&
             RoutePlanner.Plan(lastDay,[shop,vineyard], true) == null &&
             RoutePlanner.Plan(lastDay,[vineyard,shop with { Id = "event:another" }]) == null,
-            "the shop exception is directed, verified, and supports both closing times");
+            "an earlier shop close still leaves an independent visit after the inventory-sensitive scene");
         foreach (var pair in new[] { new[] { shop, vineyard }, new[] { vineyard, shop } })
         {
-            check(RoutePlanner.Search(lastDay, pair)?.Ids is ["event:8185290","event:3219870"],
-                "leave room for both last-day visits by using the slot before the later shop visit");
+            check(RoutePlanner.Search(lastDay, pair)?.Ids is ["event:8185290"] &&
+                RoutePlanner.Search(lastDay, [shop])?.Ids is ["event:3219870"],
+                "separate destinations stay independent even on the last day for both scenes");
             check(RoutePlanner.Search(lastDay with { FreeSlots = 0 }, pair)?.Ids is ["event:3219870"] &&
                 RoutePlanner.Search(lastDay with { Time = 1430 }, pair)?.Ids is ["event:3219870"],
                 "a missed vineyard deadline or lost slot leaves the shop available");

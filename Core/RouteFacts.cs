@@ -154,6 +154,9 @@ internal static class RouteFacts
             return null;
         if (id == "event:"+FirstYear.Sophia && (!expanded || !restrictedAccess || festival ||
             !scene || map != ExpandedFish.River || trip.Minutes != SceneMinutes || trip.Cost != 0)) return null;
+        if (GrowSite.Interior(map) && CropSteps.Planting(trip, id))
+            return restrictedAccess && !festival && (map != GrowSite.Loft || expanded) &&
+                (!HarvestRoute.ExpansionGreenhouse(map) || visited) ? trip : null;
         if (trip.Choice==MonsterPlanting.Choice)
         {
             if (!expanded || !restrictedAccess || !MonsterPlanting.Visit(trip,id) ||
@@ -211,7 +214,7 @@ internal static class RouteFacts
             trip.Minutes != SceneMinutes)) return null;
         if (map == SpiritRoute.Map && (!restrictedAccess || !SpiritRoute.Allowed(trip, id, atMap))) return null;
         if (map == RidgeShrine.Falls && scene && !restrictedAccess) return null;
-        if (map == RidgePond.Map && (!restrictedAccess || !RidgePond.Cast(trip))) return null;
+        if (map == RidgePond.Map && (!restrictedAccess || !trip.Cast)) return null;
         bool direct = !expanded && map == SwampRoute.Swamp && !scene &&
             (id == "quest:27" && visited || id is "secret:ink:guard" or "secret:ink:offer");
         if (map == InkTrail.Hut && id != "secret:ink:pickup" ||

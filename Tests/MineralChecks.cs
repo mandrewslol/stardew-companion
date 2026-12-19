@@ -112,9 +112,12 @@ internal static class MineralChecks
         AtMine(slime);
         check(competing.CurrentTrip?.Ids.Single() == slime.Id, "a lone reachable hunt starts the trip");
         AtMine(slime, ice, jelly);
+        check(competing.CurrentTrip?.Ids.Single() == slime.Id, "an ordinary opportunity never interrupts a viable hunt");
+        competing = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
+        AtMine(slime, ice, jelly);
         check(competing.CurrentTrip?.Path.Order is [var pair] && pair.Trip == ice.Trip &&
             competing.Rows.Single().Cue.Contains("2 goals"),
-            "a newly reachable pair beats an unrelated solo hunt without changing location or time");
+            "when choosing a new outing a reachable pair beats an unrelated solo hunt");
         int sequence = competing.GuideSequence;
         AtMine(HuntAt(jelly.Id), Plan(Job("(O)536"), local), HuntAt(slime.Id));
         check(competing.GuideSequence == sequence && competing.Rows.Single().Cue.Contains("2 goals"),
@@ -127,9 +130,8 @@ internal static class MineralChecks
         check(lead.Trip == ice.Trip && competing.Rows.Single().Cue.Contains("3 goals"),
             "three compatible counters outrank a competing pair");
         AtMine(slime, second, lead);
-        check(competing.CurrentTrip?.Path.Order is [var newLead] && newLead.Trip == slime.Trip &&
-            competing.Rows.Single().Cue.Contains("2 goals"),
-            "losing companions reopens the choice even though the old lead is still possible");
+        check(competing.CurrentTrip?.Ids.Single() == lead.Id && competing.Rows.Single().Together == 0,
+            "losing companions updates instructions without redirecting a still viable lead");
         var last = Plan(Job("(O)536", 29, 0, 1), local);
         var wizard = WizardOrder.Match(WizardOrder.Ghost, 1, 1, null, 0, "Wizard", "item_ectoplasm", 0)!;
         var ghost = MineRun.ForHunt(Hunt.ForWizard(wizard, 55, 2330)!, Ordinary, 55, false, true, false)!;
@@ -137,14 +139,6 @@ internal static class MineralChecks
         var frozen = Plan(Job("(O)536", 26, 0, 1), local, 55);
         check(MineRun.Verified(hunt) && MineRun.Verified(frozen) && !MineRun.Covers(hunt, frozen) &&
             !MineRun.Covers(frozen, hunt), "two different final-day returns cannot use one reserved walk");
-        var waiting = new GuideProgress();
-        var earlyTrip = Plan(Job("(O)536"), local, 34);
-        var later = local with { Time = 1200 };
-        waiting.Follow(local, RoutePlanner.Plan(local, [earlyTrip]), null);
-        waiting.Check(new Index([earlyTrip]), later);
-        check(waiting.Deferred(earlyTrip.Id), "unchanged mineral visit eventually yields");
-        waiting.Check(new Index([Plan(Job("(O)536"), later, 35)]), later);
-        check(!waiting.Deferred(earlyTrip.Id), "a new elevator checkpoint advances the search before the first drop");
         check(last.Trip?.Close < 2000 && MineRun.Covers(last, jelly) && !MineRun.Covers(jelly, last) &&
             Plan(Job("(O)536", 29, 0, 1), local, 25).Trip == null &&
             Plan(Job("(O)536", 29, 0, 1), local with { Time = 1900 }).Trip == null,

@@ -60,11 +60,11 @@ internal static class RidgePondChecks
                 Both(ridge, pond) == (west && south ? 70 : RouteTravel.Unreachable), "independent paths " + access);
             check(RouteTravel.Approach(falls, visit, access) == (west || south ? 20 : RouteTravel.Unreachable),
                 "a new entrance scene needs a way out and back");
-            check((GroupStops.ChooseCast([window], t => t, ridge, 1420, access) != null) == (west && south) &&
-                GroupStops.ChooseCast([window], t => t, ridge, 1430, access) == null &&
-                (GroupStops.ChooseCast([window], t => t, falls, 1450, access) != null) == south &&
-                GroupStops.ChooseCast([window], t => t, pond, 1530, access) != null,
-                "last possible start after crossings and a full cast");
+            check((GroupStops.ChooseCast([window], t => t, ridge, 1440, access) != null) == (west && south) &&
+                GroupStops.ChooseCast([window], t => t, ridge, 1450, access) == null &&
+                (GroupStops.ChooseCast([window], t => t, falls, 1510, access) != null) == south &&
+                GroupStops.ChooseCast([window], t => t, pond, 1550, access) != null,
+                "last possible start after crossings and one cast");
             check(GroupStops.ChooseCast([window, local], t => t, falls, 800, access) == local &&
                 GroupStops.ChooseCast([window, local], t => t, pond, 800, access) == window,
                 "keep closer independent waters first");
@@ -82,8 +82,9 @@ internal static class RidgePondChecks
             foreach (int gap in new[] { 30, 40, 50, 60 })
                 check(Trip.SameOuting(local, window, gap, access) == (south && gap is 40 or 50) &&
                     Trip.SameOuting(window, local, gap, access) == (south && gap is 40 or 50) &&
-                    !Trip.SameOuting(window, visit, gap, access) && !Trip.SameOuting(local, new(pond), gap, access),
-                    "only a direct casting side trip shares a bracket");
+                    !Trip.SameOuting(window, visit, gap, access) &&
+                    RouteFacts.Access(new(pond), true, false, true, false, false, false, 1, south) == null,
+                    "only an accessible pond cast passes the provider and shares a visit");
         }
         check(RouteTravel.WalkFrom(ridge, pond, access: open).Contains("southwest") &&
             RouteTravel.WalkFrom(pond, ridge, access: open).Contains("north exit") &&

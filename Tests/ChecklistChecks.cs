@@ -57,6 +57,21 @@ internal static class ChecklistChecks
         Show(morning, second, talk);
         check(Group(morning, second, talk), "all three objectives share opening hours and a destination");
 
+        var mine = Visit("unlock:mines", "Mine") with { Subject = Subject.Unlocks,
+            Trip = GroupStops.Descent(120, 40, true, true) };
+        var guild = Visit("guild", "AdventureGuild") with { Trip = new("AdventureGuild", 1400) };
+        var wing = Visit("wing", "Custom_GE_MonsterResearchWing");
+        foreach (bool original in new[] { true, false })
+        {
+            state = state with { Origin = "Mountain", Time = 1400, Access = new(OriginalMine: original) };
+            board = Start();
+            Show(mine, guild, wing);
+            check(Group(mine, guild, wing), "the Mines, Guild and research wing form one mountain trip with either entrance");
+        }
+        check(!Outing.Compatible(Visit("home", "Farm"), Visit("treasure", Badlands.Cave)),
+            "a path through several outdoor areas does not make a remote cave a farm errand");
+        state = state with { Origin = "Farm", Time = 800, Access = default };
+
         // Start with a valid pair already on display. A closing door alone
         // must not displace the final first-year outdoor sowing opportunity.
         state = state with { Day = 24, Year = 1 };
@@ -97,6 +112,10 @@ internal static class ChecklistChecks
         }
         var beach = Fish("Coastal", "Beach", "1000 1600");
         var river = Fish("River", "Town", "600 1400");
+        check(Outing.Compatible(talk, river) && Outing.Compatible(river, beach) && !Outing.Compatible(talk, beach),
+            "a town catch cannot turn a town conversation into a beach errand");
+        check(!Outing.Compatible(river, beach with { Trip = beach.Trip! with { Map = "Custom_Ridgeside_RidgesideVillage" } }),
+            "the same activity alone does not join a valley trip to a separate region");
         Show(beach, river);
         check(Group(river, beach) && board.Rows[0].Id == river.Id,
             "overlapping fishing windows put the earlier river close first even from the beach");
@@ -105,9 +124,18 @@ internal static class ChecklistChecks
         Show(beach, river, newCatch);
         check(Group(river, beach) && board.Rows[0].Id == river.Id,
             "arriving at the river with another fish available keeps the existing pair");
+        state = state with { Access = new(ValleyCarts: true) };
+        Show(beach, river, newCatch);
+        check(Group(river, beach), "a newly available shortcut does not justify replacing a working pair");
         Show(beach, river, accepted, planting);
         check(Group(river, beach), "Progress deadlines stay in Progress while following Perfection");
         Show(beach, river with { Current = 1, History = History.Complete });
         check(Group(beach), "the beach catch stays eligible after the river catch is recorded");
+        state = state with { Origin = "Beach", Time = 1550 };
+        Show(Fish("Coastal", "Beach", "1000 1600"));
+        check(Group(beach), "at the water a cast is still possible in the last tick of a fishing window");
+        state = state with { Time = 1600 };
+        Show(Fish("Coastal", "Beach", "1000 1600"));
+        check(Group(), "the same fishing step leaves the checklist at the actual close");
     }
 }

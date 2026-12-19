@@ -138,8 +138,9 @@ internal static class VineyardChecks
         var walk = new Trip(west);
         var entrance = new Trip(room, Choice: "event:" + room);
         check(Trip.SameOuting(walk, entrance, 30) && !Trip.SameOuting(walk, entrance, 20) &&
-            !Trip.SameOuting(walk, entrance, 50) && !Trip.SameOuting(walk with { Choice = "event:" + west }, entrance, 30) &&
-            !Trip.SameOuting(entrance, walk, 30), "a short Forest West errand can precede one entrance");
+            !Trip.SameOuting(walk, entrance, 50) && Trip.SameOuting(entrance, walk, 30) &&
+            !Trip.SameOuting(entrance, walk with { Choice = "event:" + west }, 30),
+            "the vineyard shares a door with Forest West but a return scene is a separate visit");
         Ledger(check);
     }
 

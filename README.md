@@ -20,11 +20,13 @@ Farming can serve more than one goal. A crop for a bundle belongs in Progress. A
 
 Progress picks up where your farm is today, even if you install it several years into a save. Accepted quests expiring today and the last chance to plant come first. Otherwise the guide favors starting work that takes days, opening up new areas and finishing work already underway.
 
-For a crop needed by a quest or bundle, buying seeds, planting and harvesting are separate tasks. Seeds in a chest let you skip the purchase. While the crop grows, the guide moves on. When the produce is ready, it can point you to the ripe plant and then the hand-in.
+For a crop needed by a quest or bundle, buying seeds, planting and harvesting are separate tasks. The guide counts stored seeds and growing plants before suggesting a purchase. While the crop grows, the guide moves on. If a bundle needs a fish or mineral, the guide can suggest a fishing spot or mine floors you can reach. It waits for the item to appear in your inventory or storage before recommending that hand-in.
 
 For optional bundle slots the guide prefers the lower value **per item** at the required quality. A stack of five items worth 30g each can win over one worth 100g. Ready hand-ins can share a group even at different destinations. The guide checks your backpack and known storage and tells you when to make room.
 
-The checklist looks for overlapping hours and shared destinations or activities. For two fishing spots it favors the earlier closing window. An ordinary errand appearing nearby won't interrupt a valid group. You decide when to leave and how to spend spare time.
+The checklist groups tasks with overlapping hours. A trip to the Mines can include a stop at the Adventurer’s Guild. Two fishing spots in the valley can share a trip, with the earlier closing window first when possible. Two ready hand-ins stay together without a third unrelated errand.
+
+Take your time. An ordinary errand appearing nearby or a long stretch without a catch won’t replace a valid group. The guide checks access and uses rough travel times for closing hours. You decide how long to keep trying.
 
 Directions can include puzzle answers and story details once a step is available. Optional personal scenes can include a note about when they disappear. The guide won’t put other tasks on hold to preserve a cutscene.
 

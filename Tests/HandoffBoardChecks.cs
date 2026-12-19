@@ -57,7 +57,7 @@ internal static class HandoffBoardChecks
         Publish(board, morning, Visit(), Courier(b));
         check(Gives(board, a, "Pip", "Fox") && board.SkipStop(OrderId), "a complete scan selects the current load before skip");
         Publish(board, morning, Visit(), Courier(a));
-        check(board.Rows is [var remaining] && remaining.Id == "quest:courier" && !board.CanRetry,
+        check(board.Rows is [var remaining] && remaining.Id == "quest:courier",
             "skipping the order covers its other combinations for today");
         Publish(board, morning with { Day = 5 }, Visit(), Courier(a));
         check(Gives(board, b, "Fox", "Pip"), "a new day clears the order skip");
@@ -108,12 +108,12 @@ internal static class HandoffBoardChecks
             lead.Id == OrderId && Shows(lead, "North box") && !Shows(lead, "South box"),
             "the larger alternate leads while the other handoff waits for the door");
         Publish(board, state with { Time = 1000 }, boxes, late);
-        check(board.CanRetry && board.Rows.All(row => row.Id != OrderId),
-            "comparing a larger alternate to the usual smaller stop cannot restart a stalled timer");
+        check(board.Rows.Any(row => row.Id == OrderId && Shows(row, "North box") && !Shows(row, "South box")),
+            "the selected load stays assigned while both handoffs remain possible");
         var updated = OrderVisits.Choose(Order(a, load) with { Current = 1, Needs = [a] }, [south],
             state with { Time = 1010 }, t => t)!;
         Publish(board, state with { Time = 1010 }, updated);
-        check(!board.CanRetry && board.Rows is [var resumed] && resumed.Id == OrderId &&
+        check(board.Rows is [var resumed] && resumed.Id == OrderId &&
             Shows(resumed, "South box") && !Shows(resumed, "North box"),
             "a real counter change restores the remaining delivery with fresh directions");
     }

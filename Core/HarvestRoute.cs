@@ -80,7 +80,7 @@ internal static class HarvestRoute
 
     internal static bool ExpansionGreenhouse(string map) => GrowSite.Greenhouse(map) && map != "Greenhouse";
 
-    internal static bool Interior(string map) => GrowSite.Greenhouse(map) || map is "Coop" or "Barn" or "Shed" or "FarmCave";
+    internal static bool Interior(string map) => GrowSite.Interior(map) || map == "FarmCave";
 
     private const string CropNote = "Leave room in your backpack.";
     private const string PickupNote = CropNote + " Check the journal after pickup.";

@@ -52,7 +52,6 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     internal int EntryStart(int minute) => EntryBlocks?.Next(minute) ?? minute;
     internal bool EntryAvailable(int clock) => RouteFacts.ValidClock(clock) &&
         EntryStart(RouteFacts.Minutes(clock)) == RouteFacts.Minutes(clock);
-    internal int VolcanoSteps { get; init; }
     // Early Help Wanted previews have no itinerary yet. Acceptance reuses
     // the posting's key, so preserve the distinction before and after routing.
     public bool DailyOffer => Id.StartsWith("board:", StringComparison.Ordinal) &&

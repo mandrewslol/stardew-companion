@@ -6,15 +6,15 @@ namespace StardewCompanion;
 internal enum StepPriority { Ordinary, Seasonal, Continue, Unlock, Start, LocalPlanting, LastPlanting, Expiring }
 
 // A possible sequence of appointments isn't necessarily a useful group.
-// Each row needs a reason to go with at least one other row. With at most
-// three rows, that also guarantees one connected group.
+// Every pair must share a destination, a verified entrance or the same work.
 internal static class Outing
 {
     internal const int Limit = 3;
 
     // A date on a calendar entry is not an accepted quest deadline.
     internal static bool Expiring(Page page) => !page.Posting && RoutePlanner.Due(page) &&
-        (page.Subject == Subject.Journal || page.Subject == Subject.Secrets &&
+        (page.Subject == Subject.Journal || page.Subject == Subject.Farm && page.Harvest != null ||
+            page.Subject == Subject.Secrets &&
             page.Id.StartsWith("quest:", StringComparison.Ordinal));
 
     internal static StepPriority Priority(Page page, TravelState state)
@@ -56,24 +56,21 @@ internal static class Outing
          page.Subject == Subject.Journal && page.Trip is { Entry: false } t &&
             (t.Choice == "" || t.DonationStop || t.Deliveries != null));
 
-    internal static bool Fishing(Page page) =>
-        page.Trip?.Choice.StartsWith("cast:", StringComparison.Ordinal) == true;
-
     // Keep ready items together. A nearby errand waits for the next group.
     // All windows must overlap, including the first and third objectives.
     internal static bool Compatible(Page a, Page b)
     {
+        if ((a.CartFor != "" || b.CartFor != "") && a.Item != "" && a.Item == b.Item) return false;
         var first = a.Trip!;
         var second = b.Trip!;
-        return first.Open < second.Close && second.Open < first.Close;
+        if (first.Open >= second.Close || second.Open >= first.Close) return false;
+        return RouteTravel.SameArea(first.Map, second.Map) ||
+            RouteTravel.SameRegion(first.Map, second.Map) && (HandIn(a) && HandIn(b) || first.Cast && second.Cast) ||
+            Entrance(first, second) || Entrance(second, first);
     }
 
-    internal static bool Related(Page a, Page b)
-    {
-        var first = a.Trip!;
-        var second = b.Trip!;
-        return HandIn(a) && HandIn(b) || Fishing(a) && Fishing(b) || RouteTravel.Nearby(first.Map, second.Map);
-    }
+    private static bool Entrance(Trip from, Trip to) => RouteTravel.Doorway(from.Map, to.Map) ||
+        RouteTravel.Transfer(from, to);
 
     internal static bool Connected(RoutePlan plan)
     {
@@ -82,11 +79,7 @@ internal static class Outing
         if (rows.Length is < 1 or > Limit) return false;
         if (!Compatible(rows[0], rows[1]) || rows.Length == 3 &&
             (!Compatible(rows[1], rows[2]) || !Compatible(rows[0], rows[2]))) return false;
-        if (rows.Length == 3 && rows.Count(HandIn) == 2) return false;
-        bool first = Related(rows[0], rows[1]) || SameVisit(plan, 1);
-        if (rows.Length == 2) return first;
-        bool second = Related(rows[1], rows[2]) || SameVisit(plan, 2);
-        return first && second || (first || second) && Related(rows[0], rows[2]);
+        return rows.Length < 3 || rows.Count(HandIn) != 2;
     }
 
     // Among equally useful groups prefer simultaneous work, then a shared

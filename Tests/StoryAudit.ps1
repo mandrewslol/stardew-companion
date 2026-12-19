@@ -934,7 +934,7 @@ if (!$entries.SetEquals($expectedEvents)) {
 # example map is exercised. Keep untested tasks and missing definitions explicit.
 $doors = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
 foreach ($row in Import-Csv -LiteralPath (Join-Path $PSScriptRoot 'Lifecycle/bin/Release/net10.0/scene-doors.tsv') -Delimiter "`t") {
-    Assert-Story ($row.Result -cin 'Grouped','Linked','Script','NoDoor','LocalOnly','NoWalk') 'example result'
+    Assert-Story ($row.Result -cin 'Grouped','Linked','Separate','Script','NoDoor','LocalOnly','NoWalk') 'example result'
     $doors.Add($row.Id, $row)
 }
 Assert-Story ($doors.Count -eq $eventIndex.Count) 'all example IDs'

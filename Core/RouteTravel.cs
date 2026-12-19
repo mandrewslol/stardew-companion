@@ -5,29 +5,27 @@ namespace StardewCompanion;
 // Access, door hours, eligibility and reservations are checked by the caller.
 internal static partial class RouteTravel
 {
-    private sealed record Stop(int Index, string Label);
+    private sealed record Stop(int Index, string Label, string Area, string Region, string? Entrance);
     private static readonly Dictionary<string, Stop> Stops = new(StringComparer.Ordinal);
-    private static readonly Dictionary<string, string> Parents = new(StringComparer.Ordinal);
+    // A building belongs to the area it opens onto. A path or shortcut
+    // between two areas never makes every stop along it a local errand.
+    internal static bool SameArea(string a, string b) => a == b ||
+        Stops.TryGetValue(a, out var x) && Stops.TryGetValue(b, out var y) && x.Area == y.Area;
 
-    // A square and the businesses opening onto it form one destination.
-    // Use map relationships, independent of walking speeds and shortcuts.
-    internal static bool SameArea(string a, string b) =>
-        Parents.GetValueOrDefault(a, a) == Parents.GetValueOrDefault(b, b) ||
-        Parents.GetValueOrDefault(a) == b || Parents.GetValueOrDefault(b) == a;
+    internal static bool SameRegion(string a, string b) => a == b ||
+        Stops.TryGetValue(a, out var x) && Stops.TryGetValue(b, out var y) && x.Region == y.Region;
 
-    internal static bool Nearby(string a, string b) => SameArea(a, b) || OnApproach(a, b) || OnApproach(b, a);
+    internal static bool Doorway(string from, string to) => Stops.GetValueOrDefault(to)?.Entrance == from;
 
-    private static bool OnApproach(string from, string destination)
-    {
-        // Door always adds a new map below an existing one, so nested
-        // interiors and areas beyond an entrance form an acyclic chain.
-        while (Parents.TryGetValue(destination, out var parent))
-        {
-            if (from == parent) return true;
-            destination = parent;
-        }
-        return Trip.Approaches(from, destination);
-    }
+    internal static bool Direct(string from, string to, TravelAccess access) =>
+        SameArea(from, to) && Stops.TryGetValue(from, out var start) && Stops.TryGetValue(to, out var end) &&
+        For(access).First[start.Index, end.Index] == end.Index;
+
+    // Transfers with more than one entrance. The live travel profile
+    // determines whether the crossing itself is open.
+    internal static bool Transfer(Trip from, Trip to) => to.Entry && (to.Via == from.Map ||
+        to.Map is Village or RidgeVisits.Hike && from.Map is "BusStop" or Station or RidgeCalendar.Cliff ||
+        to.Map == Reef.Map && from.Map is InkTrail.Tower or InkTrail.Basement or "IslandWest");
     private static readonly int[][] Walking;
     private static readonly int[,] Next;
     private static readonly string[] Names;
@@ -80,12 +78,17 @@ internal static partial class RouteTravel
     static RouteTravel()
     {
         var links = new List<(int A, int B, int Minutes)>();
-        void Area(string map, string label) => Stops.Add(map, new(Stops.Count, label));
+        void Area(string map, string label, string? area = null, string region = "Valley", string? entrance = null) =>
+            Stops.Add(map, new(Stops.Count, label, area ?? map, region, entrance));
         void Link(string a, string b, int minutes) => links.Add((Stops[a].Index, Stops[b].Index, minutes));
         void Door(string parent, string map, string label, int minutes = 10)
         {
-            Area(map, label);
-            Parents.Add(map, parent);
+            Area(map, label, Stops[parent].Area, Stops[parent].Region, parent);
+            Link(parent, map, minutes);
+        }
+        void Trail(string parent, string map, string label, int minutes, string? region = null)
+        {
+            Area(map, label, region: region ?? Stops[parent].Region, entrance: parent);
             Link(parent, map, minutes);
         }
 
@@ -98,11 +101,11 @@ internal static partial class RouteTravel
         Area("Mountain", "Mountain");
         Area("Beach", "Beach");
         Door("Farm", "BusStop", "Bus Stop", 20);
-        Door("Farm", "Backwoods", "Backwoods", 30);
-        Door("Backwoods", Badlands.Grove, "Enchanted Grove", 30);
-        Door(Badlands.Grove, Badlands.Post, "Castle Village Outpost", 30);
+        Trail("Farm", "Backwoods", "Backwoods", 30);
+        Trail("Backwoods", Badlands.Grove, "Enchanted Grove", 30);
+        Trail(Badlands.Grove, Badlands.Post, "Castle Village Outpost", 30, "Badlands");
         Door(Badlands.Post, Badlands.Rail, "Desert Railway", 20);
-        Door(Badlands.Rail, Badlands.Field, "Crimson Badlands", 20);
+        Trail(Badlands.Rail, Badlands.Field, "Crimson Badlands", 20);
         Door(Badlands.Field, Badlands.Cave, "Treasure Cave", Badlands.Crossing);
         Link("BusStop", "Town", 30);
         Link("Backwoods", "Mountain", 30);
@@ -117,7 +120,7 @@ internal static partial class RouteTravel
         Door("Farm", "Shed", "Shed", 20);
         Door("Farm", "Barn", "Barn", 20);
         Door("Farm", "Coop", "Coop", 20);
-        Door("BusStop", "Custom_GrandpasShedOutside", "Shed clearing", 20);
+        Trail("BusStop", "Custom_GrandpasShedOutside", "Shed clearing", 20);
         Door("Custom_GrandpasShedOutside", "Custom_GrandpasShedRuins", "Grandpa's Shed ruins");
         Door("Custom_GrandpasShedOutside", "Custom_GrandpasShed", "Grandpa's Shed");
         Door("Custom_GrandpasShed", GrowSite.Loft, "Grandpa's Shed greenhouse");
@@ -144,13 +147,13 @@ internal static partial class RouteTravel
         Door("Town", "AbandonedJojaMart", "Abandoned JojaMart", 20);
         Door("Town", Cinema.Map, "Movie theater", 20);
         Door("Town", "CommunityCenter", "Community Center", 20);
-        Door("Town", "Sewer", "Sewers", 20);
+        Trail("Town", "Sewer", "Sewers", 20);
         Door("Sewer", InkTrail.Tunnel, "Mutant Bug Lair", 40);
         Door("Town", CellarOrder.House, "Jenkins residence", 20);
         Door(CellarOrder.House, CellarOrder.Map, "Olivia's cellar");
-        Area(Emporium.Map, "Joja Emporium");
-        Door("Town", "Custom_ShearwaterBridge", "Shearwater Bridge", 30);
-        Door("Town", "Custom_BlueMoonVineyard", "Blue Moon Vineyard", 40);
+        Area(Emporium.Map, "Joja Emporium", "Town", entrance: "Town");
+        Trail("Town", "Custom_ShearwaterBridge", "Shearwater Bridge", 30);
+        Trail("Town", "Custom_BlueMoonVineyard", "Blue Moon Vineyard", 40);
         Link("Forest", "Custom_BlueMoonVineyard", 40);
         Link("Beach", "Custom_BlueMoonVineyard", 40);
         Door("Custom_BlueMoonVineyard", "Custom_SophiaHouse", "Sophia's house");
@@ -162,8 +165,8 @@ internal static partial class RouteTravel
         Door("Forest", "LeahHouse", "Leah's cottage");
         Door("Forest", "WizardHouse", "Wizard's Tower", 20);
         Door(InkTrail.Tower, InkTrail.Basement, "Wizard's basement");
-        Area(Reef.Map,"Fable Reef");
-        Area(Reef.Path,"Island rune");
+        Area(Reef.Map,"Fable Reef", region: Reef.Map);
+        Area(Reef.Path,"Island rune", region: "Island");
         Door(Reef.Map,Reef.Guild,"First Slash guild");
         Door(Reef.Guild,Reef.Hall,"Guest hallway",20);
         Door(Reef.Hall,Reef.Room,"Guest room",20);
@@ -171,19 +174,19 @@ internal static partial class RouteTravel
         Door("Forest", "MasteryCave", "Mastery Cave", 20);
         Door("Forest", "Custom_AndyHouse", "Andy's house", 20);
         Door("Forest", "Custom_MarnieShed", "Marnie's shed");
-        Door("Forest", "Custom_ForestWest", "Forest West", 40);
-        Door("Forest", ForestVisits.Woods, "Junimo Woods", ForestVisits.WoodsMinutes);
-        Door(ForestVisits.West, ForestVisits.Spring, "Sprite Spring", ForestVisits.SpringMinutes);
+        Trail("Forest", "Custom_ForestWest", "Forest West", 40);
+        Trail("Forest", ForestVisits.Woods, "Junimo Woods", ForestVisits.WoodsMinutes);
+        Trail(ForestVisits.West, ForestVisits.Spring, "Sprite Spring", ForestVisits.SpringMinutes);
         Door("Custom_ForestWest", "Custom_AuroraVineyard", "Aurora Vineyard", 30);
         Door("Custom_ForestWest", "Custom_AuroraVineyardRefurbished", "Aurora Vineyard", 30);
         Door("Mountain", "ScienceHouse", "Robin's shop");
         Door("ScienceHouse", "SebastianRoom", "Sebastian's room");
         Door("Mountain", "Tent", "Linus's tent");
-        Door("Mountain", "Railroad", "Railroad", 20);
-        Area(Pondwood.Station, "Pondwood station");
+        Trail("Mountain", "Railroad", "Railroad", 20);
+        Area(Pondwood.Station, "Pondwood station", region: Pondwood.Station, entrance: "Railroad");
         Door(Pondwood.Station, Pondwood.Village, "Pondwood", 20);
         Door(Pondwood.Village, Pondwood.House, "Scarlett's house", 20);
-        Door("Railroad", SwampRoute.Cave, "Railroad cave", 20);
+        Trail("Railroad", SwampRoute.Cave, "Railroad cave", 20, "Swamp");
         Door(SwampRoute.Cave, SwampRoute.Maze, "Forbidden Maze", 10);
         Door(SwampRoute.Maze, SwampRoute.Clearing, "Maze clearing", SwampRoute.ToClearing);
         Door(SwampRoute.Clearing, SwampRoute.House, "Henchman's home");
@@ -196,11 +199,11 @@ internal static partial class RouteTravel
         // The mine entrance depends on SVE configuration. Attach it once
         // per profile so the old entrance cannot create a false shortcut.
         Door("Mountain", Summit, "Adventurer Summit", 30);
-        Door(Summit,Highlands.Field,"Highlands",Highlands.BoatMinutes);
+        Trail(Summit,Highlands.Field,"Highlands",Highlands.BoatMinutes, "Highlands");
         Door(Highlands.Field,Highlands.Cave,"Highlands Cavern",Highlands.FieldMinutes);
         Door(Highlands.Cave,Highlands.Prison,"Highlands Prison",Highlands.CaveMinutes);
         Door(Highlands.Field,Highlands.Post,"Highlands Outpost",20);
-        Area("Mine", "Mines entrance");
+        Area("Mine", "Mines entrance", "Mountain");
         Door(Summit, "AdventureGuild", "Adventurer's Guild");
         Door("AdventureGuild", "Custom_GE_MonsterResearchWing", "Monster research wing");
         Door("Custom_GE_MonsterResearchWing", "Custom_GE_ZinniaRoom", "Zinnia's room");
@@ -211,16 +214,16 @@ internal static partial class RouteTravel
         // a separate transfer, so the two sides have no walking edge.
         const string r = Ridge;
         const string village = Village;
-        Area(village, "Ridgeside Village");
-        Door("BusStop", Station, "Cable car station", 20);
+        Area(village, "Ridgeside Village", region: village);
+        Trail("BusStop", Station, "Cable car station", 20);
         Door(village, r + "RSVCliff", "Ridgeside cliff", 30);
-        Door(village, r + "RSVTheHike", "The Hike", 40);
+        Trail(village, r + "RSVTheHike", "The Hike", 40);
         Door(r + "RSVTheHike", r + "RSVGreenhouse2", "Hike greenhouse", 20);
-        Area(r + "SummitFarm", "Summit Farm");
+        Area(r + "SummitFarm", "Summit Farm", region: village);
         Link(r + "RSVCliff", r + "RSVTheHike", 30);
-        Door(village, r + "Ridge", "The Ridge", 40);
-        Area(RidgeShrine.Falls, "Ridge Falls");
-        Area(RidgePond.Map, "Ridge Pond");
+        Trail(village, r + "Ridge", "The Ridge", 40);
+        Area(RidgeShrine.Falls, "Ridge Falls", region: village, entrance: RidgeShrine.Ridge);
+        Area(RidgePond.Map, "Ridge Pond", region: village, entrance: RidgeShrine.Falls);
         Door(RidgeShrine.Falls, SpiritRoute.Map, "Spirit Realm", 40);
         Door(r + "Ridge", r + "RidgeForest", "Ridge Forest", 40);
         foreach (var trail in RidgeErrand.Trails)
@@ -246,24 +249,24 @@ internal static partial class RouteTravel
         Door(r + "LogCabinHotel2ndFloor", r + "LogCabinHotel3rdFloor", "Hotel third floor");
 
         // A route may start in a remote region. Never infer transport to it.
-        Area("Desert", "Calico Desert");
+        Area("Desert", "Calico Desert", region: "Desert");
         Door("Desert", "SandyHouse", "Oasis", 20);
         Door("Desert", "SkullCave", "Skull Cavern entrance", 30);
-        Area("IslandSouth", "Island landing");
-        Door("IslandSouth", "IslandWest", "Island farm", 40);
+        Area("IslandSouth", "Island landing", region: "Island");
+        Trail("IslandSouth", "IslandWest", "Island farm", 40);
         Door("IslandWest", "IslandFarmHouse", "Island farmhouse", 10);
         Door("IslandWest", "QiNutRoom", "Walnut Room", 30);
         Door("IslandWest", "IslandWestCave1", "Crystal cave", 30);
         Door("IslandWest", "IslandFarmCave", "Gourmand's cave", 20);
         Door("IslandWest", "CaptainRoom", "Shipwreck", 20);
-        Door("IslandSouth", "IslandEast", "Island jungle", 20);
+        Trail("IslandSouth", "IslandEast", "Island jungle", 20);
         Door("IslandEast", "IslandHut", "Island hut");
         Door("IslandEast", "IslandShrine", "Island shrine");
-        Door("IslandSouth", "IslandNorth", "Island north", 30);
+        Trail("IslandSouth", "IslandNorth", "Island north", 30);
         Door("IslandNorth", "IslandFieldOffice", "Field Office", 20);
         Door("IslandNorth", "VolcanoDungeon0", "Volcano entrance", 30);
-        Area(Volcano.Map,"Volcano summit");
-        Door("IslandSouth", "IslandSouthEast", "Southeast beach", 20);
+        Area(Volcano.Map,"Volcano summit", Volcano.Base, "Island", Volcano.Base);
+        Trail("IslandSouth", "IslandSouthEast", "Southeast beach", 20);
         Door("IslandSouthEast", "IslandSouthEastCave", "Pirate Cove", 20);
         Area("Custom_Countryside_ClaireHouse", "Claire's countryside");
         Door("Custom_Countryside_ClaireHouse", "Custom_ClaireHouse", "Claire's house");
@@ -689,8 +692,7 @@ internal static partial class RouteTravel
 
         if (firstStop >= 0 && ExpandedFollowUp.ReservesSlot(pages[firstStop].Id))
             for (int i = 0; i < n; i++)
-                if (i != firstStop && !AfterSchedule(pages[i]) &&
-                    !(pages[firstStop].Id == "event:" + FirstYear.Sophia && FirstYear.ShopAfterVineyard(pages[i]))) return null;
+                if (i != firstStop && !AfterSchedule(pages[i])) return null;
         string? first = null, second = null;
         foreach (var map in pickupMaps)
         {

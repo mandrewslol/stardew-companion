@@ -48,7 +48,8 @@ internal static class VolcanoChecks
             RouteTravel.TravelMinutes("Farm",Map,open.Access)>=RouteTravel.Unreachable &&
             RoutePlanner.Plan(open,[volcano,gate],true)?.Ids.Last()==Id &&
             RoutePlanner.Plan(open,[gate,volcano],true)==null &&
-            Trip.SameOuting(volcano.Trip!,Shortcut,20) && !Trip.SameOuting(volcano.Trip!,Shortcut,40),
+            Trip.SameOuting(volcano.Trip!,Shortcut,20,open.Access) && !Trip.SameOuting(volcano.Trip!,Shortcut,40,open.Access) &&
+            !Trip.SameOuting(volcano.Trip!,Shortcut,20),
             "summit via host gate only, first floor stop before entry");
         check(RoutePlanner.Plan(island,[gate])==null && RoutePlanner.Plan(open,[climb])==null &&
             RoutePlanner.Plan(island with { Origin="Farm" },[climb])==null &&
@@ -132,7 +133,7 @@ internal static class VolcanoChecks
                 Trip? Permit(bool onFloor,bool accessible=true,string? id=null)=>
                     RouteFacts.Access(page.Trip!,true,false,true,onFloor,false,false,10,accessible,id??page.Id);
                 check(page.Trip?.Map==here && Permit(true)!=null && Permit(false)==null && Permit(true,false)==null &&
-                    Permit(true,id:"event:other")==null && page.VolcanoSteps==i*4 &&
+                    Permit(true,id:"event:other")==null &&
                     RoutePlanner.Plan(island,[page])==null && RoutePlanner.Plan(local,[page])?.Path.TravelMinutes==0 &&
                     page.Steps!.Any(s=>s.Contains("[10, 10]")),"only the current floor "+i+" "+page.Id);
             }
@@ -154,19 +155,11 @@ internal static class VolcanoChecks
                     (RoutePlanner.Plan(clock,[combat])!=null)==(minute+Math.Min(120,budgets[i-1])<=1320),
                     "remaining climb on floor "+i+" at "+clock.Time);
             }
-            var watch=new GuideProgress();
-            watch.Follow(local,RoutePlanner.Plan(local,[up]),null);
-            watch.Check(new Index([up]),local with {Time=1200});
-            check(watch.Deferred(Id),"stalled climb "+i);
-            var back=climb with {Trip=Start(Ascent,VolcanoFloor.Name(i-1)),VolcanoSteps=i*4-1};
-            watch.Check(new Index([back]),local with {Time=1210,Origin=back.Trip!.Map});
-            watch.Check(new Index([up]),local with {Time=1220});
-            check(watch.Deferred(Id),"backtracking is not progress "+i);
             var opened=VolcanoFloor.Read(i,new(5,6),new(0,0),true,1,[(new(10,10),true)])!;
             var progress=opened.Guide(up);
-            watch.Check(new Index([progress]),local with {Time=1230});
-            check(!watch.Deferred(Id) && !floor.Same(opened) && !progress.Steps!.Any(s=>s.Contains("[10, 10]")),
-                "opening a gate resumes the climb "+i);
+            panel.Publish(new Index([progress],dayOfMonth:10,here:here),local with {Time=1230});
+            check(!floor.Same(opened) && panel.Rows is [var current] && current.Id==Id &&
+                !current.Directions().Any(s=>s.Contains("[10, 10]")), "opening a gate removes its switch directions "+i);
         }
     }
 

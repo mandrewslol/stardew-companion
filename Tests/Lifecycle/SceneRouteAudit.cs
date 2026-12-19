@@ -41,9 +41,10 @@ internal static class SceneRouteAudit
             output.Add(string.Join('\t', source.Pack, "event:" + id, source.Map, origin, result));
         }
 #if STARTUP
-        if (results.Count(r => r.Result is "Grouped" or "Linked") != 845)
+        if (results.Count(r => r.Result is "Grouped" or "Linked") != 841 ||
+            results.Count(r => r.Result == "Separate") != 4)
             throw new InvalidOperationException("Reconcile changed example doors and co-visits before release. " +
-                string.Join(", ", results.Where(r => r.Result is not ("Grouped" or "Linked" or "Script" or "NoDoor" or "LocalOnly"))));
+                string.Join(", ", results.Where(r => r.Result is not ("Grouped" or "Linked" or "Separate" or "Script"))));
         if (results.Count != 896 || results.Count(r => r.Result == "Script") != 51)
 #else
         if ((results.Count, results.Count(r => r.Result == "Script")) is not ((892, 47) or (896, 48) or (896, 50) or (896, 51)))
@@ -201,14 +202,34 @@ internal static class SceneRouteAudit
 #endif
         var board = new TaskBoard(prefs);
         board.Publish(Snapshot(pages), state);
+        if (RoutePlanner.Plan(state, new[] { entry, entry with { Id = "event:other" } }) != null)
+            throw new InvalidOperationException("Cannot assume two scenes on one entry. " + id);
+#if !BASELINE_PICKER
+        // A remote room and an errand several maps back must each be
+        // reachable, but the guide should present them one at a time.
+        if (map is "Custom_TreasureCave" or "Custom_HighlandsCavernPrison" or "Custom_FirstSlashGuestRoom")
+        {
+            if (board.Rows is not [{ Together: 0 } first]) return "WrongGroup";
+            var remaining = first.Id == entry.Id ? partner : entry;
+            board.Publish(Snapshot([remaining]), state);
+            if (board.Rows is not [{ Together: 0 } next] || next.Id != remaining.Id) return "LostVisit";
+            board.Publish(Snapshot([partner, entry with { Locked = "Entrance closed" }]), state);
+            return board.Rows is [{ Together: 0 } last] && last.Id == partner.Id ? "Separate" : "ClosedDoor";
+        }
+#endif
         if (board.CurrentTrip is not { Ids.Length: 2 } trip || board.Rows.Length != 2 ||
             !trip.Ids.Contains(entry.Id) || !trip.Ids.Contains(partner.Id)) return "NoPair";
         if (map == delivery && trip.Ids[0] != entry.Id) return "EntryOrder";
         bool grouped = map == delivery || map == "Custom_WizardBasement" || approach;
+#if !BASELINE_PICKER
+        // A direct staircase has no intermediate stop. Re-entering the
+        // train station from the village requires a separate crossing.
+        if (map == "Custom_GrampletonSuburbsTrainStation") grouped = false;
+        if (map is "Custom_Ridgeside_LogCabinHotel2ndFloor" or "Custom_Ridgeside_3Bros2ndFloor" or
+            "Custom_Ridgeside_PurpleMansion2ndFloor") grouped = true;
+#endif
         if ((map == "Custom_WizardBasement" || approach) && trip.Ids[0] != partner.Id) return "EntryOrder";
         if (!board.Rows.All(row => row.Together == (grouped ? 1 : 0))) return "NoBracket";
-        if (RoutePlanner.Plan(state, new[] { entry, entry with { Id = "event:other" } }) != null)
-            throw new InvalidOperationException("Cannot assume two scenes on one entry. " + id);
         board.Publish(Snapshot([partner, entry with { Locked = "Entrance closed" }]), state);
         if (board.Rows.Any(row => row.Id == entry.Id || row.Together != 0))
             throw new InvalidOperationException("An inaccessible visit remained in the group. " + id);

@@ -14,7 +14,8 @@ internal static partial class RoutePlanner
     internal static bool Due(Page p) => p.Subject == Subject.Events
         ? p.DueIn == 0 && FirstYearVisit(p)
         : (p.Days == 0 && p.Subject is Subject.Journal or Subject.Calendar or Subject.Secrets ||
-            p.Subject == Subject.Journal && p.DueIn == 0 && !p.Posting) &&
+            (p.Subject == Subject.Journal || p.Subject == Subject.Farm && p.Harvest != null) &&
+                p.DueIn == 0 && !p.Posting) &&
             !ReviewOnly(p) && p.CartFor == "";
     private static bool ReviewOnly(Page p) => p.Trip?.Choice.StartsWith("board:", StringComparison.Ordinal) == true;
     private static bool Advances(Page p) => !ReviewOnly(p) && p.CartFor == "" &&
@@ -125,42 +126,6 @@ internal static partial class RoutePlanner
         return ways.Sum() - 1 <= BusyBudget ? kinds.Values.SelectMany(copies => copies).ToArray() : null;
     }
 
-    // Necessary conditions only. Ignore detours, entry restrictions and
-    // blockers so a visit which survives still needs the full travel solver.
-    private static bool MissesWindow(TravelState state, List<Page> group, Trip extra)
-    {
-        int now = Minutes(state.Time);
-        int Start(Trip t) => Math.Max(Minutes(t.Open), now +
-            RouteTravel.TravelMinutes(state.Origin, t.Map, state.Access));
-        static int End(Trip t) => Math.Min(Minutes(t.Close), 26 * 60 - 1);
-        bool Before(Trip first, Trip second) =>
-            Start(first) + first.Minutes + RouteTravel.TravelMinutes(first.Map, second.Map, state.Access)
-                + second.Minutes <= End(second);
-        foreach (var partner in group)
-        {
-            var other = partner.Trip!;
-            if (!Before(extra, other) && !Before(other, extra)) return true;
-        }
-        // Three appointments may fit pairwise yet miss a common closing.
-        // By each deadline, even zero walking must leave room for all work
-        // due by then. Only deadlines at or after the new job can change.
-        if (group.Count < 2) return false;
-        for (int i = 0; i <= group.Count; i++)
-        {
-            int deadline = i == group.Count ? End(extra) : End(group[i].Trip!);
-            if (deadline < End(extra)) continue;
-            int earliest = Math.Max(now, Minutes(extra.Open)), service = extra.Minutes;
-            foreach (var partner in group)
-            {
-                var other = partner.Trip!;
-                if (End(other) > deadline) continue;
-                earliest = Math.Min(earliest, Math.Max(now, Minutes(other.Open)));
-                service += other.Minutes;
-            }
-            if (earliest + service > deadline) return true;
-        }
-        return false;
-    }
     internal static int IdleBefore(RoutePlan plan, TravelState state, int index)
     {
         var path = plan.Path;
@@ -185,7 +150,7 @@ internal static partial class RoutePlanner
     {
         foreach (var task in tasks)
         {
-            if (task.Casts is { Flexible: true } && !state.Partial)
+            if (task.Casts != null && !state.Partial)
             {
                 foreach (var option in CastSet.Variants(task)) yield return option;
             }
@@ -201,8 +166,7 @@ internal static partial class RoutePlanner
     private static int Earliest(TravelState state, Page page)
     {
         var trip = page.Trip!;
-        if (SearchAttempt.IsSearch(page) && (!SearchAttempt.Valid(page) || !page.Search!.Needed(state)))
-            return int.MaxValue;
+        if (!SearchAttempt.Current(page, state)) return int.MaxValue;
         if (state.FreeSlots <= 0 && ExpandedFollowUp.ReservesSlot(page.Id)) return int.MaxValue;
         if (!RouteFacts.Fits(trip, state.Time, state.Gold) || !RidgeLanding.Allowed(state,page)) return int.MaxValue;
         int walk = RouteTravel.Approach(state.Origin, trip, state.Access);
@@ -334,7 +298,7 @@ internal static partial class RoutePlanner
             p.Trip.Map != rows[i + 1].Trip!.Map || !Outing.SameVisit(group, i + 1)).ToArray();
         if (work.Length != rows.Length)
             return Plan(state, work, preserveOrder: true, timing: timing) ?? group;
-        bool fish = rows.All(Outing.Fishing);
+        bool fish = rows.All(p => p.Trip!.Cast);
         bool DueNow(Page p) => Outing.Expiring(p) && p.Trip!.Open <= state.Time;
         if (fish || !DueNow(rows[0]) && rows.Any(DueNow))
         {
@@ -362,7 +326,7 @@ internal static partial class RoutePlanner
             static bool Small(Page[] pages)
             {
                 if (pages.Length <= 8) return true;
-                if (pages.Length > 80 || !pages.Any(p => p.Handoffs is { Flexible: true } || p.Casts is { Flexible: true })) return false;
+                if (pages.Length > 80 || !pages.Any(p => p.Handoffs is { Flexible: true } || p.Casts != null)) return false;
                 int combinations = 1;
                 foreach (var task in pages.GroupBy(p => p.Id))
                 {
@@ -471,8 +435,8 @@ internal static partial class RoutePlanner
                 starts++;
                 bool conserve = ReferenceEquals(seed, light);
                 bool shortJobs = extraStart && ReferenceEquals(seed, quick);
-                var neighbors = pool.OrderByDescending(p => Outing.Related(seed, p))
-                    .ThenBy(p => conserve ? Demand(p) : default)
+                var neighbors = pool.Where(p => Outing.Compatible(seed, p))
+                    .OrderBy(p => conserve ? Demand(p) : default)
                     .ThenByDescending(Focus)
                     .ThenByDescending(Due)
                     .ThenByDescending(p => Outing.HandIn(p))
@@ -490,8 +454,7 @@ internal static partial class RoutePlanner
                     tried.Clear();
                     foreach (var p in neighbors)
                     {
-                        if (Pondwood.Charge(p.Trip!, ticket) > balance || !Compatible(p) || !Novel(p) ||
-                            Short(p) || MissesWindow(state, group, p.Trip!)) continue;
+                        if (Pondwood.Charge(p.Trip!, ticket) > balance || !Compatible(p) || !Novel(p) || Short(p)) continue;
                         group.Add(p);
                         var trial = Plan(state, group, timing: timing);
                         group.RemoveAt(group.Count - 1);

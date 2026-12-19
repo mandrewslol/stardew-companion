@@ -39,6 +39,9 @@ internal static class SearchAttemptChecks
         var ore = Ore(iron)!;
         var amethyst = Stone(museum)!;
         var dust = Guild(40, 7)!;
+        // A still-valid gem trip survives a new elevator opening. Compare
+        // all three eligible objectives at the next group selection.
+        board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
         Observe(ore, amethyst, dust);
         check(Showing(ore.Id, museum.Id, dust.Id) && board.Rows.All(r => r.Page.Place == "Mine") &&
             board.Rows.Single(r => r.Id == ore.Id).Page.Remaining == 6 &&
@@ -109,7 +112,67 @@ internal static class SearchAttemptChecks
             check(!RouteFacts.Candidate(stale) && RoutePlanner.Search(state, [stale]) == null,
                 "a changed observation invalidates its earlier search");
 
+        var due = Request(iron) with { Days = 0, DueIn = 0 };
+        var today = MineSources.Route(due, iron, Ordinary, 40, true, true, true, 2, Allow)!;
+        var bundle = new Page("bundle:gems", Subject.Bundles, "Minerals", "", State.Blocked,
+            History.Incomplete, Needs: [gem], Options: 1);
+        var missingGem = Stone(GroupStops.SupplyStep(bundle, gem)!)!;
+        var progress = new TaskBoard(new Preferences { SelectedCategory = GuideCategory.Progress, Walkthrough = true });
+        progress.Publish(new Index([today, missingGem, dust, amethyst]), state);
+        check(progress.Rows.Length == 2 && progress.Rows[0].Id == today.Id && progress.Rows[1].Id == missingGem.Id &&
+            progress.Rows.All(r => r.Directions().Any(s => s.Contains("floor 40"))) &&
+            progress.Rows[0].Directions().Any(s => s.Contains("requester")) &&
+            !Outing.HandIn(missingGem) && today.Remaining == 6,
+            "a last-day ore counter joins a missing bundle gem in Progress despite stored ore, without Perfection goals");
+        check(MineSources.Route(due with { DueIn = -1 }, iron, Ordinary, 40, true, true, true, 2, Allow) == null &&
+            MineSources.Route(due, iron, Ordinary, 39, true, true, true, 2, Allow) == null &&
+            GroupStops.SupplyStep(bundle with { GuideOnly = true }, gem) == null,
+            "a deadline cannot open a locked floor, an expired task or an unavailable bundle");
+        BundleCatches(check);
         Forage(check);
+    }
+
+    private static void BundleCatches(Action<bool, string> check)
+    {
+        var first = new Requirement("(O)River", "Riverfin", 1, 0, 0, "") { UnitValue = 40 };
+        var second = new Requirement("(O)Tide", "Tidefin", 2, 0, 1, "Chest") { UnitValue = 50 };
+        var bonus = new Requirement("(O)Bonus", "Rarefin", 1, 0, 0, "") { UnitValue = 200 };
+        var goal = new Page("bundle:fish", Subject.Bundles, "River bundle", "", State.Blocked,
+            History.Incomplete, Needs: [bonus, first, second], Options: 2);
+        var stock = new Stock();
+        stock.Add(new(second.Id, 1, 0, -4, second.Label, "Farm", "Chest", false));
+        var state = new TravelState("Town", 1000, 10, stock, 0) { FreeSlots = 2 };
+        Page Fish(Requirement need, string hours)
+        {
+            var item = GroupStops.SupplyStep(goal, need)!;
+            var windows = GroupStops.CastWindows(need.Id, "Town", " in the river", hours, state.Time);
+            return GroupStops.CastChoices(item, windows, t => t, state.Origin, state.Time, state.Access);
+        }
+        var supplies = new SupplySteps();
+        var original = supplies.Split(goal, (n, _) => (Fish(n, n == first ? "600 1400" : "900 1800"), false), _ => false);
+        var tasks = supplies.Tasks.ToArray();
+        var board = new TaskBoard(new Preferences { SelectedCategory = GuideCategory.Progress, Walkthrough = true });
+        board.Publish(new Index([original, ..tasks]), state);
+        check(original.GuideOnly && tasks.Length == 2 && board.Rows.Length == 2 &&
+            board.Rows[0].Page.Item == first.Id && board.Rows[1].Page.Item == second.Id &&
+            supplies.Seeking(goal.Id, second.Id) && !supplies.Seeking(goal.Id, bonus.Id) &&
+            board.Rows[1].Title.Contains("Catch 1 Tidefin") &&
+            board.Rows.All(r => !Outing.HandIn(r.Page) && r.Directions().Any(s => s.Contains(goal.Title))),
+            "one Progress bundle yields separate catches in closing order, with stored fish and optional unit values respected");
+        var later = Fish(second, "1500 1900");
+        check(RoutePlanner.Search(state, [tasks[0], later])?.Path.Order.Length == 1 &&
+            RoutePlanner.Plan(state with { FreeSlots = 1 }, tasks) == null &&
+            CastSet.Recheck(tasks[0], _ => null) is { Trip: null, GatherToday: null } &&
+            GroupStops.SupplyStep(goal, first with { Stored = 1 }) == null &&
+            GroupStops.SupplyStep(goal with { Hidden = true }, first) == null,
+            "disjoint casts, full slots, failed permits and unavailable requests cannot produce extra catches");
+        var multiple = Fish(first, "600 1400 1500 1900");
+        check(CastSet.Variants(multiple).Count() == 2 &&
+            CastSet.Recheck(multiple, t => t.Open < 1500 ? null : t).Trip?.Open == 1500,
+            "bundle catches retain the same alternate window checks as fresh fishing jobs");
+        stock.Add(new(first.Id, 1, 0, -4, first.Label, "Farm", "Chest", false));
+        check(RoutePlanner.Plan(state, [multiple]) == null && RoutePlanner.Search(state, tasks)?.Ids is [var stillNeeded] &&
+            stillNeeded == tasks[1].Id, "a new stored catch retires only the corresponding material search");
     }
 
     private static void Forage(Action<bool, string> check)
@@ -127,6 +190,8 @@ internal static class SearchAttemptChecks
         var spring = Source(0, "Town");
         var fall = Source(2, "Town");
         var task = Search(spring);
+        check(Search(spring with { Days = 0, DueIn = 0 }) is { } due && Outing.Expiring(due) &&
+            Search(spring with { DueIn = -1 }) == null, "only a live deadline can promote a confirmed forage search");
         check(task is { Place: "Town", Search: not null, Needs: null, GatherToday: null } &&
             RouteFacts.Candidate(task) && task.Steps!.Any(step => step.Contains("vary")),
             "one public seasonal forage source becomes a search without granting an item");

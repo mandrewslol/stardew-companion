@@ -225,6 +225,7 @@ internal sealed partial class Scanner
         // Stock and equipment cannot satisfy a fresh-catch requirement.
         if (IsFish(id))
         {
+            if (unavailableCasts.Contains(need)) return SupplyRoute.Unknown;
             var (locked, check) = FishGate(id);
             if (locked != "") return new(Locked: locked);
             if (check != "") return new(Check: check);
@@ -282,13 +283,15 @@ internal sealed partial class Scanner
         return route with { PlantingStart = start };
     }
 
-    private (Page? Action, bool Growing) CropAction(Requirement need, int deadline)
+    private (Page? Action, bool Growing) SupplyAction(Page goal, Requirement need, int missing)
     {
-        if (!harvests.TryGetValue(need.Id, out var seeds)) return default;
-        int missing = need.Missing;
+        if (!harvests.TryGetValue(need.Id, out var seeds))
+            return (need.Missing > 0 ? FieldAction(goal, need) : null, false);
+        int deadline = limits.GetValueOrDefault(goal.Id);
         if (crops.TryGetValue(need.Id[3..], out var plots) && CropGroup.Existing(plots) is { } plot)
         {
-            if (plot.Verb == "Harvest") return (CropHarvest(need), false);
+            if (plot.Verb == "Harvest")
+                return (CropHarvest(need with { Quantity = missing, Bag = 0, Stored = 0 }), false);
             if (!plot.YieldDays.HasValue) return default;
             missing = CropSteps.Unplanted(missing, seeds.Min(s => s.Crop.HarvestMinStack), plots, deadline);
             if (missing == 0) return (null, true);
@@ -313,13 +316,15 @@ internal sealed partial class Scanner
         return (buy, false);
     }
 
-    private bool DirectCropRequest(Page page)
+    private bool DirectSupplyRequest(Page page)
     {
-        if (Partial || !stock.Complete || page.CartFor != "" || page.Needs is not { Length: > 0 } needs)
-            return false;
-        if (page.Subject == Subject.Bundles) return needs.Any(n => n.Missing > 0 && harvests.ContainsKey(n.Id));
-        return page.Subject == Subject.Journal && needs.Length == 1 && requests.ContainsKey(page.Id) &&
-            (!needs[0].Fresh || harvestTargets.ContainsKey(page.Id)) && harvests.ContainsKey(needs[0].Id);
+        if (Partial || !stock.Complete || page.CartFor != "" || page.Subject is not (Subject.Bundles or Subject.Journal) ||
+            page.Needs is not { Length: > 0 } needs) return false;
+        if (page.Subject == Subject.Journal && (needs.Length != 1 ||
+            needs[0].Fresh && !harvestTargets.ContainsKey(page.Id) ||
+            !requests.ContainsKey(page.Id) && !(needs[0].Missing == 0 && page.Item == needs[0].Id))) return false;
+        return needs.Any(n => harvests.ContainsKey(n.Id) || !n.Fresh && n.Missing > 0 &&
+            (casts.ContainsKey(n.Id) || MineSources.Find(n) != null));
     }
 
     private IEnumerable<int> ApplySeasons()
@@ -336,7 +341,7 @@ internal sealed partial class Scanner
             seeds.Add((seed, crop));
         }
         var gate = new MaterialGate(Pages, Source);
-        var cropTasks = new Dictionary<string, Page>(StringComparer.Ordinal);
+        var supplies = new SupplySteps();
         for (int i = 0; i < Pages.Count; i++)
         {
             if (i % 80 == 79) yield return 0;
@@ -384,13 +389,12 @@ internal sealed partial class Scanner
                 // The mine search has its own time, gear and access checks in
                 // Routes. Never turn it into an untimed gathering suggestion.
                 if (!posted && MineSupply(page) != null) continue;
-                if (!posted && DirectCropRequest(page))
+                if (!posted && DirectSupplyRequest(page))
                 {
-                    int left = limits.GetValueOrDefault(page.Id);
                     var original = page;
-                    page = Pages[i] = CropSteps.Split(page, cropTasks, n => CropAction(n, left),
+                    page = Pages[i] = supplies.Split(page, (n, missing) => SupplyAction(original, n, missing),
                         n => Source(n) is { Proven: true, Finish: 0 });
-                    if (!ReferenceEquals(page, original)) ReviewCart(page);
+                    if (!ReferenceEquals(page, original)) ReviewCart(page, supplies);
                     if (page.GuideOnly) continue;
                 }
                 if (posted && limits.TryGetValue(page.Id, out int deadline))
@@ -422,6 +426,6 @@ internal sealed partial class Scanner
                     Pages[i] = page with { Uncertain = "Timing or material checks incomplete." };
             }
         }
-        Pages.AddRange(cropTasks.Values);
+        Pages.AddRange(supplies.Tasks);
     }
 }

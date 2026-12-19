@@ -192,9 +192,10 @@ internal static class MineRunChecks
         Publish(next with { Origin = "SkullCave", Time = 830 }, shortRun, longRun);
         var idle = next with { Origin = "SkullCave", Time = 1130 };
         Publish(idle, shortRun, longRun);
-        check(board.CanRetry && !board.HasTrip, "an idle entrance cannot consume ten hours or repeat under another label");
+        check(board.Rows.Single().Id == longRun.Id && Shows(shortRun.Title),
+            "an unfinished group stays visible while the cavern run is available");
         Publish(idle, shortRun, Example("QiChallenge5", 1));
-        check(board.HasTrip && !board.CanRetry && Shows(shortRun.Title), "observed floor progress releases the group");
+        check(board.HasTrip && Shows(shortRun.Title), "observed floor progress keeps the shared descent");
         Publish(idle, shortRun, longRun with { History = History.Complete });
         check(board.Rows.Single().Id == shortRun.Id && !Shows(longRun.Title),
             "finishing an order cannot finish a separate journal quest");

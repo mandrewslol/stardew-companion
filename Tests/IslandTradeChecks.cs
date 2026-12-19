@@ -89,14 +89,5 @@ internal static class IslandTradeChecks
         }
         check(IslandTrade.Read(true, true, false, new()) == null && IslandTrade.Read(true, false, true, new()) == null,
             "missing item and finished quest never restart");
-        var progress = new GuideProgress();
-        var first = At(1);
-        var visit = Plan(Read(1, first), first);
-        progress.Follow(first, RoutePlanner.Plan(first, new[] { visit }), null);
-        progress.Check(new Index(new[] { visit }), first with { Time = 1310 });
-        check(progress.Deferred(visit.Id), "stall holds current exchange");
-        var second = At(2);
-        progress.Check(new Index(new[] { Plan(Read(2, second), second) }), second with { Time = 1320 });
-        check(!progress.Deferred(visit.Id), "new item releases the next stage under the same key");
     }
 }

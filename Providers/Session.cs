@@ -508,7 +508,6 @@ internal sealed class Session : IDisposable
             // Avoid retrying the same broken provider setup on every frame.
             retryDelay = retryDelay == 0 ? 30u : Math.Min(600u, retryDelay * 2);
             Partial = dirty = true;
-            Board.InterruptGuide(false);
             outdated = true;
             published = false;
             lastScan = 0;

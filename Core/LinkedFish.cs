@@ -53,7 +53,7 @@ internal static class LinkedFish
     };
 
     internal static bool Attempt(Page page, Requirement need) =>
-        need.Missing == 1 && Order(page) && page.Trip is { } trip && RidgePond.Cast(trip) &&
+        need.Missing == 1 && Order(page) && page.Trip is { Cast: true } trip &&
         trip.Choice == "cast:" + need.Id && Water(need, trip.Map);
 
     internal static Page Next(Page page, TravelState state, bool box, int slots, Func<Trip, Trip?> permit,

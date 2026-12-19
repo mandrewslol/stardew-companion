@@ -135,7 +135,7 @@ internal sealed record CatchSeason
             StringComparison.OrdinalIgnoreCase) &&
         page is { Subject: Subject.Fishing, Active: true, History: History.Incomplete, Catalogue: true,
             Current: 0, Target: 1, Days: null, Seasonal: null, PriorCompletion: false, GuideOnly: false,
-            Needs: null, GatherToday: null, Trip: { Minutes: 30, Cost: 0, Via: null, BeforeLeaving: false } cast } &&
+            Needs: null, GatherToday: null, Trip: { Cast: true } cast } &&
         page.Item == item && page.Id == "fish:" + item[3..] && cast.Choice == "cast:" + item &&
         page.Casts?.MultipleSpecies != true && RouteFacts.Candidate(page);
 }

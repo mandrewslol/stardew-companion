@@ -25,8 +25,7 @@ internal static class Introductions
         !page.GuideOnly && page.Needs is not { Length: > 0 } && page.Options == 0 &&
         page.Days is not > 0 && page.Seasonal is not { Wait: > 0 } && page.CartFor == "";
 
-    // Keep the live remaining count for GuideProgress. Only this kind of
-    // visit can begin with introductions still outstanding.
+    // Limit each visit to the live number of introductions still outstanding.
     internal static bool Verified(Page page) => Outstanding(page) &&
         page.Trip is { Choice: Choice, Cost: 0 } trip && Public(trip.Map) &&
         trip.Minutes > 0 && trip.Minutes % MinutesEach == 0 && trip.Minutes / MinutesEach <= Limit &&

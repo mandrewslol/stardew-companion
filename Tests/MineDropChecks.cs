@@ -107,14 +107,6 @@ internal static class MineDropChecks
             board.Publish(new Index([last, floorGoal], dayOfMonth: 8, here: "Mine"), Here);
             check(!Directions().Contains("4 left") && Directions().Contains("floor 120"),
                 "the descent remains when the kill request disappears " + key);
-            var progress = new GuideProgress();
-            var prep = Search(job, Gear with { Depth = start - 6 });
-            var later = Here with { Time = 1200 };
-            progress.Follow(Here, RoutePlanner.Plan(Here, [prep]), null);
-            progress.Check(new Index([prep]), later);
-            check(progress.Deferred(prep.Id), "a stalled descent yields " + key);
-            progress.Check(new Index([Search(job, Gear with { Depth = start - 5 })]), later);
-            check(!progress.Deferred(prep.Id), "reopen on a newly reached checkpoint " + key);
         }
     }
 }

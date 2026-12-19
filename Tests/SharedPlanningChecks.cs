@@ -37,7 +37,7 @@ internal static class SharedPlanningChecks
                     if (result.CompareTo(best) < 0) best = result;
                     return;
                 }
-                if ((mask & 1) == 0) Try(mask | 1, now + 30, now);
+                if ((mask & 1) == 0) Try(mask | 1, now + 10, now);
                 if ((mask & 10) == 8) Try(mask | 2, Math.Max(now, firstOpen) + 10, fished);
                 if ((mask & 4) == 0) Try(mask | 4, Math.Max(now, nextOpen) + 10, fished);
                 if ((mask & 8) == 0) Try(mask | 8, now + 10, fished);
@@ -46,7 +46,7 @@ internal static class SharedPlanningChecks
             var a = errand with { Trip = new("Town", Open: Clock(480 + firstOpen)),
                 Needs = pickup ? [Acquisition.FromStock(stock, "Ink", "Ink", 1)] : null };
             var b = second with { Trip = new("Town", Open: Clock(480 + nextOpen)) };
-            var window = peer with { Trip = cast with { Open = Clock(480 + start), Close = Clock(510 + start + slack) } };
+            var window = peer with { Trip = cast with { Open = Clock(480 + start), Close = Clock(490 + start + slack) } };
             Page[] all = [a, window, b, lead];
             var path = RoutePlanner.Search(state, all)?.Path;
             int index = path == null ? -1 : Array.FindIndex(path.Order, p => p.Id == lead.Id);
@@ -65,8 +65,8 @@ internal static class SharedPlanningChecks
         }
         check(shared > 0 && separate > 0, "the timing comparison includes both overlapping and unreachable extra goals");
 
-        var solo = errand with { Trip = new("Town", Close: 830, Minutes: 30) };
-        var urgent = lead with { Trip = cast with { Close = 830 } };
+        var solo = errand with { Trip = new("Town", Close: 810) };
+        var urgent = lead with { Trip = cast with { Close = 810 } };
         var study = peer with { Trip = urgent.Trip };
         var mismatch = study with { Trip = study.Trip! with { Note = "Other fishing area" } };
         check(RoutePlanner.Search(state, [solo, urgent, study])?.Path.Order is [var first] && first == urgent &&
@@ -89,7 +89,7 @@ internal static class SharedPlanningChecks
         for (int i = 0; i < 3; i++)
         {
             repeats.Publish(new Index([lead, study, ink], dayOfMonth: 7, here: "Town"), state);
-            check(repeats.CurrentTrip?.Path is { Arrival: [800, 840], PickupBefore: [1] } &&
+            check(repeats.CurrentTrip?.Path is { Arrival: [800, 820], PickupBefore: [1] } &&
                 repeats.Rows.Any(row => row.Id == lead.Id && row.Together > 0),
                 "a refresh cannot move the chest ahead of the shared cast and lose its closing window");
         }

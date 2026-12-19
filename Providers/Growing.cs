@@ -8,6 +8,7 @@ namespace StardewCompanion;
 internal sealed partial class Scanner
 {
     private HashSet<GameLocation>? emptyPots;
+    private GameLocation? potRoom;
     private List<GrowSite>? growingSites;
 
     private static PlantRule PlantingRule(string seed, CropData crop)
@@ -73,6 +74,10 @@ internal sealed partial class Scanner
         return GrowSite.Soil(map, location.IsOutdoors, location.SeedsIgnoreSeasonsHere(), data?.CanPlantHere ?? location.IsFarm, open);
     }
 
+    private bool PlantingRoom(string map) => GrowSite.Greenhouse(map) ? ProtectedSoil(map) :
+        potRoom is { } room && HarvestRoute.Map(room.Name) == map && PotAccess(room) &&
+        room.objects.Pairs.Any(entry => entry.Value is IndoorPot pot && EmptyPot(room, pot));
+
     // Resolve the sites once per scan, after World has seen all locations.
     // Exact planting visits separately verify an empty watered tile.
     private List<GrowSite> GrowingSites()
@@ -83,6 +88,7 @@ internal sealed partial class Scanner
             foreach (var room in emptyPots)
                 if (PotAccess(room))
                 {
+                    potRoom = room;
                     string name = room.ParentBuilding is { } b
                         ? $"{BuildingLabel(b.buildingType.Value)} ({b.tileX.Value}, {b.tileY.Value})"
                         : RouteTravel.Label(room.Name);

@@ -91,11 +91,4 @@ internal static class Pondwood
             to == Station && from == House);
     }
 
-    internal static bool Together(Trip a, Trip b, int gap)
-    {
-        if (a.Map == "Railroad" && b.Map == Station && b.Entry) return gap is >= Ride and <= Ride + 10;
-        if (a.Map == Station && b.Map == "Railroad" && !b.Entry) return gap is >= Ride and <= Ride + 10;
-        return gap is >= 20 and <= 30 && (a.Map,b.Map) is
-            (Station,Village) or (Village,Station) or (Village,House) or (House,Village);
-    }
 }

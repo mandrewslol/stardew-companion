@@ -625,7 +625,7 @@ internal sealed partial class Scanner
         // Keep the exact accepted requirement. A posting may reuse its ID,
         // and a fresh pickup must use the outstanding journal counter.
         if (!board && !q.completed.Value && !q.destroy.Value && locked == "" && uncertain == "" &&
-            q.daysLeft.Value != 1 && !string.IsNullOrWhiteSpace(target) && target != "null")
+            !string.IsNullOrWhiteSpace(target) && target != "null")
         {
             if (q is ResourceCollectionQuest r && q.GetType() == typeof(ResourceCollectionQuest) &&
                 r.numberCollected.Value >= 0 && r.numberCollected.Value < r.number.Value &&

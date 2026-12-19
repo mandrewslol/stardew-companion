@@ -141,10 +141,10 @@ internal static class FishingBoardChecks
         var peer = Collection(Early(Shore), Pier(Shore));
         var board = new TaskBoard(Settings());
         Publish(board, state, Meeting(), request, peer);
-        check(Shows(board, "2 goals") && board.SkipStop(request.Id) && !board.CanRetry,
+        check(Shows(board, "2 goals") && board.SkipStop(request.Id),
             "the selected shared cast can be explicitly skipped");
         Publish(board, state, peer, Meeting(), request);
-        check(!Shows(board, "off the pier") && !Shows(board, "Fishing collection") && !board.CanRetry,
+        check(!Shows(board, "off the pier") && !Shows(board, "Fishing collection"),
             "reordering an identical book cannot revive the skipped pier attempt under its companion");
         Publish(board, state with { Day = 8 }, peer, request, Meeting());
         check(Shows(board, "off the pier") && Shows(board, "2 goals"),

@@ -32,7 +32,7 @@ internal sealed class SharedGoals
 
         internal void Add(Page lead, Page peer, Benefit value, bool encounter = false)
         {
-            if (peer.Casts is { Flexible: true })
+            if (peer.Casts != null)
             {
                 casts ??= new(StringComparer.Ordinal);
                 if (!casts.TryGetValue(peer.Id, out var group))

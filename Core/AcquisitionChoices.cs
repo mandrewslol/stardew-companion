@@ -70,8 +70,7 @@ internal sealed partial class TaskBoard
             !book.Pages.TryGetValue("item:" + need.Id, out var item) || item.Supply is { Ready: > 0 }) return null;
         var recipe = AcquisitionChoices.Best(AcquisitionChoices.Methods(book, item, need.Id),
             need.Missing, out bool stocked);
-        if (!stocked || recipe is not { Subject: Subject.Crafting } ||
-            skipped.Contains(recipe.Id) || progress.Deferred(recipe.Id)) return null;
+        if (!stocked || recipe is not { Subject: Subject.Crafting } || skipped.Contains(recipe.Id)) return null;
         int batches = AcquisitionChoices.Batches(need.Missing, recipe);
         var materials = new Requirement[recipe.Needs!.Length];
         for (int i = 0; i < materials.Length; i++)

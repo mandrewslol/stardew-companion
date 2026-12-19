@@ -14,35 +14,16 @@ internal sealed partial class TaskBoard
     private readonly HashSet<string> completed = new(StringComparer.Ordinal);
     private readonly HashSet<string> cappedFriends = new(StringComparer.Ordinal);
     private readonly HashSet<(string Id, int Points, int Target)> resumedFriends = new();
-    private readonly GuideProgress progress = new();
     private readonly SharedActions sharedActions = new();
-    private readonly Dictionary<string, (Trip Visit, bool Due, SearchAttempt? Search)> visits = new(StringComparer.Ordinal);
     private bool preparing, preserveOrder, changedPath;
     public bool GuidePaused => travel?.Partial == true;
-    private int retryRevision = -1;
-    private bool retryAvailable;
-    public bool CanRetry
-    {
-        get
-        {
-            if (retryRevision != Revision)
-            {
-                retryAvailable = !GuidePaused && progress.HasDeferred &&
-                    VisibleTasks.Any(p => (progress.Deferred(p.Id) || sharedActions.Held(p, deferredOnly: true)) && !skipped.Contains(p.Id) &&
-                        !routeIds.Contains(p.Id) && Eligible(p) && (Timed(p) || Preparatory(p)));
-                retryRevision = Revision;
-            }
-            return retryAvailable;
-        }
-    }
     public int GuideSequence { get; private set; }
     public RoutePlan? CurrentTrip { get; private set; }
     public Preparation? CurrentPrep { get; private set; }
     public bool HasTrip => routeIds.Count != 0;
 
     private bool Timed(Page p) => RoutePlanner.Candidate(p) && !BetterCartAlternative(p);
-    private bool Consider(Page p) => Eligible(p) && !skipped.Contains(p.Id) &&
-        !progress.Deferred(p.Id) && !sharedActions.Held(p);
+    private bool Consider(Page p) => Eligible(p) && !skipped.Contains(p.Id) && !sharedActions.Held(p);
     private bool Eligible(Page p) => p.Days is not > 0 && p.Seasonal is not { Wait: > 0 } && GuideAccess(p);
     private bool GuideAccess(Page p) => IsCandidate(p) && Allowed(p) && p.Action.Length > 0 && p.Uncertain == "" &&
         !completed.Contains(p.Id);
@@ -162,7 +143,6 @@ internal sealed partial class TaskBoard
 
     internal void InterruptGuide(bool newDay)
     {
-        progress.Pause();
         if (newDay && travel == null) { skipped.Clear(); skippedOffers.Clear(); }
     }
 
@@ -172,8 +152,7 @@ internal sealed partial class TaskBoard
         // Walking toward them alone should not select a different group.
         // UpdateTrip rechecks funds, room and stock. Buying supplies can change
         // all three without invalidating the remaining steps at this stop.
-        changedPath = travel != null && (travel.Access != state.Access ||
-            travel.Items.Complete != state.Items.Complete || travel.Partial != state.Partial);
+        changedPath = travel != null && (travel.Items.Complete != state.Items.Complete || travel.Partial != state.Partial);
         if (travel != null && (travel.Day, travel.Season, travel.Year) != (state.Day, state.Season, state.Year))
         {
             routeIds.Clear();
@@ -182,8 +161,7 @@ internal sealed partial class TaskBoard
             resumedFriends.Clear();
             skipped.Clear();
             skippedOffers.Clear();
-            progress.Reset();
-            sharedActions.Reset(newDay: true);
+            sharedActions.Reset();
             preserveOrder = false;
         }
         if (!state.Partial)
@@ -195,11 +173,9 @@ internal sealed partial class TaskBoard
                     job.History != History.Incomplete || job.Posting ||
                     job.Trip == null && !Preparatory(job)) return false;
                 skipped.Remove(id);
-                progress.Forget(id);
                 return true;
             });
-        progress.Check(next, state);
-        if (!state.Partial) sharedActions.Check(next, progress, completed);
+        if (!state.Partial) sharedActions.Check(next, completed);
         travel = state;
         Sync(next);
         AdvanceGuide();
@@ -210,17 +186,6 @@ internal sealed partial class TaskBoard
     {
         if (travel == null || travel.Partial || book == null) return;
         ChooseNext();
-        progress.Follow(travel, CurrentTrip, CurrentPrep);
-    }
-
-    public void RetryGuide()
-    {
-        if (!CanRetry) return;
-        progress.Reset();
-        sharedActions.Reset();
-        if (HasTrip) ClearGroup();
-        Sync(book!);
-        AdvanceGuide();
     }
 
     private StepPriority PreparationPriority(Page page, string item)
@@ -232,55 +197,37 @@ internal sealed partial class TaskBoard
         return travel!.Origin is "Farm" or "FarmHouse" ? StepPriority.LocalPlanting : StepPriority.Start;
     }
 
-    // An ordinary new errand or a moving NPC shouldn't reshuffle a group.
-    // Track actual deadlines and actions with shared progress separately.
-    private static bool Watch(Page p) => RoutePlanner.Due(p) || p.Search != null ||
-        p.Trip is { Meeting: null, Deliveries: null } && !Outing.Fishing(p) && SharedActions.Supported(p);
-
-    private IEnumerable<Page> SearchVisits(Page[] pool)
+    // Sync already rechecked every remaining action. A new ordinary task
+    // never replaces a valid group, including one still gathering supplies.
+    private bool KeepGroup()
     {
-        visits.Clear();
-        foreach (var p in pool)
-        {
-            if (!Timed(p)) continue;
-            if (Watch(p)) visits[p.Id] = (p.Trip!, RoutePlanner.Due(p), p.Search);
-            yield return p;
-        }
-    }
-
-    private bool KeepTrip(RoutePlan current)
-    {
-        bool canPlant = OutlookReady && !current.Path.Order.Any(Outing.Expiring);
-        int seen = 0;
+        var current = CurrentTrip?.Path.Order ?? CurrentPrep?.Order;
+        if (current == null || changedPath) return false;
+        if (current.Any(Outing.Expiring)) return true;
+        bool planting = current.Any(StartsToday);
         foreach (var p in VisibleTasks)
         {
-            if (Timed(p) && Watch(p) && Consider(p))
-            {
-                if (!visits.TryGetValue(p.Id, out var prior) || prior != (p.Trip!, RoutePlanner.Due(p), p.Search)) return false;
-                seen++;
-            }
-            if (!routeIds.Contains(p.Id) && (canPlant && StartsToday(p) ||
-                Preparatory(p) && Outing.Expiring(p)) && Consider(p)) return false;
+            if (routeIds.Contains(p.Id) || !(RoutePlanner.Due(p) || !planting && StartsToday(p))) continue;
+            if (Consider(p) && (Timed(p) || Preparatory(p))) return false;
         }
-        return seen == visits.Count;
+        return true;
     }
 
     private void ChooseNext()
     {
-        if (travel == null || book == null) return;
-        // Keep a working trip stable. Reconsider when an urgent new task
-        // arrives, a timed step supersedes gathering, or a visit no longer fits.
-        if (CurrentTrip is { } current && !changedPath && KeepTrip(current)) return;
+        if (travel == null || book == null || KeepGroup()) return;
         var pool = NextActions().ToArray();
-        var plan = RoutePlanner.Search(travel, SearchVisits(pool), GoalLinks());
+        var plan = RoutePlanner.Search(travel, pool.Where(Timed), GoalLinks());
         if (plan != null) plan = SharedActions.CombineShipments(travel, plan, pool);
         var prep = pool.Any(Preparatory) ? Prepare(pool) : null;
         if (prep != null && plan != null)
         {
             var lead = plan.Path.Order.Max(p => Outing.Priority(p, travel));
             var next = PreparationPriority(prep.Order[0], prep.CropItem);
-            bool shared = prep.Order.Length > 1 && (prep.Map != null || travel.Origin is "Farm" or "FarmHouse") &&
-                plan.Path.Order.All(p => p.Trip is { Close: 2600, BeforeLeaving: false, Entry: false, Choice: "" });
+            // A common shortage alone gives no evidence that it can be
+            // resolved here. Keep an actionable visit ahead of that list.
+            bool shared = prep.Map != null && prep.Order.Length > 1 && plan.Path.Order.All(p =>
+                !Outing.HandIn(p) && p.Trip is { Close: 2600, BeforeLeaving: false, Entry: false, Choice: "" });
             if (next > lead || next == lead && (shared || plan.Path.Order.All(p => p.Posting)))
                 plan = null;
         }
@@ -346,7 +293,7 @@ internal sealed partial class TaskBoard
             return true;
         }
         if (!routeIds.Remove(id)) return false;
-        sharedActions.HoldTogether(id, skipped: true);
+        sharedActions.HoldTogether(id);
         Skip();
         Expanded = null;
         Sync(book!);
@@ -392,6 +339,7 @@ internal sealed partial class TaskBoard
     private void UpdateTrip(RoutePlan? justPlanned)
     {
         var prior = CurrentTrip;
+        var priorPrep = CurrentPrep;
         int previousCatches = sharedActions.SharedCatches;
         sharedActions.ClearGroup();
         CurrentPrep = null;
@@ -401,6 +349,9 @@ internal sealed partial class TaskBoard
         {
             CurrentPrep = Prepare(Active.Where(s => routeIds.Contains(s.Id) && Eligible(s.Page)).Select(s => s.Page));
             if (CurrentPrep == null) return;
+            // A lost method (e.g. ingredients spent elsewhere) may leave a
+            // different way to obtain the same item under the original ID.
+            changedPath |= priorPrep != null && priorPrep.Map == CurrentPrep.Map && priorPrep.Reason != CurrentPrep.Reason;
             var rows = CurrentPrep.Order.Select((p, i) =>
                 GatherRow(Active.First(x => x.Id == p.Id), CurrentPrep, i)).ToArray();
             Active = rows.Concat(Active.Where(s => !rows.Any(row => row.Id == s.Id))).ToArray();
@@ -410,6 +361,7 @@ internal sealed partial class TaskBoard
             .OfType<Page>().Where(p => Eligible(p) && Timed(p)).ToArray();
         if (remaining.Length > 0)
         {
+            changedPath |= prior?.Path.Order.Any(p => RoutePlanner.Due(p) && !routeIds.Contains(p.Id)) == true;
             if (justPlanned != null && justPlanned.Ids.SequenceEqual(remaining.Select(p => p.Id)))
                 CurrentTrip = justPlanned;
             else
@@ -419,13 +371,14 @@ internal sealed partial class TaskBoard
                     var primary = book!.Pages[remaining[i].Id];
                     if (primary.Handoffs == null && primary.Casts == null)
                     {
-                        changedPath |= prior?.Path.Order.Any(p => p.Id == primary.Id && (p.Casts != null || p.Handoffs != null)) == true;
+                        changedPath |= prior?.Path.Order.Any(p => p.Id == primary.Id && p.Trip != primary.Trip &&
+                            (p.Casts != null || p.Handoffs != null)) == true;
                         continue;
                     }
                     if (prior?.Path.Order.FirstOrDefault(p => p.Id == primary.Id) is not { } old)
                     {
                         remaining[i] = primary;
-                        changedPath |= primary.Handoffs?.Flexible == true || primary.Casts?.Flexible == true;
+                        changedPath |= primary.Handoffs?.Flexible == true || primary.Casts != null;
                         continue;
                     }
                     remaining[i] = primary.Casts is { } casts ? casts.Resume(primary, old, out bool changed) :
@@ -434,7 +387,7 @@ internal sealed partial class TaskBoard
                 }
                 // A delivery that needed a competing item may have been
                 // skipped or changed. Give the larger load another chance.
-                if (prior != null && (previousCatches > 0 || remaining.Any(p => p.Handoffs?.Flexible == true || p.Casts?.Flexible == true)))
+                if (prior != null && (previousCatches > 0 || remaining.Any(p => p.Handoffs?.Flexible == true || p.Casts != null)))
                     changedPath |= HandoffSet.ChangedPartners(prior.Path.Order, remaining);
                 // The same stops can have several legal chest orders. Recheck
                 // today's visible peers before moving a pickup across a window.
@@ -551,6 +504,7 @@ internal sealed partial class TaskBoard
                 steps = steps.Append("Read the posting. Choose it only if you want to take the job.");
             else if (page.Trip.Choice.StartsWith("cast:", StringComparison.Ordinal))
             {
+                if (others == null && GroupStops.MaterialCast(page)) steps = steps.Append(page.Steps![0]);
                 if (page.Subject == Subject.Journal && page.Steps is { Length: > 0 } && page.Id.StartsWith("order:", StringComparison.Ordinal))
                     steps = steps.Concat(page.Steps);
                 if (others == null) steps = steps.Append("Recheck your progress after fishing.");
@@ -583,7 +537,6 @@ internal sealed partial class TaskBoard
                 Page = page with { Steps = steps.ToArray() }
             });
         }
-        changedPath |= previousCatches != sharedActions.SharedCatches;
         ordered.AddRange(Active.Where(s => !trip.Path.Order.Any(p => p.Id == s.Id)));
         Active = ordered.ToArray();
     }

@@ -43,11 +43,11 @@ internal static class ProgressionChecks
         var plant = Next(seeds, home)!;
         var growing = new Page("quest:grow", Subject.Journal, "Produce", "", State.Today,
             History.Incomplete, Action: "Collect", Needs: [root with { Fresh = true }]);
-        var tasks = new Dictionary<string, Page>();
+        var supplies = new SupplySteps();
         Page Split(Page goal, Page? task, bool planted = false) =>
-            CropSteps.Split(goal, tasks, _ => (task, planted), _ => false);
+            supplies.Split(goal, (_, _) => (task, planted), _ => false);
         var linked = Split(growing, buy);
-        check(linked.GuideOnly && tasks.Keys.SequenceEqual([buy.Id]) && buy.Action == "Buy Root Seeds ×1" &&
+        check(linked.GuideOnly && supplies.Tasks.Single() == buy && buy.Action == "Buy Root Seeds ×1" &&
             buy.Steps is [var line] && !line.Contains("Plant") && buy.Needs == null && buy.Trip?.Cost == 20 &&
             Next(packets, home) == null && Next(packets, shop with { Gold = 19 }) == null,
             "the paid step exists only at an available counter and contains no future instructions");
@@ -61,11 +61,11 @@ internal static class ProgressionChecks
             RoutePlanner.Plan(shop with { Gold = 39 }, [buy, other]) == null &&
             RoutePlanner.Plan(shop with { FreeSlots = 1 }, [buy, other]) == null,
             "one shopping group reserves a shared wallet and a slot for each different seed");
-        tasks.Clear();
-        check(Split(growing, null, true).GuideOnly && tasks.Count == 0 &&
+        supplies = new();
+        check(Split(growing, null, true).GuideOnly && !supplies.Tasks.Any() &&
             Split(growing with { History = History.Complete }, plant).History == History.Complete &&
             !Split(growing with { Needs = [root with { Quality = 2 }] }, plant).GuideOnly &&
-            !Split(growing with { Locked = "closed" }, plant).GuideOnly && tasks.Count == 0,
+            !Split(growing with { Locked = "closed" }, plant).GuideOnly && !supplies.Tasks.Any(),
             "no chores during growth, no speculative quality, and no replay of completed or locked work");
         foreach (int year in new[] { 1, 4 })
         {
@@ -114,14 +114,61 @@ internal static class ProgressionChecks
         var costly = cheap with { Id = "(O)Rare", UnitValue = 100, Quantity = 1, Bag = 1, Stored = 0 };
         var bundle = new Page("bundle:pick", Subject.Bundles, "Choose two", "", State.Today,
             History.Incomplete, Needs: [costly, root, cheap], Options: 2);
+        supplies = new();
         var selected = Split(bundle, buy);
-        check(tasks.Keys.SequenceEqual([buy.Id]) && selected.Needs is [var chosen] && chosen == cheap &&
+        check(supplies.Tasks.Single() == buy && selected.Needs is [var chosen] && chosen == cheap &&
             selected.Options == 2 && bundle.Needs!.Length == 3,
             "for two slots keep the low unit value stack and grow the next cheapest option");
-        tasks.Clear();
         var one = bundle with { Options = 1 };
-        check(Split(one, buy) == one && tasks.Count == 0 &&
-            Split(bundle with { Needs = [cheap, root with { Bag = 1 }, costly] }, buy).Options == 2 &&
-            tasks.Count == 0, "a cheaper stored path or an owned crop skips optional seed shopping");
+        supplies = new();
+        check(Split(one, buy) == one && !supplies.Tasks.Any(), "a cheaper stored path skips optional seed shopping");
+        supplies = new();
+        check(Split(bundle with { Needs = [cheap, root with { Bag = 1 }, costly] }, buy).Options == 2 &&
+            !supplies.Tasks.Any(), "an owned crop skips optional seed shopping");
+
+        var handIn = growing with { Needs = [root] };
+        var donation = one with { Needs = [root] };
+        Page? Purchase(int planted, params Page[] requests)
+        {
+            var scan = new SupplySteps();
+            foreach (var goal in requests)
+                scan.Split(goal, (_, required) =>
+                {
+                    int missing = CropSteps.Unplanted(required, 1, [patch with { Count = planted }], 0);
+                    return missing == 0 ? (null, true) : (Next(packets with { Quantity = missing }, shop), false);
+                }, _ => false);
+            return scan.Tasks.SingleOrDefault();
+        }
+        check(Purchase(0, handIn, donation)?.Trip?.Cost == 40 &&
+            Purchase(1, donation, handIn)?.Trip?.Cost == 20 && Purchase(2, handIn, donation) == null,
+            "a quest and a donation consume different crops, counting each planted tile only once");
+        var owned = root with { Stored = 1 };
+        check(Purchase(0, handIn with { Needs = [owned] }, donation with { Needs = [owned] })?.Trip?.Cost == 20 &&
+            Purchase(0, growing, donation)?.Trip?.Cost == 20 && Purchase(1, donation, growing) == null,
+            "one stored crop cannot be given twice, while a harvest counter and a donation can share a crop");
+
+        var pickup = HarvestRoute.Crop(root)!;
+        var harvest = HarvestRoute.Choose(pickup, pickup.Needs!, [new(root.Id, "Farm", 1, 2, HarvestKind.Grab)],
+            home, false, false, t => t)!;
+        supplies = new();
+        Split(handIn with { DueIn = 0 }, harvest);
+        Split(donation, harvest);
+        var urgent = supplies.Tasks.Single();
+        check(!Outing.Expiring(harvest) && Outing.Expiring(urgent) &&
+            Show(Board(), home, unlock, urgent).First() == harvest.Id,
+            "a harvest for an accepted delivery keeps its deadline when another goal needs the same item");
+
+        Page Indoor(GrowSite site) => CropSteps.Start(seeds, start, site, true, (_, _) => null)!;
+        static Trip? Door(Page page, bool verified, bool visited = true) =>
+            RouteFacts.Access(page.Trip!, true, false, visited, false, false, true, 1, verified, page.Id);
+        var sheltered = Indoor(new("Greenhouse", "the greenhouse"));
+        var loft = Indoor(new(GrowSite.Loft, "the loft"));
+        var shed = Indoor(new("Big Shed", "a garden pot", true));
+        check(Door(sheltered, true) == sheltered.Trip && Door(sheltered, false) == null &&
+            Door(sheltered with { Id = plant.Id + "other" }, true) == null &&
+            Door(loft, true) == loft.Trip && Door(loft, true, false) == null &&
+            Door(shed, true)?.Map == "Shed" && Door(shed, false) == null &&
+            Show(Board(), home with { Items = stocked, Season = "winter" }, sheltered, unlock).First() == plant.Id,
+            "a verified protected planting site supports the next step without opening unrelated doors");
     }
 }

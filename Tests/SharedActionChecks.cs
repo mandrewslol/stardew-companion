@@ -12,7 +12,7 @@ internal static class SharedActionChecks
         var order = journal with
         {
             Id = "order:catch.7", Title = "Silver study", Days = null,
-            Needs = new[] { need with { Quantity = 2 } }, Trip = cast with { Close = 830 }
+            Needs = new[] { need with { Quantity = 2 } }, Trip = cast with { Close = 810 }
         };
         var collection = new Page("fish:Example.Silver", Subject.Fishing, "Silverfin", "", State.Today,
             History.Incomplete, Item: fish, Action: "Fish for Silverfin", Current: 0, Target: 1, Catalogue: true, Trip: cast);
@@ -23,7 +23,7 @@ internal static class SharedActionChecks
         void Publish(params Page[] pages) => board.Publish(new Index(pages, dayOfMonth: state.Day), state);
         bool Shows(string text) => board.Rows.SelectMany(r => r.Directions()).Any(line => line.Contains(text));
         Publish(order, collection, journal);
-        check(board.CurrentTrip?.Path is { Finish: 830, Order.Length: 1 } && board.Rows.Single().Id == journal.Id &&
+        check(board.CurrentTrip?.Path is { Finish: 810, Order.Length: 1 } && board.Rows.Single().Id == journal.Id &&
             board.Rows.Single().Together > 0 && board.Rows.Single().Cue.Contains("3 goals") &&
             Shows("3 more Silverfin today") && Shows("Silver study") && Shows("2 more Silverfin") &&
             Shows("Fishing collection") && Shows("Catches vary") && board.CurrentTrip.Packing.Length == 0 &&
@@ -50,14 +50,14 @@ internal static class SharedActionChecks
         Publish(journal, order);
         check(Shows("Silver study"), "a temporarily missing secondary objective can rejoin");
 
-        // A shared action must cover the actual scheduled half hour. A
+        // A shared action must cover the actual scheduled cast. A
         // different time in the same window, subarea or target never suffices.
         prefs = Settings();
         board = new TaskBoard(prefs);
         foreach (var other in new[]
         {
             order with { Trip = cast with { Open = 810 } },
-            order with { Trip = cast with { Close = 820 } },
+            order with { Trip = cast with { Close = 800 } },
             order with { Trip = cast with { Map = "Forest" } },
             order with { Trip = cast with { Note = "Another fishing area" } },
             order with { Trip = cast with { Minutes = 20 } },
@@ -91,14 +91,14 @@ internal static class SharedActionChecks
         check(board.CurrentTrip?.Path.Arrival.SequenceEqual(new[] { 800, 810 }) == true &&
             board.Rows.All(r => r.Together == 1) && !Shows("Silver study"),
             "two local stops can share a visit while the later cast misses a companion's closing time");
-        Publish(early, journal, order with { Trip = cast with { Close = 840 } });
+        Publish(early, journal, order with { Trip = cast with { Close = 820 } });
         check(board.Rows.Length == 2 && board.Rows.All(r => r.Together == 1) &&
             board.Rows[1].Cue.Contains("2 goals") && Shows("Silver study") && Shows("in one visit"),
             "the exact closing edge works for a shared cast inside a larger same-map group");
 
         board = new TaskBoard(Settings());
         Publish(journal, order, collection);
-        check(board.SkipStop(journal.Id) && !board.HasTrip && !board.CanRetry,
+        check(board.SkipStop(journal.Id) && !board.HasTrip,
             "skipping a shared attempt does not bounce to the other two labels");
         Publish(journal, collection, order with { Trip = new("Town"), Needs = null, Action = "Report back" });
         check(board.Rows.Single().Id == order.Id && board.Rows.Single().Together == 0,
@@ -111,21 +111,21 @@ internal static class SharedActionChecks
         Publish(journal, collection);
         state = state with { Time = 930 };
         Publish(journal, collection);
-        check(!board.HasTrip && board.CanRetry, "one stalled attempt is deferred instead of starting a second identical cast");
+        check(board.Rows.Single().Id == journal.Id && Shows("Fishing collection"),
+            "an unfinished cast keeps its companion while the window is open");
         Publish(collection);
-        check(!board.HasTrip && board.CanRetry, "a visible deferred companion remains retryable after the lead disappears");
-        board.RetryGuide();
-        check(board.Rows.Single().Id == collection.Id, "retry releases an automatic hold independently of explicit skips");
+        check(board.Rows.Single().Id == collection.Id, "the collection goal remains playable if the quest disappears");
 
         state = state with { Time = 800 };
         board = new TaskBoard(Settings());
         Publish(journal, order with { Trip = cast });
         state = state with { Time = 930 };
         Publish(journal, order with { Trip = cast });
-        check(!board.HasTrip, "two stalled requests share one timeout");
+        check(board.Rows.Single().Id == journal.Id && Shows("2 more Silverfin"),
+            "one cast still covers both requests after a long wait");
         Publish(journal, order with { Trip = cast, Needs = new[] { need with { Quantity = 1 } } });
-        check(board.Rows.Single().Id == order.Id && board.Rows.Single().Together == 0 && board.CanRetry,
-            "observed progress can release one companion without retrying its stalled lead");
+        check(board.Rows.Single().Id == journal.Id && Shows("1 more Silverfin") && Shows("3 more Silverfin"),
+            "an observed catch can update the companion without switching the lead");
 
         state = state with { Origin = "Mine", Time = 900 };
         var mine = new Page("quest:17", Subject.Journal, "Deeper goal", "", State.Today, History.Incomplete,

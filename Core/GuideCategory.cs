@@ -82,7 +82,6 @@ internal sealed partial class TaskBoard
         if (prefs.SelectedCategory == category || !Choices.Contains(category)) return;
         prefs.SelectedCategory = category;
         ClearGroup();
-        progress.Pause();
         RefreshFilters();
     }
 }

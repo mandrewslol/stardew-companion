@@ -63,10 +63,6 @@ internal static class Badlands
 
     internal static bool Pickup(string id) => id is "secret:SVE:vendor" or "secret:SVE:shield" or "secret:SVE:splitter";
 
-    internal static bool Together(Trip first, Trip next, int gap) =>
-        first.Map == Post && next.Map == Rail && next.Entry && gap is >= 20 and <= 30 ||
-        first.Map == Rail && first.Entry && next.Map == Post && !next.Entry && gap is >= 20 and <= 30;
-
     internal static IEnumerable<string> Directions(string id, string here)
     {
         if (id == Unlock)

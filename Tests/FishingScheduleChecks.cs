@@ -6,12 +6,12 @@ internal static class FishingScheduleChecks
     private static int Clock(int minutes) => 800 + minutes / 60 * 100 + minutes % 60;
 
     // Independent assumptions for these fixtures. Start in Town at 8:00,
-    // allow 30 minutes for each job and 30 to change maps. A Town chest
+    // allow one tick per cast, 30 for other jobs and 30 to change maps. A Town chest
     // needs ten minutes before first leaving Town or making the delivery.
     private readonly record struct Window(string Map, int Open, int Close)
     {
         internal Trip Visit => new(Map, Clock(Open), Clock(Close), 30);
-        internal Trip Cast => Visit with { Choice = "cast:" + Fish, Note = "Try a few casts in " + Map };
+        internal Trip Cast => Visit with { Minutes = 10, Choice = "cast:" + Fish, Note = "Try a few casts in " + Map };
     }
 
     private static (int Due, int Count, bool Local, int Closing) Best(
@@ -48,7 +48,7 @@ internal static class FishingScheduleChecks
                         var job = jobs[i];
                         if ((left & (1 << i)) == 0 || pickup && (i == 1 || job.Map != "Town")) continue;
                         int leg = here == job.Map ? 0 : 30;
-                        int end = Math.Max(now + leg, job.Open) + 30;
+                        int end = Math.Max(now + leg, job.Open) + (i == 0 ? 10 : 30);
                         if (end <= job.Close) Visit(left ^ (1 << i), job.Map, end, pickup);
                     }
                 }
@@ -135,7 +135,7 @@ internal static class FishingScheduleChecks
                 }
                 int leg = here == job.Map ? 0 : 30;
                 int start = Math.Max(elapsed + leg, job.Open);
-                elapsed = start + 30;
+                elapsed = start + (row.Id == quest.Id ? 10 : 30);
                 walked += leg;
                 here = job.Map;
                 away |= here != "Town";

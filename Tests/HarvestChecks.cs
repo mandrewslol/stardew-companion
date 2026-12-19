@@ -324,7 +324,7 @@ internal static class HarvestChecks
         check(board.SkipStop(quest.Id) && !board.HasTrip, "skipping a shared pickup suppresses both labels");
         var alternate = Nest with { X = 8, Item = "(O)180" };
         Publish(Visit(Order(tag), tag, alternate, state)!);
-        check(!board.HasTrip && !board.CanRetry, "a different egg does not bypass a deliberate skip");
+        check(!board.HasTrip, "a different egg does not bypass a deliberate skip");
         state = state with { Day = state.Day + 1 };
         Publish(quest, order);
         check(board.Rows.Single().Together > 0, "a skipped pickup remains incomplete on a new day");
@@ -343,16 +343,14 @@ internal static class HarvestChecks
         var board = new TaskBoard(new() { Walkthrough = true, CategoriesConfigured = true });
         void Publish(Page page) => board.Publish(new Index(new[] { page }, dayOfMonth: state.Day), state);
         Publish(first);
-        check(board.HasTrip, "a ready egg starts a monitored pickup");
+        check(board.HasTrip, "a ready egg starts a pickup");
         state = state with { Time = 1000 };
         Publish(Visit(Order(tag), tag, second, state)!);
-        check(!board.HasTrip && board.CanRetry,
-            "a changed tile, building and qualifying egg cannot reset a stalled counter");
-        Publish(first);
-        check(!board.HasTrip && board.CanRetry, "alternating between locations does not loop the same pickup");
+        check(board.Rows is [var pickup] && pickup.Page.Harvest == second && pickup.Page.Needs![0].Quantity == 5,
+            "a new egg updates the pickup, leaving its journal requirement unchanged");
         var fewer = tag with { Quantity = 4 };
         Publish(Visit(Order(fewer), fewer, second, state)!);
-        check(board.HasTrip && !board.CanRetry && board.Rows.Single().Page.Harvest == second,
-            "a lower observed journal requirement releases the stalled counter at the current pickup");
+        check(board.Rows is [var update] && update.Page.Harvest == second && update.Page.Needs![0].Quantity == 4,
+            "a lower observed journal requirement updates the current pickup");
     }
 }

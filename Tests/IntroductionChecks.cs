@@ -131,14 +131,14 @@ internal static class IntroductionChecks
         state = state with { Time = 1030 };
         Publish(Next(2));
         check(board.CurrentTrip?.Path is { Finish: 1050 } && board.Rows.Single().Page.Remaining == 2,
-            "an observed greeting renews the timer and shortens the stop without marking the quest done");
+            "an observed greeting shortens the stop without marking the quest done");
         state = state with { Time = 1110 };
         Publish(Next(2));
-        check(!board.HasTrip && board.CanRetry, "an unchanged greeting request can still time out");
+        check(board.Rows is [{ Page.Remaining: 2 }], "the same introductions remain available while people are present");
         state = state with { Time = 1120 };
         Publish(Next(1));
         check(board.CurrentTrip?.Path.Finish == 1130 && board.Rows.Single().Page.Remaining == 1,
-            "a new count releases a deferred introduction");
+            "a new count updates the current introduction");
         state = state with { Partial = true };
         Publish(Next(1));
         check(board.GuidePaused && board.Rows.Length == 0, "partial evidence pauses even the last greeting");

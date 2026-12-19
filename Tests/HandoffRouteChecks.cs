@@ -165,6 +165,13 @@ internal static class HandoffRouteChecks
         var before = Load(0, 930);
         var after = Load(120, 930);
         var appointment = Partner(120, 920);
+        var retained = after.Handoffs!.Resume(after, before, out bool changed);
+        check(!changed && retained.Trip == before.Trip && !HandoffSet.ChangedPartners(
+            [before, Partner(10, 920)], [retained, appointment]),
+            "movement of an unused recipient or another meeting in town keeps the active delivery");
+        var removed = HandoffSet.Variants(before).Single(p => p.Needs is [var need] && need == b);
+        check(after.Handoffs.Resume(after, removed, out changed) == after && changed,
+            "an obsolete delivery location cannot be copied into refreshed directions");
         Publish(before, appointment);
         check(before.Trip == after.Trip && before.Needs is [var primary] && primary == a &&
             after.Needs is [var same] && same == a && HandoffSet.Variants(before).Count() == 2 &&

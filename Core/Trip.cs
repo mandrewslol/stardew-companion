@@ -10,6 +10,9 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
     internal bool DonationStop { get; init; }
     // Preserve opaque expansion area IDs without putting them in the HUD.
     internal string FishArea { get; init; } = "";
+    // Reserve a single interaction. How long to keep trying is up to the player.
+    internal bool Cast => Minutes == 10 && Cost == 0 && Via == null && !BeforeLeaving && ReturnBox == "" &&
+        Choice.StartsWith("cast:(O)", StringComparison.Ordinal) && Choice.Length > 8;
     // Some places have several work areas within a single map. Only the
     // provider knows which ones are open and useful for this attempt.
     internal WorkArea? Area { get; init; }
@@ -45,83 +48,20 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
         ? Map == "SkullCave" && Minutes is 240 or 600
         : Minutes is > 0 and <= 120;
 
-    private static string? ApproachMap(string map) => map == Highlands.Field ? Highlands.Summit :
-        map is Townhouse.Map or Cinema.Map or Emporium.Map ? "Town" :
-        RidgeVisits.Parent(map) ?? ForestVisits.Parent(map);
-    internal static bool Approaches(string from,string map) => ApproachMap(map)==from ||
-        map=="Mine" && from is "Mountain" or StoryEntrance.Summit ||
-        map=="BoatTunnel" && from=="FishShop" || map==MineralOrder.Room && from=="IslandWest" ||
-        map==Reef.Map && from is InkTrail.Tower or InkTrail.Basement or "IslandWest" ||
-        map==Volcano.Map && from==Volcano.Base ||
-        from=="JojaMart" && map==Townhouse.Map;
-
-    // Only a verified side trip may extend a visit to its approach map.
-    // An entry scene on the return journey is a separate appointment.
-    internal static bool SameOuting(Trip first, Trip second, int gap, TravelAccess access=default)
+    // The HUD can describe consecutive stops as one visit when the
+    // second is here or directly through a door, without a long wait.
+    // The providers and planner already verified both actions and access.
+    internal static bool SameOuting(Trip first, Trip second, int gap, TravelAccess access = default)
     {
-        if ((first.Map == Emporium.Map || second.Map == Emporium.Map) && !access.EmporiumDoor) return false;
-        if (first.Map == ForestVisits.West && second.Map is Vineyard.Original or Vineyard.Restored)
-            return !first.Entry && (second.Entry || StarfruitOrder.IsDonation(second)) && gap is >= 30 and <= 40;
-        if (StarfruitOrder.IsDonation(first) && second.Map == ForestVisits.West)
-            return !second.Entry && gap is >= 30 and <= 40;
-        if (second.Landing is { } landing) return first.Map==landing.Via && gap is >=20 and <=30;
-        if (first.Map == second.Map) return !second.Entry && second.Choice is not (HighlandKey.Choice or FieldHunt.Choice or SeedRun.Choice) &&
-            gap is >= 0 and <= 10;
-        if (RidgeCalendar.Together(first,second,gap,access)) return true;
-        if (first.Map == Highlands.Field && second.Map == Highlands.Post && !second.Entry && gap is >=20 and <=30) return true;
-        if (Pondwood.Together(first,second,gap)) return true;
-        if (second.Map==Reef.Map && second.Entry)
-        {
-            int minutes=first.Map switch
-            {
-                InkTrail.Tower=>Reef.TowerMinutes+10,
-                InkTrail.Basement=>Reef.TowerMinutes,
-                "IslandWest"=>Reef.IslandMinutes,
-                _=>-100
-            };
-            return gap>=minutes && gap<=minutes+10;
-        }
-        if (Badlands.Together(first,second,gap)) return true;
-        if (Approaches(first.Map,second.Map) && second.Entry ||
-            Approaches(second.Map,first.Map) && first.Entry && !second.Entry)
-        {
-            int walk = (second.Entry ? second.Map : first.Map) switch
-            {
-                ForestVisits.Woods => ForestVisits.WoodsMinutes,
-                ForestVisits.Spring => ForestVisits.SpringMinutes,
-                "BoatTunnel" => 10,
-                "Mine" => 10,
-                MineralOrder.Room => 30,
-                _ => 20
-            };
-            return gap >= walk && gap <= walk + 10;
-        }
-        if ((first.Map, second.Map) is (DaiaOrder.Ridge, DaiaOrder.Map) or (DaiaOrder.Map, DaiaOrder.Ridge))
-            return !second.Entry && gap is >= 20 and <= 30;
-        if (first.Map == DaiaOrder.Ridge && second.Map == DaiaOrder.Forest &&
-            (second.Choice.StartsWith("daia:", StringComparison.Ordinal) || second.Choice == ForestHunt.Choice))
-            return gap is >= 40 and <= 50;
-        if ((first.Map, second.Map) is (LolaOrder.Village, LolaOrder.Shed or MineralOrder.Lab) or
-            (LolaOrder.Shed or MineralOrder.Lab, LolaOrder.Village))
-            return !second.Entry && gap is >= 20 and <= 30;
-        if ((first.Map, second.Map) is ("IslandWest", MineralOrder.Room) or (MineralOrder.Room, "IslandWest"))
-            return !second.Entry && gap is >= 30 and <= 40;
-        if (first.Map == RidgeShrine.Falls && second.Map == SpiritRoute.Map)
-            return (second.Entry || second.Choice == SpiritRoute.Choice) && gap is >= 40 and <= 50;
-        if ((first.Map, second.Map) is (RidgeShrine.Falls, RidgePond.Map) or (RidgePond.Map, RidgeShrine.Falls))
-            return access.PondEntrance && !second.Entry && RidgePond.Cast(first.Map == RidgePond.Map ? first : second) &&
-                gap is >= RidgePond.Walk and <= RidgePond.Walk + 10;
-        if (first.Map == SwampRoute.Maze && second.Map == SwampRoute.Clearing)
-            return !second.Entry && gap is >= SwampRoute.ToClearing and <= SwampRoute.ToClearing + 10;
-        if (first.Map == "Sewer" && second.Map == InkTrail.Tunnel) return !second.Entry && gap is >= 40 and <= 50;
-        if (first.Map == SwampRoute.Swamp && second.Map == InkTrail.Hut) return !second.Entry && gap is >= 20 and <= 30;
-        if (first.Map == InkTrail.Tower && second.Map == InkTrail.Basement) return second.Entry && gap is >= 10 and <= 20;
-        if ((first.Map, second.Map) is (CellarOrder.House, CellarOrder.Map) or (CellarOrder.Map, CellarOrder.House))
-            return !second.Entry && gap is >= 10 and <= 20;
-        static bool Linked(Trip side, Trip parent, int gap) =>
-            RidgeErrand.At(side.Map) is { } path && side.Choice == path.Choice && path.Via == parent.Map &&
-            gap >= path.Walk && gap <= path.Walk + 10;
-        return Linked(second, first, gap) || !second.Entry && Linked(first, second, gap);
+        if (first.Map == second.Map) return !second.Entry && gap is >= 0 and <= 10;
+        if (second.Via != null && first.Map != second.Via) return false;
+        bool entering = RouteTravel.Doorway(first.Map, second.Map);
+        bool leaving = RouteTravel.Doorway(second.Map, first.Map);
+        if (second.Entry && leaving && second.Via == null) return false;
+        if (!entering && !leaving && !RouteTravel.Transfer(first, second) &&
+            !RouteTravel.Direct(first.Map, second.Map, access)) return false;
+        int walk = RouteTravel.TravelMinutes(first.Map, second.Map, access);
+        return walk < RouteTravel.Unreachable && gap >= walk && gap <= walk + 10;
     }
 }
 

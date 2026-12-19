@@ -47,23 +47,10 @@ internal sealed class HandoffSet
     // current snapshot. Never carry an old requirement or instruction over.
     internal Page Resume(Page primary, Page prior, out bool changed)
     {
-        int i = prior.HandoffIndex;
-        changed = prior.Handoffs is not { } old || !old.Matches(prior) ||
-            !Matches(primary) || stops.Length != old.stops.Length ||
-            !SameNeeds(old.Evidence, Evidence) ||
-            !SameStops(old.stops);
-        return changed || i == 0 ? primary : stops[i].Apply(primary, i);
-    }
-
-    // A previously unselected recipient may have moved closer, making
-    // another order of visits preferable even if the first stop is unchanged.
-    private bool SameStops(Stop[] prior)
-    {
-        for (int i = 0; i < stops.Length; i++)
-            if (stops[i].Trip != prior[i].Trip || stops[i].Count != prior[i].Count ||
-                !SameNeeds(prior[i].Needs, stops[i].Needs) || !stops[i].Steps.SequenceEqual(prior[i].Steps))
-                return false;
-        return true;
+        int i = prior.Id == id && Matches(primary) ? Array.FindIndex(stops, s =>
+            s.Trip == prior.Trip && s.Count == prior.Counters && SameNeeds(s.Needs, prior.Needs)) : -1;
+        changed = i < 0;
+        return i <= 0 ? primary : stops[i].Apply(primary, i);
     }
 
     private static bool SameNeeds(Requirement[]? first, Requirement[]? second)
@@ -86,7 +73,8 @@ internal sealed class HandoffSet
         foreach (var old in prior)
         {
             var now = Array.Find(current, p => p.Id == old.Id);
-            if (now == null || now.Trip != old.Trip || now.Days != old.Days || now.Options != old.Options ||
+            if (now == null || now.Trip?.Map != old.Trip?.Map || now.Trip?.Choice != old.Trip?.Choice ||
+                now.Days != old.Days || now.Options != old.Options ||
                 !SameNeeds(now.Needs, old.Needs)) return true;
         }
         return false;

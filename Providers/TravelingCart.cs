@@ -114,12 +114,13 @@ internal sealed partial class Scanner
     private readonly Dictionary<string, Page> shopping = new(StringComparer.Ordinal);
     private readonly List<(int Index, string Goal, string Item)> cartNeeds = new();
 
-    // Cart matches are made before crop steps. Keep alerts for other
-    // outstanding inputs, never a second purchase for the same supply.
-    private void ReviewCart(Page goal)
+    // Preserve the cart as an alternative to a selected search. Drop
+    // unselected options and duplicate purchases after choosing supplies.
+    private void ReviewCart(Page goal, SupplySteps supplies)
     {
         foreach (var (index, id, item) in cartNeeds)
-            if (id == goal.Id && (goal.GuideOnly || !goal.Needs!.Any(n => n.Id == item)))
+            if (id == goal.Id && (goal.GuideOnly || !goal.Needs!.Any(n => n.Id == item)) &&
+                !supplies.Seeking(id, item))
                 Pages[index] = Pages[index] with { GuideOnly = true };
     }
 

@@ -27,7 +27,7 @@ internal static class OrderVisitChecks
         new("Town", "", box, 2600, "Use " + box, needs);
     private static Page? Choose(TravelState state, Page page, params OrderHandIn[] parts) =>
         OrderVisits.Choose(page, parts, state, t => t);
-    private static Trip Cast(Requirement n) => new("Town", Minutes: 30, Choice: "cast:" + n.Id);
+    private static Trip Cast(Requirement n) => new("Town", Choice: "cast:" + n.Id);
 
     public static void Run(Action<bool, string> check)
     {
@@ -240,16 +240,8 @@ internal static class OrderVisitChecks
             OrderVisits.Habitat(order, group.Id, new[] { now with { Quantity = 1 }, late with { Bag = 8 } }, Find, state) == null &&
             OrderVisits.Habitat(order, group.Id, shortlist, _ => null, state) == null &&
             OrderVisits.Habitat(order, group.Id, shortlist, Find, state with { Partial = true }) == null &&
-            OrderVisits.Habitat(order, group.Id, shortlist, Find, state with { Time = 2540 }) == null,
+            OrderVisits.Habitat(order, group.Id, shortlist, Find, state with { Time = 2550 }) == null,
             "reject stale, unavailable, late, stored or partially observed habitat casts");
-        var progress = new GuideProgress();
-        progress.Follow(state, RoutePlanner.Plan(state, new[] { selected! }), null);
-        var follow = state with { Time = 1100 };
-        var other = OrderVisits.Habitat(order, group.Id, new[] { late }, Cast, follow)!;
-        progress.Check(new Index(new[] { other }), follow);
-        check(progress.Deferred(order.Id), "choosing a new species cannot repeatedly restart the same habitat counter");
-        progress.Check(new Index(new[] { other with { Needs = new[] { other.Needs![0] with { Quantity = 7 } } } }), follow);
-        check(!progress.Deferred(order.Id), "observed catches release the habitat counter even after a species change");
     }
 
     private static void Shipping(Action<bool, string> check)
@@ -307,19 +299,6 @@ internal static class OrderVisitChecks
         var donation = Choose(mixed, gathering with { Needs = mixedNeeds }, Deposit("Box", remaining));
         check(donation is { Place: "Town", Current: 0, Target: 2 } && donation.Needs!.Single().Id == B,
             "a fully queued shipment leaves a different ready donation in the same order routable");
-        var watch = new GuideProgress();
-        Page Load(TravelState snapshot, int left)
-        {
-            var amount = Need(snapshot, A, left);
-            return OrderVisits.Ship(Order(amount), amount, snapshot, t => t)!;
-        }
-        var initial = Snapshot(Item(A, 10)) with { Origin = "Farm" };
-        var reduced = Snapshot(Item(A, 9)) with { Origin = "Farm", Time = 1100 };
-        watch.Follow(initial, RoutePlanner.Plan(initial, new[] { Load(initial, 20) }), null);
-        watch.Check(new Index(new[] { Load(reduced, 20) }), reduced);
-        check(watch.Deferred(ready.Id), "losing an item does not restart a stalled partial shipment");
-        watch.Check(new Index(new[] { Load(initial, 17) }), initial with { Time = 1110 });
-        check(!watch.Deferred(ready.Id), "bin progress releases the hold even when the next load size is unchanged");
 
         // Compare capacity-based pruning with trying every integer load.
         // The origin and three farm sites compete for the two pickup slots.
@@ -368,9 +347,9 @@ internal static class OrderVisitChecks
             Publish(first, state);
             check(board.CurrentTrip?.Path.Order.Single().Trip?.Map == "Town", "the guide shows the first recipient");
             Publish(first, state with { Time = 1000 });
-            check(board.CanRetry && board.CurrentTrip == null, "unchanged order progress defers a stalled visit");
+            check(board.CurrentTrip?.Path.Order.Single().Trip?.Map == "Town", "a valid handoff stays visible while time passes");
             Publish(second, next);
-            check(!board.CanRetry && board.CurrentTrip?.Path.Order.Single().Trip?.Map == "Beach" &&
+            check(board.CurrentTrip?.Path.Order.Single().Trip?.Map == "Beach" &&
                 board.CurrentTrip.Packing.Single().Contains("Wisp"),
                 "a completed counter resumes an equally sized handoff without reusing the previous packing list");
             Publish(updated with { History = History.Complete, Current = 2, State = State.Reference }, next);
@@ -452,7 +431,7 @@ internal static class OrderVisitChecks
         var fish = new Requirement(A, "Cloud", 3, 0, 0, "", Fresh: true);
         var order = Order(fish, a, b);
         var cast = OrderVisits.Fishing(order, new[] { fish }, Cast, state);
-        check(cast is { Needs.Length: 1, Trip.Minutes: 30, Current: 0, Target: 3, History: History.Incomplete } &&
+        check(cast is { Needs.Length: 1, Trip.Cast: true, Current: 0, Target: 3, History: History.Incomplete } &&
             cast.Needs[0] == fish && GroupStops.CatchAttempt(cast) &&
             RoutePlanner.Plan(state, new[] { cast }) is { Packing.Length: 0 },
             "an attempted catch reserves no old fish and grants no delivery credit");
@@ -469,11 +448,11 @@ internal static class OrderVisitChecks
             "select one cast by earliest reachable start and then by earlier close");
         bool Refuse(Trip? proof) => OrderVisits.Fishing(order, new[] { fish }, _ => proof, state) == null;
         check(Refuse(null) && Refuse(Cast(next)) && Refuse(Cast(fish) with { Cost = 1 }) &&
-            Refuse(Cast(fish) with { Minutes = 10 }) && Refuse(Cast(fish) with { Close = 920 }) &&
-            Refuse(Cast(fish) with { Open = 2530 }) &&
+            Refuse(Cast(fish) with { Minutes = 20 }) && Refuse(Cast(fish) with { Close = 900 }) &&
+            Refuse(Cast(fish) with { Open = 2550 }) &&
             OrderVisits.Fishing(order, new[] { a, next }, Cast, state) == null &&
             OrderVisits.Fishing(order, two, Cast, state with { Partial = true }) == null,
-            "require an observed fresh objective, matching cast, full snapshot and viable thirty-minute window");
+            "require an observed fresh objective, matching cast, full snapshot and an open window");
     }
 
     private static void ProofsAndBoards(Action<bool, string> check)

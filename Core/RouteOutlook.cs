@@ -55,8 +55,9 @@ internal sealed partial class TaskBoard
     private bool OutlookReady => travel is { Partial: false, Items.Complete: true } &&
         book?.DayOfMonth == travel.Day && RouteOutlook.Date(travel, 0) != null;
 
-    private bool StartsToday(Page page) => page.PlantingStart is { Latest: 0 } &&
-        OutlookReady && MaterialGate.Sowings(page).Any(s => s.Latest == 0);
+    private bool StartsToday(Page page) => page.PlantingStart is { Latest: 0 } && OutlookReady &&
+        (page.Trip != null ? Outing.Priority(page, travel!) == StepPriority.LastPlanting :
+            MaterialGate.Sowings(page).Any(s => s.Latest == 0));
 
     internal string SeasonLabel => travel?.Season.ToLowerInvariant() switch
     {
@@ -73,8 +74,7 @@ internal sealed partial class TaskBoard
         if (day <= 0 || day > horizon || page.Posting || page.State == State.Check ||
             page.Seasonal is { } window && (!window.CanPreview(book!.DayOfMonth, horizon) || window.Finish < day) ||
             day > 28 - book!.DayOfMonth && book.DayOfMonth < 29 - SeasonWindow.PreviewDays ||
-            !GuideAccess(page) || skipped.Contains(page.Id) || progress.Deferred(page.Id) ||
-            sharedActions.Held(page)) return 0;
+            !GuideAccess(page) || skipped.Contains(page.Id) || sharedActions.Held(page)) return 0;
         return day;
     }
 
@@ -87,7 +87,9 @@ internal sealed partial class TaskBoard
         var plant = StartsToday(first) ? first :
             VisibleTasks.FirstOrDefault(p => StartsToday(p) && Consider(p)) ??
             (Preparatory(first) ? first : null);
-        if (plant?.PlantingStart != null)
+        if (plant?.Trip != null && plant.Id != first.Id)
+            yield return "Last planting day today • " + plant.Action + ".";
+        else if (plant?.PlantingStart != null)
         foreach (var start in MaterialGate.Sowings(plant))
         {
             string place = start.Shelter == null ? "outdoors" : "in " + start.Shelter;

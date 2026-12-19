@@ -216,13 +216,12 @@ internal sealed class TaskOverlay
             int y = layout.List.Y + layout.List.Height / 2 - 32;
             bool pickPeople = Board.Category == GuideCategory.Relationships && !Board.HasSelectedPeople;
             string title = Board.GuidePaused ? "Guide paused" : waiting ? session.Notice :
-                Board.CanRetry ? "Review steps" : !session.RouteReady ? "Checking your route..." :
+                !session.RouteReady ? "Checking your route..." :
                     pickPeople ? "No people selected" : "No ready tasks right now";
             Center(b, new(layout.List.X, y, layout.List.Width, 28), title, Ink, .94f);
             if (!waiting)
                 Center(b, new(layout.List.X, y + 31, layout.List.Width, 27),
                     Board.GuidePaused ? "Waiting for a complete scan." :
-                    Board.CanRetry ? $"Open {settings.OpenGuide} and choose Retry." :
                     pickPeople ? $"Choose people in {settings.OpenGuide}." : "Change category with the cog.", Sub, .8f);
         }
         else

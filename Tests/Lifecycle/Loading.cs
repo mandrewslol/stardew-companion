@@ -165,7 +165,9 @@ internal static class Loading
             {
                 if (firstTick == 0 || earliest != "quest:visit" || session.Partial || store.Writes != 0 ||
                     !session.Book.Pages.ContainsKey(earliest) || session.Prefs.Walkthrough && board.CurrentTrip?.Ids[0] != earliest)
-                    throw new Exception("Missing or invalid task publication");
+                    throw new Exception($"Invalid publication in {profile} at tick {tick}. First '{earliest}' at {firstTick}, " +
+                        $"partial {session.Partial}, preference writes {store.Writes}, current '{board.CurrentTrip?.Ids[0]}', " +
+                        $"visible '{string.Join(",", visible.Select(r => r.Id))}'.");
                 string tasks = string.Join(",", board.Active.Select(t => t.Id)) + "/" +
 #if BASELINE_PICKER
                     string.Join(",", board.Upcoming.Select(t => t.Id));

@@ -125,9 +125,9 @@ internal static class LetterChecks
             "a farm arrival earns only the letters that can actually trigger in that ten-minute tick");
         check(RoutePlanner.Search(leaving,[visit,other,late])?.Path is { Order.Length:1, Arrival:[1210] },
             "a later farm entry can start two letters after an earlier competitor clears");
-        check(share.Attach(visit,1000,[other,late],_=>true)==null && !share.Covered(other.Id) &&
+        check(share.Attach(visit,1000,[other,late],_=>true)==null &&
             share.Attach(visit,1200,[other],_=>true)==null && share.Attach(other,1200,[visit],_=>true)==null &&
-            share.Attach(visit,1210,[other,late],_=>true)?.Single()==other && !share.Covered(late.Id) &&
+            share.Attach(visit,1210,[other,late],_=>true)?.Single()==other &&
             share.Attach(claim,1000,[second],_=>true)?.Single()==second,
             "only share letters reachable at the planned entry tick");
         var queuePages=new[]{other,visit,Visit("1105729"),claim,second};

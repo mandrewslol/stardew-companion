@@ -63,11 +63,5 @@ internal static class KartChecks
         var effort = new TaskEffort(new Index(new[] { near }));
         check(effort.Estimate(near).Difficulty == 4 && effort.Estimate(near).Work == effort.Estimate(saloon).Work,
             "a one point deficit still takes a full attempt");
-        var progress = new GuideProgress();
-        progress.Follow(Morning, RoutePlanner.Plan(Morning, new[] { saloon }), null);
-        progress.Check(new Index(new[] { saloon }), Morning with { Time = 1530 });
-        check(progress.Deferred(saloon.Id), "stalled attempt lets another route lead");
-        progress.Check(new Index(new[] { near }), Morning with { Time = 1540 });
-        check(!progress.Deferred(saloon.Id), "improved high score releases another attempt");
     }
 }

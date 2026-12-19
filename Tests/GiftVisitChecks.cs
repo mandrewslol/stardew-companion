@@ -106,15 +106,8 @@ internal static class GiftVisitChecks
         check(shared.Attach(tasks[0], 800, new[] { wrong }, _ => true) == null &&
             shared.Attach(tasks[0], 800, tasks, _ => true)?.Length == 3,
             "shared gift requires the same recipient, item and accessible appointment");
-        shared.HoldTogether(tasks[0].Id, true);
+        shared.HoldTogether(tasks[0].Id);
         check(shared.Held(tasks[1]) && !shared.Held(Project(GiftVisit.Match(new[] { b }, state, true).Single(), order, state)),
             "skip cannot immediately repeat under another title");
-        var progress = new GuideProgress();
-        progress.Follow(state, RoutePlanner.Plan(state, new[] { tasks[1] }), null);
-        var other = Project(GiftVisit.Match(new[] { b }, state, true).Single(), order, state);
-        progress.Check(new Index(new[] { other }), state with { Time = 1000 });
-        check(progress.Deferred(order.Id), "rotating a recipient alone does not advance the order");
-        progress.Check(new Index(new[] { other with { Current = 1 } }), state with { Time = 1010 });
-        check(!progress.Deferred(order.Id), "real order counter releases the stalled step");
     }
 }

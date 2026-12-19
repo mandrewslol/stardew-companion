@@ -87,6 +87,9 @@ internal static class PotOrderChecks
         check(main.Together == 1 && notes.Contains("[7, 10]") && notes.Contains("16 pieces") && notes.Contains("112 pieces"),
             "same pot helps both orders with independent counters");
         Show(first, second, third);
+        check(board.Rows.Single().Id == main.Id, "another pot does not interrupt the active pickup");
+        board = new TaskBoard(prefs);
+        Show(first, second, third);
         check(board.Rows.Length == 2 && board.Rows.Any(r => r.Id == third.Id),
             "a different pot product requires a separate stop");
         var later = Pickup(Row(PotOrders.Cleanup), 120, 9, Pot("169") with { X = 9 })!;

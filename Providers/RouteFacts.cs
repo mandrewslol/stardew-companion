@@ -117,7 +117,9 @@ internal sealed partial class Scanner
                 return MarlonPresent() && !p.team.acceptedSpecialOrderTypes.Contains(FestivalBoard.Type) &&
                     MarlonVisit() == hint ? hint : null;
             bool harvestInterior = HarvestRoute.Interior(hint.Map) && hint.Choice.StartsWith("harvest:", StringComparison.Ordinal);
-            if (here != hint.Map && !firstLocation.ContainsKey(SwampRoute.Location(hint.Map)) && !harvestInterior) return null;
+            bool plantingInterior = GrowSite.Interior(hint.Map) && CropSteps.Planting(hint, id);
+            if (here != hint.Map && !firstLocation.ContainsKey(SwampRoute.Location(hint.Map)) &&
+                !harvestInterior && !plantingInterior) return null;
             // The two passive festivals substitute their own maps. Keep the
             // observed market visits, but exclude pickups on the replaced map.
             if (RouteFacts.FishingSubstituted(hint, potMaterials.ContainsKey(id), nightMarket, desertFestival)) return null;
@@ -143,6 +145,7 @@ internal sealed partial class Scanner
                 : hint.Choice==FieldHunt.Choice
                 ? id==trioOrder && FieldHunt.Visit(hint,id) && HuntingAccess(Array.FindIndex(FieldHunt.Regions,r=>r.Map==hint.Map))
                 : hint.Choice==MonsterPlanting.Choice ? PlantVisit(hint,id)
+                : plantingInterior ? PlantingRoom(hint.Map)
                 : hint.Choice.StartsWith("errand:", StringComparison.Ordinal)
                 ? RidgeErrand.At(hint.Map) is { } path && ErrandAccess(path)
                 : harvestInterior
@@ -178,9 +181,6 @@ internal sealed partial class Scanner
         bool bridge = host.mailReceived.Contains("Island_UpgradeBridge");
         bool onIsland = GroupStops.Island(here);
         var AccessibleTrip = AccessChecks(here, axe);
-        int? space = null;
-        bool? armed = null;
-        int FreeSlots() => space ??= Math.Max(0, p.MaxItems - p.Items.Count(item => item != null));
         // Removing a fish suspends a request without clearing its item.
         var ponds = new Dictionary<string, (string Item, int Count)>(StringComparer.Ordinal);
         foreach (var site in sites)
@@ -223,7 +223,7 @@ internal sealed partial class Scanner
             // Keep the original load attached for the final door and NPC
             // review at publication.
             if (page.Handoffs != null || hint is { DonationStop: true } or { Deliveries: not null }) continue;
-            if (hint?.Choice.StartsWith("cast:", StringComparison.Ordinal) == true && page.Subject == Subject.Journal)
+            if (hint?.Choice.StartsWith("cast:", StringComparison.Ordinal) == true)
             {
                 Pages[i] = CastSet.Recheck(page, trip => AccessibleTrip(trip, page.Id));
                 continue;
@@ -288,17 +288,16 @@ internal sealed partial class Scanner
             }
             if (hint == null && MineSupply(page) is { } source)
             {
-                Page? search = null;
-                if (!Partial && stock.Complete && pick && duplicateLocations?.Contains("Mine") != true &&
-                    Game1.objectData.TryGetValue(source.Need.Id[3..], out var item) && item?.Category == source.Category &&
-                    !string.IsNullOrWhiteSpace(item.Name) &&
-                    (page.Subject != Subject.Museum || stock.Count(page.Item) == 0 && MuseumCounter() != null))
-                    search = MineSources.Route(page, source.Need, ReadMines(), p.deepestMineLevel, pick,
-                        armed ??= Armed(), JournalVisited("Mine"), FreeSlots(), t => AccessibleTrip(t, page.Id));
+                var search = MineSearch(page, source.Need, source.Category, t => AccessibleTrip(t, page.Id));
                 if (search != null) Pages[i] = search;
                 else if (page.Subject != Subject.Museum)
                     Pages[i] = page with { State = State.Check, GatherToday = null,
                         Uncertain = "Confirm mine access, equipment, backpack space and time before gathering." };
+                continue;
+            }
+            if (pondVisit && page.GatherToday is { Length: 1 } pending && casts.ContainsKey(pending[0].Id))
+            {
+                Pages[i] = FieldAction(page, pending[0]) ?? page with { GatherToday = null };
                 continue;
             }
             if (page.Action == "") continue;

@@ -50,9 +50,9 @@ internal sealed partial class TaskBoard
             // after another farmer has completed the shared tracker.
             bool localLinks = p.Subject == Subject.Perfection && p.Id == personal;
             if (p.Excluded || !localLinks && (p.History == History.Complete || completed.Contains(p.Id)) || p.PriorCompletion) continue;
-            if (skipped.Contains(p.Id) || progress.Deferred(p.Id) || sharedActions.Held(p))
+            if (skipped.Contains(p.Id) || sharedActions.Held(p))
             {
-                reason ??= skipped.Contains(p.Id) ? "Skipped for today." : "This step is on hold. Check F8 to retry.";
+                reason ??= "Skipped for today.";
                 continue;
             }
             bool summary = p.Subject == Subject.Perfection ||

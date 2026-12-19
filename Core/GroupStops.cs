@@ -28,10 +28,33 @@ internal static class GroupStops
 
     internal static bool FreshAttempt(Page page) => CatchAttempt(page) || HarvestRoute.Attempt(page);
 
+    // An ordinary delivery or bundle slot can use stock. Only the shortage
+    // becomes a separate action. Leave its actual hand-in on the original row.
+    internal static Page? SupplyStep(Page goal, Requirement need)
+    {
+        if (!SupplySteps.Eligible(goal) || !SearchAttempt.Exact(need) || need.Fresh ||
+            !goal.Needs!.Contains(need)) return null;
+        string action = MineSources.Find(need) != null ? need.Action : $"Catch {need.Missing} {need.Label}";
+        return new Page(SupplySteps.FieldId(goal.Id, need.Id), goal.Subject, goal.Title, goal.Body, State.Today,
+            History.Incomplete, Item: need.Id, Action: action, Days: goal.Days, Needs: new[] { need },
+            Steps: new[] { $"Keep {need.Missing} more {need.Label} for {goal.Title}." })
+        {
+            DueIn = goal.DueIn,
+            InProgress = goal.InProgress || goal.Current > 0 && goal.Current < goal.Target
+        };
+    }
+
+    internal static bool MaterialCast(Page page) =>
+        page.Id.StartsWith("supply:", StringComparison.Ordinal) &&
+        page.Subject is Subject.Bundles or Subject.Journal or Subject.Farm &&
+        page.Needs is { Length: 1 } needs && needs[0] is { Fresh: false } need &&
+        need.Id == page.Item && SearchAttempt.Exact(need) &&
+        page.Steps is { Length: > 0 } && page.Options == 0;
+
     internal static bool CatchAttempt(Page page) =>
-        page.Harvest == null && page.Subject == Subject.Journal && page.Active && page.History == History.Incomplete &&
+        page.Harvest == null && page.Active && page.History == History.Incomplete &&
         page.Needs is { Length: 1 } needs && needs[0] is { Quantity: > 0, Quality: 0 } need &&
-        (need.Fresh || LinkedFish.Attempt(page, need)) &&
+        (page.Subject == Subject.Journal && (need.Fresh || LinkedFish.Attempt(page, need)) || MaterialCast(page)) &&
         need.Id.StartsWith("(O)", StringComparison.Ordinal) && need.Id.Length > 3 &&
         page.Trip?.Choice == "cast:" + need.Id;
 
@@ -60,7 +83,7 @@ internal static class GroupStops
         {
             if (!int.TryParse(parts[i], out int start) || !int.TryParse(parts[i + 1], out int end) ||
                 start < 0 || start % 100 >= 60 || end <= start || end > 2600 || end % 100 >= 60) return Array.Empty<Trip>();
-            var visit = new Trip(map, Math.Max(600, start), end, 30, "cast:" + id,
+            var visit = new Trip(map, Math.Max(600, start), end, Choice: "cast:" + id,
                 Note: "Try a few casts" + area + ". A catch is not guaranteed. Recheck the journal before delivery.");
             if (RouteFacts.Fits(visit, time, null)) windows.Add(visit);
         }
@@ -85,7 +108,7 @@ internal static class GroupStops
     internal static Page CastChoices(Page page, IEnumerable<Trip> options, Func<Trip, Trip?> eligible,
         string here, int time, TravelAccess access)
     {
-        var need = page.Subject == Subject.Journal && page.Needs is { Length: 1 } needs ? needs[0] : null;
+        var need = page.Needs is { Length: 1 } needs ? needs[0] : null;
         string id = need?.Id ?? page.Item;
         if (!page.Active || page.History != History.Incomplete || !id.StartsWith("(O)", StringComparison.Ordinal) ||
             id.Length <= 3 || id[3] == '-') return CastPage(page, null);
@@ -93,7 +116,8 @@ internal static class GroupStops
         {
             if (page.Current > 0 || page.Needs is { Length: > 0 }) return CastPage(page, null);
         }
-        else if (need is not { Fresh: true, Quantity: > 0, Quality: 0, Bag: 0, Stored: 0 }) return CastPage(page, null);
+        else if (!MaterialCast(page) && (page.Subject != Subject.Journal ||
+            need is not { Fresh: true, Quantity: > 0, Quality: 0, Bag: 0, Stored: 0 })) return CastPage(page, null);
         var retained = new List<(Trip Trip, Requirement? Need)>();
         var (best, _) = PickCast(PermittedCasts(options, eligible), here, time, access, retained, need, page.Item);
         var primary = CastPage(page, best);
@@ -114,8 +138,7 @@ internal static class GroupStops
         string? choice = (need?.Id ?? collectionId) is { } id ? "cast:" + id : null;
         foreach (var trip in allowed)
         {
-            if (trip is not { Minutes: 30, Cost: 0, Via: null, BeforeLeaving: false, ReturnBox: "" } ||
-                choice != null && trip.Choice != choice) continue;
+            if (!trip.Cast || choice != null && trip.Choice != choice) continue;
             int walk = RouteTravel.TravelMinutes(here, trip.Map, access);
             if (!RouteFacts.Fits(trip, time, null, walk)) continue;
             int start = RouteFacts.StartMinute(trip, time, walk);

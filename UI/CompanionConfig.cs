@@ -246,13 +246,6 @@ internal sealed class CompanionConfig : IClickableMenu
         switch (row)
         {
             case 0:
-                if (board.CanRetry)
-                {
-                    Text(b, new(caption.X, r.Y, r.Width - 136, r.Height), "Paused steps", Bark);
-                    Button(b, new(r.Right - 106, r.Center.Y - 19, 100, 38), "Retry",
-                        () => { if (session.RouteReady) board.RetryGuide(); }, enabled: session.RouteReady);
-                    break;
-                }
                 Text(b, caption, Compact ? "Single-player only" : "Task panel", Bark, 1.06f);
                 if (!Compact)
                     Text(b, new(r.Right - 258, r.Y, 246, r.Height), "Single-player only", Ink, .86f);

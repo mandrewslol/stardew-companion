@@ -7,12 +7,12 @@ internal static class VisitSafetyChecks
         static Trip? Pick(string here, int time, IEnumerable<Trip> choices, TravelAccess access = default) =>
             GroupStops.ChooseCast(choices, t => t, here, time, access);
 
-        // From the farm, the first hour is too short for the 50-minute walk
-        // to Town and a 30-minute cast. The same hour works from Town.
+        // A player in Town can still cast. The farm approach would reach
+        // the river at closing, so it uses the later interval.
         var split = GroupStops.CastWindows("(O)test", "Town", "", "600 1000 1400 1800", 900);
-        check(split.Count == 2 && Pick("Farm", 900, split)?.Open == 1400 &&
-            Pick("Town", 900, split)?.Close == 1000 &&
-            Pick("Farm", 900, split.Reverse())?.Open == 1400,
+        check(split.Count == 2 && Pick("Farm", 910, split)?.Open == 1400 &&
+            Pick("Town", 910, split)?.Close == 1000 &&
+            Pick("Farm", 910, split.Reverse())?.Open == 1400,
             "fishing intervals survive until actual travel and are independent of input order");
         var fresh = new Requirement("(O)test", "Sample fish", 1, 0, 0, "", Fresh: true);
         var order = new Page("quest:test", Subject.Journal, "Catch", "", State.Today, History.Incomplete,
@@ -34,7 +34,7 @@ internal static class VisitSafetyChecks
             Pick("Town", 900, new[] { remote }) == null &&
             Pick("Town", 900, new[] { remote }, new(CableCar: true)) == remote,
             "an earlier reachable cast wins and a visited RSV area still requires transport");
-        var tight = split[0] with { Close = 950 };
+        var tight = split[0] with { Close = 930 };
         check(Pick("BusStop", 900, new[] { tight }) == null &&
             Pick("BusStop", 900, new[] { tight }, new(ValleyCarts: true)) == tight,
             "minecart can make a deadline only with observed access");

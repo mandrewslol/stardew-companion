@@ -93,10 +93,9 @@ internal static class HighlandsChecks
             var book = new Index([page,summit],dayOfMonth:14,here:Summit);
             var board = new TaskBoard(new Preferences { Walkthrough=true, CategoriesConfigured=true });
             board.Publish(book,start);
-            check(board.Rows.Length==2 && board.Rows[1].Id==page.Id && board.Rows.All(r=>r.Together==(map==Field?1:0)),
-                "Summit pairing " + id + " " + string.Join(",",board.Rows.Select(r=>r.Id+"/"+r.Together)) +
-                " plan=" + (RoutePlanner.Plan(start,[summit,page],true)!=null) + " search=" +
-                string.Join(",",RoutePlanner.Search(start,[summit,page])?.Ids ?? []));
+            check(map==Field ? board.Rows.Length==2 && board.Rows[1].Id==page.Id && board.Rows.All(r=>r.Together==1)
+                : board.Rows is [{ Together: 0 }] && RoutePlanner.Search(start,[page])?.Ids.Single()==page.Id,
+                "a direct landing can accompany departure, the distant prison is a separate trip " + id);
             if (map==Prison) check(RoutePlanner.Plan(start,[page,summit],true)==null,"prison ends the trip");
             seen.Add(id);
             check(!EventRules.Suggest(facts,id,route,true,true,false,false),"retired " + id);

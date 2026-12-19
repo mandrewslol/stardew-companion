@@ -91,7 +91,8 @@ internal static class ReefChecks
             check(RoutePlanner.Plan(state,[chore,day],true)?.Ids.Last()==DayId &&
                 RoutePlanner.Plan(state,[day,chore],true)==null && RoutePlanner.Plan(state,[day,guest])==null &&
                 RoutePlanner.Plan(state,[night,day])==null && RoutePlanner.Plan(state,[chore,guest])?.Ids.Last()==GuestId &&
-                Trip.SameOuting(chore.Trip!,day.Trip!,walk) && !Trip.SameOuting(chore.Trip!,day.Trip!,walk+20),
+                Trip.SameOuting(chore.Trip!,day.Trip!,walk,access) && !Trip.SameOuting(chore.Trip!,day.Trip!,walk+20,access) &&
+                !Trip.SameOuting(chore.Trip!,day.Trip!,walk),
                 "reef outing and separate guest room "+start);
             check(RoutePlanner.Plan(state with { Partial=true },[day])==null &&
                 RoutePlanner.Plan(state with { Access=default },[day])==null &&

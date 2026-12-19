@@ -92,11 +92,8 @@ internal static partial class RoutePlanner
                 if (state.Partial || !state.Items.Complete) return null;
                 checkSlots = true;
             }
-            if (SearchAttempt.IsSearch(page))
-            {
-                if (!SearchAttempt.Valid(page) || !page.Search!.Needed(state)) return null;
-                checkSlots = true;
-            }
+            if (!SearchAttempt.Current(page, state)) return null;
+            checkSlots |= page.Search != null;
             // The scene parser already required a free slot. A later
             // backpack observation can invalidate that earlier proof.
             if (state.FreeSlots <= 0 && ExpandedFollowUp.ReservesSlot(page.Id)) return null;

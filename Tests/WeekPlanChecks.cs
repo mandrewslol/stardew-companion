@@ -75,11 +75,12 @@ internal static class WeekPlanChecks
             "a later date is a reminder while a quest expiring today still leads");
         state = state with { Origin = "Farm" };
         var flexible = lead with { Days = null };
-        check(Plan(flexible, first, last).CurrentPrep?.Order.Length == 2 &&
+        check(Plan(flexible, first, last).CurrentTrip?.Ids.Single() == flexible.Id &&
+            Plan(first, last).CurrentPrep?.Order.Length == 2 &&
             Plan(flexible, first).CurrentTrip != null &&
             Plan(flexible with { Trip = new("Town", Close: 1400) }, first, last).CurrentTrip != null &&
             Plan(lead, first, last).CurrentTrip != null,
-            "batch near-term requests before a flexible departure, preserving appointments and deadlines");
+            "at home a shared shortage with no known source waits for the visit, then both claims appear together");
         state = state with { Origin = "Town" };
         string crowded = Text(Plan(lead, next, second, third, Review("E", 2, "Beach"),
             Review("F", 2, "Mountain"), Review("G", 2, "Farm")));

@@ -96,7 +96,7 @@ internal static class OrderVisits
         }
         if (best == null || catchNeed == null) return null;
         var visit = CastVisit(order, best, catchNeed);
-        return GroupStops.CatchAttempt(visit) ? CastSet.Attach(visit, retained, order.Needs) : null;
+        return GroupStops.CatchAttempt(visit) ? CastSet.Attach(visit, retained) : null;
     }
 
     internal static Page CastVisit(Page order, Trip trip, Requirement need)

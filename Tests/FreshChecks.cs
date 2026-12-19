@@ -151,11 +151,5 @@ internal static class FreshChecks
         check(actions.Attach(prep, 1000, new[] { recipe with { Item = "(O)Other" } }, _ => true) == null &&
             actions.Attach(prep, 1000, new[] { recipe with { History = History.Complete } }, _ => true) == null,
             "no unrelated or complete cooking record");
-        var watch = new GuideProgress();
-        watch.Follow(pantry, RoutePlanner.Plan(pantry, new[] { prep }), null);
-        watch.Check(new Index(new[] { prep }), pantry with { Time = 1400 });
-        check(watch.Deferred(prep.Id), "stalled kitchen releases the route");
-        watch.Check(new Index(new[] { Load(mixed)! }), mixed with { Time = 1410 });
-        check(!watch.Deferred(prep.Id), "observed fresh food releases the shipping phase");
     }
 }

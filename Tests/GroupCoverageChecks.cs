@@ -66,10 +66,10 @@ internal static class GroupCoverageChecks
 
         static Trip? River(string hours, int time) =>
             GroupStops.CastWindows("(O)123", "Town", " • river", hours, time).FirstOrDefault();
-        var rod = River("600 1100 1700 2230", 1040);
-        check(rod is { Open: 1700, Close: 2230, Minutes: 30 } &&
-            River("600 1100 1700 2230", 1030)?.Close == 1100 &&
-            River("600 1100 1700 2230", 2210) == null &&
+        var rod = River("600 1100 1700 2230", 1100);
+        check(rod is { Open: 1700, Close: 2230, Cast: true } &&
+            River("600 1100 1700 2230", 1050)?.Close == 1100 &&
+            River("600 1100 1700 2230", 2230) == null &&
             River("600 1100 1700", 600) == null &&
             River("600 1260", 600) == null &&
             GroupStops.Pot("ocean", "Town")?.Map == "Beach" &&

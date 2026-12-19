@@ -23,8 +23,8 @@ internal static class StarfruitChecks
         var west = new Trip(ForestVisits.West);
         var box = new Trip(Vineyard.Original, Note: StarfruitOrder.Directions) { DonationStop = true };
         check(Trip.SameOuting(west, box, 30) && Trip.SameOuting(box, west, 40) &&
-            !Trip.SameOuting(west, box, 50) && !Trip.SameOuting(west, box with { Map = Vineyard.Restored }, 30) &&
-            !Trip.SameOuting(west, box with { DonationStop = false }, 30) &&
+            !Trip.SameOuting(west, box, 50) && !StarfruitOrder.IsDonation(box with { Map = Vineyard.Restored }) &&
+            !StarfruitOrder.IsDonation(box with { DonationStop = false }) &&
             !Trip.SameOuting(box, west with { Choice = "event:" + west.Map }, 30),
             "a verified donation can follow a Forest West stop without inventing another entry");
         for (int mask = 0; mask < 64; mask++)

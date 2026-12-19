@@ -150,6 +150,7 @@ internal static class HuntChecks
             Notes().Contains("30 left") && Notes().Contains("floor 40"), "use the common frozen band and three distinct counters");
         var descentJob = Descent(43);
         var frozen = new[] { bat, ice, dust }.Select(h => Route(Job(h.Id), h, 43)).ToArray();
+        board = new TaskBoard(book);
         Publish(Here, frozen.Append(descentJob).ToArray());
         check(board.Rows.Single().Id == descentJob.Id && Notes().Contains("48 left") && Notes().Contains("floor 45"),
             "combine combat with a newly available checkpoint");
@@ -333,17 +334,5 @@ internal static class HuntChecks
         check(shared.Rows.Single().Id == floor.Id &&
             shared.Rows.Single().Directions().Any(s => s.Contains("13/200")),
             "the chosen descent covers the Guild tally and displays the progress counter");
-
-        var watch = new GuideProgress();
-        watch.Follow(Here, RoutePlanner.Plan(Here, [dust]), null);
-        void Later(int time, Page page) => watch.Check(new Index([page]), Here with { Time = time });
-        Later(1200, dust);
-        check(watch.Deferred(dust.Id), "stalled Guild hunt");
-        Later(1210, Record(Goal("DustSpirits")));
-        Later(1220, Routed(Goal("DustSpirits", 12), 50));
-        Later(1230, Routed(Goal("DustSpirits"), 55));
-        check(watch.Deferred(dust.Id), "gear loss, a different elevator and a restored tally do not advance the hunt");
-        Later(1240, Routed(Goal("DustSpirits", 14), 55));
-        check(!watch.Deferred(dust.Id), "only a new personal tally restarts this hunt");
     }
 }

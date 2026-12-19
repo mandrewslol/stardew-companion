@@ -108,18 +108,18 @@ internal static class BadlandsChecks
             var board = new TaskBoard(new Preferences { Walkthrough=true, CategoriesConfigured=true });
             var book = new Index([..stops,railway,cave],dayOfMonth:14,here:"Farm");
             board.Publish(book,start);
-            int displayed = Math.Min(3, count + 2);
-            check(board.Rows.Length == displayed && board.Rows.Take(count).All(row => stops.Any(s => s.Id == row.Id)) &&
-                (count >= 2 || board.Rows[^1].Id == cave.Id && board.Rows[^1].Together == 0) &&
+            int displayed = Math.Min(3, count + 1);
+            check((count == 0 ? board.Rows is [{ Together: 0 }] :
+                board.Rows.Length == displayed && board.Rows.Take(count).All(row => stops.Any(s => s.Id == row.Id)) &&
                 (count >= 3 || board.Rows[count].Id == railway.Id) &&
-                (count == 0 || board.Rows.Take(count+1).All(r=>r.Together==1)),
-                "pickups before railway and combat leg " + mask + "/" + slots + " " + string.Join(",",board.Rows.Select(r=>r.Id)));
+                board.Rows.All(r=>r.Together==1)),
+                "nearby pickups fit the railway visit, the crossing is separate " + mask + "/" + slots);
             if (count >= 2)
             {
                 var rest = new Index([railway, cave], dayOfMonth: 14, here: "Farm");
                 board.Publish(rest, start);
-                check(board.Rows.Select(row => row.Id).SequenceEqual(count == 2 ? [railway.Id] : new[] { railway.Id, cave.Id }),
-                    "keep the railway if already displayed or show both legs after a full group of pickups");
+                check(board.Rows.Length == 1 && (count != 2 || board.Rows[0].Id == railway.Id),
+                    "keep the railway if already displayed, the cave has its own destination");
                 board.Publish(new Index([cave], dayOfMonth: 14, here: "Farm"), start);
                 check(board.Rows.Single().Id == cave.Id, "the combat leg is still eligible after the railway");
             }

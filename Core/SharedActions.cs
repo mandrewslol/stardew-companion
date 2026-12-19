@@ -6,11 +6,8 @@ namespace StardewCompanion;
 internal sealed class SharedActions
 {
     private readonly Dictionary<string, Page[]> companions = new(StringComparer.Ordinal);
-    private readonly HashSet<string> covered = new(StringComparer.Ordinal);
     private readonly HashSet<string> sharedCatches = new(StringComparer.Ordinal);
-    private sealed record Hold(string Lead, Trip Visit, int Quantity, int? Current, bool Skipped, string? HarvestCounter,
-        long Remaining);
-    private readonly Dictionary<string, Hold> held = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (Trip Visit, string? HarvestCounter)> held = new(StringComparer.Ordinal);
 
     // A first shipment or first recipe can beat a larger order in a tie. Prefer the
     // larger load only if the whole itinerary still fits the same resources,
@@ -79,7 +76,7 @@ internal sealed class SharedActions
             return p.Subject == Subject.Journal && p.Id.StartsWith("quest:", StringComparison.Ordinal) &&
                 p.Current is >= 0 && p.Current < p.Target && p.Target == Orders.MineTarget(p.Id[6..]);
         }
-        if (trip.Minutes != 30 || !trip.Choice.StartsWith("cast:(O)", StringComparison.Ordinal)) return false;
+        if (!trip.Cast) return false;
         if (GroupStops.CatchAttempt(p))
             return p.Needs![0] is { LotLabel: "", Bag: 0, Stored: 0 } need &&
                 need.Id[3] != '-' && !string.IsNullOrWhiteSpace(need.Label);
@@ -162,14 +159,9 @@ internal sealed class SharedActions
             if (SinglePeer(lead)) break;
         }
         if (matches == null) return null;
-        // Don't search for a second stop to cover work that already fits.
-        // A new deadline still gets a chance to lead the route.
-        foreach (var p in matches)
-            if (lead.Mine != null || p.Mine != null || !RoutePlanner.Due(p) || RoutePlanner.Due(lead)) covered.Add(p.Id);
         return companions[lead.Id] = matches.OrderByDescending(RoutePlanner.Due).ToArray();
     }
 
-    internal bool Covered(string id) => covered.Count > 0 && covered.Contains(id);
     internal int SharedCatches => sharedCatches.Count;
 
     internal static IEnumerable<string> Directions(Page lead, Page[] others)
@@ -284,6 +276,8 @@ internal sealed class SharedActions
                 ? $"{page.Title} • toward floor {page.Target ?? 120}"
                 : page.Subject == Subject.Fishing
                     ? $"Fishing collection • first {page.Title}"
+                    : GroupStops.MaterialCast(page)
+                    ? $"{page.Title} • set aside {page.Needs![0].Quantity} {page.Needs[0].Label}"
                     : LinkedFish.Order(page)
                     ? $"{page.Title} • keep one {page.Needs![0].Label} for the Ninja House box. Credit follows donation"
                     : page.Needs![0].Habitat is { Length: > 0 } habitat
@@ -295,66 +289,50 @@ internal sealed class SharedActions
             "Catches vary. Check each counter before reporting back.";
     }
 
-    // A skipped or stalled stop must not immediately reappear under a
+    // A skipped stop must not immediately reappear under a
     // companion's title. Restrict the hold to the actual planned attempt.
     // A different window, mine checkpoint or reporting step is independent.
-    internal void HoldTogether(string id, bool skipped)
+    internal void HoldTogether(string id)
     {
         if (!companions.TryGetValue(id, out var others)) return;
         foreach (var p in others)
-            held[p.Id] = new(id, p.Trip!, p.Needs?.FirstOrDefault()?.Outstanding ?? 0, p.Current, skipped,
-                p.Harvest == null ? null : p.Needs![0].Id, p.Remaining);
+            held[p.Id] = (p.Trip!, p.Harvest == null ? null : p.Needs![0].Id);
     }
 
-    internal bool Held(Page page, bool deferredOnly = false)
+    internal bool Held(Page page)
     {
-        if (!held.TryGetValue(page.Id, out var hold) || deferredOnly && hold.Skipped) return false;
+        if (!held.TryGetValue(page.Id, out var hold)) return false;
         if (page.Casts != null && page.Trip != hold.Visit)
-        {
-            var same = CastSet.Matching(page, hold.Visit).FirstOrDefault(p => p.Trip == hold.Visit);
-            if (same == null) return false;
-            page = same;
-        }
-        return (hold.Visit.LastStop || hold.Visit.Choice == ForestHunt.Choice ? page.Trip?.Choice == hold.Visit.Choice :
-            hold.HarvestCounter == null ? page.Trip == hold.Visit :
-            page.Harvest != null && page.Needs?.FirstOrDefault()?.Id == hold.HarvestCounter) &&
-        (hold.Skipped || !(page.Current > hold.Current) && (!(hold.Visit.LastStop || page.Mine != null) || page.Remaining >= hold.Remaining) &&
-            (page.Needs?.FirstOrDefault()?.Outstanding ?? 0) >= hold.Quantity);
+            return CastSet.Matching(page, hold.Visit).Any(p => p.Trip == hold.Visit);
+        if (hold.Visit.LastStop || hold.Visit.Choice == ForestHunt.Choice)
+            return page.Trip?.Choice == hold.Visit.Choice;
+        return hold.HarvestCounter == null ? page.Trip == hold.Visit :
+            page.Harvest != null && page.Needs?.FirstOrDefault()?.Id == hold.HarvestCounter;
     }
 
-    internal void Check(Index visible, GuideProgress progress, HashSet<string> completed)
+    internal void Check(Index visible, HashSet<string> completed)
     {
-        foreach (var (id, others) in companions)
-        {
-            if (progress.Deferred(id)) HoldTogether(id, skipped: false);
+        foreach (var others in companions.Values)
             foreach (var p in others)
                 if (visible.Pages.TryGetValue(p.Id, out var current) && current.History == History.Complete)
                     completed.Add(p.Id);
-        }
-        foreach (var (id, hold) in held)
+        foreach (var id in held.Keys)
         {
-            bool release = !hold.Skipped && !progress.Deferred(hold.Lead);
-            if (visible.Pages.TryGetValue(id, out var current))
-            {
-                if (current.History == History.Complete) completed.Add(id);
-                release |= current.History == History.Complete || current.Trip != null && !Held(current);
-            }
-            if (release) held.Remove(id);
+            if (!visible.Pages.TryGetValue(id, out var current)) continue;
+            if (current.History == History.Complete) completed.Add(id);
+            if (current.History == History.Complete || current.Trip != null && !Held(current)) held.Remove(id);
         }
     }
 
     internal void ClearGroup()
     {
         companions.Clear();
-        covered.Clear();
         sharedCatches.Clear();
     }
 
-    internal void Reset(bool newDay = false)
+    internal void Reset()
     {
         ClearGroup();
-        if (newDay) held.Clear();
-        else foreach (var (id, hold) in held)
-            if (!hold.Skipped) held.Remove(id);
+        held.Clear();
     }
 }

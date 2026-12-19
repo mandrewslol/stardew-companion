@@ -62,7 +62,7 @@ internal static class FishSeasonChecks
             true, true, false, fields, false, 0, 3);
         var cutoff = CatchSeason.Observe(fish, 1, 28, 1, [summer], false)
             ?? throw new InvalidOperationException("Expected a summer-only ordinary catch.");
-        var state = new TravelState("Town", 1200, 28, new(), 100, Season: "summer");
+        var state = new TravelState("Town", 1220, 28, new(), 100, Season: "summer");
         Page Fish(string raw, string map, CatchSeason? end, string hours = "600 1300")
         {
             var page = new Page("fish:" + raw, Subject.Fishing, raw, "", State.Now, History.Incomplete, map,
@@ -100,7 +100,7 @@ internal static class FishSeasonChecks
         var extended = crowded.Select(p => p.Id == last.Id ? p :
             p with { Trip = p.Trip! with { Close = 1300 } }).ToArray();
         var competing = LargeBoard(extended);
-        check(RoutePlanner.Plan(state, [extended[0], extended[1]])?.Path.Finish == 1300 &&
+        check(RoutePlanner.Plan(state, [extended[0], extended[1]])?.Path.Finish == 1240 &&
             competing.CurrentTrip?.Ids.Single() == last.Id && competing.NextStep(goal.Id).StepId == last.Id &&
             Text(competing).Contains(CatchSeason.Note),
             "the final seasonal window takes priority even when two local catches would fit");
@@ -149,7 +149,7 @@ internal static class FishSeasonChecks
             !Text(Board(state, request, last with { Locked = "Water closed" })).Contains(CatchSeason.Note) &&
             !Text(Board(state, request, last with { Trip = last.Trip! with { FishArea = "Lake" } })).Contains(CatchSeason.Note),
             "an unrelated, filtered or locked catch cannot supply a seasonal warning");
-        var late = Board(state with { Time = 1210 }, here, last);
+        var late = Board(state with { Time = 1230 }, here, last);
         check(late.CurrentTrip?.Ids.Single() == here.Id && late.NextStep(goal.Id).StepId == here.Id &&
             !Text(late).Contains(CatchSeason.Note), "no preference after the final feasible departure");
         var stale = Board(state with { Day = 27 }, here, last);

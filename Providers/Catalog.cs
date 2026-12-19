@@ -124,6 +124,15 @@ internal sealed partial class Scanner
 
     private IEnumerable<int> Collections()
     {
+        // Previously caught fish can still be missing from a live hand-in.
+        // Register their normal windows in both the compact and full scan.
+        foreach (var page in Pages)
+            if (page.Subject is Subject.Journal or Subject.Bundles or Subject.Farm &&
+                !page.Hidden && !page.GuideOnly && page.History == History.Incomplete && page.Needs != null)
+                foreach (var need in page.Needs)
+                    if (!need.Fresh && SearchAttempt.Exact(need) &&
+                        Game1.objectData.TryGetValue(need.Id[3..], out var item) && item?.Type == "Fish")
+                        requestedFish.Add(need.Id);
         // These are the only roots of ScanScope.Required. With none, avoid
         // loading both recipe assets just to discover an empty closure.
         if (full || kitchenOrder != null || requests.Count > 0 ||

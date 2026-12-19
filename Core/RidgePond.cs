@@ -65,7 +65,4 @@ internal static class RidgePond
         if (here == map) return true;
         return (known || hiddenPage) && RouteTravel.TravelMinutes(here, map, access) < RouteTravel.Unreachable;
     }
-
-    internal static bool Cast(Trip trip) => trip.Minutes == 30 && trip.Cost == 0 &&
-        trip.Choice.StartsWith("cast:(O)", StringComparison.Ordinal) && trip.Choice.Length > 8;
 }

@@ -8,6 +8,19 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $baseline = '66effc8529837d691f991db63923ac0c91784a40'
 $expectedPairs = 845
+function Get-ExpectedVisit([string]$Map, [string]$Original) {
+    if ($Original -cnotin 'Grouped','Linked') { return $Original }
+    switch -CaseSensitive ($Map) {
+        'Custom_TreasureCave' { return 'Separate' }
+        'Custom_HighlandsCavernPrison' { return 'Separate' }
+        'Custom_FirstSlashGuestRoom' { return 'Separate' }
+        'Custom_GrampletonSuburbsTrainStation' { return 'Linked' }
+        'Custom_Ridgeside_LogCabinHotel2ndFloor' { return 'Grouped' }
+        'Custom_Ridgeside_3Bros2ndFloor' { return 'Grouped' }
+        'Custom_Ridgeside_PurpleMansion2ndFloor' { return 'Grouped' }
+        default { return $Original }
+    }
+}
 if ($PSBoundParameters.ContainsKey('PriorJournal') -ne $PSBoundParameters.ContainsKey('CurrentJournal')) {
     throw 'Supply both -PriorJournal and -CurrentJournal or omit both.'
 }
@@ -70,6 +83,7 @@ function Compare-JournalReports($Before, $After) {
         if ($row[0] -ceq 'Event') {
             $events++
             if ($row[10] -cin 'Grouped','Linked') { $pairs++ }
+            $row[10] = Get-ExpectedVisit $row[4] $row[10]
         }
         if (!$After.ContainsKey($key)) { throw "Missing journal example $key." }
         # Match every variant, posting, counter and event field regardless of row order.
@@ -195,10 +209,10 @@ foreach ($item in $previous) {
     # visit on separate floors into an assumed handoff in a private room.
     if ($item.Result -cin 'Grouped','Linked') {
         $oldPairs++
-        if ($next.Result -cne $item.Result) { throw "Lost visit $($item.Id)" }
+        if ($next.Result -cne (Get-ExpectedVisit $item.ExampleMap $item.Result)) { throw "Lost visit $($item.Id)" }
     }
 }
-if ($previous.Count -ne 896 -or $oldPairs -ne $expectedPairs -or $newPairs -lt $expectedPairs) {
-    throw "Expected $expectedPairs pairs in 896 examples. Found $oldPairs in $($previous.Count), current $newPairs."
+if ($previous.Count -ne 896 -or $current.Count -ne $previous.Count -or $oldPairs -ne $expectedPairs -or $newPairs -ne ($expectedPairs - 4)) {
+    throw "Expected $expectedPairs former pairs and four newly separate visits. Found $oldPairs in $($previous.Count), current $newPairs."
 }
 Write-Output "Matched $($previous.Count) earlier IDs. Grouped or linked examples $oldPairs -> $newPairs."

@@ -69,7 +69,7 @@ internal sealed record VolcanoFloor(int Level,Cell Door,int Pressed,Cell[] Butto
             Volcano.Flames=>directions.Append("Fight Magma Sprites and Magma Sparkers along the way.").ToArray(),
             _=>new[]{string.Join(" ",directions)+" Search chests on this floor.",page.Steps![1]}
         };
-        return page with { Steps=steps,VolcanoSteps=Level*4+Pressed };
+        return page with { Steps=steps };
     }
     internal IEnumerable<string> Directions()
     {

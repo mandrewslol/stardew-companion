@@ -12,13 +12,13 @@ internal sealed partial class Scanner
     private readonly HashSet<Requirement> mineRequests = new(ReferenceEqualityComparer.Instance);
     private MineAccess? mineAccess;
 
-    // Only the typed quest reader or a live single-item pond request can
-    // nominate a shortage. The museum lists a missing entry without a load.
+    // Standalone requests and the museum keep their original tracking key.
+    // Bundles can have several outstanding slots, each with its own step.
     private (Requirement Need, int Category)? MineSupply(Page page)
     {
         if (page.Subject is not (Subject.Journal or Subject.Farm or Subject.Museum) ||
             page.History != History.Incomplete || page.GuideOnly || page.PriorCompletion || page.Posting ||
-            page.Uncertain != "" || page.Locked != "" || page.Days != null || page.DueIn is <= 0 ||
+            page.Uncertain != "" || page.Locked != "" || page.Days is not (null or 0) || page.DueIn < 0 ||
             page.Seasonal is { Wait: > 0 } || page.Trip != null || page.Options != 0) return null;
         Requirement need;
         if (page.Subject == Subject.Museum && page.State == State.Reference && page.Needs == null &&
@@ -34,6 +34,21 @@ internal sealed partial class Scanner
             !need.Fresh && readyOutputs.GetValueOrDefault(need.Id) >= need.Missing)
             return null;
         return (need, source.Category);
+    }
+
+    private int? space;
+    private bool? armedForSearch;
+    private int FreeSlots() => space ??= Math.Max(0, p.MaxItems - p.Items.Count(item => item != null));
+
+    private Page? MineSearch(Page page, Requirement need, int category, Func<Trip, Trip?> permit)
+    {
+        if (Partial || !stock.Complete || !Carried<Pickaxe>() || duplicateLocations?.Contains("Mine") == true ||
+            !Game1.objectData.TryGetValue(need.Id[3..], out var item) || item?.Category != category ||
+            string.IsNullOrWhiteSpace(item.Name) ||
+            page.Subject == Subject.Museum && (stock.Count(page.Item) != 0 || MuseumCounter() == null))
+            return null;
+        return MineSources.Route(page, need, ReadMines(), p.deepestMineLevel, true,
+            armedForSearch ??= Armed(), JournalVisited("Mine"), FreeSlots(), permit);
     }
 
     private bool Armed() => p.Items.OfType<MeleeWeapon>().Any(w => w.GetType() == typeof(MeleeWeapon) &&

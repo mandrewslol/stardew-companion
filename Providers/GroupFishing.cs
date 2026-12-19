@@ -1,4 +1,5 @@
 using StardewValley;
+using StardewValley.Tools;
 
 namespace StardewCompanion;
 
@@ -12,6 +13,8 @@ internal sealed partial class Scanner
     private readonly HashSet<string> hiddenCasts = new(StringComparer.Ordinal);
     private bool troutAvailable;
     private readonly Dictionary<string, Requirement[]> potMaterials = new(StringComparer.Ordinal);
+    private readonly HashSet<Requirement> unavailableCasts = new(ReferenceEqualityComparer.Instance);
+    private Func<Trip, string, Trip?>? fieldAccess;
 
     private void FishAttempt(string pageId, string item)
     {
@@ -51,5 +54,22 @@ internal sealed partial class Scanner
         if (!casts.TryGetValue(id, out var choices) ||
             !page.Hidden && hiddenCasts.Contains(id) || FishGate(id) != ("", "")) return Array.Empty<Trip>();
         return choices;
+    }
+
+    // Pick only obtainable alternatives. A closed fishing spot or an
+    // inaccessible elevator cannot take a slot from another bundle option.
+    private Page? FieldAction(Page goal, Requirement need)
+    {
+        var source = goal.Subject == Subject.Bundles ? MineSources.Find(need) : null;
+        if (source == null && !casts.ContainsKey(need.Id) || Partial || !stock.Complete ||
+            readyOutputs.GetValueOrDefault(need.Id) >= need.Missing ||
+            GroupStops.SupplyStep(goal, need) is not { } step) return null;
+        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        Trip? Permit(Trip t) => (fieldAccess ??= AccessChecks(here, Carried<Axe>()))(t, step.Id);
+        if (source != null) return MineSearch(step, need, source.Category, Permit);
+        var cast = GroupStops.CastChoices(step, RequestedCasts(goal, need.Id), Permit, here, time, ReadTravelAccess());
+        if (cast.Trip != null && FreeSlots() > 0) return cast with { Place = cast.Trip.Map };
+        unavailableCasts.Add(need);
+        return null;
     }
 }
