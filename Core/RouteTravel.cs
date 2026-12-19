@@ -659,6 +659,20 @@ internal static class RouteTravel
         int firstNode = home, secondNode = home;
         if (first != null && !Locate(first, out firstNode) || second != null && !Locate(second, out secondNode)) return null;
         int pickups = second != null ? 2 : first != null ? 1 : 0;
+        // Local storage still consumes its own handling time. Looking in a
+        // chest on this map cannot erase the walk between two sightings.
+        int LocalWalk(int target, int position, int encoded)
+        {
+            var visit = pages[target].Trip!;
+            if (visit.Meeting == null) return 0;
+            while (position > 0)
+            {
+                int prior = (encoded >> (3 * --position)) & 7;
+                if (prior < n) return NpcMeeting.Walk(pages[prior].Trip, visit, false);
+                if ((prior == n ? firstNode : secondNode) != visits[target].Map) return 0;
+            }
+            return visits[target].Map == home ? visit.Meeting.FromPlayer : 0;
+        }
         service += pickups * PickupMinutes;
         if (now + service >= 26 * 60) return null;
         int itemGates = 0;
@@ -766,6 +780,9 @@ internal static class RouteTravel
                 if (entries != 0 && !stop.Entry && leg > 0 && Triggers(from, stop.Map, clock + leg, used, awaiting)) continue;
                 if (entries != 0 && leg > 0 && pages[i].Trip!.Map == SwampRoute.Clearing &&
                     Triggers(from, Stops[SwampRoute.Maze].Index, SwampRoute.Crossing(Maps[from], clock, clock + leg), used, awaiting)) continue;
+                // Walking across a map to a person doesn't re-enter the map.
+                // Only charge it after testing real entrance crossings.
+                if (leg == 0) leg += LocalWalk(i, position, order);
                 int finish = pages[i].EntryStart(Math.Max(clock + leg, stop.Open)) + stop.Duration;
                 if (finish > stop.Close || finish >= 26 * 60) continue;
                 if (starts != null) starts[i] = finish - stop.Duration;
@@ -790,10 +807,11 @@ internal static class RouteTravel
             int index = (chosen >> (i * 3)) & 7;
             int target = index < n ? visits[index].Map : index == n ? firstNode : secondNode;
             int walk = index < n ? ApproachStop(previous, visits[index]) : Walk(previous, target);
+            int meetingWalk = walk == 0 && index < n ? LocalWalk(index, i, chosen) : 0;
             if (afterTask)
                 saved += Walk(previous, home) + (index < n ? ApproachStop(home, visits[index]) : Walk(home, target)) - walk;
             previous = target;
-            cursor += walk;
+            cursor += walk + meetingWalk;
             afterTask = index < n;
             if (!afterTask)
             {

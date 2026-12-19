@@ -144,7 +144,9 @@ internal static partial class RoutePlanner
             spare -= RouteTravel.TravelMinutes(from, pickup, state.Access) + RouteTravel.PickupMinutes;
             from = pickup;
         }
-        return Math.Max(0, spare - RouteTravel.Approach(from, path.Order[index].Trip!, state.Access));
+        var stop = path.Order[index].Trip!;
+        int local = from == stop.Map ? NpcMeeting.Walk(last, stop, index == 0) : 0;
+        return Math.Max(0, spare - RouteTravel.Approach(from, stop, state.Access) - local);
     }
     internal static bool Waiting(RoutePlan plan, TravelState state) => IdleBefore(plan, state, 0) > 120;
     private static IEnumerable<Page> Visits(TravelState state, IEnumerable<Page> tasks)
@@ -183,6 +185,12 @@ internal static partial class RoutePlanner
         if (MineRun.CanShare(other) && current.Path.Order.Any(p => MineRun.Covers(other, p) || MineRun.Covers(p, other))) return true;
         if (Due(other) || Advances(other) && !current.Path.Order.Any(Advances)) return true;
         if (!Advances(other)) return false;
+        // An NPC can arrive at an existing stop between snapshots. Re-run
+        // the regular planner, including reservations and all timed doors.
+        if (current.Path.Order.Length < 5 && !current.DayOrder &&
+            current.Path.Order.Any(p => p.Trip is { } peer && peer.Map == trip.Map &&
+                (trip.Meeting != null || peer.Meeting != null) &&
+                (trip.Choice == "" || peer.Choice != trip.Choice))) return true;
         // Revealing the rescue can extend a Summit or Highlands outing.
         // Keep the long crossing separate from its approach in the HUD.
         if (trip is { Map: Highlands.Prison, Entry: true } &&
@@ -292,7 +300,8 @@ internal static partial class RoutePlanner
     {
         if (!Advances(p) || p.Casts is { Flexible: true } casts && casts.CanWait(state)) return false;
         var trip = p.Trip!;
-        int limit = Minutes(state.Time) + Approach(state, state.Origin, p) + 60;
+        int limit = Minutes(state.Time) + Math.Max(Approach(state, state.Origin, p),
+            NpcMeeting.Walk(null, trip, true)) + 60;
         if (p.EntryBlocks == null) return limit + trip.Minutes >= Minutes(trip.Close);
         // A nominally late close needn't leave a legal entry after this hour.
         int later = p.EntryStart(Math.Max(Minutes(trip.Open), (limit / 10 + 1) * 10));

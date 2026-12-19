@@ -52,15 +52,6 @@ internal sealed partial class Scanner
         if (map.Length == 0 || RecipientMap(person) != map) return 0;
         return ObservedWindow(person, map, close);
     }
-    private int ObservedWindow(string person, string map, int close)
-    {
-        if (!npcs.TryGetValue(person, out var npc) || npc.IsInvisible || npcMaps.GetValueOrDefault(person) != map) return 0;
-        // The 1.6.15 Schedule getter only reads its backing field. Never load a
-        // schedule, inspect path positions, or ask the NPC to advance its route.
-        bool unavailable = npc.isSleeping.Value || npc.isMovingOnPathFindPath.Value ||
-            npc.queuedSchedulePaths is { Count: > 0 };
-        return GroupHints.PresenceEnd(time, close, unavailable, npc.Schedule?.Keys);
-    }
     private Requirement ForTask(string id, int count, int quality = 0, int? available = null)
     {
         string label = id.StartsWith('-') ? CategoryName(id) : Name(id);
@@ -523,9 +514,9 @@ internal sealed partial class Scanner
             if (target.Length > 0)
             {
                 int end = PersonWindow(target, place);
-                if (end > 0) RouteHint(key, new(place, Close: end, Note:
+                if (end > 0) RouteHint(key, MeetingTrip(target, new(place, Close: end, Note:
                     (q is FishingQuest or ResourceCollectionQuest or SlayMonsterQuest ? $"Report to {target}. " : "") +
-                    RouteFacts.Moving));
+                    RouteFacts.Moving)));
             }
             else if (id == "21" && p.eventsSeen.Contains("91") && !p.eventsSeen.Contains("92"))
                 JournalHint(key, "92", new("AnimalShop", 900, RouteFacts.SceneDeadline(1700), RouteFacts.SceneMinutes,

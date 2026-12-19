@@ -170,8 +170,8 @@ internal sealed partial class Scanner
             {
                 string loc = RecipientMap(who);
                 int end = loc == "" ? 0 : PersonWindow(who, loc);
-                return end == 0 ? null : new(loc, Close: end,
-                    Choice: page.Id == "drop:CF_Spouse" ? "social:" + who : "necklace", Note: RouteFacts.Moving);
+                return end == 0 ? null : MeetingTrip(who, new(loc, Close: end,
+                    Choice: page.Id == "drop:CF_Spouse" ? "social:" + who : "necklace", Note: RouteFacts.Moving));
             }
             return GroupStops.Secret(page, hoe, StandardRodCarried, axe, bridge);
         }
@@ -313,5 +313,6 @@ internal sealed partial class Scanner
                 routed = handoffs.Recheck(routed, option => AccessibleTrip(option, routed.Id));
             if (RouteFacts.Candidate(routed)) Pages[i] = climbing?.Guide(routed) ?? routed;
         }
+        ReviewMeetings();
     }
 }

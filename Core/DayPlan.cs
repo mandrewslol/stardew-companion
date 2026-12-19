@@ -29,7 +29,8 @@ internal static partial class RoutePlanner
     {
         var t = p.Trip!;
         return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice,
-            p.EntryBlocks != null || p.Handoffs != null || p.Casts != null || t.BeforeLeaving || ExpandedFollowUp.ReservesSlot(p.Id) ||
+            p.EntryBlocks != null || p.Handoffs != null || p.Casts != null || t.Meeting != null ||
+            t.BeforeLeaving || ExpandedFollowUp.ReservesSlot(p.Id) ||
             shared?.For(p) != null ? p.Id :
             t.Via ?? p.Harvest?.Building ?? p.Mine?.Key ??
             (t.Choice == "mine:descent" ? t.Note : null),
@@ -210,10 +211,11 @@ internal static partial class RoutePlanner
                 rewards![i] = reward;
                 if (reward.Timed) timed |= 1 << i;
             }
-            distance[n, i] = RouteTravel.Approach(state.Origin, trip, state.Access);
+            distance[n, i] = RouteTravel.Approach(state.Origin, trip, state.Access) + NpcMeeting.Walk(null, trip, true);
             for (int j = 0; j < n; j++)
             {
-                distance[j, i] = RouteTravel.Approach(pool[j].Trip!.Map, trip, state.Access);
+                distance[j, i] = RouteTravel.Approach(pool[j].Trip!.Map, trip, state.Access) +
+                    NpcMeeting.Walk(pool[j].Trip, trip, false);
                 if ((page.Handoffs != null || page.Casts != null) && page.Id == pool[j].Id ||
                     trip.Choice.Length > 0 && pool[j].Trip!.Choice == trip.Choice ||
                     HarvestRoute.Conflict(page, pool[j]) || HighlandKey.Competes(page,pool[j]))
@@ -304,8 +306,9 @@ internal static partial class RoutePlanner
                 string previous = from == n ? state.Origin : pool[from].Trip!.Map;
                 if (trip.Via is { } via && previous != via && Triggers(previous, via,
                     clock + RouteTravel.TravelMinutes(previous,via,state.Access),mask)) continue;
-                if (entries != 0 && leg > 0 && !trip.Entry && Triggers(previous, trip.Map, clock + leg, mask)) continue;
-                if (entries != 0 && leg > 0 && trip.Map == SwampRoute.Clearing &&
+                bool crossingMap = leg > 0 && (previous != trip.Map || trip.Meeting == null);
+                if (entries != 0 && crossingMap && !trip.Entry && Triggers(previous, trip.Map, clock + leg, mask)) continue;
+                if (entries != 0 && crossingMap && trip.Map == SwampRoute.Clearing &&
                     Triggers(previous, SwampRoute.Maze, SwampRoute.Crossing(previous, clock, clock + leg), mask)) continue;
                 if (trip.Choice == HighlandKey.Choice && trip.Minutes < HighlandKey.Minutes &&
                     (count != 0 || state.Origin != Highlands.Field)) continue;
@@ -313,7 +316,7 @@ internal static partial class RoutePlanner
                 if (end > close[i] || end >= 26 * 60) continue;
                 int next = mask | (1 << i);
                 int crossing = entries & ~(trip.Via == null ? next : mask);
-                if (crossing != 0 && leg > 0 && RouteTravel.CrossesBlock(
+                if (crossing != 0 && crossingMap && RouteTravel.CrossesBlock(
                     previous, trip.Map, trip.Via, state.Access,
                     clock, crossing, pool)) continue;
                 int walked = travel + leg;
@@ -370,7 +373,7 @@ internal static partial class RoutePlanner
         {
             var stop = prefix[i].Trip!;
             int arrival = cursor + RouteTravel.Approach(i == 0 ? state.Origin : prefix[i-1].Trip!.Map,
-                stop, state.Access);
+                stop, state.Access) + NpcMeeting.Walk(i == 0 ? null : prefix[i - 1].Trip, stop, i == 0);
             int start = prefix[i].EntryStart(Math.Max(arrival, Minutes(stop.Open)));
             if (i > 0 && start - arrival > 120) { keep = i; break; }
             cursor = start + stop.Minutes;

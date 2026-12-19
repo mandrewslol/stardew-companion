@@ -274,7 +274,7 @@ internal sealed partial class Scanner
                     npc?.GetType() == typeof(NPC))
                     Try("gift availability", () => ObserveGifts(key, title, npc!, loc, endVisit, birthday, tastes));
                 if (endVisit > 0 && !capped && (offerGift || !talk))
-                    RouteHint("person:" + key, new(loc, Close: endVisit, Choice: "social:" + key, Note: RouteFacts.Moving));
+                    RouteHint("person:" + key, MeetingTrip(key, new(loc, Close: endVisit, Choice: "social:" + key, Note: RouteFacts.Moving)));
                 Add("person:" + key, Subject.People, title, info, capped ? State.Reference : state,
                     capped ? History.Complete : History.Incomplete, loc, !met, links.ToArray(),
                     action: capped ? "" : action, hint: capped ? "" : hint,
@@ -294,7 +294,7 @@ internal sealed partial class Scanner
                 if (birthday && loc != "") plan.Add("Last seen at " + location);
                 plan.Add(giftable ? "Give the gift to " + title : "Talk to " + title);
                 if (endVisit > 0 && birthday && !done && (!giftable || offerGift))
-                    RouteHint("birthday:" + key, new(loc, Close: endVisit, Choice: "social:" + key, Note: RouteFacts.Moving));
+                    RouteHint("birthday:" + key, MeetingTrip(key, new(loc, Close: endVisit, Choice: "social:" + key, Note: RouteFacts.Moving)));
                 Add("birthday:" + key, Subject.Calendar, $"{title} • {birthdayDate}", info,
                     birthday && !done ? state : State.Reference, done ? History.Complete : History.Unknown,
                     place: birthday ? loc : "", hidden: !met, links: new[] { "person:" + key },

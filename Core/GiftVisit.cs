@@ -34,6 +34,8 @@ internal sealed record GiftVisit(string Key, string Name, Trip Visit, string Ite
                     int walk = lot.Carried ? RouteTravel.TravelMinutes(state.Origin, person.Visit.Map, state.Access) :
                         RouteTravel.TravelMinutes(state.Origin, lot.Location, state.Access) + RouteTravel.PickupMinutes +
                         RouteTravel.TravelMinutes(lot.Location, person.Visit.Map, state.Access);
+                    if (state.Origin == person.Visit.Map && (lot.Carried || lot.Location == state.Origin))
+                        walk += NpcMeeting.Walk(null, person.Visit, true);
                     if (RouteFacts.Fits(person.Visit, state.Time, null, walk))
                         yield return new(lot, walk, requireLove || person.Loves.Contains(id));
                 }

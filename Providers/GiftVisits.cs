@@ -33,8 +33,8 @@ internal sealed partial class Scanner
         var loves = Personal(1);
         var likes = giftQuest >= 0 ? Personal(3) : Array.Empty<string>();
         if (loves.Length + likes.Length == 0) return;
-        (giftRecipients ??= new()).Add(new(key, name, new(map, Close: close, Choice: "social:" + key,
-            Note: RouteFacts.Moving), birthday, loves, likes));
+        (giftRecipients ??= new()).Add(new(key, name, MeetingTrip(key, new(map, Close: close, Choice: "social:" + key,
+            Note: RouteFacts.Moving)), birthday, loves, likes));
     }
 
     private void PublishGifts()

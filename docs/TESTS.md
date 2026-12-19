@@ -226,6 +226,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.4 Moving recipients
+
+[Meeting checks](../Tests/NpcMeetingChecks.cs) compare 100 pairs of tile positions with independent arrival and service times. They cover last departures, storage, gifts, arrivals, skips and different maps. Live checks should include crossing an NPC's next departure, following them between rooms and retrieving a gift close to closing time.
+
 ## 1.3.3 Shared stock and sowing
 
 [Stock tests](../Tests/FutureStockChecks.cs) exercise alternative bundle ingredients, shared aliases, surplus stacks, grade conflicts, optionals, dismissal and refresh. [Crop tests](../Tests/CropPlanChecks.cs) check mixed indoor and outdoor requests, harvest timing, setbacks, unknown mixtures and reminders. On a test farm, compare the packing suggestions before and after storing or donating a spare item.

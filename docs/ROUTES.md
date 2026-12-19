@@ -31,6 +31,8 @@ Each fishing stop allows half an hour for an attempt. Check the journal before l
 
 ### Looking ahead
 
+For deliveries, conversations and gifts, Routes uses recent sightings and checks for the next scheduled departure. On the same map it allows about ten game minutes per 40 tiles beyond talk range. Walls, terrain and later movement can change the actual walk. Check the map before heading out.
+
 Expand the first stop for planting, next-day mail, shipping and deadlines. **Days to look ahead** covers up to seven days. The guide shows up to three reminders per date, pairs compatible checks in public areas and flags shared supplies across deadlines. A reminder is a prompt to check again that morning. Weather, access and your supplies may change.
 
 The packing list tries spare stacks and alternative bundle donations before using supplies needed by a visible, accepted request still in preparation or due to open within the forecast. It warns when the current route uses those supplies anyway. This check works with exact items and quality requirements. It skips ambiguous ingredients and fresh counters. Nothing is moved or reserved in the game. For a request with several crops, compare each last planting day with the proposed growing site. Quantities refer to produce. Yield and available space still matter.
