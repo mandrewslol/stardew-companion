@@ -226,6 +226,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.2.66 Story prerequisites
+
+[Story impact checks](../Tests/StoryImpactChecks.cs) independently compare 250 pairs of visits selected from three possible stops. Vary the number of dependent scenes and input order. Check conflicting entrances, mail, unknown conditions, deadlines, completion, dismissals, relationships and revoking a secret reveal. In play, compare the predicted follow-ups with a fresh scan after the scene.
+
 ## 1.2.65 Crowded days
 
 [Crowded route checks](../Tests/CrowdedRouteChecks.cs) independently enumerate 192 schedules with 120 requests, repeated windows, changing deadlines, one chest and a shared wallet. Include overlapping category and exact claims, two identical physical stacks, impossibly late pickups, a cluster of short jobs, and eleven repetitions of 900 deliveries. In play, check the actual departure, quantities and gold after removing a stack.

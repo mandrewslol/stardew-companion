@@ -254,7 +254,7 @@ internal sealed partial class TaskBoard
                 SetGroup(filled, null);
             return;
         }
-        var pool = VisibleTasks.Where(Consider).ToArray();
+        var pool = VisibleTasks.Where(Consider).Select(ScoreVisit).ToArray();
         var plan = RoutePlanner.Search(travel, pool.Where(Timed), GoalLinks());
         if (plan != null) plan = SharedActions.CombineShipments(travel, plan, pool);
         bool deadline = plan != null && plan.Path.Order.Any(RoutePlanner.Due);
@@ -437,6 +437,9 @@ internal sealed partial class TaskBoard
             if (end > start)
                 steps = steps.Append($"Do stops {start + 1} to {end + 1} in one visit before leaving.");
             steps = steps.Concat(trip.PackingFor(i));
+            if (follows?.GetValueOrDefault(page.Id) is int count && count > 0)
+                steps = steps.Append(count == 1 ? "One later scene requires this visit. Recheck after the scene." :
+                    $"{count} later scenes require this visit. Recheck their conditions afterwards.");
             var original = page.Handoffs == null ? book!.Pages[page.Id] : page;
             string walk = trip.Walk(i);
             if (walk.Length > 0) steps = steps.Append("Travel • " + walk);

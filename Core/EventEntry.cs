@@ -57,7 +57,7 @@ internal static class EventEntry
 
     private static Route Wait(Route route, string reason) => route with
     {
-        State = State.Blocked, Locked = reason, Days = null,
+        State = State.Blocked, Locked = reason, Days = null, RequiredScene = null,
         Description = route.Description + "\nNeeded   " + reason
     };
 
@@ -342,7 +342,15 @@ internal static class EventEntry
             if (follow.Person != null) r = Focus(follow.Person);
             if (!follow.Mail) r = r with { Links = r.Links.Append("event:" + follow.Gate).ToArray() };
             if (!(follow.Mail ? f.Mail(follow.Gate) : f.Seen(follow.Gate)))
-                return Wait(r, "Complete the previous story step first.");
+            {
+                bool only = !follow.Mail && r.Uncertain == "" && r.Locked == "" &&
+                    (r.State is State.Now or State.Today || r.RequiredScene == follow.Gate);
+                return Wait(r, "Complete the previous story step first.") with
+                {
+                    RequiredScene = only ? follow.Gate : null,
+                    HasProgressGate = r.HasProgressGate || only
+                };
+            }
             return r with { Safe = false, HasProgressGate = true };
         }
         // In these four named SVE scenes the entire unlock is outside the

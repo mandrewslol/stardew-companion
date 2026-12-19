@@ -125,7 +125,7 @@ internal sealed class SharedGoals
             // A verified longer expedition can instead include the deadline.
             bool urgent = RoutePlanner.Due(peer) && (RoutePlanner.Due(lead) || encounter ||
                 lead.Mine != null || peer.Mine != null || Volcano.Run(lead));
-            Benefit value = new(urgent ? 1 : 0, 1, RoutePlanner.GoalStep(peer, linked) ? 1 : 0);
+            Benefit value = new(urgent ? 1 : 0, 1, RoutePlanner.GoalScore(peer, linked));
             if (peer.Casts is { MultipleSpecies: true })
             {
                 result.mixed ??= new(StringComparer.Ordinal);

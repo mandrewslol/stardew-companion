@@ -11,6 +11,8 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 
 ### One stop, several goals
 
+When two plans cover the same urgent work and number of goals, Routes can favor a scene that more of your enabled storylines need. Open the stop to see how many later scenes depend on it. Each of those scenes still has to pass its own checks when you arrive.
+
 If you need several copies of an item, open the task for a comparison of the available sources. The guide subtracts what you carry, supplies in storage and ready output before comparing learned recipes. A familiar shop may have a cheaper listing that covers the remaining quantity. Check price, hours and actual stock before going.
 
 When one ordinary shortage can be crafted entirely from your backpack, Routes can suggest making it instead of paying the Traveling Cart. Manual mode keeps the alert. A recipe, base listing or expected harvest never counts as an item you already have.

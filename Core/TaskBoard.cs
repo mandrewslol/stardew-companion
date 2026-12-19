@@ -238,6 +238,7 @@ internal sealed partial class TaskBoard
         }
         book = next = source!.ForTasks(prefs.SecretsEnabled);
         Reconcile();
+        UpdateImpact();
         var selected = Selected.ToHashSet(StringComparer.Ordinal);
         // An absent or concealed page provides no evidence of a season change.
         bool Returned(string id) => !selected.Contains(id) || next.Pages.TryGetValue(id, out var page) &&

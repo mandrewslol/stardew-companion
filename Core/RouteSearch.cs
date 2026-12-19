@@ -362,7 +362,7 @@ internal static partial class RoutePlanner
                 if (Due(row)) deadlines++;
                 if (closing.Contains(row)) urgent++;
                 if (Advances(row)) progress += row.Counters;
-                if (GoalStep(row, linked)) goals++;
+                goals += GoalScore(row, linked);
                 if (sharing?.For(row) is { } stop)
                 {
                     // While enumerating, assume all peers fit. A completed
@@ -398,7 +398,7 @@ internal static partial class RoutePlanner
             .ThenByDescending(x => Advances(x.Page))
             .ThenByDescending(x => x.Urgent)
             .ThenByDescending(x => x.Page.Counters)
-            .ThenByDescending(x => GoalStep(x.Page, linked))
+            .ThenByDescending(x => GoalScore(x.Page, linked))
             .ThenBy(x => x.Earliest).ThenBy(x => x.Page.Trip!.Close).ToArray();
         if (ready.Length == 0) return null;
         // A list of alternatives for a single task is never a crowded
@@ -581,7 +581,7 @@ internal static partial class RoutePlanner
                     .ThenBy(p => shortJobs ? p.Trip!.Minutes : 0)
                     .ThenByDescending(Advances)
                     .ThenByDescending(p => p.Counters + (sharing?.For(p)?.Maximum.Steps ?? 0))
-                    .ThenByDescending(p => GoalStep(p, linked))
+                    .ThenByDescending(p => GoalScore(p, linked))
                     .ThenBy(p => RouteTravel.TravelMinutes(seed.Trip!.Map, p.Trip!.Map, state.Access)).ToArray();
                 int balance = Math.Max(0, state.Gold.GetValueOrDefault()) - seed.Trip!.Cost;
                 bool ticket = Pondwood.Paid(seed.Trip);

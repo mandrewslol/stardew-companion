@@ -604,7 +604,9 @@ internal sealed partial class Scanner
                 seasonal: EventRules.Seasonal(variants, best, (int)Game1.season, day),
                 guideOnly: !task, relationships: best.Relationships,
                 uncertain: best.Uncertain, locked: best.Locked,
-                pack: pack, catalogue: scene?.Script != true, entryBlocks: best.EntryBlocks);
+                pack: pack, catalogue: scene?.Script != true, entryBlocks: best.EntryBlocks,
+                requiresEvent: history == History.Incomplete && scene is { Script: false } && !optional
+                    ? StoryImpact.Required(id, variants) : null);
         }
         int i = 0;
         var reported=new HashSet<string>(StringComparer.Ordinal);

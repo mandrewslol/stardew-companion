@@ -31,6 +31,8 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     internal int HandoffIndex { get; init; }
     internal CastSet? Casts { get; init; }
     internal int CastIndex { get; init; }
+    internal string? RequiresEvent { get; init; }
+    internal int RouteValue { get; init; }
     internal int Counters => Handoffs?.Count(this) ?? 1;
     internal EntryBlocks? EntryBlocks { get; init; }
     internal int EntryStart(int minute) => EntryBlocks?.Next(minute) ?? minute;
@@ -127,7 +129,8 @@ internal sealed class Index
         Pages = new(pages.TryGetNonEnumeratedCount(out int count) ? count : 0, StringComparer.Ordinal);
         foreach (var page in pages)
         {
-            if (page.Subject == Subject.Secrets || page.Hidden && !page.GuideOnly &&
+            if (page.Subject == Subject.Secrets || page.Hidden && page.RequiresEvent != null ||
+                page.Hidden && !page.GuideOnly &&
                 page.Subject is Subject.Events or Subject.Fishing or Subject.Journal && page.Action.Length > 0 &&
                 (page.History == History.Incomplete || page.Subject == Subject.Events && page.History == History.Unknown))
                 panelSecrets.Add(page);

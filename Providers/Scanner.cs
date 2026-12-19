@@ -103,13 +103,13 @@ internal sealed partial class Scanner
         int yieldCount = 1, Supply? supply = null, int? distance = null, bool guideOnly = false,
         string[]? relationships = null, string uncertain = "", string locked = "", bool recipeAccess = true,
         string pack = "", int? current = null, int? target = null, int? weight = null, bool catalogue = false,
-        EntryBlocks? entryBlocks = null)
+        EntryBlocks? entryBlocks = null, string? requiresEvent = null)
     {
         if (string.IsNullOrWhiteSpace(title)) return;
         Pages.Add(new(id, subject, Clean(title), Clean(body), state, history, place, source ?? Origin(id.Split(':', 2).Last()),
             hidden, links, item, action, hint, days, steps, needs, options, seasonal, priorCompletion, remaining,
             yieldCount, supply, distance, guideOnly, relationships, uncertain, locked, recipeAccess,
-            pack, current, target, weight, catalogue) { EntryBlocks = entryBlocks });
+            pack, current, target, weight, catalogue) { EntryBlocks = entryBlocks, RequiresEvent = requiresEvent });
     }
     public TravelState Travel(string origin)
     {

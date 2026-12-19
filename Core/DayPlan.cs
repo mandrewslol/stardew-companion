@@ -12,8 +12,9 @@ internal static partial class RoutePlanner
     private static bool ReviewOnly(Page p) => p.Trip?.Choice.StartsWith("board:", StringComparison.Ordinal) == true;
     private static bool Advances(Page p) => !ReviewOnly(p) && p.CartFor == "" &&
         !(p.Subject == Subject.Calendar && p.History == History.Unknown);
-    internal static bool GoalStep(Page p, HashSet<string>? linked) =>
-        Advances(p) && (p.Catalogue && p.History == History.Incomplete || linked?.Contains(p.Id) == true);
+    internal static int GoalScore(Page p, HashSet<string>? linked) =>
+        !Advances(p) ? 0 : (p.Catalogue && p.History == History.Incomplete || linked?.Contains(p.Id) == true ? 1 : 0) +
+            Math.Clamp(p.RouteValue, 0, 32);
 
     private const int IndividualLimit = 10;
     private const int KindLimit = 11;
@@ -23,7 +24,7 @@ internal static partial class RoutePlanner
     // different itinerary. Count such jobs instead of enumerating every
     // permutation of their IDs. Retain the original rows for instructions.
     private readonly record struct Window(string Map, int From, int Until, int Duration, int Cost,
-        string Choice, string? Source, bool Deadline, bool Step, bool Goal);
+        string Choice, string? Source, bool Deadline, bool Step, int Goal);
     private static Window VisitWindow(Page p, HashSet<string>? linked, SharedGoals? shared)
     {
         var t = p.Trip!;
@@ -32,7 +33,7 @@ internal static partial class RoutePlanner
             shared?.For(p) != null ? p.Id :
             t.Via ?? p.Harvest?.Building ?? p.Mine?.Key ??
             (t.Choice == "mine:descent" ? t.Note : null),
-            Due(p), Advances(p), GoalStep(p, linked));
+            Due(p), Advances(p), GoalScore(p, linked));
     }
 
     private static List<Page>[]? BatchVisits(TravelState state, Page[] pages, HashSet<string>? linked, SharedGoals? shared)
@@ -203,7 +204,7 @@ internal static partial class RoutePlanner
                 closing |= 1 << i;
             }
             steps[i] = Advances(page) ? page.Counters : 0;
-            goals[i] = GoalStep(page, linked) ? 1 : 0;
+            goals[i] = GoalScore(page, linked);
             if (sharing?.For(page) is { } reward)
             {
                 rewards![i] = reward;

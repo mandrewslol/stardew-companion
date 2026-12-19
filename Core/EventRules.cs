@@ -42,6 +42,7 @@ internal sealed record EventFacts(int Year, string Season, int Day, int Time, ui
 }
 internal sealed record Route(string Map, State State, string Description, string[] Links, string? Person, bool Safe)
 {
+    internal string? RequiredScene { get; init; }
     internal RidgeLanding? Landing { get; init; }
     internal EntryBlocks? EntryBlocks { get; init; }
     internal bool ScheduleSlot { get; init; }
@@ -278,6 +279,8 @@ internal static class EventRules
         if (conditions == null || conditions.Length > StoryCache.MaxClauses) return null;
         var details = new StringBuilder(96);
         var links = new List<string>();
+        string? requiredScene = null;
+        bool otherBlock = false;
         bool? result = true;
         bool ordinary = true;
         bool progressGate = false, waitingForDate = false, requiresFestival = false, requiresPresence = false;
@@ -301,6 +304,7 @@ internal static class EventRules
             int dateValue = 0;
             bool? ok = null;
             bool later = false;
+            bool missingScene = false;
             string line = "Additional event condition needs verification.";
             if (negate || cmd is not ("f" or "Friendship" or "t" or "Time" or "w" or "Weather" or
                 "Season" or "NotSeason" or "z" or "d" or "DayOfWeek" or "NotDayOfWeek" or "y" or "Year")) ordinary = false;
@@ -429,6 +433,12 @@ internal static class EventRules
                     foreach (string key in rest)
                         if (facts.Seen(key)) { anySeen = true; break; }
                     ok = anySeen == prior;
+                    if (prior && !anySeen && rest.Length == 1 && StoryCache.ValidId(arg) &&
+                        (requiredScene == null || requiredScene == arg))
+                    {
+                        missingScene = true;
+                        requiredScene = arg;
+                    }
                     string requirement = prior ? "See first • " : "Must remain unseen • ";
                     string[]? labels = rest.Length == 1 ? null : new string[rest.Length];
                     for (int j = 0; j < rest.Length; j++)
@@ -627,6 +637,7 @@ internal static class EventRules
                 case "r": case "Random": line = "Random chance. No guaranteed trigger."; break;
             }
             if (negate) { ok = !ok; line = "Reverse condition • " + line; }
+            if (ok != true && !missingScene) otherBlock = true;
             if (ok == false && cmd is "u" or "DayOfMonth" or "d" or "DayOfWeek" or "NotDayOfWeek" or
                 "z" or "Season" or "NotSeason" or "j" or "DaysPlayed" or "y" or "Year" or "F" or
                 "NotFestivalDay" or "FestivalDay")
@@ -677,6 +688,7 @@ internal static class EventRules
             person, ordinary && person != null && state != State.Check)
         {
             Days = upcoming,
+            RequiredScene = otherBlock || earliest > latest ? null : requiredScene,
             Opens = earliest,
             Closes = latest,
             RequiresPresence = requiresPresence,

@@ -5,11 +5,17 @@
 | Mode | **P34 implementation authorized through 1.2.68**. The owner requested six sequential patches covering gathering detours, acquisition choices, crowded days, prerequisite impact, seasonal lookahead and an expansion script audit. Verify, archive and push each patch, then stop after 1.2.68. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.65 (`dist/StardewCompanion-1.2.65-6D3AD944.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `6D3AD944D0B3264EBD4C66D03D1AF1D328905894FDE396E6F2507006C15EBA85` |
-| Next action | P34 1.2.66. Prioritize verified prerequisites. |
+| Release | Stardew Companion 1.2.66 (`dist/StardewCompanion-1.2.66-CB52778A.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `CB52778A7170847117DC84C66649FBB86CC11D0FD81AC6B8D616B9CF9A788A2C` |
+| Next action | P34 1.2.67. Seasonal planning and overnight progress. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.66 • Story prerequisites
+
+[Scene parsing](../Core/EventRules.cs) and [the scanner](../Providers/Events.cs) keep a direct positive prerequisite when the parsed variants agree on the one remaining gate. [Story impact](../Core/StoryImpact.cs) filters follow-ups against the player's choices and breaks [planning ties](../Core/DayPlan.cs). Actual completion is still required. No chain of future visits is assumed.
+
+The series checks passed 154,811 assertions including [250 route comparisons](../Tests/StoryImpactChecks.cs), plus 287 lifecycle assertions, 641 eligibility cases and 1,953 paths. The safety audit retained 235 roots, 362 bodies or signatures and 50 review points. Both previews, the journal and all 845 grouped or linked examples matched. Seven pairs per profile against 1.2.65 preserved IDs and order. Median final panel time was 85.224 ms against 84.744 ms. Live follow-ups remain untested.
 
 ## 1.2.65 • Crowded days
 
