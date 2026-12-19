@@ -1,4 +1,6 @@
-# Coverage of 1.3.19
+# Coverage of 1.3.20
+
+On Expanded’s Community Center path, the optional vineyard guide follows five host visits around a shared order. An accepted request can lead to a harvest, planting instructions or a partial delivery. The donation trip checks the working plaque and reserves backpack space for known pickups. It assumes separate chest stacks need separate slots, even when the game could merge them. Crop counts are estimates. Later friendship choices still have gaps in their guidance.
 
 JojaMart’s current doors set the deadline for scenes, projects, deliveries and Joja Day visits. The optional vineyard order distinguishes a carried deed, a storage pickup, a teammate’s copy and a manual ledger check. The guide can flag a full bag or exhausted stock. No purchase enters the automatic route. Other stackable orders still need individual capacity checks.
 

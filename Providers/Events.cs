@@ -287,6 +287,9 @@ internal sealed partial class Scanner
                     if (sve && Vineyard.Known(id))
                         route = Vineyard.Arrival(route, facts, id, key, ExpandedRoutesInstalled(),
                             communityBranch, sceneOrigin, ReadTravelAccess());
+                    if (sve && StarfruitStory.Known(id))
+                        route = StarfruitStory.Arrival(route, facts, id, key, StarfruitStoryInstalled(),
+                            communityBranch, sceneOrigin, ReadTravelAccess());
                     if (route.State is State.Now or State.Today)
                         triggers[route] = viaFarm || entry.HasRouteGate || route.RequiresPresence
                             ? entry.Conditions : Array.Empty<StoryCache.Clause>();
@@ -349,6 +352,8 @@ internal sealed partial class Scanner
                 best = Emporium.Unverified(best);
             if (!seen && sve && Vineyard.Known(id))
                 best = Vineyard.Verify(best, id, variants, unparsed?.Contains(id) == true);
+            if (!seen && sve && StarfruitStory.Known(id))
+                best = StarfruitStory.Verify(best, id, variants, unparsed?.Contains(id) == true);
             if (sve && id == ExpandedFish.Beach)
                 singleTroutVisit = variants.Count == 1 && best.Map == "Beach" && unparsed?.Contains(id) != true;
             // The pack's town token lives outside the key. Check the same
@@ -830,6 +835,7 @@ internal sealed partial class Scanner
             }, "RSV");
         if (!sve) return (null, null);
         if (Vineyard.Title(id) is { } vineyard) return (vineyard, "SVE");
+        if (StarfruitStory.Title(id) is { } apples) return (apples, "SVE");
         if (id == ExpandedFish.Farm) return ("Willy's fishing visit", "SVE");
         if (id == ExpandedFish.Town) return ("A fishing discovery", "SVE");
         if (ExpandedFollowUp.Visits.TryGetValue(id, out var visitData)) return (visitData.Title, "SVE");

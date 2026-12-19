@@ -1,4 +1,6 @@
-# Save safety and mod compatibility for 1.3.19
+# Save safety and mod compatibility for 1.3.20
+
+For the vineyard donation, Companion reads the journal’s counter, the action text on the loaded map and the existing donation lock. It never requests that lock, opens a box, runs an item acceptance check or writes to a counter. Backpack slots and proposed item allocations exist only in the route calculation. A changed plaque, lock, free slot count or order can invalidate a pending suggestion. Other players can still change the situation after the scan.
 
 The cart and vineyard ledger use one typed read of the synchronized shop dictionary. Only a count leaves that reader. No purchase action runs. A missing field or key leaves ledger stock unconfirmed. On the exact active order, Companion checks the loaded team's bags for an existing deed without recording who has it. It rechecks the observation before publishing. Neither inventory nor transaction history is saved.
 

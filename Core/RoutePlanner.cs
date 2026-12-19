@@ -5,6 +5,7 @@ internal sealed record TravelState(string Origin, int Time, int Day, Stock Items
 {
     internal MarlonSupplies? GuildTally { get; init; }
     internal CommunityBranch Community { get; init; }
+    internal int? FreeSlots { get; init; }
     internal IReadOnlyDictionary<Lot, FutureUse>? FutureStock { get; init; }
 }
 internal sealed record RoutePlan(Journey Path, string[] Packing, string Origin, bool Summit,

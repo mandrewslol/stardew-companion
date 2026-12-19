@@ -4,6 +4,7 @@ internal static class StoryOrderChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        Starfruit(check);
         var host = new HashSet<string>();
         var mail = new HashSet<string>();
         var guest = new HashSet<string>();
@@ -103,5 +104,94 @@ internal static class StoryOrderChecks
         check(open.Closed(prefix + "ColorCrystalUnknown", type, false, false) == null &&
             open.Start(prefix + "ColorCrystalUnknown", type, true) == null &&
             open.Closed("Olivia", sve, false, false) == null, "unknown colors and rotating orders have no closure rule");
+    }
+
+    private static void Starfruit(Action<bool, string> check)
+    {
+        const CommunityBranch open = CommunityBranch.Open;
+        const string intro = "77759254/e 191393/e 1000037/j 138/t 600 2400/H",
+            inspect = "77759294/e 77759254/k 7775927/H", later = "7775925/e 7775926/H",
+            unlock = "7775927/e 7775925/H", guide = "order-guide:Apples", accepted = "order:Apples.134";
+        var seen = new HashSet<string> { "191393" };
+        var mail = new HashSet<string>();
+        var facts = new EventFacts(2, "spring", 27, 1000, 139, 0, 0, true, null, seen.Contains,
+            mail.Contains, _ => 0, _ => 0, k => k, _ => 0, mail.Contains, true)
+            { Festival = false, FestivalOn = (_, _) => false };
+        Route Visit(string map, string key, EventFacts? farmer = null, CommunityBranch path = open, bool installed = true)
+        {
+            var f = farmer ?? facts;
+            var parts = key.Split('/');
+            var raw = EventRules.Read(f, map, parts[1..], false)!;
+            var entry = EventEntry.Apply(f, parts[0], raw, false, true, false, false);
+            return StarfruitStory.Arrival(entry, f, parts[0], key, installed, path, "Farm", default);
+        }
+        bool Can(string id, Route route) => EventRules.Suggest(facts, id, route, true, true, false, false);
+        Page Scene(string id, bool live = false, bool host = true, string order = guide, bool done = false)
+        {
+            var page = new Page("event:" + id, Subject.Events, id, "", live ? State.Now : State.Reference,
+                seen.Contains(id) ? History.Complete : History.Unknown, "FarmHouse", Hidden: true, GuideOnly: !live,
+                Trip: live ? new("FarmHouse", Minutes: 20, Choice: "event:FarmHouse") : null,
+                Action: live ? "Enter" : "", Pack: "SVE", Catalogue: true);
+            return StarfruitStory.Guide(page, open, host, seen.Contains, mail.Contains(StarfruitStory.Reward), order, done);
+        }
+        check(!Can("77759254", Visit("FarmHouse", intro, facts with { AnySeen = _ => true })) &&
+            Scene("77759254").GoalSteps is ["event:1000037"], "another farmer's Woods visit cannot begin the request");
+        seen.Add(ForestVisits.FirstWoods);
+        check(Visit("FarmHouse", intro, facts with { Played = 138 }).State != State.Now &&
+            Can("77759254", Visit("FarmHouse", intro)) &&
+            Can("77759254", Visit("FarmHouse", intro, facts with { Time = 2350 })) &&
+            !Can("77759254", Visit("FarmHouse", intro, facts with { Time = 2400 })) &&
+            !Can("77759254", Visit("FarmHouse", intro, facts with { Host = false })) &&
+            !Can("77759254", Visit("FarmHouse", intro, path: CommunityBranch.Joja)) &&
+            !Can("77759254", Visit("FarmHouse", intro, installed: false)),
+            "the personal host introduction checks days played, arrival, path and installed version");
+
+        var target = new Page(guide, Subject.Journal, "Request", "", State.Reference, History.Unknown,
+            Hidden: true, GuideOnly: true, Pack: "SVE") { GoalSteps = ["event:7775926"] };
+        var scope = new Index([target, Scene("7775926"), Scene("77759294"), Scene("77759254", true)],
+            true, only: Subject.Journal, dayOfMonth: 27);
+        var board = new TaskBoard(new() { CategoriesConfigured = true, SecretsEnabled = true });
+        board.Publish(scope, new TravelState("Farm", 1000, 27, new(), 0) { Community = open });
+        check(scope.Pages.Count == 1 && board.NextStep(guide).StepId == "event:77759254" &&
+            !scope.ForTasks(false).Pages.ContainsKey("event:7775926"),
+            "journal-only F8 follows the hidden request backwards to its first available visit after opt-in");
+        board.ToggleSubject(Subject.Events);
+        check(board.NextStep(guide).StepId == null && Scene("77759294", host: false) is
+            { OptionalGoal: true, GoalSteps: null }, "event filters and farmhands never start the host chain");
+        seen.Add("77759254");
+        check(Can("77759294", Visit(Vineyard.Original, inspect)) && !Can("77759294", Visit(Vineyard.Restored, inspect)),
+            "inspection requires the original vineyard");
+        seen.Add("77759294");
+        foreach (bool other in new[] { false, true })
+        {
+            if (other) seen.Add("908078");
+            var first = Visit("Forest", "7775926/e 77759294/k 908078/H");
+            var second = Visit("Forest", "7775926/e 77759294/e 908078/H");
+            Route[] both = [first, second];
+            var best = EventRules.Best(both, _ => true);
+            check(Can("7775926", first) != other && Can("7775926", second) == other &&
+                Can("7775926", StarfruitStory.Verify(best, "7775926", both, false)) &&
+                !Can("7775926", StarfruitStory.Verify(best, "7775926", [best], false)) &&
+                !Can("7775926", StarfruitStory.Verify(best, "7775926", both, true)) &&
+                !Can("7775926", StarfruitStory.Verify(best, "7775926", [best, Visit("Forest", "7775926/e 77759294/H")], false)) &&
+                Scene("7775926").GoalSteps == null, "the two live Forest keys cover either history without a detour");
+        }
+        seen.Add("7775926");
+        var stale = Visit("FarmHouse", later, facts with { AnyMail = _ => true });
+        check(!Can("7775925", stale with { State = State.Now, Locked = "", Uncertain = "" }) &&
+            Scene("7775925", order: accepted).GoalSteps is [accepted] &&
+            Scene("7775925", order: "finished:Apples", done: true) is { GoalSteps: null, Locked.Length: > 0 } &&
+            Scene("7775927").GoalSteps is ["event:7775925"],
+            "team history, Hidden review and stale keys cannot substitute for the host's reward");
+        mail.Add("ApplesNowHappy");
+        check(Can("7775925", Visit("FarmHouse", later)) &&
+            Scene("7775925", done: true) is { GuideOnly: true, GoalSteps: null, Trip: null, Locked.Length: > 0 } &&
+            !Can("7775927", Visit(Vineyard.Original, unlock)),
+            "the reward still needs a live farmhouse visit before the final return");
+        seen.Add("7775925");
+        check(Can("7775927", Visit(Vineyard.Original, unlock)), "the host can return after the farmhouse follow-up");
+        seen.Add("7775927");
+        seen.Remove("77759254");
+        check(!Can("77759254", Visit("FarmHouse", intro)), "later progress never restarts the introduction");
     }
 }

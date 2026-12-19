@@ -215,7 +215,9 @@ internal sealed partial class Scanner
         return SeasonWindow.Dated(seasonNumber, day, page.Days);
     }
 
-    private SupplyRoute Source(Requirement need)
+    private SupplyRoute Source(Requirement need) => Source(need, true);
+
+    private SupplyRoute Source(Requirement need, bool includePlots)
     {
         string id = need.Id;
         if (!need.Fresh && need.Quality == 0 && readyOutputs.GetValueOrDefault(id) >= need.Missing) return new();
@@ -231,7 +233,7 @@ internal sealed partial class Scanner
         if (!id.StartsWith("(O)", StringComparison.Ordinal)) return SupplyRoute.Unknown;
         if (id == "(O)388" && toolLevels.Keys.Any(k => k.EndsWith("Axe", StringComparison.Ordinal)) ||
             id == "(O)390" && PickaxeObserved) return new();
-        if (crops.TryGetValue(id[3..], out var plots))
+        if (includePlots && crops.TryGetValue(id[3..], out var plots))
         {
             int? harvest = plots.Min(plot => plot.YieldDays);
             // A live, permitted harvest would already have been selected
@@ -304,6 +306,11 @@ internal sealed partial class Scanner
             try
             {
                 bool posted = offerIds.Contains(page.Id);
+                if (page.Id == starfruitRequest)
+                {
+                    Pages[i] = StarfruitVisit(page);
+                    continue;
+                }
                 if (page.Id == linkedRequest)
                 {
                     // The full demand was available to the cart. The next

@@ -11,6 +11,10 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 
 ### One stop, several goals
 
+You can make a partial delivery for a large crop request in Expanded. For example, with three fruit left to donate, two in your bag and one in a chest, Routes can suggest bringing all three. If you need the last backpack slot for a second stop, it can suggest donating two instead. The next trip starts from the journal’s updated count. The cart still checks the whole shortage.
+
+When the crop is still growing, check the planting instructions for the quantity left after allowing for viable plants. A ripe pickup can include a reminder to sow the rest before the season changes. The estimate assumes one fruit per plant. Check watering, spare space and actual yields.
+
 A villager can be on the map after the doors close. Companion checks JojaMart’s current entrance and includes time to collect supplies. You might be able to deliver an item from your backpack when a detour to a chest would take too long. On Joja Day the store can close two hours early.
 
 In Expanded, two different story choices can change the same building. The walkthrough waits for evidence of your decision. With spoilers enabled, it can suggest an evening stop first if the other visit would close that opportunity. Dismiss the evening task if you want to go ahead without it. The next full scan will reconsider the other stop.

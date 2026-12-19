@@ -393,10 +393,16 @@ internal static partial class RoutePlanner
             }
             return (-deadlines, -urgent, -progress, -goals, -shared, -rows.Count);
         }
-        ((int, int, int, int, int, int) Priority, int Finish, int Travel, int Saved) Rank(RoutePlan plan)
+        ((int, int, int, int, int, int) Priority, int ReducedLoad, int Finish, int Travel, int Saved) Rank(RoutePlan plan)
         {
             var path = plan.Path;
-            return (Priority(path.Order, path.Arrival), path.Finish, path.TravelMinutes, -path.SavedMinutes);
+            // A smaller donation can free space for another objective.
+            // With equal progress, avoid splitting the same errand just
+            // to save the time of its pickup.
+            int reduced = 0;
+            foreach (var stop in path.Order)
+                if (stop.HandoffIndex > 0 && StarfruitOrder.IsDonation(stop)) reduced = stop.HandoffIndex;
+            return (Priority(path.Order, path.Arrival), reduced, path.Finish, path.TravelMinutes, -path.SavedMinutes);
         }
         var ready = Visits(state, tasks).Where(p => p.Trip != null && (!MineRun.IsRun(p) || MineRun.Verified(p)))
             .Select(p => (Page:p, Earliest:Earliest(state, p)))

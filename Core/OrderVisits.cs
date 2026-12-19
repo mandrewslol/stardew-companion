@@ -28,7 +28,7 @@ internal static class OrderVisits
     internal static Trip? Board(string type) => BoardMap(type) is { Length: > 0 } map
         ? new(map, Choice: "board:" + (type == "" ? "town" : type), Note: RouteFacts.Board) : null;
 
-    private static bool Eligible(Page order) =>
+    internal static bool Eligible(Page order) =>
         order.Subject == Subject.Journal && order.Id.StartsWith("order:", StringComparison.Ordinal) &&
         order.History == History.Incomplete && order.Active && !order.PriorCompletion && !order.GuideOnly &&
         !(order.Current >= order.Target) &&

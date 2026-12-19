@@ -70,6 +70,7 @@ $directOrders = New-StringSet
 . "$PSScriptRoot\VineyardLedgerEvidence.ps1"
 . "$PSScriptRoot\VineyardEvidence.ps1"
 . "$PSScriptRoot\JojaDayEvidence.ps1"
+. "$PSScriptRoot\StarfruitEvidence.ps1"
 # Preserve exact case and leading zeros. Patches can reuse an ID across
 # multiple maps or replace a base row, so collect their evidence together.
 $records = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -233,6 +234,10 @@ $cm = New-ContentReader (Join-Path $GamePath 'Content')
 # item or run the game's tag, objective or donation handlers.
 $tagRows = [Collections.Generic.List[string]]::new()
 $baseObjects = $cm.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.Objects.ObjectData]]('Data/Objects')
+$fruit = $cm.Load[System.Collections.Generic.Dictionary[string,StardewValley.GameData.Crops.CropData]]('Data/Crops')['486']
+Assert-Story ($baseObjects['268'].Name -ceq 'Starfruit' -and $baseObjects['268'].Category -eq -79 -and
+    $fruit.HarvestItemId -ceq '268' -and $fruit.Seasons.Count -eq 1 -and [string]$fruit.Seasons[0] -ceq 'Summer' -and
+    ($fruit.DaysInPhase | Measure-Object -Sum).Sum -eq 13) 'Starfruit identity, season and base growth'
 foreach ($pair in $baseObjects.GetEnumerator()) {
     $data = $pair.Value
     Add-ChoiceObject $pair.Key $data.Name $data.Type
@@ -429,6 +434,23 @@ try {
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Preconditions')) 'Tile' @(
         'ldsfld StardewValley.Game1::xLocationAfterWarp','ldsfld StardewValley.Game1::yLocationAfterWarp')
     $person = $game.MainModule.GetType('StardewValley.NPC')
+    $donate = $game.MainModule.GetType('StardewValley.SpecialOrders.Objectives.DonateObjective')
+    Assert-MethodEvidence $donate 'GetAcceptCount' @(
+        'callvirt StardewValley.SpecialOrders.Objectives.DonateObjective::IsValidItem',
+        'call StardewValley.SpecialOrders.Objectives.OrderObjective::GetMaxCount',
+        'call StardewValley.SpecialOrders.Objectives.OrderObjective::GetCount','call System.Math::Min')
+    Assert-MethodEvidence $donate 'Confirm' @('call StardewValley.SpecialOrders.Objectives.OrderObjective::GetCount',
+        'call StardewValley.SpecialOrders.Objectives.OrderObjective::GetMaxCount',
+        'ldfld StardewValley.SpecialOrders.Objectives.DonateObjective::confirmed')
+    Assert-MethodEvidence $donate 'IsValidItem' @('ldfld StardewValley.SpecialOrders.Objectives.DonateObjective::acceptableContextTagSets',
+        'callvirt StardewValley.Item::GetContextTags')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.SpecialOrders.SpecialOrder')) 'UpdateDonationCounts' @(
+        'ldfld StardewValley.SpecialOrders.SpecialOrder::donatedItems',
+        'callvirt StardewValley.SpecialOrders.Objectives.DonateObjective::IsValidItem',
+        'callvirt StardewValley.Item::get_Stack','callvirt StardewValley.SpecialOrders.Objectives.OrderObjective::SetCount')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.GameLocation')) 'performAction' @(
+        'ldstr DropBox','callvirt StardewValley.SpecialOrders.SpecialOrder::UsesDropBox',
+        'ldfld StardewValley.SpecialOrders.SpecialOrder::donateMutex','callvirt StardewValley.Network.NetMutex::RequestLock')
     Assert-MethodEvidence $person 'checkAction' @('callvirt StardewValley.NPC::tryToReceiveActiveObject')
     $receive = ($person.Methods | Where-Object Name -ceq 'tryToReceiveActiveObject').Body.Instructions -join ' '
     $delivery = $receive.IndexOf('SpecialOrder::onItemDelivered')
@@ -760,6 +782,7 @@ if ($known['SVE']) {
     Assert-VineyardLedger $known['SVE'] $dll
     Assert-Vineyard $known['SVE']
     Assert-JojaDay $known['SVE']
+    Assert-Starfruit $known['SVE']
 }
 Assert-RidgeForageEvidence $known['RSV'] $baseObjects
 if ($known['RSV']) { Assert-RidgeWalks $known['RSV'] }

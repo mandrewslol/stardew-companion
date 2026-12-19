@@ -228,7 +228,6 @@ internal sealed class Session : IDisposable
         stamp.Add(player.eventsSeen.Contains(ExpandedFish.Town));
         stamp.Add(player.eventsSeen.Contains(ExpandedFish.Farm));
         stamp.Add(player.eventsSeen.Contains(ExpandedFish.Railway));
-        stamp.Add(player.eventsSeen.Contains(ExpandedFish.Vineyard));
         stamp.Add(player.eventsSeen.Contains(ExpandedFish.Request));
         stamp.Add(player.eventsSeen.Contains(ExpandedFish.Beach));
         stamp.Add(player.eventsSeen.Contains(ExpandedFish.Election));
@@ -254,6 +253,20 @@ internal sealed class Session : IDisposable
         stamp.Add(player.mailReceived.Contains(Townhouse.Theater));
         stamp.Add(player.mailReceived.Contains("Island_Resort"));
         stamp.Add(player.eventsSeen.Contains("908075"));
+        void StarfruitHistory(Farmer farmer)
+        {
+            stamp.Add(farmer.eventsSeen.Contains("1000037"));
+            stamp.Add(farmer.eventsSeen.Contains("908078"));
+            stamp.Add(farmer.eventsSeen.Contains(StarfruitStory.Intro));
+            stamp.Add(farmer.eventsSeen.Contains(StarfruitStory.Inspection));
+            stamp.Add(farmer.eventsSeen.Contains(StarfruitStory.Start));
+            stamp.Add(farmer.eventsSeen.Contains(StarfruitStory.Return));
+            stamp.Add(farmer.eventsSeen.Contains(StarfruitStory.Unlock));
+            stamp.Add(farmer.mailReceived.Contains(StarfruitStory.Reward));
+        }
+        StarfruitHistory(player);
+        if (!ReferenceEquals(player, Game1.MasterPlayer)) StarfruitHistory(Game1.MasterPlayer);
+        stamp.Add(player.team.completedSpecialOrders.Contains(StarfruitOrder.Key));
         stamp.Add(player.eventsSeen.Contains("7776010"));
         stamp.Add(player.eventsSeen.Contains(Vineyard.Choice));
         stamp.Add(player.eventsSeen.Contains(Vineyard.Restore));
@@ -571,7 +584,8 @@ internal sealed class Session : IDisposable
         yield return 0;
         if (Stale() || revision != visibilityRevision) yield break;
         if (scanner.HarvestChanged() || scanner.GuildChanged() || scanner.RidgePathsChanged() ||
-            scanner.EmporiumChanged() || scanner.VineyardChanged() || scanner.StoreChanged() || scanner.LedgerChanged())
+            scanner.EmporiumChanged() || scanner.VineyardChanged() || scanner.StoreChanged() || scanner.LedgerChanged() ||
+            scanner.StarfruitChanged())
         {
             dirty = true;
             yield break;

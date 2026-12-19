@@ -26,6 +26,7 @@ internal sealed class RouteBudget
     private int attempts = 64;
     private int work = 200_000;
     private int extraWork = 20_000;
+    private int pickupSlots = int.MaxValue;
     private FutureUse?[]? later;
     private int[]? requiredUsage;
     private bool preserve;
@@ -59,6 +60,20 @@ internal sealed class RouteBudget
         pickupLines = Array.Empty<int>();
         var budget = new RouteBudget();
         if (!budget.Read(pages, state.Items, state.Gold, state.Origin)) return null;
+        // A partial vineyard load was sized for this backpack. Other stops
+        // compete for the same space. Never assume a prior stop frees a slot.
+        for (int i = 0; i < pages.Count; i++)
+        {
+            if (!StarfruitOrder.IsDonation(pages[i])) continue;
+            budget.pickupSlots = Math.Max(0, state.FreeSlots.GetValueOrDefault());
+            foreach (var page in pages)
+                if (page.Harvest != null || page.Trip!.Choice.StartsWith("cast:", StringComparison.Ordinal) ||
+                    page.CartFor != "" || ExpandedFollowUp.ReservesSlot(page.Id) || FreshOrder.Cooking(page) ||
+                    page.Subject == Subject.Cooking || page.Trip.Choice.StartsWith("craft:", StringComparison.Ordinal) ||
+                    page.Trip == Cinema.Buy || page.Trip == StoryLetter.Box)
+                    if (--budget.pickupSlots < 0) return null;
+            break;
+        }
         if (state.FutureStock is { Count: > 0 } held && state.Items.Complete && !state.Partial &&
             budget.lots.Exists(held.ContainsKey))
             budget.later = budget.lots.Select(lot => held.GetValueOrDefault(lot)).ToArray();
@@ -415,31 +430,41 @@ internal sealed class RouteBudget
     // Integral flow on a small graph of claims and stacks. An augmenting path
     // can shift an earlier claim to another compatible stack. A greedy order
     // alone can strand either an exact item or a high-quality category need.
-    private bool Assign(out int[,] used, HashSet<string>? allowed, Timing timing)
+    private bool Assign(out int[,] used, HashSet<string>? allowed, Timing timing, bool bulk = false)
     {
         if (claims.Count > 64 || work <= 0) { used = None; return false; }
         if (claims.Count == 0) { used = None; return true; }
         int[,] allocations = used = new int[claims.Count, lots.Count];
+        int Available(int i) => preserve && later![i] is { } hold
+            ? Math.Max(lots[i].Number - hold.Count, requiredUsage?[i] ?? 0) : lots[i].Number;
         var free = new int[lots.Count];
         for (int i = 0; i < lots.Count; i++)
-            if (lots[i].Carried || allowed == null || allowed.Contains(lots[i].Location))
-                free[i] = preserve && later![i] is { } hold
-                    ? Math.Max(lots[i].Number - hold.Count, requiredUsage?[i] ?? 0) : lots[i].Number;
+            if (lots[i].Carried || allowed == null || allowed.Contains(lots[i].Location)) free[i] = Available(i);
+        bool crowded = false;
         int[] seen = new int[claims.Count];
         int visit = 0;
         int Move(int row, int count, bool bagOnly)
         {
             if (seen[row] == visit) return 0;
             seen[row] = visit;
+            int chosen = -1;
+            bool reuse = false;
             foreach (int slot in claims[row].Slots)
             {
                 if (bagOnly && !lots[slot].Carried) break;
                 if (--work < 0) return 0;
-                if (timing.Blocked(claims[row], lots[slot])) continue;
-                int amount = Math.Min(count, free[slot]);
-                if (amount == 0) continue;
-                free[slot] -= amount;
-                allocations[row, slot] += amount;
+                if (free[slot] == 0 || timing.Blocked(claims[row], lots[slot])) continue;
+                bool packed = bulk && !bagOnly && free[slot] < Available(slot);
+                if (chosen >= 0 && (reuse != packed ? reuse : free[slot] <= free[chosen])) continue;
+                chosen = slot;
+                reuse = packed;
+                if (!bulk || bagOnly || reuse && free[slot] >= count) break;
+            }
+            if (chosen >= 0)
+            {
+                int amount = Math.Min(count, free[chosen]);
+                free[chosen] -= amount;
+                allocations[row, chosen] += amount;
                 return amount;
             }
             foreach (int slot in claims[row].Slots)
@@ -473,6 +498,21 @@ internal sealed class RouteBudget
                     if (moved == 0) { visit++; moved = Move(i, left, false); }
                     if (moved == 0) return false;
                     left -= moved;
+                }
+            }
+            // Each occupied column is one physical stack, even when several
+            // claims share it through item or category aliases. A separate
+            // chest stack may not merge. Check rematches and optional extras
+            // here too, before accepting the assignment.
+            if (pickupSlots < lots.Count)
+            {
+                int left = pickupSlots;
+                for (int i = 0; i < lots.Count; i++)
+                {
+                    if (--work < 0) return false;
+                    if (lots[i].Carried || allowed != null && !allowed.Contains(lots[i].Location) ||
+                        free[i] == Available(i)) continue;
+                    if (--left < 0) { crowded = true; return false; }
                 }
             }
             return true;
@@ -513,7 +553,10 @@ internal sealed class RouteBudget
             }
             return false;
         }
-        return claims.Exists(c => c.Need is { OneStack: true, Quantity: > 1 }) ? ReserveStacks(0) : Fill();
+        bool fits = claims.Exists(c => c.Need is { OneStack: true, Quantity: > 1 }) ? ReserveStacks(0) : Fill();
+        // A small low-grade lot can split a pickup unnecessarily. Try reusing
+        // packed stacks and choosing larger ones once under the same ceiling.
+        return fits || crowded && !bulk && pickupSlots > 0 && Assign(out used, allowed, timing, bulk: true);
     }
 
     private void Describe(int[,] used, string[] itinerary, out string[] packing, out int[] pickupLines)

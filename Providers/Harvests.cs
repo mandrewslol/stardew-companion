@@ -43,6 +43,9 @@ internal sealed partial class Scanner
                 !order.participants.ContainsKey(p.UniqueMultiplayerID)) continue;
             if (order.questKey.Value == KartOrder.Key) placedKarts ??= new();
             if (order.questKey.Value == FreshOrder.Key) watchCooking = true;
+            if (order.questKey.Value == StarfruitOrder.Key && order.objectives.Count == 1 &&
+                order.objectives[0] is DonateObjective donation && donation.currentCount.Value < StarfruitOrder.Goal)
+                Watch(StarfruitOrder.Fruit);
             if (order.questKey.Value == MonsterCrops.Key && !p.team.completedSpecialOrders.Contains(MonsterCrops.Key))
             {
                 plantingBeds ??= new();

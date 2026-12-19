@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.20 Shared vineyard donations
+
+- [Story and guide](../Tests/StoryOrderChecks.cs) cover both Forest alternatives, the host's personal prerequisites, the separate reward flag, a missing follow-up, closed history, F8 scope and spoiler settings. The [installed map checks](../Tests/StarfruitEvidence.ps1) verify five overlays, both landings and the path to the real plaque.
+- [Donation checks](../Tests/StarfruitChecks.cs) exercise all 200 open counts, the full counter, changed terms, competing goals, a late arrival, a changed return door, a stale observation, a dry plot and a ripe pickup alongside the last summer sowing. [Packing checks](../Tests/StarfruitPackingChecks.cs) vary physical stacks, quality, category aliases, slots, bundle extras, alternate supplies and future claims.
+- [Session checks](../Tests/Lifecycle/Program.cs) change host and personal events, received mail, team completion and plaque access before publication. [Installed method checks](../Tests/StoryAudit.ps1) cover donation acceptance, counting, confirmation and lock use without opening the menu.
+- Pending owner test on a disposable copy. Compare an existing partial order with the journal, a full backpack and an unlocked indoor growing site. Check the original room after a location change and a guest before and after the host’s reward. No item submission is needed to inspect directions.
+
 ## 1.3.19 Active handoffs and Joja Day
 
 - Compare the [installed schedules and map edits](../Tests/JojaDayEvidence.ps1) with both ordinary entrances. Check mixed door hours and a missing return. With the shorter hours, allow 7:50 pm scene entry and a handoff that finishes by 8 pm. Reject a late chest pickup and test the development form with a 20-minute walk.

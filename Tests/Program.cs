@@ -199,6 +199,8 @@ RidgeShrineChecks.Run(Check);
 RidgePondChecks.Run(Check);
 EmporiumChecks.Run(Check);
 VineyardChecks.Run(Check);
+StarfruitChecks.Run(Check);
+StarfruitPackingChecks.Run(Check);
 LinkedFishChecks.Run(Check);
 SpiritChecks.Run(Check);
 KartChecks.Run(Check);

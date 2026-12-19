@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.19 (`dist/StardewCompanion-1.3.19-496F8AD9.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `496F8AD97E600C8045725D3EC292551DCA5794629F6641899427BCEBC42E3FDE` |
-| Next action | Continue P34 with 1.3.20. Trace the Community Center path through the 200 Starfruit request. Recheck the live donation box, prior and partial contributions, seasonal and indoor supplies, and whether a full backpack or a shared stack can prevent the planned handoff. Reassess a player release after verification. |
+| Release | Stardew Companion 1.3.20 (`dist/StardewCompanion-1.3.20-C937FCB5.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `C937FCB5F60D661A59DBEEB2704921E75D942BA3EB224429DC0A029B28EEB131` |
+| Next action | Continue P34 with 1.3.21. Verify the independent Expanded friendship branches after the shared order. Prioritize the hidden eight and ten heart path, per-person opt-in, actual scene costs and the separate portal conditions. Preserve both choices. Check the public 1.3.20 release before moving on. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.20 • A shared order and five host visits
+
+The [Expanded research](research/EXPANDED.md#the-community-center-vineyard-order) traced the order trigger, two Forest alternatives, a misleading off-map indicator and an earlier message tile. Reproduced the planner splitting a valid Forest West errand from the donation. The [story guide](../Core/StarfruitStory.cs) follows host prerequisites and waits for the actual reward. The [delivery planner](../Core/StarfruitOrder.cs) uses the saved balance, allows partial loads and leaves room for competing stops. The [scanner](../Providers/StarfruitOrder.cs) verifies the current door, plaque, lock, order and available space. A growing plant offsets sowing only. Independent reviews caught a grade conflict, a duplicate ripe pickup, dry soil and a last-day sowing reminder.
+
+Final [verification](TESTS.md#1320-shared-vineyard-donations) passed 160,769 offline checks, 591 lifecycle assertions, 664 event checks, 1,953 paths, the read-only audit (237 roots and 364 bodies), installed evidence, both previews and packaging. Preserved 1,116 records, phases and postings, 430 earlier-scene references and 845 grouped or linked examples. Seven pairs per profile matched 1.3.19 on benchmark task IDs and order. Median panel, guide and full times were 80.34 → 80.64, 121.02 → 121.55 and 134.91 → 135.21 ms.
+
+No deployment, game launch or live save test. Check co-op timing, location changes and the real backpack on a disposable copy. Stack merging, plot capacity and actual harvest yields remain estimates. The next review identified separate friendship branches, an unlinked late sequence and a visit needing a free inventory slot. Keep the network connection distinct from any optional repair.
 
 ## 1.3.19 • Store access and active deliveries
 

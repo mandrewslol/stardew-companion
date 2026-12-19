@@ -82,6 +82,18 @@ Checked December 19 for 1.3.18. Expanded 1.15.11 can change the same exterior do
 - Wait for the actual deed reward before the host's morning visit 746153084. This sets a separate repair flag. The 10 pm farmhouse event 746153085 excludes anyone already past 746153086. The reverse dependency does not exist. Prefer the farmhouse first while it is possible. The later night visit 746153087 depends on the mature-events setting. The [separate personal connection](https://github.com/FlashShifter/StardewValleyExpanded/blob/master/Stardew%20Valley%20Expanded/%5BCP%5D%20Stardew%20Valley%20Expanded/code/OtherEvents/EnchantedGrove.json#L686-L696) requires membership, 908072 and access to the restored interior. It does not require each farmer to purchase anything.
 - Read the loaded Forest West tile at (58,17). The ordinary and overgrown entrances both lead to the original building. A separate patch leads to the restored building. Both return from (14,23) to (58,18). Overlapping map edits, changed events and co-op timing still require live verification.
 
+### The Community Center vineyard order
+
+Reviewed December 19 for 1.3.20 against Expanded 1.15.11 and Stardew Valley 1.6.15.
+
+**When the order starts.** The [order definition](https://github.com/FlashShifter/StardewValleyExpanded/blob/master/Stardew%20Valley%20Expanded/%5BCP%5D%20Stardew%20Valley%20Expanded/code/OtherEvents/SpecialOrder.json#L1014-L1135) names the inspection as a tag. The [expansion’s order handler](https://github.com/FlashShifter/StardewValleyExpanded/blob/master/Stardew%20Valley%20Expanded/StardewValleyExpanded/AddSpecialOrdersAfterEvents.cs#L165-L245) checks team event history after an event or at day start. Its actual opening marker is the later Forest scene 7775926. Both alternatives cover the earlier Badlands visit, so that trip adds no prerequisite. The installed timer patch exempts this order even though the data says Month. Wait for the participating farmer's real journal row before planning a delivery.
+
+**Finding the box.** The [installed map checks](../../Tests/StarfruitEvidence.ps1) verify the west edge of Cindersap Forest, the Forest West landing, the original door at (58,17), the return warp and the walk to (20,8). Face north. The indicator at (50,50) is outside the 27 by 24 room. The message plaque is replaced with a donation action at (20,7) on a location change. Other overlays can affect the room. Require the working Buildings action and check the first active order using it, the existing lock and the current entrance. If already inside without a return route, carry only what is already in the bag.
+
+**What counts.** The installed [game method checks](../../Tests/StoryAudit.ps1) cover the tag test, acceptance limit, donation recount and confirmation. Partial deposits can count. Use the order's current count out of 200. A filled counter, team completion, the host's received reward flag and the follow-up scene are separate observations. The host's farmhouse scene requires the outer flag and a live entry. A guest who helped fill the box cannot trigger it.
+
+**Growing the balance.** The [base crop calendar](https://stardewvalleywiki.com/Starfruit) agrees with the installed crop data for seed 486. Summer 15 allows 13 growing nights through Summer 28. Check the merged crop rules and accessible year-round sites. Offset planned sowing by one unit per viable plant. Keep the full outstanding order for inventory and cart comparisons. Never use a forecast as a delivery or reward.
+
 ### Store hours, ledger stock and handoffs
 
 Reviewed December 19 for 1.3.19 against Expanded 1.15.11 and Stardew Valley 1.6.15.

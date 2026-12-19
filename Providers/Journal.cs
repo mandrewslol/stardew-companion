@@ -708,6 +708,7 @@ internal sealed partial class Scanner
             // on a different network tick from its collection requirement.
             if (data?.Objectives == null || data.Objectives.Count != order.objectives.Count) return false;
             if (key == RidgePond.Order) return LinkedDefinition(data) && LinkedCounters(order);
+            if (key == StarfruitOrder.Key) return MatchesStarfruit(order, data);
             if (key is "Olivia" or SwampRoute.Order)
             {
                 bool repair = key == SwampRoute.Order;
@@ -803,6 +804,8 @@ internal sealed partial class Scanner
         string duration = timed ? Conditions.Duration(days) : "No time limit";
         bool changed = !done && !failed && (!ChoicesAgree() || vineyard && !MatchesDeed(order, data));
         bool linked = key == RidgePond.Order && !changed && !done && !failed && !timed;
+        bool starfruit = key == StarfruitOrder.Key && !board && !changed && !done && !failed && !timed;
+        if (!board && key == StarfruitOrder.Key && prefs.SecretsEnabled) links.Add("event:" + StarfruitStory.Return);
         if (linked) links.UnionWith(LinkedPages());
         bool kitchen = key == FreshOrder.Key && !changed && !done && !failed &&
             order.questState.Value == SpecialOrderStatus.InProgress && data?.OrderType == type &&
@@ -1029,6 +1032,8 @@ internal sealed partial class Scanner
                 }
                 if (linked)
                     routes.Add("Donate one of each at the Ninja House box. Fish in storage count as supplies. Each donation is separate.");
+                else if (starfruit)
+                    routes.Add(StarfruitOrder.Credit);
                 else if (objective is DonateObjective donation)
                 {
                     if (!board && key == "Olivia" && needs.Count == begin + 1 &&
@@ -1080,7 +1085,7 @@ internal sealed partial class Scanner
                         boxCheck = "Drop box access unconfirmed.";
                     else
                     {
-                        string label = map == "Custom_AuroraVineyard" ? "Aurora Vineyard" : EventPlace(map);
+                        string label = EventPlace(map);
                         var tile = donation.dropBoxTileLocation.Value;
                         string at = tile.X > 0 && tile.Y > 0 ? $" near [{(int)tile.X}, {(int)tile.Y}]" : "";
                         destination = $"Use the drop box in {label}{at}.";
@@ -1118,6 +1123,12 @@ internal sealed partial class Scanner
         if (needsRod && (board || handoffs.Count == 0)) check = "No fishing rod found in checked storage.";
         if (uncertain && !done && !failed && check == "") check = "Confirm the order requirements in game.";
         bool queuedOnly = waiting && !uncertain && needs.Count == 0 && remaining == 0 && check == "" && locked == "";
+        bool pendingFruit = starfruit && (finished == 1 || StarfruitClosed());
+        if (pendingFruit)
+        {
+            locked = StarfruitOrder.Pending;
+            text += "\n" + locked;
+        }
         if (!board && !done && !failed && !queuedOnly && needs.Count == 0 && remaining == 0 && check == "")
             check = "Confirm the final step in your journal.";
         if (missingRecipient && (board || catches.Count == 0 && !handoffs.Any(h => h.Map != "" && h.Until > time)))
@@ -1236,6 +1247,11 @@ internal sealed partial class Scanner
         bool actionable = live && check == "";
         if (live && (actionable || laterBoxOnly) && collections.Count > 0) harvestTargets[taskId] = (collections, boxCheck);
         if (board && OrderVisits.Board(type) is { } posting) RouteHint(taskId, posting);
+        else if (actionable && starfruit)
+        {
+            starfruitRequest = taskId;
+            starfruitAttempt = order;
+        }
         else if (actionable && linked)
         {
             linkedRequest = taskId;
@@ -1259,8 +1275,9 @@ internal sealed partial class Scanner
                 mineRuns.GetValueOrDefault(taskId)?.Steps(),
             priorCompletion: prior, remaining: remaining,
             needs: needs.Count == 0 ? null : needs.ToArray(),
-            guideOnly: failed || queuedOnly, uncertain: done || failed ? "" : check, locked: done || failed ? "" : locked,
+            guideOnly: failed || queuedOnly || pendingFruit, uncertain: done || failed ? "" : check, locked: done || failed ? "" : locked,
             pack: pack, catalogue: !optional || done || prior,
-            current: board || total == 0 ? null : finished, target: board || total == 0 ? null : total);
+            current: starfruit ? order.objectives[0].currentCount.Value : board || total == 0 ? null : finished,
+            target: starfruit ? StarfruitOrder.Goal : board || total == 0 ? null : total);
     }
 }

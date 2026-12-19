@@ -380,13 +380,14 @@ foreach (bool fail in new[] { false, true })
 }
 #if STARTUP
 foreach (string gate in new[] { "LinkedFishesLetter", "75160259", "5553210", "191393", "502261",
-    "PlayerWillBuyAuroraVineyard", "746153082", "746153083", "746153084", "AuroraVineyardDeedOfLand" })
+    "PlayerWillBuyAuroraVineyard", "746153082", "746153083", "746153084", "AuroraVineyardDeedOfLand",
+    "1000037", "908078", "77759254", "77759294", "7775926", "7775925", "7775927", "ApplesNowHappy" })
 foreach (bool seen in new[] { false, true })
 {
     var store = Reset();
     store.Value = new() { Walkthrough = true };
     Game1.Host = new() { UniqueMultiplayerID = 99 };
-    bool letter = gate is "LinkedFishesLetter" or "PlayerWillBuyAuroraVineyard" or "AuroraVineyardDeedOfLand";
+    bool letter = gate is "LinkedFishesLetter" or "PlayerWillBuyAuroraVineyard" or "AuroraVineyardDeedOfLand" or "ApplesNowHappy";
     var flags = letter ? Game1.Host.mailReceived : Game1.Host.eventsSeen;
     (letter ? Game1.player.mailReceived : Game1.player.eventsSeen).Add(gate);
     flags.Add(seen ? gate : "other");
@@ -411,13 +412,14 @@ foreach (string gate in new[] { "69069247", "1056732", "75160260", "75160264", "
     "746153081", "908091", "8050109", "908072", "6663408", "Island_Resort", "ccMovieTheaterJoja", "191393",
     "908075", "7776010", "7776011", "7776012", "746153082", "746153083", "746153084", "746153085",
     "746153086", "746153087", "908090", "PlayerWantsAuroraVineyard", "PlayerWillBuyAuroraVineyard",
-    "AuroraVineyardDeedOfLand", "VineyardIsBeingFixedTomorrow" })
+    "AuroraVineyardDeedOfLand", "VineyardIsBeingFixedTomorrow",
+    "1000037", "908078", "77759254", "77759294", "7775926", "7775925", "7775927", "ApplesNowHappy" })
 foreach (bool seen in new[] { false, true })
 {
     var store = Reset();
     store.Value = new() { Walkthrough = true };
     Game1.Host = new() { UniqueMultiplayerID = 99 };
-    bool mail = gate is "Island_Resort" or "ccMovieTheaterJoja" or "PlayerWantsAuroraVineyard" or
+    bool mail = gate is "Island_Resort" or "ccMovieTheaterJoja" or "PlayerWantsAuroraVineyard" or "ApplesNowHappy" or
         "PlayerWillBuyAuroraVineyard" or "AuroraVineyardDeedOfLand" or "VineyardIsBeingFixedTomorrow";
     var personal = mail ? Game1.player.mailReceived : Game1.player.eventsSeen;
     (mail ? Game1.Host.mailReceived : Game1.Host.eventsSeen).Add(gate);
@@ -437,7 +439,7 @@ foreach (bool seen in new[] { false, true })
     Check(session.RouteReady && session.Board.HasTrip && store.Writes == 0,
         $"stable personal evidence restores routing ({gate}, previously seen {seen})");
 }
-foreach (string door in new[] { "path", "store", "ledger", "emporium", "vineyard" })
+foreach (string door in new[] { "path", "store", "ledger", "emporium", "vineyard", "plaque" })
 {
     var store = Reset();
     store.Value = new() { Walkthrough = true };
@@ -491,6 +493,7 @@ foreach (var change in new Action<Farmer>[] {
     f => f.acceptedSpecialOrderTypes[0] = "RSVNinjaSO",
     f => f.completedSpecialOrders[0] = "RSV.UntimedSpecialOrder.LinkedFishes",
     f => f.completedSpecialOrders[0] = "MorrisTod3",
+    f => f.completedSpecialOrders[0] = "Apples",
     f => f.deepestMineLevel++,
     f => f.hasSkullKey = true,
     f => f.mailReceived[0] = "HasUnlockedSkullDoor",
@@ -830,6 +833,7 @@ namespace StardewCompanion
         public bool VineyardChanged() => StaleAccess == "vineyard";
         public bool StoreChanged() => StaleAccess == "store";
         public bool LedgerChanged() => StaleAccess == "ledger";
+        public bool StarfruitChanged() => StaleAccess == "plaque";
         public static bool StaleDoor;
         public static bool StaleMeeting;
         public bool ReviewMeetings(Page[] snapshot)

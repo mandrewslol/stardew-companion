@@ -57,6 +57,8 @@ internal sealed partial class Scanner
     private T Data<T>(string key) where T : notnull => helper.GameContent.Load<T>("Data/" + key);
     private Dictionary<string, string> Strings(string key) => Data<Dictionary<string, string>>(key);
     private bool Has(string mail) => p.mailReceived.Contains(mail);
+    private bool StarfruitStoryInstalled() => ExpandedRoutesInstalled() &&
+        helper.ModRegistry.Get("FlashShifter.SVECode")?.Manifest.Version.ToString() == "1.15.11";
     private string Balance => funds is int gold ? $"{gold:N0}g" : "unknown funds";
     private bool Mod(string id) => helper.ModRegistry.IsLoaded(id);
     private static string Label(string? text, string fallback)
@@ -122,7 +124,8 @@ internal sealed partial class Scanner
         stock.Detach();
         var access = full || prefs.Walkthrough ? ReadTravelAccess() : default;
         return new(RouteFacts.Origin(origin), time, day, stock, funds, Mod("FlashShifter.StardewValleyExpandedCP"),
-            Partial, access, season, Game1.year) { GuildTally = guildTally, Community = communityBranch };
+            Partial, access, season, Game1.year) { GuildTally = guildTally, Community = communityBranch,
+                FreeSlots = Math.Max(0, p.MaxItems - p.Items.Count(i => i != null)) };
     }
     internal bool FirstPanel { get; set; }
     private Page? earlyOffer;
@@ -131,7 +134,7 @@ internal sealed partial class Scanner
         if (earlyOffer != null) { yield return earlyOffer; yield break; }
         foreach (var page in Pages)
         {
-            if (journalEntries?.ContainsKey(page.Id) == true) continue;
+            if (journalEntries?.ContainsKey(page.Id) == true || page.Id == starfruitRequest) continue;
             if (page.Trip?.Choice == FestivalBoard.Choice) yield return page;
             else if (offerIds.Contains(page.Id))
             {
@@ -201,6 +204,10 @@ internal sealed partial class Scanner
             bool protect = Vineyard.Protect(Context.IsMainPlayer, seen, mail, vineyardEvening,
                 prefs.Dismissed.Contains(Vineyard.NightPage) || prefs.Snoozed.Contains(Vineyard.NightPage));
             string vineyardOrder = journalOrders.GetValueOrDefault(Vineyard.Order, Vineyard.OrderPage);
+            bool starfruit = StarfruitStoryInstalled();
+            string applesOrder = journalOrders.GetValueOrDefault(StarfruitOrder.Key, "order-guide:" + StarfruitOrder.Key);
+            bool applesDone = p.team.completedSpecialOrders.Contains(StarfruitOrder.Key);
+            bool applesReward = Has(StarfruitStory.Reward);
             var path = new ExpandedPath(center, communityBranch == CommunityBranch.Joja,
                 p.eventsSeen.Contains("191393"),
                 p.eventsSeen.Contains("7775927") || host.eventsSeen.Contains("7775927"),
@@ -212,7 +219,9 @@ internal sealed partial class Scanner
                 {
                     var page = Emporium.Guide(path.Review(Pages[i]), communityBranch, !path.Farmhand,
                         layoutUnlocked, path.PersonalJoja, seen);
-                    Pages[i] = Vineyard.Guide(page, communityBranch, !path.Farmhand, seen, mail, protect, vineyardOrder);
+                    page = Vineyard.Guide(page, communityBranch, !path.Farmhand, seen, mail, protect, vineyardOrder);
+                    Pages[i] = starfruit ? StarfruitStory.Guide(page, communityBranch, !path.Farmhand, seen,
+                        applesReward, applesOrder, applesDone) : page;
                 }
         }
         var providers = full

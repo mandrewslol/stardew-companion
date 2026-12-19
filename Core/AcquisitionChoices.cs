@@ -95,6 +95,8 @@ internal sealed partial class TaskBoard
 
     private Preparation PrepareSupply(Preparation prep, Requirement need)
     {
+        if (prep.Order.Length == 1 && StarfruitOrder.Preparing(prep.Order[0]))
+            return prep with { Reason = $"Plant for {need.Missing} more {need.Label}" };
         if (prep.Order.Length != 1 || !AcquisitionChoices.Standard(need) ||
             book == null || !book.Pages.TryGetValue("item:" + need.Id, out var item) ||
             item.Hidden || prefs.Dismissed.Contains(item.Id)) return prep;
