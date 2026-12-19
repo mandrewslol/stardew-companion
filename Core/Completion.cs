@@ -8,7 +8,11 @@ internal sealed record CompletionSelection(string Pack, Subject? Group = null, s
     {
         var pages = book.Filter(prefs, view, subject, query, here, includeDismissed: true);
         if (Criterion == null)
-            return pages.Where(page => CompletionCatalogue.Goal(page) && (Pack == "All" || CompletionCatalogue.Origin(page) == Pack));
+        {
+            bool counted = view is View.Outstanding or View.Review or View.Missing or View.Complete;
+            return pages.Where(page => CompletionCatalogue.Goal(page) && (!counted || !CompletionCatalogue.Optional(page)) &&
+                (Pack == "All" || CompletionCatalogue.Origin(page) == Pack));
+        }
         if (!book.Pages.TryGetValue(Criterion, out var parent)) return Array.Empty<Page>();
         var linked = parent.Links?.ToHashSet(StringComparer.Ordinal);
         return pages.Where(p => p.Id == Criterion || linked?.Contains(p.Id) == true)
@@ -16,8 +20,18 @@ internal sealed record CompletionSelection(string Pack, Subject? Group = null, s
     }
 }
 
+internal enum CompletionState { Official, Complete, Incomplete, KnownDone, Review, Optional }
+
 internal sealed record CompletionRow(string Title, string Detail, string Value, int? Done, int? Total,
-    CompletionSelection? Destination = null, string? Open = null);
+    CompletionSelection? Destination = null, string? Open = null, CompletionState State = CompletionState.Official,
+    int Review = 0, int Optional = 0)
+{
+    // Keep the verified denominator separate. Unresolved entries reserve
+    // space on the bar but are never treated as confirmed missing.
+    internal int? BarTotal => Total + Review;
+    internal bool Finished => State == CompletionState.Complete ||
+        State == CompletionState.Official && Total > 0 && Done == Total;
+}
 
 internal static class CompletionCatalogue
 {
@@ -66,11 +80,14 @@ internal static class CompletionCatalogue
 
     public static bool Goal(Page p)
     {
-        if (p.Subject == Subject.Perfection || p.Id == "craft:Wedding Ring" || p.Id.StartsWith("cart:")) return false;
+        // The necklace has a single secret page. A historical quest record
+        // for either recipient must not create a second checklist entry.
+        if (p.Subject == Subject.Perfection || p.Id is "craft:Wedding Ring" or "quest:128" or "quest:129" ||
+            p.Id.StartsWith("cart:")) return false;
         if (p.Catalogue || p.Id == "home") return true;
         if (p.Subject is Subject.Journal or Subject.Events) return false;
         if (p.Subject == Subject.Secrets)
-            return p.Id is not ("secret:notes" or "secret:scraps" or "quest:128" or "quest:129")
+            return p.Id is not ("secret:notes" or "secret:scraps")
                 && !p.Id.StartsWith("secret:dig:", StringComparison.Ordinal);
         int colon = p.Id.IndexOf(':');
         if (colon < 0) return false;
@@ -78,6 +95,13 @@ internal static class CompletionCatalogue
             if (colon == key.Length && p.Id.StartsWith(key, StringComparison.Ordinal)) return true;
         return false;
     }
+    internal static bool Optional(Page p) => p.OptionalGoal ||
+        p.Subject == Subject.Events && p.Id.StartsWith("event:", StringComparison.Ordinal) &&
+        StorySources.Events.TryGetValue(p.Id[6..], out var source) && source.Optional;
+
+    internal static string Status(Page p) => Optional(p)
+        ? p.History == History.Complete ? "Optional, done" : "Optional"
+        : p.History == History.Unknown ? "Review" : p.Label;
     private static readonly string[] goalPrefixes = { "fish", "ship", "museum", "cook", "craft", "person",
         "skill", "mastery", "build", "bundle", "project", "unlock", "achievement", "slay" };
 
@@ -143,16 +167,31 @@ internal static class CompletionCatalogue
 
     private sealed class Counts
     {
-        private int done, missing, review;
+        private int done, missing, review, optional;
         public void Add(Page page)
         {
-            if (page.History == History.Complete) done++;
+            if (Optional(page)) optional++;
+            else if (page.History == History.Complete) done++;
             else if (page.History == History.Incomplete) missing++;
             else review++;
         }
-        public CompletionRow Row(string title, CompletionSelection? destination = null, string? open = null) =>
-            new(title, $"{done} done    {missing} missing    {review} to review",
-            done + missing > 0 ? $"{done} / {done + missing}" : "Review",
-            done, done + missing, destination, open);
+        public CompletionRow Row(string title, CompletionSelection? destination = null, string? open = null)
+        {
+            var state = missing > 0 ? CompletionState.Incomplete :
+                review > 0 ? done > 0 ? CompletionState.KnownDone : CompletionState.Review :
+                done > 0 ? CompletionState.Complete : CompletionState.Optional;
+            string value = state switch
+            {
+                CompletionState.Complete => "Done",
+                CompletionState.KnownDone => "Known done",
+                CompletionState.Review => "Review",
+                CompletionState.Optional => "Optional",
+                _ => $"{done} / {done + missing}"
+            };
+            string detail = $"{done} done   {missing} missing";
+            if (review > 0) detail += $"   {review} to review";
+            if (optional > 0) detail += $"   {optional} optional";
+            return new(title, detail, value, done, done + missing, destination, open, state, review, optional);
+        }
     }
 }

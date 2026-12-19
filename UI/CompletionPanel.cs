@@ -51,13 +51,21 @@ internal sealed partial class CompanionConfig
         if (area.Contains(mouse)) Fill(b, area, Glow);
         int x = area.X + 14, w = area.Width - 28;
         int span = Math.Min(152, w / 3);
-        bool finished = entry.Total > 0 && entry.Done == entry.Total;
+        bool finished = entry.Finished && !session.Partial;
+        string value = session.Partial && entry.State == CompletionState.Complete ? "Partial" : entry.Value;
+        bool review = entry.State is CompletionState.Review or CompletionState.KnownDone or CompletionState.Optional;
         Text(b, new(x, area.Y + 2, w - span, 29), entry.Title, finished ? Leaf : Ink, 1.02f);
-        Text(b, new(x + w - span, area.Y + 2, span, 29), entry.Value + "   >", Leaf, .95f, true);
+        Text(b, new(x + w - span, area.Y + 2, span, 29), value + "   >", review || session.Partial ? Bark : Leaf, .95f, true);
         Text(b, new(x, area.Y + 29, w, 26), entry.Detail, Bark, .85f);
-        Fill(b, new(x, area.Y + 57, w, 7), Bark * .24f);
-        if (entry is { Done: int count, Total: int goal } && goal > 0 && count > 0)
-            Fill(b, new(x, area.Y + 57, Math.Clamp((int)((double)count * w / goal), 1, w), 7), finished ? Leaf : LightLeaf);
+        if (entry.State != CompletionState.Optional) Fill(b, new(x, area.Y + 57, w, 7), Bark * .24f);
+        if (entry is { Done: int count, BarTotal: int goal } && goal > 0)
+        {
+            int known = (int)((double)(goal - entry.Review) * w / goal);
+            if (entry.Review > 0) Fill(b, new(x + known, area.Y + 57, w - known, 7), Honey);
+            if (count > 0 && known > 0)
+                Fill(b, new(x, area.Y + 57, Math.Clamp((int)((double)count * w / goal), 1, known), 7),
+                    session.Partial ? Bark : finished ? Leaf : LightLeaf);
+        }
         targets.Add((area, () =>
         {
             if (completionBook != session.Book) { Resize(); return; }

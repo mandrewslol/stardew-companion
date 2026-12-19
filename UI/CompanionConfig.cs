@@ -527,7 +527,7 @@ internal sealed partial class CompanionConfig : IClickableMenu
             choosingPeople ? "Selecting someone turns on Relationships." : closeHint, Ink, .87f);
         Text(b, new(Left, Bottom - 23, textWidth, 24),
             completion != null ? completion == "Official" ? "Select a goal for steps and related pages." :
-                "Counts exclude unverified goals in Review." :
+                "Gold marks Review. Optional goals are separate." :
             reviewing ? "Restore clears your dismissal or seasonal hide. Filters still apply." :
             choosingPeople ? "Birthdays also need Calendar. Heart scenes need Events." : info, Bark, .8f);
         Button(b, new(Left + Inner - done, Bottom - 44, done, 44), choosingPeople || reviewing || completion != null ? "Back" : "Done", Back, true);

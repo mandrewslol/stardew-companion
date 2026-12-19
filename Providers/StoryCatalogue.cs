@@ -108,6 +108,7 @@ internal sealed partial class Scanner
         bool stumpFixed = Game1.worldStateIDs.Contains("forestStumpFixed");
         bool hostVillage = rsv && Game1.IsMasterGame && ShrineInstalled();
         bool guild = age && helper.ModRegistry.Get("supert.adventureguildexpanded")?.Manifest.Version.ToString() == "2.3.2";
+        bool guildChoicePending = guild && !Has("choseGabriel") && !Has("choseZinnia");
         bool expanded = sve && ExpandedRoutesInstalled() &&
             helper.ModRegistry.Get("FlashShifter.SVECode")?.Manifest.Version.ToString() == "1.15.11";
 
@@ -282,7 +283,8 @@ internal sealed partial class Scanner
                 Add(key, choice || id is "2" or "3" or "4" or "5" ? Subject.Secrets : Subject.Journal,
                     title, string.Join("\n\n", text), history: passed ? History.Complete : History.Unknown,
                     hidden: true, links: links.Distinct().ToArray(), source: pack, guideOnly: true, pack: pack,
-                    catalogue: catalogue, goalSteps: catalogue && !passed && parts.Length > 0 ? QuestStep(id, pack) : null);
+                    catalogue: catalogue, goalSteps: catalogue && !passed && parts.Length > 0 ? QuestStep(id, pack) : null,
+                    optionalGoal: !passed && guildChoicePending && StoryRules.BranchQuest(id, _ => true) != null);
             });
             if (++count % 12 == 0) yield return 0;
         }
@@ -309,15 +311,22 @@ internal sealed partial class Scanner
                 string pack = StoryRules.OrderPack(key, type);
                 var links = new List<string>();
                 string info = StoryOrderStart(key, type, data.RequiredTags, data.Condition, links);
+                bool optional = StoryRules.OptionalOrder(key, type, data.RequiredTags, data.Repeatable);
+                // An unrecognized pack has uncertain rules. Only a known
+                // branch or a repeatable definition proves an optional goal.
+                bool extra = data.Repeatable || optional && pack != "Other";
                 if (journalOrders.TryGetValue(key, out var current) && present.TryGetValue(current, out int index))
                 {
                     var live = Pages[index];
                     // Future route descriptions are hidden. A public active page
                     // only links to a scene if the filtered guide contains it.
-                    Pages[index] = live with { Links = (live.Links ?? Array.Empty<string>()).Concat(links).Distinct().ToArray() };
+                    Pages[index] = live with
+                    {
+                        OptionalGoal = extra,
+                        Links = (live.Links ?? Array.Empty<string>()).Concat(links).Distinct().ToArray()
+                    };
                     return;
                 }
-                bool optional = StoryRules.OptionalOrder(key, type, data.RequiredTags, data.Repeatable);
                 bool active = team.Contains(key);
                 string? title = OrderText(data.Name);
                 if (string.IsNullOrWhiteSpace(title) || title.Contains('{') || title.Contains('['))
@@ -349,7 +358,7 @@ internal sealed partial class Scanner
                     hidden: true, links: links.Distinct().ToArray(), source: pack, guideOnly: true, pack: pack,
                     catalogue: catalogue, goalSteps: catalogue && !active && !data.Repeatable &&
                         string.IsNullOrWhiteSpace(data.Condition) && !journalOrders.ContainsKey(key) &&
-                        !p.team.completedSpecialOrders.Contains(key) ? OrderStep(key, type) : null);
+                        !p.team.completedSpecialOrders.Contains(key) ? OrderStep(key, type) : null, optionalGoal: extra);
             });
             if (++count % 10 == 0) yield return 0;
         }

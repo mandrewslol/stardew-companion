@@ -5,11 +5,17 @@
 | Mode | **P34 implementation authorized through 1.3.5**. Verify against each previous patch, package locally and push each version in sequence. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.1 (`dist/StardewCompanion-1.3.1-E85AFCC1.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `E85AFCC1F45CB0C7DE75B844268F8BB193E433F742DFE124298319C303A6E05A` |
-| Next action | Continue with 1.3.2 completion accuracy. Keep patch tags and publish the combined GitHub release with the 1.3.5 ZIP. |
+| Release | Stardew Companion 1.3.2 (`dist/StardewCompanion-1.3.2-A4A33180.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `A4A331802D318EF1C2550C415F60E74CC0DA5040FADF92E671DF6F192E688591` |
+| Next action | Continue with 1.3.3 resource allocation. Keep patch tags and publish the combined GitHub release with the 1.3.5 ZIP. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.2 • Reconcile the completion checklist
+
+[Completion](../Core/Completion.cs) keeps known, unresolved and optional totals separate. The guide has an Optional filter. The panel reserves gold space for unresolved history and withholds finished styling on partial scans. The story scanner marks verified repeatables and pending guild choices. Distinct handoff records for the same necklace no longer inflate counts. Official Perfection rules are unchanged.
+
+The package, both previews and [checklist checks](TESTS.md#132-completion-accuracy) passed with 155,111 assertions, 287 lifecycle assertions, 644 eligibility cases and 1,953 paths. The safety review covered 235 roots and 362 bodies or signatures. The journal comparison, 845 grouped or linked examples and synthetic IDs and ordering held against 1.3.1. Seven paired runs per profile gave median final milliseconds of 79.056 to 78.882 for the panel, 116.441 to 115.397 for the guide and 130.152 to 129.219 for all categories. No live farm test or deployment.
 
 ## 1.3.1 • Plan across the week
 

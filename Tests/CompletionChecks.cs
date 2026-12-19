@@ -66,5 +66,44 @@ internal static class CompletionChecks
         check(!board.TrackUpcoming("fish:2") && !board.TrackUpcoming("fish:secret") &&
             board.TrackUpcoming("offer:today") && !board.TrackUpcoming("offer:today") &&
             board.InActive && board.Active.Single().Id == "offer:today", "guide tracking enforces Upcoming and preserves Active");
+        Audit(check);
+    }
+
+    private static void Audit(Action<bool, string> check)
+    {
+        Page Story(string id, History history) => new(id, Subject.Journal, id, "", History: history,
+            Pack: "Base", Catalogue: true);
+        var done = Story("quest:apple", History.Complete);
+        var unknown = Story("quest:pear", History.Unknown);
+        var missing = Story("quest:plum", History.Incomplete);
+        var repeat = Story("finished:berry", History.Complete) with { OptionalGoal = true };
+        var alternate = Story("quest:lemon", History.Incomplete) with { OptionalGoal = true };
+        var optionalScene = Story("event:6963327", History.Unknown) with { Subject = Subject.Events };
+        var hidden = Story("quest:private", History.Unknown) with { Hidden = true };
+        CompletionRow First(params Page[] pages) => CompletionCatalogue.Rows(new Index(pages, false), "Base").First();
+        var clean = First(done, repeat, hidden);
+        check(clean is { State: CompletionState.Complete, Finished: true, Done: 1, Total: 1, Optional: 1 } &&
+            clean.BarTotal == 1, "only visible required goals can establish a finished checklist");
+        var unresolved = First(done, unknown, repeat, alternate, optionalScene);
+        check(unresolved is { State: CompletionState.KnownDone, Finished: false, Review: 1, Optional: 3, BarTotal: 2 }
+            && unresolved.Value != clean.Value && unresolved.Done == 1,
+            "all known done with unknown history leaves room on the bar and distinct review status");
+        check(First(unknown).State == CompletionState.Review &&
+            First(unknown, done, missing) is { State: CompletionState.Incomplete, Done: 1, Total: 2, BarTotal: 3 } &&
+            First(repeat, alternate, optionalScene) is { State: CompletionState.Optional, Finished: false, Total: 0 },
+            "review, incomplete, optional and complete stay distinct");
+        var source = new Index(new[] { done, unknown, missing, repeat, alternate, optionalScene, hidden }, false);
+        var prefs = new Preferences { Dismissed = { alternate.Id } };
+        var selection = new CompletionSelection("Base");
+        HashSet<string> Rows(View view) => selection.Filter(source, prefs, view, null, "", "").Select(p => p.Id).ToHashSet();
+        check(Rows(View.Optional).SetEquals(new[] { alternate.Id, repeat.Id, optionalScene.Id }) &&
+            Rows(View.Outstanding).SetEquals(new[] { missing.Id, unknown.Id }) &&
+            Rows(View.Complete).Single() == done.Id && Rows(View.Review).Single() == unknown.Id &&
+            Rows(View.Missing).Single() == missing.Id && Rows(View.All).Count == 6,
+            "each checklist filter reconciles with counts including dismissed branches and completed repeats");
+        check(!CompletionCatalogue.Goal(Story("quest:128", History.Complete)) &&
+            !CompletionCatalogue.Goal(Story("quest:129", History.Complete)) &&
+            CompletionCatalogue.Goal(new("secret:necklace", Subject.Secrets, "Necklace", "")),
+            "recipient histories do not count the same necklace twice");
     }
 }

@@ -495,7 +495,8 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
             int x = row.X + 14;
             x += Icon(b, entry, x, row.Y + 10, 36);
             Text(b, (s.Prefs.Pins.Contains(entry.Id) ? "* " : "") + entry.Title, x, row.Y + 4, row.Right - x - 10, Ink);
-            Text(b, $"{entry.Subject}   /   {entry.Label}   /   {entry.Source}", x, row.Y + 31, row.Right - x - 10, entry.Active ? Leaf : Rust, .79f);
+            string status = selection is { Criterion: null } ? CompletionCatalogue.Status(entry) : entry.Label;
+            Text(b, $"{entry.Subject}   /   {status}   /   {entry.Source}", x, row.Y + 31, row.Right - x - 10, entry.Active ? Leaf : Rust, .79f);
             buttons.Add((row, () => Select(n)));
         }
     }
@@ -558,7 +559,9 @@ internal sealed class JournalMenu : IClickableMenu, IDisposable
             string lead = p.Locked.Length > 0 ? p.Locked : p.Uncertain;
             string body = p.Body;
             if (lead.Length > 0 && !body.Contains(lead)) body = lead + "\n\n" + body;
-            if (selection != null && p.History == History.Unknown)
+            if (selection is { Criterion: null } && CompletionCatalogue.Optional(p))
+                body = "Optional or alternate path. Excluded from completion totals.\n\n" + body;
+            else if (selection != null && p.History == History.Unknown)
                 body = "Review manually. Completion is unconfirmed.\n\n" + body;
             lines = Wrap(body.Replace('•', '-'), w - 12).ToArray();
         }

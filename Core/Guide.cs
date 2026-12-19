@@ -7,7 +7,7 @@ internal enum Subject
 }
 internal enum State { Now, Today, Blocked, Check, Reference }
 internal enum History { Unknown, Incomplete, Complete }
-internal enum View { All, Outstanding, Missing, Review, Complete, Today, Here, New, Pinned, Now, Waiting, Check, Dismissed }
+internal enum View { All, Outstanding, Missing, Review, Complete, Optional, Today, Here, New, Pinned, Now, Waiting, Check, Dismissed }
 
 internal sealed record Page(string Id, Subject Subject, string Title, string Body, State State = State.Reference,
     History History = History.Unknown, string Place = "", string Source = "Game data",
@@ -36,6 +36,7 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     internal string? RequiresEvent { get; init; }
     internal string[]? GoalSteps { get; init; }
     internal string? BundleRoom { get; init; }
+    internal bool OptionalGoal { get; init; }
     internal int RouteValue { get; init; }
     internal int Counters => Handoffs?.Count(this) ?? 1;
     internal EntryBlocks? EntryBlocks { get; init; }
@@ -272,6 +273,7 @@ internal sealed class Index
                 View.Review => p.History == History.Unknown,
                 View.Missing => p.History == History.Incomplete,
                 View.Complete => p.History == History.Complete,
+                View.Optional => CompletionCatalogue.Goal(p) && CompletionCatalogue.Optional(p),
                 View.Check => p.Locked == "" && (p.State == State.Check || p.Uncertain != ""),
                 _ => true
             };
