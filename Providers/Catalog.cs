@@ -17,7 +17,7 @@ internal sealed partial class Scanner
     private SeasonWindow? FishWindow(string id) => fishWindows.GetValueOrDefault(Rules.ObjectId(id));
     private readonly Dictionary<string, List<string>> products = new();
     private readonly List<(string Key, bool Cooking, string Id, string[] Fields)> recipeRows = new();
-    private readonly Dictionary<string, int> shopUnits = new();
+    private readonly Dictionary<string, List<ShopEstimate>> shopEstimates = new();
     private readonly HashSet<string> knownItems = new();
     private readonly Dictionary<string, (int done, int total)> totals = new();
     private void Track(string group, bool done)
@@ -129,7 +129,13 @@ internal sealed partial class Scanner
                     {
                         int units = funds.Value / sale.Price;
                         if (sale.AvailableStock > 0) units = Math.Min(units, sale.AvailableStock);
-                        shopUnits[id] = Math.Max(shopUnits.GetValueOrDefault(id), units);
+                        // Keep vendor and price attached to the same listing
+                        // as the affordable quantity, including stock limits.
+                        if (units > 0)
+                        {
+                            if (!shopEstimates.TryGetValue(id, out var estimates)) shopEstimates[id] = estimates = new();
+                            estimates.Add(new(ShopName(key), sale.Price, units));
+                        }
                     }
                 }
                 Record(sale.IsRecipe ? recipeShops : offers, sale.ItemId, ShopName(key) +
@@ -518,9 +524,10 @@ internal sealed partial class Scanner
                 GrowSite.Outdoors(PlantingRule(seed, planting)) && CropWindow(planting) == null;
             if (growable && growing == 0) duration = growth;
         }
-        var supply = new Supply(ripe, growing, duration, shopUnits.GetValueOrDefault(id),
+        var listings = shopEstimates.GetValueOrDefault(id);
+        var supply = new Supply(ripe, growing, duration, listings?.Max(s => s.Units) ?? 0,
             fishingSupply,
-            (forageSeasons.GetValueOrDefault(id) & (1 << seasonNumber)) != 0, growable);
+            (forageSeasons.GetValueOrDefault(id) & (1 << seasonNumber)) != 0, growable) { Listings = listings?.ToArray() };
         Add("item:" + id, Subject.Items, title, body, hidden: hidden, links: links.ToArray(), item: id, source: Origin(key),
             steps: acquisition.Count > 0 ? acquisition.ToArray() : null, supply: supply);
         if (!hidden && obj.Type != "Fish" && forageCandidates.TryGetValue(id, out var maps))

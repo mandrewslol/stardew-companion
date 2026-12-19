@@ -35,7 +35,7 @@ internal sealed partial class TaskBoard
     public Preparation? CurrentPrep { get; private set; }
     public bool HasTrip => routeIds.Count != 0;
 
-    private bool Timed(Page p) => RoutePlanner.Candidate(p, prefs.SecretsEnabled);
+    private bool Timed(Page p) => RoutePlanner.Candidate(p, prefs.SecretsEnabled) && !BetterCartAlternative(p);
     private bool Consider(Page p) => Eligible(p) && !skipped.Contains(p.Id) &&
         !progress.Deferred(p.Id) && !sharedActions.Held(p);
     private bool Eligible(Page p) => IsCandidate(p) && Allowed(p) && p.Action.Length > 0 && p.Uncertain == "" &&
@@ -90,7 +90,7 @@ internal sealed partial class TaskBoard
         if (best.Key.Map != "")
             return new(pages, "Forage in " + RouteTravel.Label(best.Key.Map), best.Key.Map, totals);
         var need = pages[0].GatherToday!.First(n => n.Id == best.Key.Id && n.LotLabel == best.Key.Name);
-        return new(pages, "Gather " + need.Label + " • check quantities and quality for each task.", Totals: totals);
+        return PrepareSupply(new(pages, "Gather " + need.Label + " • check quantities and quality for each task.", Totals: totals), need);
     }
 
     // Two goals needing three each with one in stock need five more, even

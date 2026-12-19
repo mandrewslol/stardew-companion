@@ -12,23 +12,15 @@ internal sealed class TaskEffort
 {
     private readonly Index index;
     private readonly Preferences prefs;
-    private Dictionary<string, Page>? recipes;
+    private ILookup<string, Page>? recipes;
 
     public TaskEffort(Index index, Preferences prefs)
     {
         this.index = index;
         this.prefs = prefs;
     }
-    private Dictionary<string, Page> Recipes()
-    {
-        if (recipes != null) return recipes;
-        recipes = new(StringComparer.Ordinal);
-        foreach (var p in index.Ordered)
-            if (!p.GuideOnly && p.RecipeAccess && p.Locked == "" && p.Uncertain == "" && p.Subject is Subject.Crafting or Subject.Cooking && p.Item != "" && p.Needs is { Length: > 0 } &&
-                !prefs.Dismissed.Contains(p.Id))
-                recipes.TryAdd(p.Item, p);
-        return recipes;
-    }
+    private ILookup<string, Page> Recipes() => recipes ??= index.Ordered
+        .Where(p => AcquisitionChoices.Learned(p, prefs)).ToLookup(p => p.Item, StringComparer.Ordinal);
 
     public EffortEstimate Estimate(Page page)
     {
@@ -76,7 +68,8 @@ internal sealed class TaskEffort
             }
             if (shortfall == 0) return;
             var supply = index.Pages.TryGetValue("item:" + need.Id, out var item) &&
-                !prefs.Dismissed.Contains(item.Id) && need.Quality == 0 ? item.Supply : null;
+                !item.Hidden && !prefs.Dismissed.Contains(item.Id) && need.Quality == 0 &&
+                need.Pool == null && need.LotLabel.Length == 0 ? item.Supply : null;
             if (supply is { Ready: > 0 } && !need.Fresh)
             {
                 long ready = Math.Min(shortfall, Math.Max(0, supply.Ready - Math.Max(0, prior - need.Bag - need.Stored)));
@@ -88,8 +81,10 @@ internal sealed class TaskEffort
                 }
             }
             if (shortfall == 0) return;
-            if (!need.Fresh && need.Quality == 0 && depth < 3 && ++visited <= 64 &&
-                Recipes().TryGetValue(need.Id, out var recipe) && (path ??= new(StringComparer.Ordinal)).Add(need.Id))
+            if (AcquisitionChoices.Standard(need) && depth < 3 && ++visited <= 64 &&
+                AcquisitionChoices.Best(Recipes()[need.Id], (int)shortfall, out bool stocked) is { } recipe &&
+                (stocked || supply == null || supply.ShopUnits < shortfall) &&
+                (path ??= new(StringComparer.Ordinal)).Add(need.Id))
             {
                 int size = Math.Max(1, recipe.Yield);
                 long count = (shortfall + size - 1) / size;

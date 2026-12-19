@@ -7,7 +7,7 @@ param([ValidateRange(1,31)][int]$Rounds = 9,
         'v1.2.25','v1.2.26','v1.2.27','v1.2.28','v1.2.29','v1.2.30','v1.2.31','v1.2.32','v1.2.33','v1.2.34','v1.2.35','v1.2.36',
         'v1.2.37','v1.2.38','v1.2.39','v1.2.40','v1.2.41','v1.2.42','v1.2.43','v1.2.44','v1.2.45','v1.2.46','v1.2.47','v1.2.48','v1.2.49',
         'v1.2.50','v1.2.51','v1.2.52','v1.2.53','v1.2.54','v1.2.55','v1.2.56','v1.2.57','v1.2.58','v1.2.59','v1.2.60','v1.2.61',
-        'v1.2.62')][string]$Baseline = 'v1.2.62',
+        'v1.2.62','v1.2.63')][string]$Baseline = 'v1.2.63',
     [ValidateNotNullOrEmpty()][string]$PriorJournal,
     [ValidateNotNullOrEmpty()][string]$CurrentJournal)
 $ErrorActionPreference = 'Stop'
@@ -132,6 +132,7 @@ $reportHashes = @{
 }
 # These patches retained the same pinned journal and phase results.
 $sameJournal = @{
+    'v1.2.63' = '6fa4f1b7c649adde10bc613d166867a9383b03ce'
     'v1.2.62' = '9f3d007992f3307dab42256b8c8d6457d9076769'
 }
 foreach ($tag in $sameJournal.Keys) {

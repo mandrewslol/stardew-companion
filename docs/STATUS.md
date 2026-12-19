@@ -5,11 +5,17 @@
 | Mode | **P34 implementation authorized through 1.2.68**. The owner requested six sequential patches covering gathering detours, acquisition choices, crowded days, prerequisite impact, seasonal lookahead and an expansion script audit. Verify, archive and push each patch, then stop after 1.2.68. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.63 (`dist/StardewCompanion-1.2.63-A665D779.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `A665D7795E7B24A2A59174CE04692EE493CD75D63237C256CF43D044AA48CA38` |
-| Next action | P34 1.2.64. Compare acquisition methods. |
+| Release | Stardew Companion 1.2.64 (`dist/StardewCompanion-1.2.64-150656E7.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `150656E7E3C8D7A743757ABFA605C7762A38E1D6A2190D8937A99262584099B2` |
+| Next action | P34 1.2.65. Improve crowded days. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.64 • Acquisition choices
+
+[AcquisitionChoices](../Core/AcquisitionChoices.cs), [effort](../Core/TaskEffort.cs) and [directions](../Core/ProgressPaths.cs) compare recipe amounts, storage and [shop listings](../Providers/Catalog.cs). Routes can prefer a fully supplied backpack craft over a direct cart purchase. Estimates cannot confirm vendor stock or count an output as delivered. Multi-step estimates remain bounded.
+
+The series checks below passed 153,555 assertions including [576 recipe comparisons](../Tests/AcquisitionChoiceChecks.cs), plus 287 lifecycle checks, 641 eligibility cases and 1,953 paths. The safety audit retained 235 roots, 362 bodies or signatures and 50 review points. Both previews, the journal and all 845 grouped or linked examples matched. Seven pairs per profile against 1.2.63 preserved IDs and order. Median final panel time was 79.430 ms against 79.021 ms. Shop availability and physical crafting remain untested in play.
 
 ## 1.2.63 • Gathering during an opening wait
 

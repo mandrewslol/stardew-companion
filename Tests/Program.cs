@@ -221,6 +221,7 @@ GroupCoverageChecks.Run(Check);
 WalkthroughChecks.Run(Check);
 ForageChecks.Run(Check);
 ForageBreakChecks.Run(Check);
+AcquisitionChoiceChecks.Run(Check);
 RouteModeChecks.Run(Check);
 GuideProgressChecks.Run(Check);
 ExpansionWalkthroughChecks.Run(Check);

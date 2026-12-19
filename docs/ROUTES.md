@@ -11,6 +11,10 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 
 ### One stop, several goals
 
+If you need several copies of an item, open the task for a comparison of the available sources. The guide subtracts what you carry, supplies in storage and ready output before comparing learned recipes. A familiar shop may have a cheaper listing that covers the remaining quantity. Check price, hours and actual stock before going.
+
+When one ordinary shortage can be crafted entirely from your backpack, Routes can suggest making it instead of paying the Traveling Cart. Manual mode keeps the alert. A recipe, base listing or expected harvest never counts as an item you already have.
+
 Routes checks how many of your enabled goals a visit can advance at the time you get there. Suppose your journal asks for a fish and a second order needs the same catch before 8:30. If a trip to the chest would make you late, the checklist can send you fishing first and put the pickup before your next errand. Each catch still has to count in the game.
 
 Shorter groups can win. A detour for one extra job might cost you two opportunities at the next stop. A delivery due today still takes priority, and Routes checks that you have enough items for the entire group. Open a stop to see what you can do together.

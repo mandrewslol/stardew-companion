@@ -1,7 +1,29 @@
 namespace StardewCompanion;
 
 internal sealed record Supply(int Ready = 0, int Growing = 0, int GrowDays = 0, int ShopUnits = 0,
-    bool Fish = false, bool Forage = false, bool Crop = false);
+    bool Fish = false, bool Forage = false, bool Crop = false)
+{
+    // The base listing is a comparison for the player. No shop is opened
+    // and a listing cannot prove a vendor is present or has stock left.
+    internal ShopEstimate[]? Listings { get; init; }
+    internal ShopEstimate? Listing(int quantity)
+    {
+        ShopEstimate? best = null;
+        if (Listings != null)
+            foreach (var listing in Listings)
+                if (listing.Covers(quantity) && (best == null || listing.BasePrice < best.BasePrice ||
+                    listing.BasePrice == best.BasePrice && string.CompareOrdinal(listing.Vendor, best.Vendor) < 0))
+                    best = listing;
+        return best;
+    }
+}
+
+internal sealed record ShopEstimate(string Vendor, int BasePrice, int Units)
+{
+    internal bool Covers(int count) => count > 0 && count <= Units && BasePrice > 0 && Vendor.Length > 0;
+    internal string Advice(int count, string name) =>
+        $"Check {Vendor} for {count} {name}. Base total {(long)count * BasePrice:N0}g. Confirm hours, price and stock.";
+}
 
 internal static class Acquisition
 {

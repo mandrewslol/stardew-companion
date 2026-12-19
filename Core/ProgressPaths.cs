@@ -47,14 +47,32 @@ internal static class ProgressPaths
                     $"Find {need.Missing} more {need.Label}.";
                 if (depth < 3 && path.Add(need.Id))
                 {
-                    if (Visible("item:" + need.Id, out var item))
+                    if (Visible("item:" + need.Id, out var item) && item is { Hidden: false })
                     {
-                        var product = item!.Links?.Select(link => Visible(link, out var node) ? node : null)
-                            .FirstOrDefault(r => r?.Item == need.Id && !r.GuideOnly && r.RecipeAccess &&
-                                r.Locked == "" && r.Uncertain == "" && r.Subject is Subject.Crafting or Subject.Cooking);
-                        if (!need.Fresh && need.Quality == 0 && product?.Needs is { Length: > 0 })
+                        bool ordinary = AcquisitionChoices.Standard(need);
+                        int ready = ordinary ? Math.Clamp(item.Supply?.Ready ?? 0, 0, need.Missing) : 0;
+                        if (ready > 0)
+                            yield return $"Collect {ready} ready {need.Label} from crops or machines first. Recheck the count.";
+                        int shortage = need.Missing - ready;
+                        bool stocked = false;
+                        var product = ordinary && shortage > 0 ? AcquisitionChoices.Best(
+                            AcquisitionChoices.Methods(index, item, need.Id, prefs), shortage, out stocked) : null;
+                        var listing = ordinary && !stocked ? item.Supply?.Listing(shortage) : null;
+                        // A known search area and a base listing are two
+                        // different leads. Neither makes the item available.
+                        var areas = ordinary && !stocked && shortage > 0 && depth == 0 && !goal.Hidden &&
+                            goal.Subject != Subject.Secrets && goal.History == History.Incomplete &&
+                            goal.Locked == "" && goal.Uncertain == "" && goal.Seasonal is not { Wait: > 0 }
+                            ? goal.GatherToday?.FirstOrDefault(n => n.Id == need.Id && n.Missing == need.Missing &&
+                                AcquisitionChoices.Standard(n))?.ForageMaps : null;
+                        if (areas is { Length: > 0 } && !prefs.Walkthrough)
+                            yield return $"Look for {need.Label} in {string.Join(" or ", areas.Distinct().Select(RouteTravel.Label))}. Spawns vary.";
+                        if (listing != null)
+                            yield return listing.Advice(shortage, need.Label);
+                        if (product?.Needs is { Length: > 0 })
                         {
-                            int batches = 1 + (need.Missing - 1) / Math.Max(1, product.Yield);
+                            if (listing != null || areas is { Length: > 0 }) yield return "If needed, use this recipe instead.";
+                            int batches = AcquisitionChoices.Batches(shortage, product);
                             yield return batches == 1 ? $"Make one batch of {product.Title}." :
                                 $"Make {batches} batches of {product.Title}.";
                             foreach (var ingredient in product.Needs)
@@ -65,10 +83,11 @@ internal static class ProgressPaths
                             }
                             yield return product.Subject == Subject.Crafting ? $"Craft {product.Title}." : $"Cook {product.Title}.";
                         }
-                        else if (!need.Fresh && item.Steps is { Length: > 0 })
+                        else if (shortage > 0 && listing == null && !need.Fresh && item.Steps is { Length: > 0 })
                             foreach (var step in item.Steps.Take(2)) yield return step;
-                        else if (need.Id.StartsWith("(O)") && Visible("fish:" + need.Id[3..], out var fish) &&
-                            fish is { GuideOnly: false, Locked: "", Uncertain: "", Steps.Length: > 0 })
+                        else if (shortage > 0 && listing == null && need.Id.StartsWith("(O)") &&
+                            Visible("fish:" + need.Id[3..], out var fish) &&
+                            fish is { Hidden: false, GuideOnly: false, Locked: "", Uncertain: "", Steps.Length: > 0 })
                             foreach (var step in fish.Steps.Take(3)) yield return step;
                     }
                     path.Remove(need.Id);
