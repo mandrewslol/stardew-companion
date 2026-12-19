@@ -83,11 +83,13 @@ internal sealed partial class TaskBoard
         int Distance(string map) => map == "" || travel == null ? int.MaxValue :
             RouteTravel.TravelMinutes(travel.Origin, map, travel.Access);
         var best = groups.OrderByDescending(g => g.Value.Any(p => p.Days == 0))
-            .ThenByDescending(g => g.Value.Any(StartsToday)).ThenByDescending(g => g.Value.Count)
+            .ThenByDescending(g => g.Value.Any(StartsToday)).ThenBy(g => g.Value.Min(PrepareBy))
+            .ThenByDescending(g => g.Value.Count)
             .ThenByDescending(g => g.Key.Map == "" ? 0 : g.Value.Sum(p => ForageNeeds(p, g.Key.Map).Count()))
             .ThenBy(g => Distance(g.Key.Map)).ThenBy(g => g.Key.Map, StringComparer.Ordinal).FirstOrDefault();
         if (best.Value == null) return null;
-        var pages = best.Value.OrderByDescending(p => p.Days == 0).ThenByDescending(StartsToday).Take(5).ToArray();
+        var pages = best.Value.OrderByDescending(p => p.Days == 0).ThenByDescending(StartsToday)
+            .ThenBy(PrepareBy).Take(5).ToArray();
         var totals = SharedShortages(pages, best.Key);
         if (best.Key.Map != "")
             return new(pages, "Forage in " + RouteTravel.Label(best.Key.Map), best.Key.Map, totals);
@@ -259,19 +261,23 @@ internal sealed partial class TaskBoard
                 SetGroup(filled, null);
             return;
         }
-        var pool = VisibleTasks.Where(Consider).Select(ScoreVisit).Select(OutlookScore).ToArray();
+        var pool = VisibleTasks.Where(Consider).Select(ScoreVisit).Select(OutlookScore).Select(WeekScore).ToArray();
         var plan = RoutePlanner.Search(travel, pool.Where(Timed), GoalLinks());
         if (plan != null) plan = SharedActions.CombineShipments(travel, plan, pool);
         bool deadline = plan != null && plan.Path.Order.Any(RoutePlanner.Due);
         bool waiting = plan != null && !deadline && RoutePlanner.Waiting(plan, travel);
         // Prefer a last planting morning to leaving the farm for untimed errands.
         // Preserve closing doors and tasks that must happen before departing.
-        bool sow = plan != null && !deadline && !waiting && travel.Origin is "Farm" or "FarmHouse" &&
-            plan.Path.Order.All(p => p.Trip is { Close: 2600, BeforeLeaving: false, Entry: false, Choice: "" }) &&
-            pool.Any(StartsToday);
-        var prep = plan == null || waiting || sow || plan.Path.Order.All(p => p.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal))
+        bool flexible = plan != null && !deadline && !waiting && travel.Origin is "Farm" or "FarmHouse" &&
+            plan.Path.Order.All(p => p.Trip is { Close: 2600, BeforeLeaving: false, Entry: false, Choice: "" });
+        bool sow = flexible && pool.Any(StartsToday);
+        bool gather = flexible && focus == null && pool.Any(p => Preparatory(p) && PrepareBy(p) <= 1);
+        var prep = plan == null || waiting || sow || gather || plan.Path.Order.All(p => p.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal))
             ? Prepare(pool) : null;
         if (sow && prep != null && prep.Order.Any(StartsToday)) plan = null;
+        if (gather && prep != null && prep.Order.Any(p => PrepareBy(p) <= 1) &&
+            (prep.Order.Any(p => RequestEnd(p) == 0) || prep.Order.Count(p => RequestEnd(p) <= prefs.ForecastDays) >= 2))
+            plan = null;
         if (waiting && prep != null && SearchDuringWait(plan!, 0) != null) prep = null;
         if (waiting && prep != null) plan = null;
         if (plan != null && prep is { Map: not null, Order.Length: > 1 } && !deadline)

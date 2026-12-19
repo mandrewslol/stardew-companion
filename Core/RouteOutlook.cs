@@ -93,23 +93,7 @@ internal sealed partial class TaskBoard
         foreach (string action in guided.Select(s => RouteOutlook.Overnight(s.Page)).OfType<string>().Distinct())
             yield return $"{RouteOutlook.Date(state, 1)} • {action}.";
 
-        // Only the filtered snapshot can contribute previews. Keep one
-        // action per date in the board's existing order, bounded to three.
-        var days = new Page?[horizon + 1];
-        foreach (Page page in VisibleTasks)
-        {
-            int day = PreviewOffset(page, horizon);
-            if (day > 0) days[day] ??= page;
-        }
-        int shown = 0;
-        for (int day = 1; day <= horizon && shown < 3; day++)
-        {
-            if (days[day] is not { } page) continue;
-            string finish = page.Seasonal is { } window && window.Finish > day
-                ? $" (estimated finish {RouteOutlook.Date(state, window.Finish)})" : "";
-            yield return $"{RouteOutlook.Date(state, day)} • Recheck availability for {page.Action}{finish}.";
-            shown++;
-        }
+        foreach (string line in WeekAhead(state, horizon)) yield return line;
     }
 
     private void ShowOutlook()

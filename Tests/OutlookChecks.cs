@@ -102,8 +102,8 @@ internal static class OutlookChecks
         string plan = Text();
         check(plan.Contains("Review 1") && plan.IndexOf("Review 1", StringComparison.Ordinal) <
             plan.IndexOf("Review 2", StringComparison.Ordinal) && plan.IndexOf("Review 2", StringComparison.Ordinal) <
-            plan.IndexOf("Review 3", StringComparison.Ordinal) && !plan.Contains("Review 4"),
-            "forecast is ordered and bounded to three distinct dates");
+            plan.IndexOf("Review 3", StringComparison.Ordinal) && plan.Contains("Review 4"),
+            "forecast keeps distinct dates throughout the selected horizon");
         state = state with { Items = new Stock { Complete = false } };
         Publish(now, later);
         check(!Text().Contains("Find beans"), "incomplete evidence suppresses forecasts");

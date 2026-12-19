@@ -1,4 +1,4 @@
-# Coverage of 1.3.0
+# Coverage of 1.3.1
 
 [Goal tracking](../Core/GoalGuide.cs) follows verified dependencies only. A missing page, ambiguous start, unsupported script, out-of-date scan or unavailable prerequisite can leave a goal without a current step. The planner checks at most 2,048 distinct dependency IDs and 64 eligible candidate trips per goal lookup.
 

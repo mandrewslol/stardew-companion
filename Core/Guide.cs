@@ -23,6 +23,7 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     // independent of whether the final handoff is ready or its venue is open.
     public Requirement[]? GatherToday { get; init; }
     internal PlantStart? PlantingStart { get; init; }
+    internal int? DueIn { get; init; }
     internal HarvestSpot? Harvest { get; init; }
     internal FieldHunt? Hunt { get; init; }
     internal SeedRun? Seeds { get; init; }

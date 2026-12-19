@@ -31,7 +31,7 @@ Each fishing stop allows half an hour for an attempt. Check the journal before l
 
 ### Looking ahead
 
-Expand the first stop for reminders about planting, next-day mail and shipping. The guide can show one upcoming opportunity on each of the next three relevant dates within your **Days to look ahead** setting. Recheck the morning of the visit. Weather, access and your supplies may change.
+Expand the first stop for planting, next-day mail, shipping and deadlines. **Days to look ahead** covers up to seven days. The guide shows up to three reminders per date, pairs compatible checks in public areas and flags shared supplies across deadlines. A reminder is a prompt to check again that morning. Weather, access and your supplies may change.
 
 A four-day crop planted on Spring 24 can be ready on Spring 28. If it cannot grow in summer, that's the last outdoor start at base speed. A suitable greenhouse removes the seasonal cutoff, but a delivery deadline can still make today your last chance. Confirm that you have enough seeds and space. Watering, growth bonuses and actual yield can affect the result.
 

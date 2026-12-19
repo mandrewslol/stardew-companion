@@ -294,6 +294,9 @@ internal sealed partial class Scanner
         {
             if (i % 80 == 79) yield return 0;
             Page page = Pages[i];
+            if (page.Subject == Subject.Journal && !offerIds.Contains(page.Id) &&
+                limits.TryGetValue(page.Id, out int daysToFinish) && daysToFinish > 0)
+                page = Pages[i] = page with { DueIn = daysToFinish - 1 };
             if (page.History == History.Complete ||
                 page.Needs is not { Length: > 0 } && page.Seasonal == null && page.Days == null &&
                 !page.Id.StartsWith("seed:", StringComparison.Ordinal) && !requests.ContainsKey(page.Id))
