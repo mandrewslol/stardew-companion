@@ -6,7 +6,8 @@ namespace StardewCompanion;
 internal sealed partial class Scanner
 {
     private sealed record FishingSpot(string Map, string? Season, string Condition, int Skill,
-        bool IgnoreFishData, bool MagicBait, string Area, int CatchLimit, bool? CanUseTrainingRod, string AreaId);
+        bool IgnoreFishData, bool MagicBait, string Area, int CatchLimit, bool? CanUseTrainingRod, string AreaId,
+        string? PersonalScene);
     private readonly Dictionary<string, List<string>> offers = new(), recipeShops = new(), forage = new(), geodes = new();
     private readonly Dictionary<string, List<FishingSpot>> spawns = new();
     private HashSet<string>? specialCatches;
@@ -20,10 +21,16 @@ internal sealed partial class Scanner
     {
         if (string.IsNullOrWhiteSpace(raw)) return;
         // A named alternative can veto urgency. Never resolve an item query.
+        var named = ExpandedFish.Alternative(raw);
+        if (named == null && (!full || day != 28)) return;
         specialCatches ??= new(StringComparer.Ordinal);
+        if (named != null) specialCatches.Add(named);
         foreach (var token in raw.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             specialCatches.Add(Rules.ObjectId(token));
     }
+    private bool RequiresFishingScene(string id) => id == ExpandedFish.Kitty &&
+        !p.eventsSeen.Contains(ExpandedFish.Town) && specialCatches?.Contains(id) != true &&
+        spawns.TryGetValue(id, out var sites) && sites.Count == 1 && sites[0].PersonalScene == ExpandedFish.Town;
     private readonly Dictionary<string, List<string>> products = new();
     private readonly List<(string Key, bool Cooking, string Id, string[] Fields)> recipeRows = new();
     private readonly Dictionary<string, List<ShopEstimate>> shopEstimates = new();
@@ -195,10 +202,11 @@ internal sealed partial class Scanner
             foreach (var spawn in l.Fish)
             {
                 if (spawn == null) { Partial = true; continue; }
-                if (full && day == 28 && (key is "Default" or "Temp" or "fishingGame" or "Mine" ||
+                bool special = key is "Default" or "Temp" or "fishingGame" or "Mine" ||
                     spawn.IgnoreFishDataRequirements || spawn.RequireMagicBait || spawn.IsBossFish ||
                     spawn.RandomItemId is { Count: > 0 } || spawn.ChanceModifiers is { Count: > 0 } ||
-                    !(spawn.Chance > 0 && spawn.Chance <= 1) || spawn.ItemId?.Contains(' ') == true))
+                    !(spawn.Chance > 0 && spawn.Chance <= 1) || spawn.ItemId?.Contains(' ') == true;
+                if (special)
                 {
                     MarkSpecialCatch(spawn.ItemId);
                     if (spawn.RandomItemId != null)
@@ -213,9 +221,11 @@ internal sealed partial class Scanner
                 if (spawn.MaxDistanceFromShore >= 0) area += $" • within {spawn.MaxDistanceFromShore} tiles of shore";
                 string conditions = spawn.Condition ?? "";
                 if (!string.IsNullOrEmpty(spawn.PerItemCondition)) conditions += ", unverified";
+                string? scene = !special && spawn.ItemId is ExpandedFish.Kitty or ExpandedFish.Trout &&
+                    ExpandedRoutesInstalled() ? ExpandedFish.Gate(spawn.ItemId, key, spawn.FishAreaId ?? "", conditions) : null;
                 var spot = new FishingSpot(key, spawn.Season?.ToString(), conditions,
                     spawn.MinFishingLevel, spawn.IgnoreFishDataRequirements, spawn.RequireMagicBait, area, spawn.CatchLimit,
-                    spawn.CanUseTrainingRod, spawn.FishAreaId ?? "");
+                    spawn.CanUseTrainingRod, spawn.FishAreaId ?? "", scene);
                 Record(spawns, spawn.ItemId, spot);
                 if (spawn.RandomItemId != null)
                     foreach (var choice in spawn.RandomItemId) Record(spawns, choice, spot);
@@ -464,8 +474,15 @@ internal sealed partial class Scanner
             var result = FishingWindows(id, fields, hidden, catchCount.GetValueOrDefault(), out var ending);
             var gate = FishGate(id);
             fishingSupply = result.State is State.Now or State.Today && gate.Locked == "" && gate.Uncertain == "";
+            if (full && id == ExpandedFish.Trout && obj.ExcludeFromFishingCollection && obj.ExcludeFromShippingCollection)
+            {
+                body += "\n\nFishing" + result.Detail;
+                troutAvailable = fishingSupply && specialCatches?.Contains(id) != true &&
+                    spawns.TryGetValue(id, out var places) && places.All(s => s.PersonalScene == ExpandedFish.Request);
+            }
             if (!obj.ExcludeFromFishingCollection)
             {
+                bool beforeScene = !caught && RequiresFishingScene(id);
                 Track("Fishing", caught);
                 string detail = caught ? $"Caught {catchCount}." : "No recorded catch.";
                 bool trap = fields.ElementAtOrDefault(1) == "trap";
@@ -483,7 +500,8 @@ internal sealed partial class Scanner
                     hint: trap ? "Check tomorrow" : Place(result.Maps.Split('|')[0]) + (result.State == State.Today ? " • later today" : ""),
                     steps: caught ? null : result.Steps, seasonal: caught ? null : FishWindow(id),
                     locked: caught ? "" : gate.Locked, uncertain: caught ? "" : gate.Uncertain,
-                    pack: pack, current: caught ? 1 : 0, target: 1, catalogue: true, catchSeason: ending);
+                    pack: pack, current: caught ? 1 : 0, target: 1, catalogue: true, catchSeason: ending,
+                    goalSteps: beforeScene ? new[] { "event:" + ExpandedFish.Town } : null);
                 if (!caught && state is State.Now or State.Today && reason == "")
                 {
                     if (trap) PotAttempt("fish:" + key, fields[4]);
@@ -619,10 +637,13 @@ internal sealed partial class Scanner
                     allRodBlocked &= exhausted || rodAllowed == false;
                     allSkillBlocked &= exhausted || lowSkill;
                 }
-                var result = CatalogRules.Fishing(f, spot.Season, spot.Skill, spot.Condition, spot.IgnoreFishData,
+                string? condition = spot.PersonalScene == null ? spot.Condition :
+                    ExpandedFish.Remaining(spot.PersonalScene, p.eventsSeen.Contains);
+                var result = CatalogRules.Fishing(f, spot.Season, spot.Skill, condition ?? spot.Condition, spot.IgnoreFishData,
                     spot.MagicBait, season, ordinary ? season : null, time, level,
                     weather.Rain, weather.Name);
-                var dates = FishSeasons.Route(spot.Season, spot.Condition, ordinary, familiar && !exhausted,
+                if (condition == null) result = (State.Blocked, ExpandedFish.Missing);
+                var dates = FishSeasons.Route(spot.Season, condition ?? spot.Condition, ordinary, familiar && !exhausted,
                     spot.MagicBait, f, spot.IgnoreFishData, spot.Skill, level).WithRod(rodAllowed);
                 var state = exhausted || rodAllowed == false ? State.Blocked :
                     (!familiar || rodAllowed == null) && result.State != State.Blocked ? State.Check : result.State;
@@ -631,7 +652,8 @@ internal sealed partial class Scanner
                 bool substituted = spot.Map is "Beach" or "Desert" &&
                     RouteFacts.FishingSubstituted(spot.Map, Replacements().Market, Replacements().Desert);
                 if (substituted && state is State.Now or State.Today) state = State.Check;
-                if (gear == ("", "") && state is State.Now or State.Today && (caught == 0 || requestedFish.Contains(id)))
+                if (gear == ("", "") && state is State.Now or State.Today &&
+                    (caught == 0 || requestedFish.Contains(id) || full && spot.PersonalScene == ExpandedFish.Request))
                     RegisterCast(id, spot, f, hidden, rod);
                 string label = exhausted ? "Catch limit reached" : rodAllowed == false ? "Training rod not accepted" :
                     rodAllowed == null ? "Check rod compatibility or find a standard rod" :
@@ -690,6 +712,9 @@ internal sealed partial class Scanner
             int floor = id switch { "(O)158" => 20, "(O)161" => 60, "(O)162" => 100, _ => 0 };
             fishGates[id] = floor > 0 ? p.deepestMineLevel < floor ? ($"Reach mine floor {floor} first.", "") :
                 ("", $"Confirm access to mine floor {floor}.") :
+                RequiresFishingScene(id) ? (ExpandedFish.Missing, "") :
+                id is ExpandedFish.Kitty or ExpandedFish.Trout && specialCatches?.Contains(id) == true
+                    ? ("", "Check the alternate fishing conditions.") :
                 !seenRoute ? ("", "No available fishing spot confirmed.") :
                 allExhausted ? ("Catch limit reached.", "") :
                 allRodBlocked ? ("A different fishing rod is needed.", "") :

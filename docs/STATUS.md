@@ -5,11 +5,21 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.13 (`dist/StardewCompanion-1.3.13-74ABC9FD.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `74ABC9FD828EF57F0438BF5A01F26CAB16B955DFEDC86E19A6E441B6CBBDFA93` |
-| Next action | Continue P34 with 1.3.14. Verify and implement Expanded personal fishing gates and alternatives, with other-player, story and alternate spawn checks. Keep the Ridge Pond entrance separate from its donation order. |
+| Release | Stardew Companion 1.3.14 (`dist/StardewCompanion-1.3.14-69134BF0.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `69134BF09E8C5D46327BEF8A36AAF7C164BF4110053441F79589351C1295DC27` |
+| Next action | Continue P34 with 1.3.15. Verify the Ridgeside pond approach, entrance patches and host reward separately from the repeatable donation order. Test blocked, changed and open paths. Assess this group of improvements for a GitHub release. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.14 • Expanded fishing stories
+
+The [Expanded review](research/EXPANDED.md#two-fishing-stories-with-different-outcomes) verified two stories with different requirements. One introduction accepts either of two personal scenes. Both town paths can reach the collection fish. The Joja-only fish belongs to a separate optional visit. The guide checks personal progress, the live fish definitions, the selected water, stored supplies and the actual Beach condition. A stored item gets an F8 pickup reminder. Finding an item never completes the event.
+
+Reproduced stale publication when a player's scene changed during a scan without changing the number of events. The scan now checks eight relevant flags, including the earlier choices. A crowded F8 case initially allowed two nearby catches. The revised tests distinguish that efficient pair from an actual one-catch choice and keep a distant seasonal opportunity in the comparison.
+
+The [release checks](TESTS.md#1314-expanded-fishing-stories) passed 158,841 offline checks, 319 lifecycle assertions, 656 event checks, 1,953 paths, the read-only audit (237 roots and 364 bodies), installed definition checks, both previews and packaging. The comparison preserved 1,116 records, phases and postings, 430 earlier-scene references and 845 grouped or linked event examples. Seven pairs per profile matched 1.3.13 on benchmark task IDs and order. Median panel, guide and full times were 81.09 → 81.02, 121.68 → 122.01 and 135.20 → 134.75 ms.
+
+No live game, save, deployment or Vortex test. Personal patch updates after a co-op reconnect, exact casting positions, unfamiliar maps, competing custom event scripts and physical pickups remain unverified. The tests cannot establish a complete playthrough.
 
 ## 1.3.13 • Seasonal fishing windows
 

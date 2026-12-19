@@ -223,6 +223,16 @@ internal sealed class Session : IDisposable
         stamp.Add(player.hasSkullKey);
         stamp.Add(player.mailReceived.Contains("HasUnlockedSkullDoor"));
         stamp.Add(player.mailReceived.Contains("VisitedQuarryMine"));
+        // A co-op resync can replace a personal event without changing the
+        // number of scenes. Do not publish the previous fishing conditions.
+        stamp.Add(player.eventsSeen.Contains(ExpandedFish.Town));
+        stamp.Add(player.eventsSeen.Contains(ExpandedFish.Farm));
+        stamp.Add(player.eventsSeen.Contains(ExpandedFish.Railway));
+        stamp.Add(player.eventsSeen.Contains(ExpandedFish.Vineyard));
+        stamp.Add(player.eventsSeen.Contains(ExpandedFish.Request));
+        stamp.Add(player.eventsSeen.Contains(ExpandedFish.Beach));
+        stamp.Add(player.eventsSeen.Contains(ExpandedFish.Election));
+        stamp.Add(player.eventsSeen.Contains(ExpandedFish.Store));
         stamp.Add(Game1.MasterPlayer.mailReceived.Contains("ccCraftsRoom"));
         // Purchases queue silent mail for the farm, even with separate
         // wallets. A second project can replace a letter at the same count.

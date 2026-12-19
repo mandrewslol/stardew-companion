@@ -316,5 +316,23 @@ internal sealed partial class Scanner
             var routed = page with { Trip = trip };
             if (RouteFacts.Candidate(routed)) Pages[i] = climbing?.Guide(routed) ?? routed;
         }
+        if (!full || Partial || !singleTroutVisit || communityBranch != CommunityBranch.Joja ||
+            !p.eventsSeen.Contains(ExpandedFish.Request) || p.eventsSeen.Contains(ExpandedFish.Beach) ||
+            !eventCache.TryGetValue("Beach", out var keys) || !ExpandedRoutesInstalled()) yield break;
+        int beach = Pages.FindIndex(page => page.Id == "event:" + ExpandedFish.Beach);
+        if (beach < 0) yield break;
+        if (ExpandedFish.Retrieve(Pages[beach], communityBranch, p.eventsSeen.Contains, stock, keys) is { } pickup)
+            Pages[beach] = Pages[beach] with { Locked = pickup };
+        else if (troutAvailable &&
+            ExpandedFish.Prepare(Pages[beach], communityBranch, p.eventsSeen.Contains, stock, keys, !Partial) is { } attempt)
+        {
+            var visit = GroupStops.CastChoices(attempt, ExpandedFish.Waters(RequestedCasts(attempt, attempt.Item)),
+                trip => AccessibleTrip(trip, attempt.Id), here, time, ReadTravelAccess());
+            if (visit.Trip != null)
+            {
+                Pages[beach] = Pages[beach] with { GoalSteps = new[] { visit.Id } };
+                Pages.Add(visit with { Place = visit.Trip.Map, Hint = Place(visit.Trip.Map) });
+            }
+        }
     }
 }

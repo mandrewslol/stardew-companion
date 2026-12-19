@@ -10,6 +10,7 @@ internal sealed partial class Scanner
     private readonly HashSet<string> requestedFish = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<Trip>> casts = new(StringComparer.Ordinal);
     private readonly HashSet<string> hiddenCasts = new(StringComparer.Ordinal);
+    private bool troutAvailable;
     private readonly Dictionary<string, Requirement[]> potMaterials = new(StringComparer.Ordinal);
 
     private void FishAttempt(string pageId, string item)

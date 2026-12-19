@@ -255,6 +255,7 @@ PanelInteractionChecks.Run(Check);
 ConfigInteractionChecks.Run(Check);
 PathChecks.Run(Check);
 FishSeasonChecks.Run(Check);
+ExpandedFishChecks.Run(Check);
 SeasonChecks.Run(Check);
 WorldCompletionChecks.Run(Check);
 TaskPriorityChecks.Run(Check);

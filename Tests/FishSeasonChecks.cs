@@ -85,6 +85,17 @@ internal static class FishSeasonChecks
             RoutePlanner.Plan(state, [last])?.Path.Finish == 1300 && RoutePlanner.Plan(state, [here, last]) == null,
             "both first catches fit individually, only one can finish by one o'clock");
         var ranked = Board(state, here, last);
+        var crowded = Enumerable.Range(0, 65).Select(i => Fish("Local" + i, "Town", null, "600 1230")).Append(last).ToArray();
+        var largeGoal = goal with { Links = crowded.Select(p => p.Id).ToArray() };
+        var large = new TaskBoard(new Preferences { CategoriesConfigured = true });
+        large.Publish(new Index([largeGoal, .. crowded], false, dayOfMonth: 28, here: "Town"), state);
+        check(large.Upcoming.Last().Id == last.Id, "the seasonal example is last by manual effort");
+        check(large.NextStep(goal.Id).StepId == last.Id,
+            "F8 considers a seasonal catch below the first 64 by manual effort");
+        large.Publish(new Index([largeGoal, .. crowded.Select(p => p.Id == last.Id ? p :
+            p with { Trip = p.Trip! with { Close = 1300 } })], false, dayOfMonth: 28, here: "Town"), state);
+        check(large.NextStep(goal.Id).StepId?.StartsWith("fish:Local") == true,
+            "a seasonal tie preference cannot displace two feasible goals");
         check(ranked.CurrentTrip?.Ids.Single() == last.Id && ranked.NextStep(goal.Id).StepId == last.Id &&
             ranked.NextStep(goal.Id).Explanation.Contains(CatchSeason.Note) && Text(ranked).Contains(CatchSeason.Note),
             "last ordinary fishing day wins a competing first catch in Routes and F8");

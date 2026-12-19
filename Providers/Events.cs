@@ -7,6 +7,7 @@ namespace StardewCompanion;
 internal sealed partial class Scanner
 {
     private MarlonSupplies? guildTally;
+    private bool singleTroutVisit;
     private IEnumerable<int> Events()
     {
         if (!full && journalEntries == null) yield break;
@@ -169,6 +170,10 @@ internal sealed partial class Scanner
                             id,route,green,true,rsv,age);
                     }
                     else route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
+                    if (sve && id is ExpandedFish.Farm or ExpandedFish.Town &&
+                        (!ExpandedRoutesInstalled() || !ExpandedFish.Matches(id, map, key)))
+                        route = EventEntry.Check(route with { Safe = false, HasProgressGate = false, RequiredScene = null },
+                            "Confirm the changed fishing story conditions.");
                     if (sve && id==MarlonSupplies.Scene)
                     {
                         if (key!=id+"/"+MarlonSupplies.Gate || !ExpandedRoutesInstalled() || map!="Town")
@@ -326,6 +331,8 @@ internal sealed partial class Scanner
                 sve && id==Townhouse.Start ? map=>map=="JojaMart" && TownhouseStore() :
                 scene is { Script: false } && Interiors.Known(scene.Map) ? FirstVisit(scene.Map) : visited;
             var best = EventRules.Best(variants, access, (int)Game1.season);
+            if (sve && id == ExpandedFish.Beach)
+                singleTroutVisit = variants.Count == 1 && best.Map == "Beach" && unparsed?.Contains(id) != true;
             // The pack's town token lives outside the key. Check the same
             // grants as the recipe guide after the real entry queue is built.
             bool recovery = age && GuildRecipes.Recovery(id);
@@ -427,6 +434,9 @@ internal sealed partial class Scanner
             if (sve && id == "6951319")
                 body.Append("\n\nReach the caldera at the top of the Volcano Dungeon on Ginger Island.");
             if (sve && id == "908070") links = links.Prepend("sve:grove").ToArray();
+            if (sve && id is ExpandedFish.Farm or ExpandedFish.Town && ExpandedRoutesInstalled())
+                body.Append("\n\n").Append(id == ExpandedFish.Farm ? ExpandedFish.FarmHint :
+                    ExpandedFish.TownHint(communityBranch, ExpandedFish.HasIntroduction(facts.Seen)));
             if (!safe) body.Append("\n\nEvent ID • ").Append(id);
             if (seen || hostOnly == true)
             {
@@ -796,6 +806,8 @@ internal sealed partial class Scanner
                 _ => null
             }, "RSV");
         if (!sve) return (null, null);
+        if (id == ExpandedFish.Farm) return ("Willy's fishing visit", "SVE");
+        if (id == ExpandedFish.Town) return ("A fishing discovery", "SVE");
         if (ExpandedFollowUp.Visits.TryGetValue(id, out var visitData)) return (visitData.Title, "SVE");
         if (EventEntry.FollowUps.TryGetValue(id, out var follow)) return (follow.Title, "SVE");
         string? topic = id switch

@@ -147,6 +147,13 @@ internal sealed partial class TaskBoard
     private bool Allowed(Page page)
     {
         if (!Enabled(page.Subject) || page.Id == "quest:30" && !Enabled(Subject.Journal)) return false;
+        if (page.Id == ExpandedFish.Attempt)
+        {
+            const string beach = "event:" + ExpandedFish.Beach;
+            return prefs.SecretsEnabled && Enabled(Subject.Events) && !prefs.Dismissed.Contains(beach) &&
+                !prefs.Snoozed.Contains(beach) && !skipped.Contains(beach) && !completed.Contains(beach) &&
+                book?.Pages.GetValueOrDefault(beach) is { History: History.Incomplete, Excluded: false };
+        }
         bool Focused(string key) => prefs.FocusedPeople.Contains(key) &&
             book!.Pages.TryGetValue("person:" + key, out var entry) && !entry.Hidden;
         if (page.Id.StartsWith("cart:", StringComparison.Ordinal))

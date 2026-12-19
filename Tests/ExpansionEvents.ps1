@@ -57,6 +57,7 @@ $rows = foreach ($pack in $roots.Keys) {
             if ($map -eq 'Farm') { $map = 'Farm' }
             if ($map -eq 'Mine') { $map = 'Mine' }
             if ($map -eq 'Town') { $map = 'Town' }
+            if ($map -eq 'Beach') { $map = 'Beach' }
             if ($map -eq 'FarmHouse') { $map = 'FarmHouse' }
             if ($map -eq 'AdventureGuild') { $map = 'AdventureGuild' }
             if ($map -eq 'Saloon') { $map = 'Saloon' }
@@ -665,6 +666,29 @@ if ($installed.SVE) {
         if ($date -in 17,18,19) { Confirm-Event 181928 $false Blocked }
         else { Confirm-Event 181928 $true Now }
     }
+    Reset-EventFixture
+    $facts.BaseFishing=4
+    Confirm-Event 1054932 $false Blocked 'SkillLevel:Fishing'
+    $facts.BaseFishing=5
+    Confirm-Event 1054932 $true Now
+    $facts.Season='winter'
+    Confirm-Event 1054932 $false Blocked
+    $facts.Season='fall'
+    Confirm-Event 69069247 $false Blocked '908079, 7775926'
+    $null=$seen.Add('1054932')
+    Confirm-Event 69069247 $false Blocked
+    $null=$seen.Add('908079')
+    Confirm-Event 69069247 $true Now
+    $null=$seen.Remove('908079')
+    $null=$seen.Add('7775926')
+    Confirm-Event 69069247 $true Now
+    $facts.Season='winter'
+    Confirm-Event 69069247 $false Blocked
+    Reset-EventFixture
+    $null=$seen.Add('1056732')
+    Confirm-Event 1056733 $false Blocked
+    $null=$bag.Add('FlashShifter.StardewValleyExpandedCP_Razor_Trout')
+    Confirm-Event 1056733 $true Now
     Reset-EventFixture
     Confirm-Event 1337932 $false Blocked '1925178'
     $seen.UnionWith([string[]]@('1925178','55134263','1004200'))

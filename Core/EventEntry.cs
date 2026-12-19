@@ -154,6 +154,24 @@ internal static class EventEntry
             return f.Mail("hasPickedUpMagicInk") ? r with { Safe = false, HasProgressGate = true }
                 : Wait(r with { Safe = false }, "Collect the ink first.");
         if (!sve) return r;
+        if (id == ExpandedFish.Farm && r.Map == "Farm")
+        {
+            var visit = r with { Safe = false, HasProgressGate = true };
+            return f.BaseFishing switch
+            {
+                null => Check(visit, "Confirm your Fishing level."),
+                < 5 => Wait(visit, "Reach Fishing level 5."),
+                _ => visit
+            };
+        }
+        if (id == ExpandedFish.Town && r.Map == "Town")
+        {
+            var visit = r with { Safe = false, HasProgressGate = true };
+            if (!ExpandedFish.HasIntroduction(f.Seen)) return Wait(visit, "Complete an earlier introduction first.");
+            if (f.Seen(ExpandedFish.Farm)) return visit;
+            bool only = r.State is State.Now or State.Today && r.Locked == "" && r.Uncertain == "";
+            return Wait(visit, ExpandedFish.FarmHint) with { RequiredScene = only ? ExpandedFish.Farm : null };
+        }
         if (ExpandedFollowUp.Visits.TryGetValue(id, out var visitData))
         {
             if (visitData.Map != r.Map)

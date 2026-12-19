@@ -66,6 +66,10 @@ internal sealed partial class Scanner
                 detail += "\n\n" + followUp.Guide;
                 links.AddRange(followUp.Links);
             }
+            string fishing = sve && id is ExpandedFish.Farm or ExpandedFish.Town && ExpandedRoutesInstalled()
+                ? id == ExpandedFish.Farm ? ExpandedFish.FarmHint :
+                    ExpandedFish.TownHint(communityBranch, ExpandedFish.HasIntroduction(p.eventsSeen.Contains)) : "";
+            if (fishing.Length != 0) detail += "\n\n" + fishing;
             if (id == "908070") links.Add("sve:grove");
             if (scene.Person != "") links.Add("person:" + scene.Person);
             if (scene.After != "")
@@ -79,7 +83,8 @@ internal sealed partial class Scanner
             detail += "\n\nThe current map data does not confirm a visit. This entry is excluded from missing totals.\nEvent ID • " + id;
             Add("event:" + id, Subject.Events, name ?? StorySceneTitle(id, scene), detail,
                 hidden: true, links: links.ToArray(), source: scene.Pack, guideOnly: true, pack: scene.Pack,
-                catalogue: true, optionalGoal: lostStart);
+                catalogue: true, optionalGoal: lostStart, hint: fishing, goalSteps: fishing.Length > 0 &&
+                    id == ExpandedFish.Town ? ExpandedFish.Earlier(p.eventsSeen.Contains) : null);
             if (++count % 20 == 0) yield return 0;
         }
         yield return 0;

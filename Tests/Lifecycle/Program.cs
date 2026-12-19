@@ -298,7 +298,7 @@ foreach (Action<Session> change in new Action<Session>[] {
     session => session.Invalidate(false),
     _ => Game1.player.questLog.Add(new()),
     _ => Game1.player.acceptedSpecialOrderTypes.Add(1),
-    _ => Game1.player.eventsSeen.Add(1),
+    _ => Game1.player.eventsSeen.Add("example"),
     _ => Game1.currentSeason = Game1.currentSeason == "spring" ? "summer" : "spring",
     _ => Scanner.Funds++
 })
@@ -379,6 +379,31 @@ foreach (bool fail in new[] { false, true })
     Check(session.Board.Upcoming.Single().Id == "test", "fresh observation recovers the list");
 }
 #if STARTUP
+// A personal fishing prerequisite can change without changing the number
+// of events. A host who has already seen it cannot validate the farmhand.
+foreach (string gate in new[] { "69069247", "1056732" })
+foreach (bool seen in new[] { false, true })
+{
+    var store = Reset();
+    store.Value = new() { Walkthrough = true };
+    Game1.Host = new() { UniqueMultiplayerID = 99 };
+    Game1.Host.eventsSeen.Add(gate);
+    Game1.player.eventsSeen.Add(seen ? gate : "example");
+    using var session = new Session(store, new());
+    var before = session.Book;
+    Scanner.Finish = () =>
+    {
+        Game1.player.eventsSeen[0] = seen ? "example" : gate;
+        Scanner.Finish = null;
+    };
+    for (uint tick = 1; tick < 20 && Scanner.Finish != null; tick++) session.Tick(tick);
+    Check(Game1.player.eventsSeen.Count == 1 && Game1.player.eventsSeen.Contains(gate) != seen &&
+        session.RouteOutdated && ReferenceEquals(session.Book, before) && !session.Board.HasTrip,
+        $"a personal fishing event changed before publication ({gate}, previously seen {seen})");
+    for (uint tick = 20; tick < 40; tick++) session.Tick(tick);
+    Check(session.RouteReady && session.Board.HasTrip && store.Writes == 0,
+        $"stable personal fishing evidence restores routing ({gate}, previously seen {seen})");
+}
 foreach (var change in new Action<Farmer>[] {
     f => f.questLog[0].completed.Value = true,
     f => f.questLog[0].destroy.Value = true,
@@ -692,8 +717,8 @@ namespace StardewValley
         public bool Value => false;
         public List<Quest> questLog = new();
         public List<SpecialOrder> availableSpecialOrders = new(), specialOrders = new();
-        public List<int> acceptedSpecialOrderTypes = new(), eventsSeen = new();
-        public List<string> mailReceived = new(), queued = new();
+        public List<int> acceptedSpecialOrderTypes = new();
+        public List<string> eventsSeen = new(), mailReceived = new(), queued = new();
         public List<string> mailForTomorrow => queued;
         public bool hasSkullKey = false;
         public bool hasOrWillReceiveMail(string key) => mailReceived.Contains(key) || queued.Contains(key);

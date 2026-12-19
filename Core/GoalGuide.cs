@@ -148,6 +148,9 @@ internal sealed partial class TaskBoard
                 continue;
             }
             targets.Add(p.Id);
+            if (p is { GuideOnly: true, Pack: "SVE", Subject: Subject.Events, Hidden: true, State: State.Reference,
+                Id: "event:69069247" or "event:1054932", Hint.Length: > 0 } && prefs.SecretsEnabled)
+                reason = p.Hint + " Check again when the scene is available.";
             if (p.GuideOnly && p.Id.StartsWith("pack:", StringComparison.Ordinal) && p.Hint != "")
                 packHint = p.Hint; // prefer the more specific nested milestone
             else hasPath = true;
@@ -190,7 +193,11 @@ internal sealed partial class TaskBoard
                     p.Trip!.Choice.StartsWith("cast:", StringComparison.Ordinal))
                 {
                     var fish = VisibleTasks.Where(q => q.Subject == Subject.Fishing && choices.ContainsKey(q.Id) &&
-                        q.Trip?.Choice.StartsWith("cast:", StringComparison.Ordinal) == true && Timed(q)).Take(64).ToArray();
+                        q.Trip?.Choice.StartsWith("cast:", StringComparison.Ordinal) == true && Timed(q)).ToArray();
+                    // A distant seasonal fish may be below the first 64 by
+                    // effort. Keep it in the comparison with the local cast.
+                    if (fish.Length > 64)
+                        fish = fish.OrderByDescending(q => q.Id == p.Id).ThenByDescending(LastFishingDay).Take(64).ToArray();
                     if (fish.Length > 1 && fish.Any(LastFishingDay) &&
                         RoutePlanner.Search(travel, fish.Select(OutlookScore)) is { } plan &&
                         RoutePlanner.Plan(travel, new[] { plan.Path.Order[0] }) is { } first)

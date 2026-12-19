@@ -154,6 +154,10 @@ internal sealed class Index
                 page.Id.StartsWith("bundle:", StringComparison.Ordinal))
                 (gatedRooms ??= new(StringComparer.Ordinal)).Add(page.BundleRoom);
             if (page.Subject == Subject.Secrets || page.Hidden && page.RequiresEvent != null ||
+                page.Hidden && page.Subject == Subject.Events && page.Pack == "SVE" &&
+                    (page.Id == "event:" + ExpandedFish.Beach && page.GoalSteps != null ||
+                    page.Id is "event:69069247" or "event:1054932" && page.GuideOnly &&
+                        page.State == State.Reference && page.Hint != "") ||
                 ConcealedGuild(page) && page.Active && page.History == History.Incomplete && !page.GuideOnly &&
                 (page.Mine?.Combat?.IsGuild == true || page.Id == Volcano.Flames) ||
                 page.Hidden && !page.GuideOnly &&

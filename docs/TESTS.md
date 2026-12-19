@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.14 Expanded fishing stories
+
+- [Check the installed selectors](../Tests/ExpandedFishEvidence.ps1) for both stories, layouts, player scopes, item exclusions and spawn sites. Feed the real Farm, Town and Beach keys to [the event tests](../Tests/ExpansionEvents.ps1) before and after the relevant changes.
+- [Exercise the route rules](../Tests/ExpandedFishChecks.cs) on both town paths with every combination of the three earlier visits. Compare skill 4 to 5 and 7 to 8, weather, fall to winter, the Training Rod, a missing fish definition, altered keys and a different farmer's progress. Check stored, carried, absent and already used items. Verify the actual instructions in Routes and F8.
+- Confirm a guide-only reveal cannot enable secret tasks. Test a Fishing-only guide reveal with task spoilers enabled, then disable Events or Fishing. [Lifecycle tests](../Tests/Lifecycle/Program.cs) exchange a personal event for another at equal count during a scan. A stable retry must recover without writing preferences.
+- **Pending owner test** with a disposable copy. Check the two personal expansion scenes before and after their real triggers, the two river locations, a handoff from another player and the next guide refresh. Confirm the optional catch does not increase the official collection totals.
+
 ## 1.3.13 Seasonal catches
 
 - [FishSeasonChecks](../Tests/FishSeasonChecks.cs) checks all 1,792 combinations of day, season and ordinary calendar. Compare two mutually exclusive attempts, a two-stop afternoon, a second window, a distant evening opening and a conflicting delivery deadline. Check both Routes and F8, with manual Upcoming in effort order.
