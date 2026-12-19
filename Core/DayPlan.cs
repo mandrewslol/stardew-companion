@@ -28,7 +28,7 @@ internal static partial class RoutePlanner
     {
         var t = p.Trip!;
         return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice,
-            p.EntryBlocks != null || t.BeforeLeaving || ExpandedFollowUp.ReservesSlot(p.Id) ||
+            p.EntryBlocks != null || p.Handoffs != null || t.BeforeLeaving || ExpandedFollowUp.ReservesSlot(p.Id) ||
             shared?.For(p) != null ? p.Id :
             t.Via ?? p.Harvest?.Building ?? p.Mine?.Key ??
             (t.Choice == "mine:descent" ? t.Note : null),
@@ -104,7 +104,8 @@ internal static partial class RoutePlanner
     // after those stops. Each state fixes the remaining wallet and the set
     // of mutually exclusive choices. Without competing entrances a later,
     // longer path to that same state cannot improve a continuation.
-    private static RoutePlan? DayPlan(TravelState state, Page[] pool, HashSet<string>? linked, SharedGoals? sharing)
+    private static RoutePlan? DayPlan(TravelState state, Page[] pool, HashSet<string>? linked, SharedGoals? sharing,
+        bool requireAll = false)
     {
         if (pool.Length == 0) return null;
         List<Page>[]? batches = null;
@@ -112,8 +113,17 @@ internal static partial class RoutePlanner
         bool overfull = false;
         if (pool.Length > IndividualLimit)
         {
+            // Alternate loads are not repeated errands. If they alone
+            // overflow the day table, first see whether every actual task
+            // fits at its largest load. Otherwise compare smaller loads
+            // in the group search instead of silently dropping a job.
+            if (!requireAll && pool.Any(p => p.HandoffIndex > 0))
+            {
+                var jobs = pool.GroupBy(p => p.Id).Select(g => g.MinBy(p => p.HandoffIndex)!).ToArray();
+                return jobs.Length > 5 ? DayPlan(state, jobs, linked, sharing, requireAll: true) : null;
+            }
             batches = BatchVisits(state, pool, linked, sharing);
-            if (batches == null) return null;
+            if (batches == null || requireAll && batches.Sum(b => b.Count) != pool.Length) return null;
             overfull = pool.Length > available / pool.Min(p => p.Trip!.Minutes);
             pool = batches.Select(b => b[0]).ToArray();
         }
@@ -189,7 +199,7 @@ internal static partial class RoutePlanner
                 if (overfull) due[i]++;
                 closing |= 1 << i;
             }
-            steps[i] = Advances(page) ? 1 : 0;
+            steps[i] = Advances(page) ? page.Counters : 0;
             goals[i] = GoalStep(page, linked) ? 1 : 0;
             if (sharing?.For(page) is { } reward)
             {
@@ -200,7 +210,8 @@ internal static partial class RoutePlanner
             for (int j = 0; j < n; j++)
             {
                 distance[j, i] = RouteTravel.Approach(pool[j].Trip!.Map, trip, state.Access);
-                if (trip.Choice.Length > 0 && pool[j].Trip!.Choice == trip.Choice ||
+                if (page.Handoffs != null && page.Id == pool[j].Id ||
+                    trip.Choice.Length > 0 && pool[j].Trip!.Choice == trip.Choice ||
                     HarvestRoute.Conflict(page, pool[j]) || HighlandKey.Competes(page,pool[j]))
                     incompatible[i] |= 1 << j;
             }
@@ -346,7 +357,7 @@ internal static partial class RoutePlanner
             }
         }
         Visit(0, 0, n, 0, Minutes(state.Time), 0, Math.Max(0, state.Gold.GetValueOrDefault()), 0, 0, 0);
-        if (arrivalBudget == 0 || best.Count == 0) return null;
+        if (arrivalBudget == 0 || best.Count == 0 || requireAll && -best.Count != total) return null;
         if (-best.Count < prefix.Length) Array.Resize(ref prefix, -best.Count);
         // Consider *all* appointments together before dropping a distant
         // tail. Two jobs may each still fit at noon, but not back to back.

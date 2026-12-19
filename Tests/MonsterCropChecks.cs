@@ -84,6 +84,13 @@ internal static class MonsterCropChecks
         check(handoff.Trip?.Minutes==40 && handoff.Steps!.Contains(Highlands.Sail) &&
             Next(ready,start,0,Highlands.Post,950,[],Allow)?.Needs?.Length==1 &&
             Next(ready,start,0,Highlands.Field,920,[],Allow)==null,"Highlands recipient and schedule");
+        var loads=HandoffSet.Variants(handoff).ToArray();
+        check(loads.Any(p=>p.Needs?.Length==1) && loads.All(p=>
+            p.Needs is { } items && p.Steps is { Length:>2 } steps && steps[0]==Highlands.Sail &&
+            steps[1].Contains("[129,112]") && steps[^1].Contains("each crop separately") &&
+            steps.Count(s=>s.StartsWith("Bring "))==items.Length &&
+            p.Action==(items.Length==1 ? "Bring 1 monster crop to Lance" : $"Bring {items.Length} monster crops to Lance")),
+            "smaller Lance loads retain sailing, outpost entry and individual handoff instructions");
         var board=new TaskBoard(new Preferences { Walkthrough=true, CategoriesConfigured=true });
         board.Publish(new Index([arrival,handoff],false,dayOfMonth:14,here:start.Origin),start);
         check(board.Rows.Length==2 && board.Rows[0].Id==arrival.Id && board.Rows.All(s=>s.Together==1) &&

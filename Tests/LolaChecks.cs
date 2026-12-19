@@ -112,6 +112,15 @@ internal static class LolaChecks
             "allow time for ingredient pickups and rule out a spare ring in unverified storage");
         var fromShed = chest with { Origin = LolaOrder.Shed };
         var insideOnly = learned with { InsideOnly = true };
+        var inRoom = Supplies(15, LolaOrder.Shed);
+        var loads = HandoffSet.Variants(Plan(inRoom, 12, insideOnly)).ToArray();
+        check(loads.Any(p => p.Needs?.Length == 1) && loads.First().Needs?.Length == 2 &&
+            loads.All(p => p.Trip is { Map: LolaOrder.Shed, BeforeLeaving: true } &&
+                p.Needs is { } items && p.Action == $"Donate {items.Length} of 2 rings for Lola" && p.Hint == "Lola's shed" &&
+                p.Steps!.Count(s => s.StartsWith("Donate ")) == items.Length &&
+                RoutePlanner.Plan(inRoom, [p]) != null &&
+                RoutePlanner.Plan(inRoom with { Origin = LolaOrder.Village }, [p]) == null),
+            "every alternate Lola load keeps the restriction to donate before leaving the shed");
         check(Plan(fromShed, 13, learned, today).Trip?.Map == LolaOrder.Shed &&
             Plan(fromShed, 13, insideOnly, today).GuideOnly &&
             Plan(Supplies(2, LolaOrder.Shed, true), 13, insideOnly, today).GuideOnly &&

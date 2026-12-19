@@ -282,7 +282,8 @@ internal sealed partial class TaskBoard
         if (preparing == (prep != null) && routeIds.Count == ids.Length && ids.All(routeIds.Contains) &&
             (plan == null || plan.DayOrder == dayOrder && CurrentTrip is { } current && current.Ids.SequenceEqual(ids) &&
                 current.Path.Arrival.SequenceEqual(plan.Path.Arrival) && current.Path.Pickups.SequenceEqual(plan.Path.Pickups) &&
-                current.Path.PickupBefore.SequenceEqual(plan.Path.PickupBefore))) return;
+                current.Path.PickupBefore.SequenceEqual(plan.Path.PickupBefore) &&
+                current.Path.Order.Select(p => p.HandoffIndex).SequenceEqual(plan.Path.Order.Select(p => p.HandoffIndex)))) return;
         if (ids.Length == 0)
         {
             if (!HasTrip) return;
@@ -358,6 +359,7 @@ internal sealed partial class TaskBoard
 
     private void UpdateTrip(RoutePlan? justPlanned)
     {
+        var prior = CurrentTrip;
         sharedActions.ClearGroup();
         CurrentPrep = null;
         CurrentTrip = null;
@@ -379,6 +381,23 @@ internal sealed partial class TaskBoard
                 CurrentTrip = justPlanned;
             else
             {
+                for (int i = 0; i < remaining.Length; i++)
+                {
+                    if (remaining[i].Handoffs is not { } loads) continue;
+                    var primary = book!.Pages[remaining[i].Id];
+                    if (prior?.Path.Order.FirstOrDefault(p => p.Id == primary.Id) is not { } old)
+                    {
+                        remaining[i] = primary;
+                        changedPath |= loads.Flexible;
+                        continue;
+                    }
+                    remaining[i] = loads.Resume(primary, old, out bool changed);
+                    changedPath |= changed;
+                }
+                // A delivery that needed a competing item may have been
+                // skipped or changed. Give the larger load another chance.
+                if (prior != null && remaining.Any(p => p.HandoffIndex > 0))
+                    changedPath |= HandoffSet.ChangedPartners(prior.Path.Order, remaining);
                 // The same stops can have several legal chest orders. Recheck
                 // today's visible peers before moving a pickup across a window.
                 SharedGoals? timing = null;
@@ -412,12 +431,12 @@ internal sealed partial class TaskBoard
                         RouteFacts.Minutes(trip.Path.Arrival[end + 1]) - RouteFacts.Minutes(trip.Path.Arrival[end]) -
                         trip.Path.Order[end].Trip!.Minutes,trip.Access)) end++;
             }
-            var row = Active.First(t => t.Id == page.Id);
+            var row = page.Handoffs == null ? Active.First(t => t.Id == page.Id) : Suggestion.From(page);
             var steps = trip.Leg(i).AsEnumerable();
             if (end > start)
                 steps = steps.Append($"Do stops {start + 1} to {end + 1} in one visit before leaving.");
             steps = steps.Concat(trip.PackingFor(i));
-            var original = book!.Pages[page.Id];
+            var original = page.Handoffs == null ? book!.Pages[page.Id] : page;
             string walk = trip.Walk(i);
             if (walk.Length > 0) steps = steps.Append("Travel • " + walk);
             if (WhileWaiting(trip, i) is { } forage) steps = steps.Append(forage);

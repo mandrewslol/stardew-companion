@@ -1,6 +1,8 @@
-# Coverage of 1.2.60
+# Coverage of 1.2.61
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
+
+For accepted [special orders](ROUTES.md), the planner can choose a different valid delivery load, recipient group or box when a second task needs the same supplies or has a closing window. This includes verified deliveries for the Legendary Trio, monster crops, Lola, Daia and the swamp repair. Each order gets one stop per group. The guide can choose another stop after observing new progress. The change covers delivery and donation choices within supported orders. It adds no quest IDs or new story prerequisites.
 
 [Shared stops](ROUTES.md#one-stop-several-goals) use the same compatibility checks for scoring and showing related goals. Fishing areas, access, active counters, quantities, selected villagers and arrival times can change the result. A board that offers a choice still gives you one decision. A letter with conflicting delivery records stays out of Routes until the game reports a clear state.
 

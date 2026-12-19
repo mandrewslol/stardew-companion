@@ -27,6 +27,9 @@ internal sealed record Page(string Id, Subject Subject, string Title, string Bod
     internal SeedRun? Seeds { get; init; }
     internal MineRun? Mine { get; init; }
     internal GiftVisit? Gift { get; init; }
+    internal HandoffSet? Handoffs { get; init; }
+    internal int HandoffIndex { get; init; }
+    internal int Counters => Handoffs?.Count(this) ?? 1;
     internal EntryBlocks? EntryBlocks { get; init; }
     internal int EntryStart(int minute) => EntryBlocks?.Next(minute) ?? minute;
     internal bool EntryAvailable(int clock) => RouteFacts.ValidClock(clock) &&

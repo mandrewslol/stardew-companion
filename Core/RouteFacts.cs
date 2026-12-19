@@ -251,6 +251,11 @@ internal static class RouteFacts
         // can finish inside after closing. A handoff still has to finish by it.
         if (scene && trip.Minutes == SceneMinutes)
             close = SceneDeadline(close % 100 == 0 ? close - 50 : close - 10);
+        // A handoff is possible inside a private room even if the player
+        // cannot get back in. Do not route a chest detour before it.
+        if (atMap && !trip.BeforeLeaving && trip.Choice == "" && id.StartsWith("order:", StringComparison.Ordinal) &&
+            Access(trip, expanded, earlyShop, visited, false, festival, shoppingWednesday, day, restrictedAccess, id) == null)
+            trip = trip with { BeforeLeaving = true };
         return trip with { Open = Math.Max(open, trip.Open), Close = Math.Min(close, trip.Close) };
     }
 

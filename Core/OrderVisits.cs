@@ -146,62 +146,69 @@ internal static class OrderVisits
                 !order.Needs!.Any(other => other.Fresh && (other.Id == n.Id || n.Pool != null)) &&
                 (part.Recipient == "" || n.Quantity == 1 || n.OneStack && HasStack(n, state.Items, state.Origin, state.Access))));
         Page? winner = null;
+        var options = new List<(Page Visit, int Count)>();
         var score = (Count: 0, Finish: int.MaxValue, Walk: int.MaxValue);
         foreach (var group in ready.GroupBy(h => (h.Map, h.Box)))
         {
-            // One solve covers a fully supplied box, regardless of line count.
+            var partsHere = group.ToArray();
             var selected = group.ToList();
-            if (selected.Count < -score.Count || TryVisit(selected) || selected.Count == 1) continue;
-            // For up to five counters compare every subset that can still
-            // match the best score. An expensive early line may otherwise
-            // consume the supplies for several smaller handoffs.
-            if (selected.Count <= 5)
+            int full = (1 << partsHere.Length) - 1;
+            bool complete = TryVisit(selected, out var carried);
+            if (partsHere.Length == 1) continue;
+            // Keep the manual winner, but also retain whole smaller loads.
+            // A different task can need exactly one item from the full set.
+            if (partsHere.Length <= 5)
             {
-                var options = selected.ToArray();
-                for (int count = options.Length - 1; count > 0 && count >= -score.Count; count--)
+                for (int count = partsHere.Length - 1; count > 0; count--)
                 {
-                    for (int mask = 1; mask < (1 << options.Length) - 1; mask++)
+                    for (int mask = 1; mask < full; mask++)
                     {
                         if (System.Numerics.BitOperations.PopCount((uint)mask) != count) continue;
-                        selected.Clear();
-                        for (int i = 0; i < options.Length; i++)
-                            if ((mask & (1 << i)) != 0) selected.Add(options[i]);
-                        TryVisit(selected);
+                        TryMask(mask);
                     }
                 }
                 continue;
             }
-            // Larger modded orders get two bounded passes instead of an
-            // exponential scan. The full order is limited to twelve lines.
-            selected.Clear();
-            foreach (var part in group.OrderBy(h => h.Needs.Any(n => n.Collect > 0)).ThenBy(h => h.Until))
+            // For larger orders keep two greedy passes, single counters,
+            // and loads that leave exactly one counter for another trip.
+            var tried = new Dictionary<int, bool> { [full] = complete };
+            var indices = Enumerable.Range(0, partsHere.Length);
+            void Grow(IEnumerable<int> sequence)
             {
-                // Keep a feasible prefix, dropping only the counter that
-                // would exceed the service window or the remaining supplies.
-                selected.Add(part);
-                if (!TryVisit(selected)) selected.RemoveAt(selected.Count - 1);
-            }
-            if (selected.Count < group.Count() && group.Count() > 1)
-            {
-                // A moving recipient can close earlier than the rest. Try
-                // longest remaining windows first to avoid stranding them.
-                selected.Clear();
-                foreach (var part in group.OrderByDescending(h => h.Until)
-                    .ThenBy(h => h.Needs.Sum(n => (long)n.Quantity)))
+                int mask = 0;
+                foreach (int i in sequence)
                 {
-                    selected.Add(part);
-                    if (!TryVisit(selected)) selected.RemoveAt(selected.Count - 1);
+                    int trial = mask | (1 << i);
+                    if (!tried.TryGetValue(trial, out bool valid)) tried[trial] = valid = TryMask(trial);
+                    if (valid) mask = trial;
                 }
             }
+            Grow(indices.OrderBy(i => partsHere[i].Needs.Any(n => n.Collect > 0)).ThenBy(i => partsHere[i].Until));
+            Grow(indices.OrderByDescending(i => partsHere[i].Until).ThenBy(i => partsHere[i].Needs.Sum(n => (long)n.Quantity)));
+            foreach (int i in indices)
+            {
+                int single = 1 << i;
+                if (!tried.ContainsKey(full ^ single)) TryMask(full ^ single);
+                if (!tried.ContainsKey(single)) TryMask(single);
+            }
+            bool TryMask(int mask)
+            {
+                selected.Clear();
+                for (int i = 0; i < partsHere.Length; i++)
+                    if ((mask & (1 << i)) != 0) selected.Add(partsHere[i]);
+                return TryVisit(selected, out _, carried);
+            }
         }
-        return winner;
+        return winner == null || parts.Count == 1 && order.Needs!.Length == 1 ? winner :
+            HandoffSet.Attach(winner, order.Needs!, options);
 
-        bool TryVisit(List<OrderHandIn> selected)
+        bool TryVisit(List<OrderHandIn> selected, out Trip? packed, Trip? fullLoad = null)
         {
+            packed = null;
             var first = selected[0];
             var needs = selected.SelectMany(s => s.Needs).ToArray();
             if (needs.Length > order.Needs!.Length) return false;
-            if (looseItemSlots != int.MaxValue && needs.Sum(n => n.Collect) > looseItemSlots) return false;
+            if (looseItemSlots != int.MaxValue && needs.Sum(n => (long)n.Collect) > looseItemSlots) return false;
             if (needs.Length > 1)
             {
                 var available = new List<Requirement>(order.Needs);
@@ -218,12 +225,23 @@ internal static class OrderVisits
                 Note: first.Box == "" ? RouteFacts.Moving : first.Destination);
             var trip = permit(hint);
             if (trip == null || trip.Map != hint.Map || trip.Close > hint.Close || trip.Minutes != minutes ||
-                trip.Choice != hint.Choice || trip.Cost != hint.Cost) return false;
+                trip.Choice != hint.Choice || trip.Cost != hint.Cost || !RouteFacts.Fits(trip, state.Time, state.Gold)) return false;
             var visit = order with { Trip = trip, Needs = needs, Place = first.Map };
-            if (RoutePlanner.Plan(state, new[] { visit }) is not { } plan) return false;
-            var candidate = (-selected.Count, plan.Path.Finish, plan.Path.TravelMinutes);
-            if (candidate.CompareTo(score) >= 0) return true;
-            score = candidate;
+            // A successful backpack allocation proves every strict subset
+            // at the same door with at least as much time. The full load
+            // already outranks these subsets on its own. Combined trips
+            // still reserve physical stacks again with the other claims.
+            bool covered = fullLoad != null && trip.Close >= fullLoad.Close &&
+                trip == fullLoad with { Minutes = minutes, Close = trip.Close };
+            bool best = false;
+            if (!covered)
+            {
+                if (RoutePlanner.Plan(state, new[] { visit }) is not { } plan) return false;
+                if (plan.Path.Pickups.Length == 0) packed = trip;
+                var candidate = (-selected.Count, plan.Path.Finish, plan.Path.TravelMinutes);
+                best = candidate.CompareTo(score) < 0;
+                if (best) score = candidate;
+            }
             string action = selected.Count == 1 ? order.Title : $"{order.Title} • {selected.Count} handoffs";
             var steps = new List<string> { first.Box == "" || first.Destination == "" ?
                 $"Go to {RouteTravel.Label(trip.Map)}." : first.Destination };
@@ -234,9 +252,11 @@ internal static class OrderVisits
                 string items = string.Join(", ", line.Needs.Select(n => $"{n.Quantity} x {n.Label}"));
                 steps.Add(line.Box != "" ? $"Donate {items}." : $"Bring {items} to {line.Recipient}.");
             }
-            if (selected.Count < parts.Count || order.Needs!.Any(n => n.Fresh))
+            if (selected.Count < parts.Count || needs.Length < order.Needs!.Length)
                 steps.Add("This is part of the order. Check the remaining counters in your journal.");
-            winner = visit with { Steps = steps.ToArray(), Action = action };
+            visit = visit with { Steps = steps.ToArray(), Action = action };
+            options.Add((visit, selected.Count));
+            if (best) winner = visit;
             return true;
         }
     }

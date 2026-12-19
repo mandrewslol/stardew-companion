@@ -206,6 +206,19 @@ internal static partial class JournalRouteAudit
                 OrderVisits.Choose(page, stops, state with { Items = new() }, Allow) != null)
                 throw new InvalidOperationException(page.Id + " closed or empty handoff");
             if (result?.Needs?.Length != needs.Length) return "OpenCounters";
+            if (needs.Length > 1)
+            {
+                // These installed terms each have one product per counter.
+                // Recheck the map permit, masked objectives and actual item
+                // reservations for every retained alternative.
+                var options = HandoffSet.Variants(result).ToArray();
+                if (options.Length == 1 || options.Any(p => p.Id != page.Id || p.Current != page.Current ||
+                    p.Target != page.Target || p.Counters != p.Needs!.Length || p.Needs.Any(n => !needs.Contains(n)) ||
+                    p.Trip == null || Allow(p.Trip) != p.Trip || RoutePlanner.Plan(state, [p]) == null))
+                    throw new InvalidOperationException(page.Id + " invalid alternative handoff");
+                if (RoutePlanner.Plan(state, [options[0], options[1]]) != null)
+                    throw new InvalidOperationException(page.Id + " allowed a duplicate handoff");
+            }
         }
         else return "OpenTerms";
         Page? onWay = SwampRoute.Repair(page.Id)

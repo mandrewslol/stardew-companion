@@ -98,10 +98,12 @@ internal static class DaiaOrder
             box = OrderVisits.Choose(work with { Needs = needs }, available, state, permit, access.Space);
             if (box != null)
             {
-                int load = box.Needs!.Length;
-                box = box with { Action = $"Deliver {load} of {9 - given} outstanding offerings", Hint = "Ninja House",
-                    Steps = box.Steps!.Append($"The flower count is separate • {flowers}/25.").ToArray() };
-                if (state.Origin == Map || load == 9 - given || access.Space == 0) return Keep(box);
+                box = HandoffSet.Describe(box, visit => visit with
+                {
+                    Action = $"Deliver {visit.Needs!.Length} of {9 - given} outstanding offerings", Hint = "Ninja House",
+                    Steps = visit.Steps!.Append($"The flower count is separate • {flowers}/25.").ToArray()
+                });
+                if (state.Origin == Map || box.Needs!.Length == 9 - given || access.Space == 0) return Keep(box);
             }
         }
         if (access.Space > 0 && access.ForestOpen && access.Weapon && missing.Count > 0 &&

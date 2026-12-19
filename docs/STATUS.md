@@ -2,14 +2,26 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Planning only** after the authorized P34 patch, verification and push of 1.2.60. The continuous goal is stopped. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
+| Mode | **Planning only** after the authorized P34 patch, verification and push of 1.2.61. The continuous goal is stopped. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.60 (`dist/StardewCompanion-1.2.60-F6CD1DC7.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `F6CD1DC703140BD79FC4DCABCC3161C2CD6D718E7098FB83B79D8C8BDA2A9CDF` |
-| Next action | Await owner direction. A possible next P34 pass could compare alternative handoff combinations within one special order against other commitments on the same trip. |
+| Release | Stardew Companion 1.2.61 (`dist/StardewCompanion-1.2.61-C1D1B3A2.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `C1D1B3A2D64B4223897DC840ED9E8F5E449392A1B0DBDAFF76BC9724638B6973` |
+| Next action | Await owner direction. A possible P34 follow-up could compare eligible fishing locations and species for an accepted order with the other planned stops and first-catch goals. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.61 • Special order handoffs
+
+The owner authorized one P34 optimization, verification and push. [OrderVisits](../Core/OrderVisits.cs) keeps eligible [loads](../Core/HandoffSet.cs) at each destination. [Route search](../Core/RouteSearch.cs) compares these against the other jobs and the available physical stacks. An order can contribute several counters and only one deadline. [Walkthrough](../Core/Walkthrough.cs) uses the chosen recipients and packing directions, and rechecks the load when a competing claim changes. [Progress](../Core/GuideProgress.cs) uses the underlying requirements. Private-room handoffs must precede any trip out for supplies.
+
+On 2026-12-18, `pwsh -NoProfile -File Build.ps1 -Package` passed without compiler warnings or errors. [Tests](TESTS.md#1261-special-order-handoffs) passed 144,250 checks including 576 independently enumerated schedules, 287 additional lifecycle assertions including 22 interruptions, 641 event eligibility cases and 1,953 shortest paths. Installed definition checks included SVE 1.15.11, RSV 2.5.17 and AGE 2.3.2. The [compiled safety audit](SAFETY.md) retained 235 roots, 362 bodies or signatures and 50 review points. Isolated preference tests, both `Tests/Preview.ps1 -Verify` modes and ZIP verification passed. The Vortex package contains only the manifest and mod DLL.
+
+Eleven repetitions of a five-counter order with five other errands took a median 0.642 ms and allocated a mean 278,141 bytes per run in the release check. The earlier 1.2.61 candidate took 1.291 ms and 360,333 bytes before reusing a successful backpack allocation for smaller subsets. This synthetic comparison includes load generation and route selection. Every combined trip still reserves its own supplies.
+
+`Tests/CompareLoading.ps1 -Baseline v1.2.60 -Rounds 21` with both journal reports matched task IDs, order and median first and final update counts in all three profiles. All 1,116 journal records, 76 target slots, 66 harvest inputs and 845 grouped or linked examples were retained. The eight-stop chest search took 0.139 ms on 1.2.60 and 0.144 ms on 1.2.61. Median final times in milliseconds rose from 105.442 to 106.370 for the panel, 161.269 to 164.304 for the guide and 187.366 to 190.629 for all categories. The comparison substitutes its scanner and cannot measure farm visibility.
+
+The [bounds](ROUTES.md#implementation-and-verification) permit one stop per order per group. Larger orders and crowded lists use limited searches. This pass adds no quest IDs. Seven script hooks still lack matching definitions. No game launch, real save access or deployment. Live movement, recipient schedules, donation behavior and runtime patches remain unverified.
 
 ## 1.2.60 • Shared goals at the planned arrival
 

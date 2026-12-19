@@ -10,6 +10,14 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Competing deliveries for 1.2.61
+
+Choosing the largest load for each order independently can hide a better trip. If the only copy of an item belongs to two proposed deliveries, reserving it for the task due today can leave the rest of a multi-part order available. Another box with the same number of counters can also save a return journey.
+
+[OrderVisits](../Core/OrderVisits.cs) groups complete counters by map and box. Each combination has a service duration, an intersected deadline, directions and stack claims. A fully packed group proves its smaller subsets can fit at that same door when the window is at least as wide. Each subset still needs permission. The [planner](../Core/RouteSearch.cs) counts the order deadline once and rechecks shared supplies for the combined route. A multi-product counter earns one step.
+
+[Independent comparisons](../Tests/OrderScheduleChecks.cs) cover one flexible order and up to two deliveries on a common map. [Additional cases](../Tests/HandoffRouteChecks.cs) cover multiple orders and destinations. A group can make one stop per order. Two distinct destinations for the same order, jointly chosen fishing areas and optimal planning across future days remain separate questions.
+
 ## Shared stops for 1.2.60
 
 A group's value can change with the order of the stops. A local chest costs ten minutes. Visiting it before a cast can lose the final start time for a second counter even when the primary request is open all day. A proposed extra errand can also make an entire group less productive.

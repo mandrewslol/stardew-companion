@@ -308,6 +308,8 @@ internal sealed partial class Scanner
                 Pages[i] = page with { State = State.Check, GuideOnly = true, Action = "", Steps = null };
             if (trip == null) continue;
             var routed = page with { Trip = trip };
+            if (routed.Handoffs is { } handoffs)
+                routed = handoffs.Recheck(routed, option => AccessibleTrip(option, routed.Id));
             if (RouteFacts.Candidate(routed)) Pages[i] = climbing?.Guide(routed) ?? routed;
         }
     }

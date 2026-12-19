@@ -92,8 +92,9 @@ internal sealed partial class Scanner
             return cast;
         if (OrderVisits.Choose(page, parts.Parts, state, Permit) is { } selected)
         {
-            if (selected.Trip?.Map == SwampRoute.Clearing && MazeForage(page.Needs!) is { } forage)
-                return selected with { Steps = selected.Steps!.Prepend(forage).ToArray() };
+            if (SwampRoute.Repair(page.Id) && MazeForage(page.Needs!) is { } forage)
+                return HandoffSet.Describe(selected, visit => visit.Trip?.Map == SwampRoute.Clearing
+                    ? visit with { Steps = visit.Steps!.Prepend(forage).ToArray() } : visit);
             return selected;
         }
         if (parts.Catches.Count > 0)

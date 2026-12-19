@@ -57,11 +57,15 @@ internal static class LegendaryTrio
         var parts=needs.Where(n=>n.Missing==0)
             .Select(n=>new OrderHandIn(map,Recipient,"",until,"",new[]{n})).ToArray();
         if (OrderVisits.Choose(order,parts,state,permit,slots) is not { } visit) return null;
-        var items=visit.Needs!;
-        var steps=new List<string> { map==Guild ? Counter : $"Find Marlon at {RouteTravel.Label(map)} [{x}, {y}]." };
-        foreach (var n in items) steps.Add($"Give Marlon one {n.Label}.");
-        steps.Add("Check each delivery in the journal. After all three, watch for a visit on the farm.");
-        return visit with { Steps=steps.ToArray(),Action=items.Length==1 ? "Give Marlon "+items[0].Label :
-            $"Bring {items.Length} trophies to Marlon" };
+        string location=map==Guild ? Counter : $"Find Marlon at {RouteTravel.Label(map)} [{x}, {y}].";
+        return HandoffSet.Describe(visit, stop =>
+        {
+            var items=stop.Needs!;
+            var steps=new List<string> { location };
+            foreach (var n in items) steps.Add($"Give Marlon one {n.Label}.");
+            steps.Add("Check each delivery in the journal. After all three, watch for a visit on the farm.");
+            return stop with { Steps=steps.ToArray(),Action=items.Length==1 ? "Give Marlon "+items[0].Label :
+                $"Bring {items.Length} trophies to Marlon" };
+        });
     }
 }

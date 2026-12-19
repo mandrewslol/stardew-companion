@@ -154,8 +154,11 @@ internal static class LolaOrder
             var load = work with { Needs = supplied.ToArray() };
             int slots = access.InsideOnly ? 0 : Math.Max(0, access.Space);
             if (OrderVisits.Choose(load, parts, state, permit, slots) is { } delivery)
-                return delivery with { Action = $"Donate {delivery.Needs!.Length} of {4 - finished} rings for Lola",
-                    Hint = "Lola's shed", Trip = delivery.Trip! with { BeforeLeaving = access.InsideOnly } };
+                return HandoffSet.Describe(delivery, visit => visit with
+                {
+                    Action = $"Donate {visit.Needs!.Length} of {4 - finished} rings for Lola", Hint = "Lola's shed",
+                    Trip = access.InsideOnly ? visit.Trip! with { BeforeLeaving = true } : visit.Trip
+                });
         }
         if (make != null) return make;
         if (!access.Volcano || access.Space < 1 || search.Count == 0 || order.Days == 0 ||

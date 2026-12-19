@@ -508,7 +508,7 @@ internal static class RouteTravel
             if (trip == null || !trip.ValidDuration || !Locate(trip.Map, out int map)) return null;
             if (trip.BeforeLeaving || ExpandedFollowUp.ReservesSlot(pages[i].Id))
             {
-                if (firstStop >= 0 || pickupMaps.Length != 0) return null;
+                if (firstStop >= 0 || pickupMaps.Length != 0 && ExpandedFollowUp.ReservesSlot(pages[i].Id)) return null;
                 if (trip.BeforeLeaving && (trip.Map != origin || trip.Entry)) return null;
                 if (ExpandedFollowUp.ReservesSlot(pages[i].Id) && (!trip.Entry || trip.Map != "Farm")) return null;
                 firstStop = i;
@@ -722,7 +722,10 @@ internal static class RouteTravel
             int awaiting = position == depth ? itemGates : 0;
             // A chest accessible only because we're inside must be collected
             // before leaving. A same-room errand may still be more urgent.
-            if (beforeFirst < 0)
+            // A private-room handoff can precede a pickup for another
+            // errand. It must never rely on leaving and getting back in.
+            bool canCollect = firstStop < 0 || depth > 0;
+            if (beforeFirst < 0 && canCollect)
             {
                 int leg = Walk(from, firstNode);
                 if (pending == 0 || leg == 0 || !Triggers(from, firstNode, clock + leg, used, awaiting) &&
@@ -730,7 +733,7 @@ internal static class RouteTravel
                     Visit(depth, used, firstNode, clock + leg + PickupMinutes, walked + leg,
                         remaining - PickupMinutes, used, beforeSecond, order | (n << shift), missed);
             }
-            if (beforeSecond < 0 && !stay)
+            if (beforeSecond < 0 && !stay && canCollect)
             {
                 int leg = Walk(from, secondNode);
                 if (pending == 0 || leg == 0 || !Triggers(from, secondNode, clock + leg, used, awaiting) &&

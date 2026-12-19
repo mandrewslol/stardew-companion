@@ -70,15 +70,17 @@ internal static class MonsterCrops
                     Highlands.Field => "Look for Lance near the outpost.",
                     _ => ""
                 };
-                var steps=visit.Steps!.ToList();
-                if (lead!="")
+                bool sail=lead!="" && state.Origin is not (Highlands.Field or Highlands.Post);
+                return HandoffSet.Describe(visit, stop =>
                 {
-                    steps.Insert(0,lead);
-                    if (state.Origin is not (Highlands.Field or Highlands.Post)) steps.Insert(0,Highlands.Sail);
-                }
-                steps.Add("Give each crop separately. Recheck the counters before leaving.");
-                return visit with { Action="Bring "+visit.Needs!.Length+" monster "+(visit.Needs.Length==1?"crop":"crops")+" to Lance",
-                    Steps=steps.ToArray() };
+                    var steps=stop.Steps!.ToList();
+                    if (lead!="") steps.Insert(0,lead);
+                    if (sail) steps.Insert(0,Highlands.Sail);
+                    steps.Add("Give each crop separately. Recheck the counters before leaving.");
+                    int count=stop.Needs!.Length;
+                    return stop with { Action="Bring "+count+" monster "+(count==1?"crop":"crops")+" to Lance",
+                        Steps=steps.ToArray() };
+                });
             }
         }
         if (slots==0) return null;

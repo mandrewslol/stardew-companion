@@ -5,16 +5,16 @@ namespace StardewCompanion;
 internal static partial class RoutePlanner
 {
     private readonly record struct TrialKey(Window Window, string Item, int Quality, int Quantity,
-        string Variant, int Bag, int Stored, bool OneStack, string Unique);
+        string Variant, int Bag, int Stored, bool OneStack, string Unique, int Handoff);
 
     private static TrialKey Trial(Page p, HashSet<string>? linked, SharedGoals? sharing)
     {
         // Multiple ingredients and flexible donations can have different
         // substitutions. Keep them separate even at the same location.
         var item = p.Needs is { Length: 1 } needs ? needs[0] : null;
-        string unique = p.Options != 0 || p.Needs is { Length: > 1 } || item?.Pool != null ? p.Id : "";
+        string unique = p.Handoffs != null || p.Options != 0 || p.Needs is { Length: > 1 } || item?.Pool != null ? p.Id : "";
         return new(VisitWindow(p, linked, sharing), item?.Id ?? "", item?.Quality ?? 0, item?.Quantity ?? 0,
-            item?.LotLabel ?? "", item?.Bag ?? 0, item?.Stored ?? 0, item?.OneStack == true, unique);
+            item?.LotLabel ?? "", item?.Bag ?? 0, item?.Stored ?? 0, item?.OneStack == true, unique, p.HandoffIndex);
     }
     internal static int IdleBefore(RoutePlan plan, TravelState state, int index)
     {
@@ -34,7 +34,26 @@ internal static partial class RoutePlanner
         return Math.Max(0, spare - RouteTravel.Approach(from, path.Order[index].Trip!, state.Access));
     }
     internal static bool Waiting(RoutePlan plan, TravelState state) => IdleBefore(plan, state, 0) > 120;
+    private static IEnumerable<Page> Visits(TravelState state, IEnumerable<Page> tasks)
+    {
+        foreach (var task in tasks)
+        {
+            if (task.Handoffs is not { Flexible: true } || state.Partial || !state.Items.Complete)
+                yield return task;
+            else
+                foreach (var option in HandoffSet.Variants(task)) yield return option;
+        }
+    }
+
     internal static bool Reconsider(TravelState state, RoutePlan current, Page other)
+    {
+        if (other.Handoffs is { Flexible: true } && !state.Partial && state.Items.Complete)
+            foreach (var option in HandoffSet.Variants(other))
+                if (option.HandoffIndex > 0 && ReconsiderStop(state, current, option)) return true;
+        return ReconsiderStop(state, current, other);
+    }
+
+    private static bool ReconsiderStop(TravelState state, RoutePlan current, Page other)
     {
         if (other.Trip is not { } trip || Earliest(state, other) == int.MaxValue) return false;
         if (other.Id==Reef.LateId && Reef.Valid(other) && current.Ids.Contains(Reef.DayId)) return true;
@@ -110,7 +129,7 @@ internal static partial class RoutePlanner
 
         RoutePlan? best = null;
         int attempts = 12;
-        foreach (var extra in available)
+        foreach (var extra in Visits(state, available))
         {
             if (!Advances(extra) || extra.Trip is not { } job || job.Minutes > spare) continue;
             int start = Earliest(state, extra);
@@ -166,10 +185,8 @@ internal static partial class RoutePlanner
         // Two claims for the same item can select different physical stacks
         // (for example regular and seasoned dishes). Keep those pools separate.
         var totals = new Dictionary<(string Id, int Quality, string Label, DonationPool? Pool), long>();
-        bool Enough(Requirement need)
+        long Supply(Requirement need)
         {
-            if (need.OneStack && need.Quantity > 1)
-                return !need.Fresh && OrderVisits.HasStack(need, state.Items, state.Origin, state.Access);
             var key = (need.Id, need.Quality, need.LotLabel, need.Pool);
             if (!totals.TryGetValue(key, out long total))
             {
@@ -179,8 +196,11 @@ internal static partial class RoutePlanner
                     .Sum(l => (long)l.Number);
                 totals.Add(key, total);
             }
-            return need.Quantity > 0 && !need.Fresh && total >= need.Quantity;
+            return total;
         }
+        bool Enough(Requirement need) => need.Quantity > 0 && !need.Fresh &&
+            (need.OneStack && need.Quantity > 1 ? OrderVisits.HasStack(need, state.Items, state.Origin, state.Access) :
+                Supply(need) >= need.Quantity);
         bool HasSupplies(Page p)
         {
             if (p.Needs is not { Length: > 0 } needs || ReviewOnly(p) || GroupStops.FreshAttempt(p)) return true;
@@ -193,7 +213,8 @@ internal static partial class RoutePlanner
         }
         // The bounded search sees only five stops at a time. Keep short
         // windows ahead of interchangeable errands in those comparisons.
-        var closing = new HashSet<string>(StringComparer.Ordinal);
+        // Two visits for one order may have different closing times.
+        var closing = new HashSet<Page>(ReferenceEqualityComparer.Instance);
         SharedGoals? sharing;
         (int Due, int Closing, int Steps, int Goals, int Shared, int Size) Priority(IReadOnlyList<Page> rows, int[]? times = null)
         {
@@ -202,8 +223,8 @@ internal static partial class RoutePlanner
             {
                 var row = rows[i];
                 if (Due(row)) deadlines++;
-                if (closing.Contains(row.Id)) urgent++;
-                if (Advances(row)) progress++;
+                if (closing.Contains(row)) urgent++;
+                if (Advances(row)) progress += row.Counters;
                 if (GoalStep(row, linked)) goals++;
                 if (sharing?.For(row) is { } stop)
                 {
@@ -223,16 +244,25 @@ internal static partial class RoutePlanner
             var path = plan.Path;
             return (Priority(path.Order, path.Arrival), path.Finish, path.TravelMinutes, -path.SavedMinutes);
         }
-        var ready = tasks.Where(p => p.Trip != null && (!MineRun.IsRun(p) || MineRun.Verified(p)))
+        var ready = Visits(state, tasks).Where(p => p.Trip != null && (!MineRun.IsRun(p) || MineRun.Verified(p)))
             .Select(p => (Page:p, Earliest:Earliest(state, p)))
-            .Where(x => x.Earliest != int.MaxValue && HasSupplies(x.Page)).DistinctBy(x => x.Page.Id)
+            .Where(x => x.Earliest != int.MaxValue && HasSupplies(x.Page)).DistinctBy(x => (x.Page.Id, x.Page.HandoffIndex))
             .Select(x => (x.Page, x.Earliest, Urgent: Tight(state, x.Page)))
             .OrderByDescending(x => Due(x.Page))
             .ThenByDescending(x => Advances(x.Page))
             .ThenByDescending(x => x.Urgent)
+            .ThenByDescending(x => x.Page.Counters)
             .ThenByDescending(x => GoalStep(x.Page, linked))
             .ThenBy(x => x.Earliest).ThenBy(x => x.Page.Trip!.Close).ToArray();
         if (ready.Length == 0) return null;
+        // A list of alternatives for a single task is never a crowded
+        // day. Preserve the standalone winner while it is still feasible.
+        if (ready[0].Page.Handoffs != null && ready.All(x => x.Page.Id == ready[0].Page.Id))
+        {
+            foreach (var choice in ready.OrderBy(x => x.Page.HandoffIndex))
+                if (Plan(state, new[] { choice.Page }) is { } single) return single;
+            return null;
+        }
         // An early visit closes the optional late scene. The reverse
         // isn't true. Preserve both while the evening trip is feasible.
         if (state.Access.ReefEntrance!=ReefWay.None &&
@@ -249,7 +279,7 @@ internal static partial class RoutePlanner
         bool Soon(Page p, int earliest) => earliest - Minutes(state.Time) <= 120 +
             RouteTravel.Approach(state.Origin, p.Trip!, state.Access);
         foreach (var (page, _, urgent) in ready)
-            if (urgent) closing.Add(page.Id);
+            if (urgent) closing.Add(page);
         var soon = ready.Where(x => Soon(x.Page, x.Earliest)).ToArray();
         if (soon.Length > 0 && soon.Length < ready.Length &&
             Solve(soon.Select(x => x.Page).ToArray()) is { } immediate)
@@ -285,7 +315,21 @@ internal static partial class RoutePlanner
                         HarvestRoute.Conflict(g, p) || HighlandKey.Competes(g,p)) return false;
                 return true;
             }
-            if (pool.Length <= 8)
+            // Count the actual choices, including omitting an order. Four
+            // counters give fifteen possible loads, never fifteen stops.
+            static bool Small(Page[] pages)
+            {
+                if (pages.Length <= 8) return true;
+                if (pages.Length > 80 || !pages.Any(p => p.Handoffs is { Flexible: true })) return false;
+                int combinations = 1;
+                foreach (var task in pages.GroupBy(p => p.Id))
+                {
+                    combinations *= task.Count() + 1;
+                    if (combinations > 512) return false;
+                }
+                return true;
+            }
+            if (Small(pool))
             {
                 // Rank subsets before allocating physical supplies. Once one tier
                 // works, only peers can win on finish time, walking or savings.
@@ -332,11 +376,37 @@ internal static partial class RoutePlanner
             // a second matching delivery can still join if the stock fits.
             var tried = new HashSet<TrialKey>();
             bool Novel(Page p) => tried.Add(Trial(p, linked, sharing));
+            // Avoid spending the bounded trial budget on a long series
+            // of loads that all need the same already-promised stack.
+            // Count only mandatory, matching claims. Aliases and flexible
+            // donations still go through the physical allocation solver.
+            bool Short(Page p)
+            {
+                if (p.Options != 0 || p.Needs == null || ReviewOnly(p) || GroupStops.FreshAttempt(p)) return false;
+                foreach (var need in p.Needs)
+                {
+                    long claim = need.Quantity;
+                    foreach (var partner in group)
+                    {
+                        if (p.Handoffs == null && partner.Handoffs == null || partner.Options != 0 ||
+                            partner.Needs == null || ReviewOnly(partner) || GroupStops.FreshAttempt(partner)) continue;
+                        foreach (var other in partner.Needs)
+                            if (need.Id == other.Id && need.Pool == other.Pool && other.Quality >= need.Quality &&
+                                (need.LotLabel == "" || need.LotLabel == other.LotLabel))
+                                claim += other.Quantity;
+                    }
+                    if (claim > need.Quantity && claim > Supply(need)) return true;
+                }
+                return false;
+            }
             // A shorter, due milestone can otherwise consume the sole
             // start on this map and displace the run that includes it.
             var sharedRun = sharing == null ? null : pool.Where(p => sharing.For(p) != null)
                 .MinBy(p => Priority(new[] { p }));
-            var seeds = pool.DistinctBy(p => p.Trip!.Map).Take(3).Prepend(light).Prepend(sharedRun ?? pool[0]).Prepend(pool[0])
+            var largest = pool.MaxBy(p => p.Counters)!;
+            bool compareLoads = largest.Counters > 1 || pool.Any(p => p.Handoffs is { Flexible: true });
+            var seeds = pool.DistinctBy(p => p.Trip!.Map).Take(3).Prepend(light)
+                .Prepend(largest.Counters > 1 ? largest : pool[0]).Prepend(sharedRun ?? pool[0]).Prepend(pool[0])
                 .Concat(pool).DistinctBy(p => p.Id).Where(Novel).Take(budget).ToArray();
             foreach (var seed in seeds)
             {
@@ -350,9 +420,9 @@ internal static partial class RoutePlanner
                 bool conserve = ReferenceEquals(seed, light);
                 var neighbors = pool.OrderBy(p => conserve ? Demand(p) : default)
                     .ThenByDescending(Due)
-                    .ThenByDescending(p => closing.Contains(p.Id))
+                    .ThenByDescending(p => closing.Contains(p))
                     .ThenByDescending(Advances)
-                    .ThenByDescending(p => sharing?.For(p)?.Maximum.Steps ?? 0)
+                    .ThenByDescending(p => p.Counters + (sharing?.For(p)?.Maximum.Steps ?? 0))
                     .ThenByDescending(p => GoalStep(p, linked))
                     .ThenBy(p => RouteTravel.TravelMinutes(seed.Trip!.Map, p.Trip!.Map, state.Access)).ToArray();
                 int balance = Math.Max(0, state.Gold.GetValueOrDefault()) - seed.Trip!.Cost;
@@ -365,7 +435,8 @@ internal static partial class RoutePlanner
                     tried.Clear();
                     foreach (var p in neighbors)
                     {
-                        if (Pondwood.Charge(p.Trip!, ticket) > balance || !Compatible(p) || !Novel(p)) continue;
+                        if (Pondwood.Charge(p.Trip!, ticket) > balance || !Compatible(p) || !Novel(p) ||
+                            compareLoads && Short(p)) continue;
                         group.Add(p);
                         var trial = Plan(state, group, timing: timing);
                         group.RemoveAt(group.Count - 1);

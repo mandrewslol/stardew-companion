@@ -50,6 +50,13 @@ internal static class DaiaChecks
         Audit();
         var full = Start(511);
         var empty = Start();
+        var offerings = HandoffSet.Variants(Plan(full, 17, DaiaOrder.All ^ 3, []).Page).ToArray();
+        check(offerings.Any(p => p.Needs?.Length == 1) && offerings.First().Needs?.Length == 2 &&
+            offerings.All(p => p.Hidden && p.Current == 24 && p.Hint == "Ninja House" &&
+                p.Needs is { } items && p.Action == $"Deliver {items.Length} of 2 outstanding offerings" &&
+                p.Steps is { Length: > 1 } steps && steps[0] == DaiaOrder.Deposit && steps[^1].Contains("17/25") &&
+                steps.Count(s => s.StartsWith("Donate ")) == items.Length),
+            "each Daia load preserves the unfinished flower counter and just its own donations");
         for (int given = 0; given <= 511; given++)
         {
             var drop = Plan(full, 25, given, []).Page;

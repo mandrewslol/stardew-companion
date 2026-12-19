@@ -96,6 +96,17 @@ internal static class TrioChecks
                     result.Current==order.Current && result.Trip!.Minutes==10*want &&
                     result.Steps![0]==Counter && result.Steps!.Count(s=>s.StartsWith("Give Marlon "))==want &&
                     result.Needs!.All(n=>needs.Contains(n)),"three independent counters "+set+" slots "+slots);
+                if (bag==3 && slots==0)
+                {
+                    var loads=HandoffSet.Variants(result!).ToArray();
+                    check(loads.Any(p=>p.Needs?.Length==1) && loads.All(p=>
+                        p.Needs is { } items && p.Steps is { Length:>0 } steps && steps[0]==Counter &&
+                        steps.Count(s=>s.StartsWith("Give Marlon "))==items.Length &&
+                        items.All(n=>steps.Contains($"Give Marlon one {n.Label}.")) &&
+                        p.Action==(items.Length==1 ? "Give Marlon "+items[0].Label :
+                            $"Bring {items.Length} trophies to Marlon")),
+                        "every Marlon handoff names only the selected trophies and keeps the counter approach");
+                }
                 var local=state with { Origin=Highlands.Summit };
                 var briefStop=Handoff(order,local,slots,Highlands.Summit,33,22,1320,Allow);
                 check((briefStop?.Needs?.Length??0)==Math.Min(2,bag),"before Marlon moves "+set+"/"+slots);

@@ -226,6 +226,14 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.2.61 Special order handoffs
+
+- [Independent schedules](../Tests/OrderScheduleChecks.cs) enumerate 576 combinations of two to four counters, one or two competing deliveries, spare stock, deadlines, chest locations, service windows and recipient or donation rules. Compare deadlines, whole counters, distinct tasks and finish time. Replay every pickup and arrival independently.
+- [Route checks](../Tests/HandoffRouteChecks.cs) cover two interacting orders, a second box near another appointment, a withdrawn door permit, private-room access, a short wait, a crowded list and the full-day search. Check every group size from six through twelve for bounded work. Measure eleven repeated five-counter trips with five other errands.
+- [Panel checks](../Tests/HandoffBoardChecks.cs) verify recipients and titles after changing an unrelated claim, preserving open details on an equivalent scan, manual pins, partial scans, dismissal, skips, spoiler controls, stalled visits and recovery on an observed counter change.
+- [Installed order fixtures](../Tests/JournalRouteAudit.cs) recheck each retained multi-counter delivery option against a permitted entrance and invented stock. Reject two variants of the same order in one trip. Check the expansion-specific instructions in [Daia](../Tests/DaiaChecks.cs), [Lola](../Tests/LolaChecks.cs), [Lance](../Tests/MonsterCropChecks.cs) and [the Guild](../Tests/TrioChecks.cs).
+- **Pending owner test** on a disposable copy. Look for an accepted order and another task needing the same last stack. Open the proposed delivery, check the packing list, then skip its competitor. Compare the new checklist with the journal. Toggle Routes off and verify your pins. Recheck the order after an actual handoff.
+
 ## 1.2.60 Shared goals and approaches
 
 - [Route choices](../Tests/SharedPlanningChecks.cs) compare 560 synthetic schedules with an independent enumeration of three jobs and an optional chest pickup. Check that the secondary counter fits, all three deadlines survive, the finish matches and the panel shows the same extra goal. Include a crowded list, incompatible fishing areas, repeated scans, a stronger short route and hidden, dismissed, blocked or completed tasks.
