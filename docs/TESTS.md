@@ -226,6 +226,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.8 Guild hunting
+
+[HuntChecks](../Tests/HuntChecks.cs) covers six groups at 120 mine depths, including the overlaps with descents and independent quest and order counters. Check the installed board membership and mine constructors with [HuntEvidence](../Tests/HuntEvidence.ps1) through the normal verification suite. Lifecycle checks reject a Guild tally changed during scanning. Live checks still need a real hunt, changed floor, killed target, elapsed travel time, a hidden group and an Expanded farm where shadows have changed.
+
 ## 1.3.7 Expansion goal checks
 
 [PackGoalChecks](../Tests/PackGoalChecks.cs) tests the seven shared lights against personal and alternate scene paths, the host's shrine and four Summit upgrades, live order IDs, and both optional shop unlocks. Follow must skip reference links, respect filters and retire on proof of completion. With no Secrets permission the guide must not disclose a hidden title. Live checks need separate host and farmhand views, pending mail, construction in progress and patched shops.

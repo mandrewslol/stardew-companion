@@ -216,7 +216,7 @@ internal sealed class SharedActions
         if (lead.Mine is { Combat: not null } or { Minerals: not null } ||
             others.Any(p => p.Mine is { Combat: not null } or { Minerals: not null }))
         {
-            yield return "Work on these together. Encounters and drops vary. Check each journal counter separately.";
+            yield return "Work on these together. Encounters and drops vary. Check each counter separately.";
             var advised = new HashSet<string>(StringComparer.Ordinal);
             foreach (var page in others.Prepend(lead))
             {

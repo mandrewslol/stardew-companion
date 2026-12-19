@@ -310,6 +310,9 @@ internal sealed partial class TaskBoard
         // the guide and previously selected tasks, even if the player reveals spoilers.
         if (p.Locked != "" || p.GuideOnly || p.History == History.Complete || p.PriorCompletion || p.Subject is Subject.Items or Subject.Storage ||
             p.Id == "calendar:today" || p.Id.StartsWith("total:")) return false;
+        if (p.Subject == Subject.Achievements && p.Id.StartsWith("slay:", StringComparison.Ordinal))
+            return travel is { Partial: false } && RouteFacts.Candidate(p) &&
+                RoutePlanner.Plan(travel, new[] { p }) != null;
         if (p.Subject == Subject.People && p.Id.StartsWith("person:", StringComparison.Ordinal) &&
             Enabled(Subject.Calendar) && book!.Pages.TryGetValue("birthday:" + p.Id[7..], out var birthday) &&
             birthday.Days == 0 && !birthday.GuideOnly && birthday.Locked == "" && birthday.Uncertain == "" &&

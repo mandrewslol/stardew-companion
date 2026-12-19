@@ -33,6 +33,23 @@ function Assert-HuntInventory($packs) {
     Assert-Story ($expected -eq $huntIds.Count) 'hunt definition count'
 }
 function Assert-HuntOrders($orders) {
+    # Compare the six normal Mines opportunities with the shipped Guild board.
+    # Extra targets can contribute to the player's total from other places.
+    $goals = $cm.Load[Collections.Generic.Dictionary[string,StardewValley.GameData.MonsterSlayerQuestData]]('Data/MonsterSlayerQuests')
+    $groups = @{
+        Slimes = 'Green Slime','Frost Jelly','Sludge'
+        Bats = 'Bat','Frost Bat','Lava Bat'
+        Insects = 'Grub'
+        DustSpirits = 'Dust Spirit'
+        Skeletons = 'Skeleton'
+        Shadows = 'Shadow Brute'
+    }
+    foreach ($key in $groups.Keys) {
+        Assert-Story ($goals.ContainsKey($key) -and $goals[$key].Count -gt 0) "Guild group $key with a positive target in $($goals.Keys -join ', ')"
+        foreach ($monster in $groups[$key]) {
+            Assert-Story ($goals[$key].Targets -ccontains $monster) "Guild group $key includes $monster in $($goals[$key].Targets -join ', ')"
+        }
+    }
     $targets = @{ Clint='Bat,Dust Spirit,Skeleton,Grub'; DesertFestivalMarlon1='Serpent,Sludge,Mummy' }
     foreach ($key in $targets.Keys) {
         $order = $orders[$key]
@@ -124,7 +141,8 @@ function Assert-HuntMethods($game) {
     $ghostGate = $floors | Where-Object { $_.OpCode.Name -ceq 'ldfld' -and $_.Operand.Name -ceq 'ghostAdded' }
     Assert-Story ($ghostGate.Next.Next.Next.Operand.Name -ceq 'get_mineLevel' -and
         $ghostGate.Next.Next.Next.Next.Operand -eq 50 -and $ghostGate.Next.Next.Next.Next.Next.OpCode.Name -clike 'ble*') 'ghost floor bound'
-    Assert-MethodEvidence ($module.GetType('StardewValley.Monsters.Bat')) '.ctor' @('ldstr Haunted Skull')
+    Assert-MethodEvidence ($module.GetType('StardewValley.Monsters.Bat')) '.ctor' @(
+        'ldstr Haunted Skull','ldstr Frost Bat','ldstr Lava Bat')
     Assert-MethodEvidence ($module.GetType('StardewValley.Monsters.GreenSlime')) '.ctor' @(
         'ldstr Green Slime','ldstr Frost Jelly','ldstr Sludge')
     Assert-MethodEvidence ($module.GetType('StardewValley.Monsters.Mummy')) takeDamage @(

@@ -98,6 +98,7 @@ internal static class HuntChecks
 
     internal static void Run(Action<bool, string> check)
     {
+        GuildGoals(check);
         var bat = Quest("quest:72861021");
         var ice = Quest("quest:928000131");
         var green = Quest("quest:15");
@@ -211,5 +212,148 @@ internal static class HuntChecks
         Publish(late, today, floor);
         check(!Notes().Contains("Report to Test") && !board.Rows.Any(r => r.Id == today.Id),
             "the unrestricted descent cannot resurrect a stale report after its window closes");
+    }
+
+    private static void GuildGoals(Action<bool, string> check)
+    {
+        var groups = new Dictionary<string, string[]>
+        {
+            ["Slimes"] = ["Green Slime", "Frost Jelly", "Sludge"],
+            ["Bats"] = ["Lava Bat", "Bat", "Frost Bat"],
+            ["Insects"] = ["Grub"],
+            ["DustSpirits"] = ["Dust Spirit"],
+            ["Skeletons"] = ["Skeleton"],
+            ["Shadows"] = ["Shadow Brute"]
+        };
+        Hunt Goal(string key, int count = 13) =>
+            Hunt.Guild(key, groups[key], 200, count, true, true) ?? throw new InvalidDataException(key);
+        Page Record(Hunt goal) => new(goal.Id, Subject.Achievements, "Guild • " + goal.Id, "",
+            State.Reference, History.Incomplete, Hidden: goal.Killed == 0, Action: "Guild goal",
+            Remaining: goal.Total - goal.Killed, Current: goal.Killed, Target: goal.Total);
+        MineRun? Attempt(Hunt goal, int depth, MineAccess? rules = null, bool weapon = true) =>
+            MineRun.ForHunt(goal, rules ?? Normal, depth, false, weapon, false);
+        Page Routed(Hunt goal, int depth) => Attempt(goal, depth)?.Route(Record(goal), true, true, Permit)
+            ?? throw new InvalidDataException(goal.Id + " " + depth);
+        foreach (var (key, names) in groups)
+        {
+            Hunt? Try(int kills = 13, bool board = true, bool reveal = false, string[]? targets = null) =>
+                Hunt.Guild(key, targets ?? names, 200, kills, board, reveal);
+            check(Try() != null && Try(0) == null && Try(0, reveal: true) != null &&
+                Try(board: false, reveal: true) == null && Try(-1) == null && Try(200) == null && Try(201) == null &&
+                Try(targets: [.. names, names[0]]) == null && Try(targets: [.. names, " "]) == null &&
+                Hunt.Guild("Custom", names, 200, 13, true, true) == null, "Guild discovery and progress gates " + key);
+            foreach (string name in names)
+                check(Try(targets: names.Select(n => n == name ? "Other" : n).ToArray()) == null,
+                    "exact effective Guild target " + key + " " + name);
+            var goal = Goal(key);
+            var run = Attempt(goal, 120)!;
+            var raw = Record(goal);
+            check(Attempt(goal, 120, weapon: false) == null &&
+                Attempt(goal, 120, Normal with { MineDifficulty = 1 }) == null &&
+                Attempt(goal, 120, Normal with { OrderElevator = 0 }) == null &&
+                run.Route(raw, false, true, Permit) == null && run.Route(raw, true, false, Permit) == null &&
+                run.Route(raw, true, true, _ => null) == null &&
+                run.Route(raw with { State = State.Blocked }, true, true, Permit) == null,
+                "Guild gear, access and ordinary elevator " + key);
+            var routed = Routed(goal, 120);
+            foreach (var bad in new[] { routed with { Mine = null }, routed with { Current = 14 },
+                routed with { Target = 201 }, routed with { Remaining = 186 }, routed with { Days = 0 },
+                routed with { Subject = Subject.Journal }, routed with { Hidden = true, GuideOnly = true },
+                routed with { History = History.Complete }, routed with { Id = "slay:Other" },
+                routed with { Locked = "Wait" }, routed with { Uncertain = "Check" } })
+                check(!RouteFacts.Candidate(bad) && RoutePlanner.Search(Here, [bad]) == null, "stale Guild route " + key);
+            for (int depth = 0; depth < 120; depth++)
+            {
+                int first = key switch
+                {
+                    "Insects" => 15, "Bats" => 30, "DustSpirits" => 40, "Skeletons" => 70, "Shadows" => 80,
+                    _ => 0
+                };
+                bool same = depth >= first && (key switch
+                {
+                    "Slimes" => depth is < 30 or >= 40 and < 70 or >= 80,
+                    "Insects" => depth < 30,
+                    "DustSpirits" => depth < 70,
+                    "Skeletons" => depth < 80,
+                    _ => true
+                });
+                if (depth < first)
+                {
+                    check(Attempt(goal, depth) == null, "Guild target still below the elevator " + key + " " + depth);
+                    continue;
+                }
+                var page = Routed(goal, depth);
+                var descent = Descent(depth);
+                check(MineRun.Covers(descent, page) == same && RoutePlanner.Candidate(page, false) &&
+                    (!same || RoutePlanner.Search(Here, [page, descent])?.Ids.Single() == descent.Id &&
+                     RoutePlanner.Search(Here, [descent, page])?.Ids.Single() == descent.Id),
+                    "Guild target on this mining band " + key + " " + depth);
+            }
+        }
+
+        var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true };
+        var board = new TaskBoard(prefs);
+        var floor = Descent(44);
+        var task = Route(Job("quest:928000131"), Quest("quest:928000131"), 44);
+        var order = Route(Job("order:Clint.1"), Hunt.Order("Clint", 1, "", "Week", 4, "Dust Spirit",
+            "Dust Spirit", 50, 2, true, false)!, 44);
+        var dust = Routed(Goal("DustSpirits"), 44);
+        var hidden = Routed(Goal("Bats", 0), 44);
+        var scoped = new Index([hidden], true, only: Subject.Achievements);
+        check(scoped.Pages.ContainsKey(hidden.Id) && !scoped.ForTasks(false).Pages.ContainsKey(hidden.Id) &&
+            scoped.ForTasks(true).Pages.ContainsKey(hidden.Id), "guide reveal does not switch on a hidden Guild task");
+        void Publish(params Page[] pages) =>
+            board.Publish(new Index([task, order, floor, .. pages], false, dayOfMonth: Here.Day, here: Here.Origin), Here);
+        string Notes() => string.Join(" ", board.Rows.SelectMany(r => r.Directions()));
+        Publish(dust, hidden);
+        check(board.Rows.Single().Id == floor.Id && Notes().Contains("13/200") && Notes().Contains("48 left") &&
+            Notes().Contains("30 left") && !Notes().Contains("0/200") && !Notes().Contains("slay:Bats") &&
+            !RoutePlanner.Candidate(hidden, false) && !RouteFacts.Candidate(hidden with { Hidden = false }),
+            "one milestone, quest, order and public Guild count without a hidden group");
+        prefs.SecretsEnabled = true;
+        Publish(dust, hidden);
+        check(Notes().Contains("0/200") && Notes().Contains("13/200"), "explicit Guild reveal");
+        prefs.Dismissed.Add(hidden.Id);
+        Publish(dust, hidden);
+        check(!Notes().Contains("0/200"), "dismissed Guild group");
+        board.ToggleSubject(Subject.Achievements);
+        Publish(dust, hidden);
+        check(!Notes().Contains("13/200") && Notes().Contains("48 left"), "disabled Guild goals leave the order alone");
+        var summary = new Page("perfection:monsters", Subject.Perfection, "Monster goals", "",
+            History: History.Incomplete, GuideOnly: true, Links: [dust.Id]);
+        var focus = new TaskBoard(new Preferences { CategoriesConfigured = true });
+        var fromTown = Here with { Origin = "Town", Time = 2330 };
+        focus.Publish(new Index([dust, Record(Goal("Bats"))], false), fromTown);
+        check(focus.Upcoming.Length == 0, "the walk to the mine rules out a late hunt and raw counters are reference only");
+        focus.Publish(new Index([dust], false), Here);
+        check(focus.Upcoming.Single().Id == dust.Id, "a reachable verified hunt appears in manual mode");
+        focus.Publish(new Index([summary, dust], false, dayOfMonth: Here.Day, here: Here.Origin), Here);
+        check(focus.NextStep(summary.Id).StepId == dust.Id, "Perfection can follow a verified Guild hunt");
+        focus.ToggleSubject(Subject.Achievements);
+        check(focus.NextStep(summary.Id).StepId == null && focus.NextStep(summary.Id).Explanation.Contains("Enable"),
+            "Perfection explains a disabled achievement category");
+        var privateGoal = summary with { Links = [hidden.Id], GoalSteps = [hidden.Id] };
+        var opted = new TaskBoard(new Preferences { CategoriesConfigured = true, SecretsEnabled = true });
+        opted.Publish(new Index([privateGoal, hidden], false), Here);
+        check(opted.NextStep(summary.Id).StepId == hidden.Id, "explicit hunt opt-in survives filtered reference links");
+        opted.ToggleSubject(Subject.Secrets);
+        check(opted.NextStep(summary.Id).StepId == null, "the private goal step never overrides hidden tasks");
+        var shared = new TaskBoard(new Preferences { CategoriesConfigured = true });
+        shared.Publish(new Index([summary, dust, floor], false), Here);
+        check(shared.FollowGoal(summary.Id) && shared.Rows.Single().Id == floor.Id &&
+            shared.Rows.Single().Directions().Any(s => s.Contains("13/200")),
+            "following a Guild tally keeps a covering descent and its progress counter");
+
+        var watch = new GuideProgress();
+        watch.Follow(Here, RoutePlanner.Plan(Here, [dust]), null);
+        void Later(int time, Page page) => watch.Check(new Index([page], true), Here with { Time = time });
+        Later(1200, dust);
+        check(watch.Deferred(dust.Id), "stalled Guild hunt");
+        Later(1210, Record(Goal("DustSpirits")));
+        Later(1220, Routed(Goal("DustSpirits", 12), 50));
+        Later(1230, Routed(Goal("DustSpirits"), 55));
+        check(watch.Deferred(dust.Id), "gear loss, a different elevator and a restored tally do not advance the hunt");
+        Later(1240, Routed(Goal("DustSpirits", 14), 55));
+        check(!watch.Deferred(dust.Id), "only a new personal tally restarts this hunt");
     }
 }

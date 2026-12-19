@@ -300,7 +300,8 @@ internal sealed partial class TaskBoard
         var focus = FocusStep();
         // Keep a working trip stable. Reconsider when an urgent new task
         // arrives, a timed step supersedes gathering, or a visit no longer fits.
-        if (CurrentTrip is { } current && (focus == null || routeIds.Contains(focus.Id)) &&
+        if (CurrentTrip is { } current && (focus == null || routeIds.Contains(focus.Id) ||
+            focus.Mine?.Combat?.IsGuild == true && sharedActions.Covered(focus.Id)) &&
             !changedPath && !RoutePlanner.Waiting(current, travel) &&
             KeepTrip(travel, current, focus != null)) return;
         var pool = VisibleTasks.Where(Consider).Select(ScoreVisit).Select(OutlookScore).Select(WeekScore).ToArray();

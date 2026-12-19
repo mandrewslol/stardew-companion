@@ -114,6 +114,8 @@ internal sealed class Index
 {
     private readonly List<Page> panelSecrets = new();
     private bool visibleSpoilers;
+    private static bool ConcealedGuild(Page page) => page.Hidden && page.Subject == Subject.Achievements &&
+        page.Id.StartsWith("slay:", StringComparison.Ordinal);
     private Index? withSecrets, withoutSecrets;
     private Dictionary<string, List<Page>>? backlinks;
     private readonly System.Globalization.CompareInfo culture = System.Globalization.CultureInfo.CurrentCulture.CompareInfo;
@@ -136,13 +138,16 @@ internal sealed class Index
         foreach (var page in pages)
         {
             if (page.Subject == Subject.Secrets || page.Hidden && page.RequiresEvent != null ||
+                ConcealedGuild(page) && page.Active && page.History == History.Incomplete && !page.GuideOnly &&
+                (page.Mine?.Combat?.IsGuild == true || page.Id == Volcano.Flames) ||
                 page.Hidden && !page.GuideOnly &&
                 page.Subject is Subject.Events or Subject.Fishing or Subject.Journal && page.Action.Length > 0 &&
                 (page.History == History.Incomplete || page.Subject == Subject.Events && page.History == History.Unknown))
                 panelSecrets.Add(page);
             if ((!page.Hidden && page.Subject != Subject.Secrets) || reveal && (only == null || only == page.Subject))
             {
-                visibleSpoilers |= page.Subject == Subject.Secrets || page.Hidden && page.Subject == Subject.Journal;
+                visibleSpoilers |= page.Subject == Subject.Secrets || page.Hidden && page.Subject == Subject.Journal ||
+                    ConcealedGuild(page);
                 Pages[page.Id] = page;
             }
         }
@@ -225,7 +230,8 @@ internal sealed class Index
         if (!visibleSpoilers && (!secrets || panelSecrets.Count == 0)) return this;
         if (secrets && withSecrets != null) return withSecrets;
         if (!secrets && withoutSecrets != null) return withoutSecrets;
-        var ordinary = Ordered.Where(p => p.Subject != Subject.Secrets && !(p.Hidden && p.Subject == Subject.Journal));
+        var ordinary = Ordered.Where(p => p.Subject != Subject.Secrets && !(p.Hidden && p.Subject == Subject.Journal) &&
+            !ConcealedGuild(p));
         var tasks = new Index(secrets ? ordinary.Concat(panelSecrets) : ordinary, true, dayOfMonth: DayOfMonth, here: Here, ordering: this);
         if (secrets) withSecrets = tasks;
         else withoutSecrets = tasks;

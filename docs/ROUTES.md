@@ -224,6 +224,12 @@ With at least 30 minutes to spare, open a stop to see whether there’s time to 
 - Known shortcuts, the Ridgeside cable car and some repaired minecarts can shorten a route when their access checks pass. Make your own way to the desert or island before planning local stops there. Check the map before leaving for a moving villager.
 - Locked tasks, unresolved prerequisites and future season previews stay out. Enabled categories still matter. For secret tasks, explicitly check Secrets each session. Manual selections survive day changes and reloads. The itinerary is rebuilt.
 
+### Guild progress on a mining trip
+
+Enable Achievements and check the Guild board in the game. Routes can combine six monster groups with ordinary mine descents, quests and orders when their floor ranges overlap. The board keeps your own kill total across all habitats. Each journal task keeps its own counter. Carry a pickaxe and melee weapon, and check each counter before leaving. A floor recommendation is a place to look. Spawns vary.
+
+Groups with no recorded kills need explicit Secrets permission. A guide reveal alone leaves them out of the task list. Unverified target lists, unavailable gear, altered mine rules and trips that run past the end of the day stay out of Upcoming.
+
 ## Implementation and verification
 
 [Donation rules](../Core/DonationRules.cs) identify alternatives from observed stacks. Each open counter receives one [set of candidates](../Core/Stock.cs) tied to the scan. The [packing algorithm](../Core/RouteBudget.cs) can reassign individual units when another stop needs the same stack. It uses the same physical stack for exact items, categories and donation choices. Adding, withdrawing or invalidating stock invalidates the previous matches. A donation set cannot create a cart alert or a farming suggestion.

@@ -105,7 +105,8 @@ internal sealed partial class TaskBoard
                 reason ??= skipped.Contains(p.Id) ? "Skipped for today." : "This step is on hold. Check Routes in F8 to retry.";
                 continue;
             }
-            bool summary = p.Subject is Subject.Perfection or Subject.Achievements;
+            bool summary = p.Subject == Subject.Perfection ||
+                p.Subject == Subject.Achievements && !p.Id.StartsWith("slay:", StringComparison.Ordinal);
             if (!summary && !Allowed(p))
             {
                 reason ??= Enabled(p.Subject) ? "Check the selected people in F8." : "Enable " + Label(p.Subject) + " in the task filters.";

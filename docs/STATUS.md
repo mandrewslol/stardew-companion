@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.7 (`dist/StardewCompanion-1.3.7-8402843B.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `8402843BDA7CFDF93898DEFB4F0B26993EB886E113654E217D2E8430EF7B1312` |
-| Next action | Continue P34 with 1.3.8 Guild monster targets on mining trips. Then check personal completion, timed deliveries and seasonal choices. |
+| Release | Stardew Companion 1.3.8 (`dist/StardewCompanion-1.3.8-06418FAC.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `06418FACA83DCDA5B6EFB5277084EA12761D5D8E0AA23E100FE039BB139DE3A2` |
+| Next action | Continue P34 with 1.3.9 farm membership, mixed routes, room prerequisites and co-op. Then handle exclusive expansion paths, personal completion, delivery timing and seasonal choices. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.8 • Guild targets during mine trips
+
+[Mining trips](ROUTES.md#guild-progress-on-a-mining-trip) can serve six verified Guild groups. The guide checks the board, personal counters, compatible floors, gear and available time. An isolated guide reveal no longer exposes a concealed Guild task to Routes. A changing kill tally invalidates a pending scan. Unverified groups remain in the guide.
+
+Reproduced the visibility issue. The installed board and mine evidence passed with [720 depth and group cases](TESTS.md#138-guild-hunting), 156,294 offline checks in total, 289 lifecycle assertions, 644 event checks, 1,953 paths, the read-only audit (235 roots and 362 bodies), package checks and both previews. Seven paired runs per profile matched 1.3.7 on benchmark task order. Median panel, guide and full times were 81.81 → 80.22, 121.32 → 122.03 and 134.22 → 136.00 ms. The same 896 example event IDs were present. These checks do not verify live spawns or every possible monster group.
+
+The owner raised mutually exclusive progression. The next passes prioritize the base game and expansion branch audit. The on-disk game code writes JojaMember, and the save field uses case-sensitive string lookup. Several Expanded lookups in this patch still ask for the differently capitalized token used by the content pack.
 
 ## 1.3.7 • Following expansion goals
 

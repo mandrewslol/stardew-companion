@@ -114,6 +114,20 @@ foreach (var change in transitions)
     Check(!ReferenceEquals(before, session.Book) && session.RouteReady && store.Writes == 0,
         "publication recovers on a fresh observation without writing progress");
 }
+{
+    var store = Reset();
+    store.Value = new() { Walkthrough = true };
+    using var session = new Session(store, new());
+    var before = session.Book;
+    Scanner.StaleGuild = true;
+    for (uint i = 1; i < 12; i++) session.Tick(i);
+    Check(Scanner.Releases > 0 && ReferenceEquals(before, session.Book) && store.Writes == 0,
+        "a Guild tally changed during scanning cannot publish stale hunting advice");
+    Scanner.StaleGuild = false;
+    for (uint i = 12; i < 50; i++) session.Tick(i);
+    Check(!ReferenceEquals(before, session.Book) && session.RouteReady && store.Writes == 0,
+        "a stable Guild observation allows the scan to recover");
+}
 #endif
 {
     var store = Reset();
@@ -686,7 +700,7 @@ namespace StardewCompanion
             Reads = Releases = 0;
             First = Finish = Probe = Release = null;
             Funds = 100;
-            Fault = SkipOptional = Omit = Early = Pickup = StalePickup = Machine = false;
+            Fault = SkipOptional = Omit = Early = Pickup = StalePickup = StaleGuild = Machine = false;
             AfterEarly = null;
         }
         public List<Page> Pages { get; } = new();
@@ -695,6 +709,8 @@ namespace StardewCompanion
         public bool Partial => Fault;
         public bool HarvestChanged() => StalePickup;
         public static bool StalePickup;
+        public bool GuildChanged() => StaleGuild;
+        public static bool StaleGuild;
         public bool SkippedRecords => SkipOptional;
         public IEnumerable<int> Run()
         {

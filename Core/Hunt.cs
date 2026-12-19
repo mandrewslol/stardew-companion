@@ -13,6 +13,7 @@ internal sealed record Hunt
     internal int Killed { get; }
     internal string Report { get; }
     internal bool IsOrder => Id.StartsWith("order:", StringComparison.Ordinal);
+    internal bool IsGuild => Id.StartsWith("slay:", StringComparison.Ordinal);
     internal bool NeedsBomb => Monster == "Mummy";
     internal WizardOrder? Wizard { get; private init; }
     internal MineDrops? Drops { get; private init; }
@@ -21,6 +22,32 @@ internal sealed record Hunt
 
     private Hunt(string id, string monster, int total, int killed, string report) =>
         (Id, Monster, Total, Killed, Report) = (id, monster, total, killed, report);
+
+    // A Guild group can include monsters from other areas. Use its full
+    // personal counter, but require each species used by the suggested
+    // ordinary Mines bands to occur verbatim in the loaded target list.
+    internal static string? GuildTarget(string key) => key switch
+    {
+        "Slimes" => "Green Slime",
+        "Bats" => "Bat",
+        "Insects" => "Grub",
+        "DustSpirits" => "Dust Spirit",
+        "Skeletons" => "Skeleton",
+        "Shadows" => "Shadow Brute",
+        _ => null
+    };
+
+    internal static Hunt? Guild(string key, IReadOnlyCollection<string> targets, int total, int killed,
+        bool board, bool reveal)
+    {
+        if (!board || killed < 0 || killed >= total || killed == 0 && !reveal ||
+            GuildTarget(key) is not { } monster || targets.Any(string.IsNullOrWhiteSpace) ||
+            targets.Distinct(StringComparer.Ordinal).Count() != targets.Count) return null;
+        bool Has(string name) => targets.Contains(name, StringComparer.Ordinal);
+        if (!Has(monster) || key == "Slimes" && (!Has("Frost Jelly") || !Has("Sludge")) ||
+            key == "Bats" && (!Has("Frost Bat") || !Has("Lava Bat"))) return null;
+        return new("slay:" + key, monster, total, killed, "");
+    }
 
     internal static Hunt? Quest(string id, string? raw, string? monster, int total, int killed, string? report,
         string? definition = null)
@@ -79,7 +106,9 @@ internal sealed record Hunt
         new(drops.Id, drops.Bones ? "Skeleton" : "Grub", 100, 0, "")
             { Drops = drops, Preparing = preparing, Until = until };
 
-    internal bool Matches(Page p) =>
+    internal bool Matches(Page p) => IsGuild ?
+        p.Id == Id && p.Subject == Subject.Achievements && p.Days == null && p.Current == Killed &&
+        p.Target == Total && p.Remaining == Total - Killed && (Killed > 0 || p.Hidden) :
         p.Id == Id && p.Subject == Subject.Journal && p.Remaining == (Drops?.Extra ?? Total - Killed) &&
         (Drops != null ? p.Current == Drops.Collected + Drops.Donated && p.Target == 200 &&
             p.Days == (Drops.Days == 1 ? 0 : (int?)null) && p.Trip?.Close == Until :
@@ -88,11 +117,13 @@ internal sealed record Hunt
             IsOrder ? p.Current == 0 && p.Target == 1 : p.Current == null && p.Target == null) &&
         (!Id.StartsWith("order:" + Festival + ".", StringComparison.Ordinal) || p.Days == 0);
 
-    internal string Counter => Drops != null ? (Preparing ? $"Reach floor {Drops.First} first. " : "") + Drops.Counter :
+    internal string Counter => IsGuild ? $"Your Guild total • {Killed}/{Total}. {Total - Killed} left." :
+        Drops != null ? (Preparing ? $"Reach floor {Drops.First} first. " : "") + Drops.Counter :
         Preparing ? "Reach floor 50 to open the ghost search." : Wizard?.Counter ?? $"{Total - Killed} left • {Monster}" +
         (Report == "" ? "." : $". Report to {Report} once the journal confirms the count.");
 
-    internal string Advice => Preparing ? "Follow ladders down. Save your next elevator checkpoint every five floors." :
+    internal string Advice => Id == "slay:Slimes" ? "Look for slimes on the indicated floors." :
+        Preparing ? "Follow ladders down. Save your next elevator checkpoint every five floors." :
         Drops?.Advice ?? Wizard?.Hint ?? Monster switch
     {
         "Haunted Skull" => "Cross the repaired bridge east of the lake and enter the Quarry Mine. Watch for flying skulls.",
@@ -112,6 +143,7 @@ internal sealed record Hunt
 
     private (int First, int Last) Floors => Preparing && Drops != null ? (0, Drops.First - 5) : Monster switch
     {
+        "Green Slime" when Id == "slay:Slimes" => (0, 115),
         "Green Slime" => (0, 25),
         "Grub" => (15, 25),
         "Bat" => (30, 115),
@@ -128,14 +160,16 @@ internal sealed record Hunt
         var (first, last) = Floors;
         if (first < 0 || deepest < first) return -1;
         int lift = deepest / 5 * 5;
-        if (Wizard?.Jelly == true && !Overlaps(lift, deepest)) return deepest >= 5 ? 5 : 0;
+        if (SlimeBands && !Overlaps(lift, deepest)) return deepest >= 5 ? 5 : 0;
         return lift > last ? first : lift;
     }
+
+    private bool SlimeBands => Wizard?.Jelly == true || Id == "slay:Slimes";
 
     internal bool Overlaps(int checkpoint, int deepest) =>
         checkpoint >= 0 && checkpoint <= deepest && checkpoint >= Floors.First && checkpoint <= Floors.Last &&
         (!Preparing || checkpoint == deepest / 5 * 5) &&
-        (Wizard?.Jelly != true || checkpoint is < 30 or >= 40 and < 70 or >= 80);
+        (!SlimeBands || checkpoint is < 30 or >= 40 and < 70 or >= 80);
 
     // Keep the active elevator segment if it offers this target. Otherwise
     // use a known unlocked checkpoint in its habitat for a dedicated hunt.

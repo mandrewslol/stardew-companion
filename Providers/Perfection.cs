@@ -17,9 +17,11 @@ internal sealed partial class Scanner
             var n = new PerfectionCount(current, target);
             results.Add(key, n);
             string progress = n.Known ? $"{current}/{target}" : "Count unconfirmed";
+            var children = links.ToArray();
             Add("perfection:" + key, Subject.Perfection, title,
                 $"{progress}  •  {weight}% of Perfection\n\n{instructions}",
-                n.Known ? State.Reference : State.Check, n.Progress, links: links.ToArray(),
+                n.Known ? State.Reference : State.Check, n.Progress, links: children,
+                goalSteps: key == "monsters" ? children : null,
                 guideOnly: true, pack: "Base", current: n.Known ? current : null, target: target,
                 weight: weight, catalogue: true);
         }

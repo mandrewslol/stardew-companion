@@ -148,7 +148,7 @@ internal sealed record MineRun
 
     internal static bool IsRun(Page page) =>
         page.Mine != null || page.Trip?.Choice is Cavern or Mountain or Hunt.Quarry or ForestHunt.Choice ||
-        page.Trip?.Choice == "mine:descent" && page.Remaining > 0;
+        page.Trip?.Choice == "mine:descent" && (page.Remaining > 0 || page.Subject == Subject.Achievements);
 
     internal static bool Verified(Page p)
     {
@@ -178,6 +178,11 @@ internal sealed record MineRun
         if ((!carriedPickaxe && Forest == null) || !visited || page.Trip != null || page.Mine != null ||
             Forest != null && Combat == null) return null;
         var route = page with { Mine = this, Trip = permit(Visit), Place = Visit.Map, Steps = Steps() };
+        if (Combat?.IsGuild == true)
+        {
+            if (page.State != State.Reference || page.Subject != Subject.Achievements) return null;
+            route = route with { State = State.Today, Action = page.Title };
+        }
         return Verified(route) ? route : null;
     }
 

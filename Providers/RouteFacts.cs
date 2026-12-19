@@ -181,8 +181,10 @@ internal sealed partial class Scanner
             var page = Pages[i];
             if (mineRuns.TryGetValue(page.Id, out var run))
             {
-                // Retain every journal counter even if travel or gear is missing.
-                Pages[i] = run.Route(page, pick, JournalVisited(run.Visit.Map), t => AccessibleTrip(t, page.Id)) ?? page;
+                // Keep the counter if the trip fails its final timing or access check.
+                // A Guild tally alone is never advice to go hunting today.
+                Pages[i] = run.Route(page, pick, JournalVisited(run.Visit.Map), t => AccessibleTrip(t, page.Id))
+                    ?? (run.Combat?.IsGuild == true ? page with { GuideOnly = true, Remaining = 0 } : page);
                 continue;
             }
             // Recheck every prebuilt catch while the original trip is attached.

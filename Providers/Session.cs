@@ -495,7 +495,7 @@ internal sealed class Session : IDisposable
             Only, dayOfMonth: Game1.dayOfMonth, here: Here);
         yield return 0;
         if (Stale() || revision != visibilityRevision) yield break;
-        if (scanner.HarvestChanged())
+        if (scanner.HarvestChanged() || scanner.GuildChanged())
         {
             dirty = true;
             yield break;
