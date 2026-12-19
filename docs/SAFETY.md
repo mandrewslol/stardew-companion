@@ -1,4 +1,4 @@
-# Save safety and mod compatibility for 1.2.62
+# Save safety and mod compatibility for 1.2.63
 
 **Scope** — Windows, Stardew Valley 1.6.15 and SMAPI 4.5.2. See the [current candidate and hash](STATUS.md) for the latest verified build. The review uses compiled code, installed assembly metadata and isolated tests. Live behavior still needs checking in the owner's game.
 

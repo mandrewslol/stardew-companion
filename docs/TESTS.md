@@ -226,6 +226,10 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.2.63 Gathering detours
+
+[Detour checks](../Tests/ForageBreakChecks.cs) compare 76 combinations of pickup cost, opening time and urgency against independent walk times. Check local ties, changing opportunities, hidden or dismissed goals, incomplete scans and scene entrances. In a disposable farm, open a later appointment while missing seasonal forage and compare the suggested departure with the walk after a pickup.
+
 ## 1.2.62 Fishing choices
 
 - [Independent schedules](../Tests/FishingScheduleChecks.cs) compare 768 combinations of fishing windows, town and beach errands, deadlines and an optional chest. Replay each selected stop and pickup. Require examples where a different location or later window strictly improves the trip.

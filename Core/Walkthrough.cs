@@ -121,8 +121,9 @@ internal sealed partial class TaskBoard
         return page.Options > 0 ? needs.Take(page.Options) : needs;
     }
 
-    // Suggest only a search in the area we're already visiting. It can
-    // fill some of an opening wait, but never supplies a promised delivery.
+    private ForageBreak? SearchDuringWait(RoutePlan trip, int index) =>
+        travel == null ? null : ForageBreak.Choose(trip, travel, index, VisibleTasks.Where(p => Preparatory(p) && Consider(p)));
+
     private string? WhileWaiting(RoutePlan trip, int index)
     {
         if (travel == null) return null;
@@ -135,15 +136,7 @@ internal sealed partial class TaskBoard
             return $"Wait outside. {action} around {Rules.Time(trip.Path.Arrival[index])}.";
         }
         if (spare < 30) return null;
-        string map = stop.Map;
-        var items = VisibleTasks.Where(p => Preparatory(p) && Eligible(p) && !skipped.Contains(p.Id) &&
-                !progress.Deferred(p.Id))
-            .SelectMany(p => ForageNeeds(p, map)).Select(n => n.Label)
-            .Distinct(StringComparer.Ordinal).Take(3).ToArray();
-        if (items.Length == 0) return null;
-        int until = RouteFacts.Minutes(trip.Path.Arrival[index]) - 10;
-        return $"While waiting in {RouteTravel.Label(map)}, look nearby for {string.Join(", ", items)}. " +
-            $"Spawns vary. Stop by {Rules.Time(until / 60 * 100 + until % 60)}.";
+        return SearchDuringWait(trip, index)?.Describe(trip, index);
     }
 
     private static Suggestion GatherRow(Suggestion row, Preparation prep, int index)
@@ -268,6 +261,7 @@ internal sealed partial class TaskBoard
         bool waiting = plan != null && !deadline && RoutePlanner.Waiting(plan, travel);
         var prep = plan == null || waiting || plan.Path.Order.All(p => p.Trip!.Choice.StartsWith("board:", StringComparison.Ordinal))
             ? Prepare(pool) : null;
+        if (waiting && prep != null && SearchDuringWait(plan!, 0) != null) prep = null;
         if (waiting && prep != null) plan = null;
         if (plan != null && prep is { Map: not null, Order.Length: > 1 } && !deadline)
             plan = null;

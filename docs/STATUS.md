@@ -2,14 +2,22 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Planning only** after P34 1.2.62. The continuous goal stays stopped. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
+| Mode | **P34 implementation authorized through 1.2.68**. The owner requested six sequential patches covering gathering detours, acquisition choices, crowded days, prerequisite impact, seasonal lookahead and an expansion script audit. Verify, archive and push each patch, then stop after 1.2.68. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.62 (`dist/StardewCompanion-1.2.62-F1347AD4.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `F1347AD4B2111899E0DEF9BF7722782D6A44673FE88D4437829B11FA686ECFB7` |
-| Next action | For a future P34 pass, compare eligible gathering detours against timed appointments and pickup costs. Keep uncertain finds separate from supplies on hand. |
+| Release | Stardew Companion 1.2.63 (`dist/StardewCompanion-1.2.63-A665D779.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `A665D7795E7B24A2A59174CE04692EE493CD75D63237C256CF43D044AA48CA38` |
+| Next action | P34 1.2.64. Compare acquisition methods. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.63 • Gathering during an opening wait
+
+[ForageBreak](../Core/ForageBreak.cs) compares nearby searches after planned pickups. [Walkthrough](../Core/Walkthrough.cs) keeps the appointment and gives a departure time. A find cannot pay for a promised handoff. The route reserves at least twenty minutes for searching and ten minutes of leeway. It limits extra travel to one hour and protects entry scenes.
+
+The Windows release checks for this series use `pwsh -NoProfile -File Build.ps1 -Package`, both `Tests/Preview.ps1 -Verify` modes and `Tests/CompareLoading.ps1 -Rounds 7` against the immediately preceding tag with both journal reports. Each installable ZIP contains the DLL and manifest. `Snapshot.ps1` checks the local source archive. No deployment, game launch or real saves. Comparison timings use synthetic scanner inputs. Actual travel, spawns, farm loading and runtime patches need owner tests.
+
+1.2.63 passed 152,959 checks including [76 detour comparisons](../Tests/ForageBreakChecks.cs), 287 lifecycle assertions, 641 eligibility checks and 1,953 shortest paths. The safety audit covered 235 roots, 362 bodies or signatures and 50 review points. Both previews passed. All 1,116 records, 76 target slots, 66 harvest inputs and 845 grouped or linked examples were retained with task IDs and order unchanged in three profiles. Median final panel time was 81.161 ms against 79.294 ms for 1.2.62.
 
 ## 1.2.62 • Fishing around other appointments
 
