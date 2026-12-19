@@ -21,6 +21,22 @@ The in-game [Perfection tracker](https://stardewvalleywiki.com/Perfection) has e
 
 In co-op the best farmer can differ by component. Two half collections cannot be pooled to claim one full collection. Separate farm buildings and shared walnut progress from personal counters, journal tasks, mail and scenes. Keep earned progress distinct from Perfection waivers, the two route achievements, the guide's optional stories and the current player's own collections. The broad completion catalogue is a different measure from the official percentage.
 
+### Personal collection credit
+
+Compare [multiplayer Perfection](https://stardewvalleywiki.com/Perfection#Multiplayer) with [individual achievements](https://stardewvalleywiki.com/Achievements). The installed Stats checks read the current player. A personal goal may still use a completed farm category's list of missing local entries. The reverse doesn't follow. A completed farm category has no reason to collect a second set for another farmer.
+
+| Personal award IDs | Installed 1.6.15 counter | When to stop directing collection |
+| --- | --- | --- |
+| 15, 16, 17 | Learned cooking recipe and presence of the recipe output's raw ID in recipesCooked | 10, 25, all |
+| 20, 21, 22 | Positive craft count for each recipe except Wedding Ring | 15, 30, all |
+| 24, 25, 26 | Qualifying Fish objects without the fishing exclusion, keyed by qualified item ID | 10, 24, all species |
+| 27 | Sum of the first count for each qualifying catch | 100, including repeats |
+| 34 | Qualifying produce and forage with the raw item ID present in basicShipped | All qualifying items |
+
+An entry in the farmer's achievements is the final proof of an award. A mod can add recipes after an award. A qualified cooking output may also have a positive dish counter only under its bare ID. Preserve the game's raw-key check for the official score. Explain any discrepancy on the dish page. Sharing a dish ID with an unlearned recipe does not give the player that recipe. Never call the game’s shipping percentage helper for this check. It writes a static field.
+
+For timed orders, SpecialOrder.GetDaysLeft subtracts WorldDate.TotalDays from dueDate while the order is in progress. WorldDate.TotalDays uses GetDaysPlayed. A difference of one is the playable last day. An untimed expansion order can retain a placeholder date. A failed order identifies the attempt by its full key and generation. A team completion identifies the key alone.
+
 ## The town decision
 
 Buying seeds at either shop leaves the storyline open. [Membership](https://stardewvalleywiki.com/JojaMart) is the choice. The base game allows joining after some donations. A [completed room carries over](https://stardewvalleywiki.com/Joja_Community_Development_Form), partial donations give no discount, and there is no Joja equivalent of the Bulletin Board friendship reward. The base game closes membership after the Center is complete. The [Community Center reference](https://stardewvalleywiki.com/Community_Center) also describes a same-day race in multiplayer. Never decide based solely on the building sprite, a visit, a shopper's inventory, a repaired bus or the day of the week.

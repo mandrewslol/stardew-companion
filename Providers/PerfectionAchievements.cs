@@ -4,11 +4,29 @@ namespace StardewCompanion;
 
 internal sealed partial class Scanner
 {
+    // Run after Perfection. An unavailable count must not erase a personal award.
+    private IEnumerable<int> AchievementPages()
+    {
+        foreach (var (n, record) in Game1.achievements.ToArray())
+        {
+            if (string.IsNullOrEmpty(record)) { SkippedRecords = true; continue; }
+            string[] f = record.Split('^');
+            if (f.Length < 2) continue;
+            bool done = p.achievements.Contains(n);
+            bool hidden = !done && !TaskAccess.Achievement(f, p.achievements.Contains);
+            AchievementDetails(n, f[0], f[1], done, hidden);
+        }
+        yield return 0;
+    }
+
     private void AchievementDetails(int n, string title, string description, bool done, bool hidden)
     {
         // The achievement flag alone decides completion. Counts describe what could earn
         // it now and can regress later, e.g. after friendship loss or adding a pack.
+        string pageId = "achievement:" + n;
         string text = description;
+        int? current = null, target = null;
+        bool pending = false;
         var links = new List<string>();
         void Tip(string details, params string[] related)
         {
@@ -17,12 +35,21 @@ internal sealed partial class Scanner
             Add(id, Subject.Achievements, title + " • directions", details,
                 hidden: true, links: related, guideOnly: true);
         }
-        void Collection(string category, string subject, int number, string instructions)
+        void Collection(string category, int number, string instructions, string recheck)
         {
             links.Add("perfection:" + category);
-            var (recorded, total) = totals.GetValueOrDefault(subject);
-            if (total > 0) text += $"\nYour indexed entries • {recorded}/{(number == 0 ? total : number)}.";
-            text += "\n" + instructions;
+            if (personalCollections.TryGetValue(category, out var count) && count.Known)
+            {
+                current = count.Current;
+                target = number == 0 ? count.Target : number;
+                text += $"\nYour record • {current}/{target}.";
+                pending = !done && PerfectionRules.AwardPending(pageId, current, target);
+            }
+            else text += "\nYour collection count is unconfirmed.";
+            if (pending)
+                text += "\nYou meet the target, but the award is still unconfirmed. Check Achievements " + recheck;
+            else if (!done)
+                text += "\n" + instructions;
         }
         switch (n)
         {
@@ -43,8 +70,9 @@ internal sealed partial class Scanner
                 links.Add("perfection:friendship");
                 break;
             case 15 or 16 or 17:
-                Collection("cooking", "Cooking", n == 15 ? 10 : n == 16 ? 25 : 0,
-                    "Learn new recipes and cook one batch of each. Repeating the same dish cannot raise the variety count.");
+                Collection("cooking", n == 15 ? 10 : n == 16 ? 25 : 0,
+                    "Learn new recipes and cook one batch of each. Repeating the same dish cannot raise the variety count.",
+                    "after you next cook a dish.");
                 break;
             case 18 or 19:
                 text += $"\nHome upgrade level • {p.HouseUpgradeLevel}/{(n == 18 ? 1 : 2)}. Ask Robin for the next upgrade." +
@@ -52,18 +80,26 @@ internal sealed partial class Scanner
                 links.Add("home");
                 break;
             case 20 or 21 or 22:
-                Collection("crafting", "Crafting", n == 20 ? 15 : n == 21 ? 30 : 0,
-                    "Craft at least one batch of each new recipe. Check the crafting menu with advanced crafting information enabled.");
+                Collection("crafting", n == 20 ? 15 : n == 21 ? 30 : 0,
+                    "Craft at least one batch of each new recipe. Check the crafting menu with advanced crafting information enabled.",
+                    "after you next craft an item.");
                 break;
             case 24 or 25 or 26:
-                Collection("fishing", "Fishing", n == 24 ? 10 : n == 25 ? 24 : 0,
-                    "Choose an uncaught species in Fishing. Catch it with a rod or a crab pot as appropriate.");
+                Collection("fishing", n == 24 ? 10 : n == 25 ? 24 : 0,
+                    "Choose an uncaught species in Fishing. Catch it with a rod or a crab pot as appropriate.",
+                    "after your next catch with a rod.");
                 break;
             case 27:
-                long catches = Game1.objectData.Where(pair => pair.Value?.Type == "Fish" && !pair.Value.ExcludeFromFishingCollection)
-                    .Sum(pair => p.fishCaught.TryGetValue(Rules.ObjectId(pair.Key), out var record) && record is { Length: > 0 }
-                        ? (long)record[0] : 0L);
-                text += $"\nCollection catches • {catches}/100. Repeat catches of eligible species count.";
+                long? catches = 0;
+                foreach (var (key, data) in Game1.objectData)
+                    if (data?.Type == "Fish" && !data.ExcludeFromFishingCollection)
+                        catches += PerfectionRules.CatchCount(p.fishCaught.TryGetValue(Rules.ObjectId(key), out var record), record);
+                target = 100;
+                current = catches is >= 0 and <= int.MaxValue ? (int)catches.Value : null;
+                pending = !done && PerfectionRules.AwardPending(pageId, current, target);
+                text += current == null ? "\nYour catch total is unconfirmed." :
+                    $"\nCollection catches • {current}/100. Repeat catches of eligible species count.";
+                if (pending) text += "\nYou meet the target. Check Achievements after your next catch.";
                 links.Add("perfection:fishing");
                 break;
             case 29 or 30:
@@ -84,7 +120,8 @@ internal sealed partial class Scanner
                 if (todo.Any()) Tip(string.Join("\n", todo.Select(x => $"{Name(x.id)} • {Math.Max(0, (n == 31 ? 15 : 300) - x.count)} more")));
                 break;
             case 34:
-                Collection("shipping", "Shipping", 0, "Ship one of each eligible item through a shipping bin.");
+                Collection("shipping", 0, "Ship one of each eligible item through a shipping bin.",
+                    "the morning after your next shipment.");
                 break;
             case 35:
                 var unread = PerfectionDetails.BookKeys.Where(id => p.stats.Get(id) == 0)
@@ -127,7 +164,8 @@ internal sealed partial class Scanner
                 Tip("Reach farm Perfection and sleep. Once the route opens, head north from the railroad to the summit. This achievement checks your visit separately from the farm score.", "perfection", "waivers");
                 break;
         }
-        Add("achievement:" + n, Subject.Achievements, title, text, history: done ? History.Complete : History.Incomplete,
-            hidden: hidden, links: links.ToArray(), action: "Earn " + title, hint: "Achievement", guideOnly: hidden);
+        Add(pageId, Subject.Achievements, title, text, history: done ? History.Complete : History.Incomplete,
+            hidden: hidden, links: links.ToArray(), action: pending || done ? "" : "Earn " + title, hint: "Achievement",
+            guideOnly: hidden || pending, current: current, target: target);
     }
 }

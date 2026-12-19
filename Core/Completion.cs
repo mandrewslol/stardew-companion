@@ -84,6 +84,10 @@ internal static class CompletionCatalogue
         if (p.Subject == Subject.Perfection || p.Id is "craft:Wedding Ring" or "quest:128" or "quest:129" ||
             p.Id.StartsWith("cart:")) return false;
         if (p.Catalogue || p.Id == "home") return true;
+        // An accepted optional order replaces its catalogue page until the
+        // attempt ends. A rotating offer is still just an invitation.
+        if (p.Subject == Subject.Journal && p.OptionalGoal && !p.Excluded && !p.Posting &&
+            p.History == History.Incomplete && p.Id.StartsWith("order:", StringComparison.Ordinal)) return true;
         if (p.Subject is Subject.Journal or Subject.Events) return false;
         // The individual notes already count. These temporary group hints
         // disappear when the last note is read.

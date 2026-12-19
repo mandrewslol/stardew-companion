@@ -5,11 +5,21 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.10 (`dist/StardewCompanion-1.3.10-57CA2CDF.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `57CA2CDFDFC666635355886646ADFC0FB70B49A6A0DC2A1C3DD7B3CB11C68031` |
-| Next action | Continue P34 from the 1.3.10 milestone. Prioritize individual versus shared achievement credit, closed orders and remaining recipe recovery. Check recommended paths against the story research before releasing each improvement. |
+| Release | Stardew Companion 1.3.11 (`dist/StardewCompanion-1.3.11-5B21E3C8.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `5B21E3C82275E741A2203A169FA083FD65EF3CBB234122A3558AC8E7FBA43748` |
+| Next action | Continue P34 with 1.3.12. Check multi-recipient delivery order against walking time, venue closure and moving recipients. Test a route with three stops that must visit the closest pair together. Check for stale directions after a denied entrance. Then review seasonal fishing. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.11 • Personal records and special orders
+
+[Completion](COMPLETION.md#personal-achievements) follows the current farmer's missing entries even after another farmer finishes a collection. A met target can stop further reminders while the actual award remains unconfirmed. The guide distinguishes a learned recipe from a shared dish counter, treats malformed catch counts as unknown and checks both [Guild recovery paths](research/GUILD.md).
+
+Reproduced a stuck Follow with a completed team order, dotted key and negative generation. Follow now recognizes exact records and retires failed or expired attempts without transferring them to later jobs. [StoryOrders](../Core/StoryOrders.cs) checks ten Expanded and twelve Ridgeside hooks, including the town alternatives, active team orders and personal versus host evidence. Accepted optional requests remain available in F8.
+
+The initial installed Guild check counted JSON properties incorrectly. After correcting that test, both the focused audit and the full run passed. [Verification](TESTS.md#1311-personal-records-and-special-orders) included 156,856 offline checks, 307 lifecycle assertions, 646 event checks, 1,953 paths, the read-only audit (235 roots and 362 bodies), both previews and packaging. The 1,116 story records, phases and postings, 430 earlier-scene references and 845 grouped or linked event examples were preserved. Seven pairs per profile matched 1.3.10 on task IDs and order. Median panel, guide and full times were 80.39 → 80.88, 118.82 → 118.22 and 132.17 → 131.98 ms.
+
+No live game, save, deployment or Vortex test. Timing on an actual farm, co-op reconnects, delayed awards, modified event grants and release of expired orders during overnight processing need live checks. Story references and synthetic trips cannot establish complete or optimal coverage.
 
 ## 1.3.10 • Choices, co-op and optional stories
 

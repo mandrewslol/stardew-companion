@@ -27,28 +27,39 @@ internal sealed partial class Scanner
             if (++n % 15 == 0) yield return 0;
         }
     }
+    private int? DishCount(string id) => p.recipesCooked.TryGetValue(id, out int count) ? count : null;
+
     private void Recipe(string key, string id, string[] f, bool cooking, int episode)
     {
         string pageId = (cooking ? "cook:" : "craft:") + key;
         bool details = full || Tracked(pageId);
+        string[] outputs = f[2].Split(' ', StringSplitOptions.RemoveEmptyEntries);
         bool learned = (cooking ? p.cookingRecipes : p.craftingRecipes).TryGetValue(key, out int count);
-        if (cooking) p.recipesCooked.TryGetValue(id.StartsWith("(O)") ? id[3..] : id, out count);
+        bool complete = learned && count > 0;
+        bool disputed = false;
+        if (cooking)
+        {
+            var dish = PerfectionRules.Cooking(learned, outputs[0], DishCount);
+            count = dish.Count;
+            complete = dish.Complete;
+            disputed = complete != dish.TrackerCredit;
+        }
         var subject = cooking ? Subject.Cooking : Subject.Crafting;
         string pack = AcquisitionGuide.Pack(id);
-        if (cooking || key != "Wedding Ring") Track(subject.ToString(), learned && count > 0);
+        if (cooking || key != "Wedding Ring") Track(subject.ToString(), complete);
         string title = Name(id);
         if (title == id) title = key;
         var body = new StringBuilder(320);
         body.Append(learned ? "Recipe learned." : "Recipe not learned.");
-        if (cooking) body.Append($" Cooked {count} times.");
+        if (cooking) body.Append($" Dish cooked {count} times.");
         else body.Append($" Crafted quantity • {count}.");
-        string[] outputs = f[2].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (disputed) body.Append(" The dish count and the recipe key used for Perfection disagree. Check the tracker before repeating this dish.");
         int yieldCount = outputs.Length == 2 && int.TryParse(outputs[1], out int batch) && batch > 1 ? batch : 1;
         if (yieldCount > 1) body.Append($" Makes {yieldCount} per batch.");
         var links = ItemLinks(id).ToList();
         int? broadcast = null;
         string[]? learnSteps = null;
-        if (!learned && count == 0)
+        if (!learned)
         {
             string[] source = (f.ElementAtOrDefault(cooking ? 3 : 4) ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
             var hints = new List<string>();
@@ -109,7 +120,7 @@ internal sealed partial class Scanner
             if (details && gap > 0)
             {
                 body.Append($" Short by {gap} in known stock after reserving other ingredients.");
-                if (firstSource.TryGetValue(ingredient, out var how) && (!how.Restricted || !learned && count == 0))
+                if (firstSource.TryGetValue(ingredient, out var how) && (!how.Restricted || !learned))
                     body.Append('\n').Append(how.Text);
                 else if (AcquisitionGuide.Category(ingredient) is { } optionsHint) body.Append('\n').Append(optionsHint);
             }
@@ -144,22 +155,22 @@ internal sealed partial class Scanner
             hint = "TV • Queen of Sauce";
             steps = new[] { "Turn on the TV on Sunday.", "Watch The Queen of Sauce." };
         }
-        else if (learned && count == 0)
+        else if (learned && !complete)
         {
             action = (cooking ? "Cook " : "Craft ") + title;
             hint = cooking ? "Kitchen or cookout kit" : "Crafting menu";
             steps = new[] { cooking ? "Use a kitchen or cookout kit." : "Open the Crafting tab.", "Select " + title + "." };
         }
         Add(pageId, subject, title, body.ToString(),
-            count > 0 ? State.Reference : broadcast == 0 || ready && station ? State.Today : learned && gate.Uncertain != "" ? State.Check : State.Blocked,
-            count > 0 ? History.Complete : History.Incomplete, hidden: !learned && count == 0, links: links.Distinct().ToArray(),
+            complete ? State.Reference : broadcast == 0 || ready && station ? State.Today : learned && gate.Uncertain != "" ? State.Check : State.Blocked,
+            complete ? History.Complete : History.Incomplete, hidden: !learned, links: links.Distinct().ToArray(),
             item: id, source: Origin(id.StartsWith("(O)") ? id[3..] : id), action: action, hint: hint,
             days: broadcast, steps: steps,
             needs: learned ? needs.ToArray() : null, yieldCount: yieldCount,
             guideOnly: !learned && !broadcast.HasValue,
             recipeAccess: station && (!placedCookoutKit || enduring || ready),
-            locked: learned && count == 0 ? gate.Locked : "", uncertain: learned && count == 0 ? gate.Uncertain : "",
-            pack: pack, current: count > 0 ? 1 : 0, target: 1,
+            locked: learned && !complete ? gate.Locked : "", uncertain: learned && !complete ? gate.Uncertain : "",
+            pack: pack, current: complete ? 1 : 0, target: 1,
             catalogue: cooking || key != "Wedding Ring", goalSteps: learnSteps);
     }
 }

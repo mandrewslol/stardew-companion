@@ -54,7 +54,7 @@ internal sealed partial class TaskBoard
     // A broad goal can filter its own visible links, but the summary can
     // never become a stop or bypass an action's own category or access checks.
     private bool Goal(Page p) => p.Subject is Subject.Perfection or Subject.Achievements &&
-        !p.Hidden && p.History == History.Incomplete && !p.PriorCompletion && p.Links is { Length: > 0 } &&
+        !p.Hidden && p.History == History.Incomplete && !p.PriorCompletion && !PerfectionRules.AwardPending(p) && p.Links is { Length: > 0 } &&
         p.Locked == "" && p.Uncertain == "" && Allowed(p) && !prefs.Dismissed.Contains(p.Id);
 
     private HashSet<string>? GoalLinks() => Enabled(Subject.Perfection) || Enabled(Subject.Achievements)
@@ -201,7 +201,8 @@ internal sealed partial class TaskBoard
         }
         if (Walkthrough)
         {
-            if (!state.Partial && FollowedGoalId is { } goal && next.Excludes(goal))
+            if (!state.Partial && FollowedGoalId is { } goal && (next.Excludes(goal) ||
+                AttemptKey(goal) is { } key && next.Excludes("order-guide:" + key) && !next.Pages.ContainsKey(goal)))
                 FollowedGoalId = null;
             var visible = next.ForTasks(prefs.SecretsEnabled);
             if (!state.Partial)

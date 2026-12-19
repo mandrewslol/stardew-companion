@@ -11,6 +11,7 @@ internal sealed partial class Scanner
     // possible drop here must never increase shopUnits or satisfy MaterialGate.
     private readonly Dictionary<string, List<AcquisitionHint>> acquisitionHints = new();
     private readonly Dictionary<string, List<AcquisitionHint>> unlockHints = new();
+    private GuildRecipes? guildRecipes;
     private readonly Dictionary<string, (string Text, bool Restricted)> firstSource = new();
     private bool rsvForage, sveForage;
     private IReadOnlyDictionary<string, SpecialOrderData>? guideOrders;
@@ -105,10 +106,28 @@ internal sealed partial class Scanner
         sveForage = helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString() == "1.15.11";
         Try("recipe mail", RecipeMail);
         yield return 0;
+        if (Mod("supert.adventureguildexpanded"))
+            Try("Guild recipe gates", () =>
+            {
+                bool Active(string id) => p.questLog.Any(q => q != null && !q.destroy.Value && !q.completed.Value &&
+                    !q.dailyQuest.Value && q.id.Value == id);
+                guildRecipes = GuildRecipes.Start(helper.ModRegistry.Get("supert.adventureguildexpanded")?.Manifest.Version.ToString(),
+                    Game1.year, communityBranch,
+                    Game1.MasterPlayer.hasCompletedCommunityCenter() || Utility.HasAnyPlayerSeenEvent("191393"),
+                    Utility.hasFinishedJojaRoute(), new(p.eventsSeen.Contains, Has, Active, MarriedToZinnia: p.spouse == "Zinnia"));
+            });
         foreach (string map in new[] { "Farm", "FarmHouse", "Town", "ScienceHouse", "Mountain", "Saloon",
             "Custom_GE_MonsterResearchWing", "Custom_ForbiddenMaze" })
         {
             Try("recipe scenes", () => RecipeScenes(map));
+            yield return 0;
+        }
+        if (guildRecipes != null)
+        {
+            foreach (var (key, cooking, id, fields) in recipeRows)
+                if (!cooking && GuildRecipes.Known(key) && !p.craftingRecipes.ContainsKey(key) &&
+                    guildRecipes.Source(key, id, fields) is { } source)
+                    UnlockSource("craft:" + key, source);
             yield return 0;
         }
         foreach (var (machine, data) in DataLoader.Machines(Game1.content))
@@ -257,8 +276,6 @@ internal sealed partial class Scanner
             UnlockSource(AcquisitionGuide.SusanRecipe, new(letter.Advice, new[] { letter.Id, "person:Susan" },
                 GoalStep: letter.Id));
         }
-        var orderPages = Pages.Where(p => p.Id.StartsWith("order:", StringComparison.Ordinal) ||
-            p.Id.StartsWith("finished:", StringComparison.Ordinal)).Select(p => p.Id).ToArray();
         foreach (var (key, order) in GuideOrders)
         {
             if (order.Rewards == null) continue;
@@ -268,8 +285,7 @@ internal sealed partial class Scanner
                     !mail.TryGetValue(letter, out var text) || AcquisitionGuide.MailRecipe(text) is not { } recipe) continue;
                 string? title = OrderText(order.Name);
                 if (string.IsNullOrWhiteSpace(title) || title.Contains('{')) title = Place(key);
-                string prefix = "order:" + key + ".", done = "finished:" + key;
-                var links = orderPages.Where(id => id.StartsWith(prefix, StringComparison.Ordinal) || id == done).ToArray();
+                var links = journalOrders.TryGetValue(key, out string? record) ? new[] { record } : Array.Empty<string>();
                 UnlockHint(recipe, p.team.completedSpecialOrders.Contains(key) ?
                     "Your team completed “" + title + "”. Check the mail for the recipe." :
                     "Complete the special order “" + title + "” and check the mail.", links);
@@ -285,14 +301,17 @@ internal sealed partial class Scanner
         {
             if (string.IsNullOrEmpty(script) || !script.Contains("Recipe ", StringComparison.Ordinal)) continue;
             string scene = key.Split('/', 2)[0];
-            bool choice = scene == "9280008_gabe";
-            if (choice) scene = "9280008";
-            if (!choice && !key.Contains('/')) continue; // scripted branches need an identified parent
+            bool branch = key == "9280008_gabe";
+            if (!branch && !key.Contains('/')) continue;
             foreach (string segment in script.Split('/'))
                 if (AcquisitionGuide.CommandRecipe(segment) is { } recipe)
-                    UnlockHint(recipe, (choice ? "Follow Gabriel's branch of the scene in " : "Check the scene in ") +
-                        EventPlace(map) + " (event " + scene + "). See the linked event for its requirements.",
-                        "event:" + scene);
+                {
+                    if (recipe.StartsWith("craft:", StringComparison.Ordinal) && GuildRecipes.Known(recipe[6..]))
+                        guildRecipes?.Observe(map, key, recipe[6..]);
+                    else if (!branch)
+                        UnlockHint(recipe, "Check the scene in " + EventPlace(map) + " (event " + scene +
+                            "). See the linked event for its requirements.", "event:" + scene);
+                }
         }
     }
 }

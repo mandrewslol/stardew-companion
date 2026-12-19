@@ -2,6 +2,16 @@
 
 Recipes appear in the cooking and crafting checklists. The optional Wedding Ring is excluded from the totals.
 
+### Personal achievements
+
+In co-op, another farmer can finish a [Perfection category](https://stardewvalleywiki.com/Perfection#Multiplayer) while you still have entries to collect. Follow your own cooking, crafting, fishing or shipping achievement to see what you can work on. Once you meet the target, the guide waits for your award record. The 100-catch goal accepts repeats.
+
+If you have the Guild expansion, a choice earlier in the story can change where you learn a recipe. Reveal a missing recipe to check its requirements. Buying the product doesn't teach you to craft it.
+
+### Special orders
+
+You can find accepted optional requests under Optional in F8. Follow stops when an attempt fails or expires. A new posting can appear on its own. If the farm has advanced beyond a one-time order without a completion record, the guide can explain the closed path without checking it off.
+
 ### Community Center or Joja
 
 Buying items at either store leaves the choice open. While bundles are available, Follow can point you to a donation in an open room to unlock the next one. When the host buys a membership, the guide pauses the old path while the game processes it. Confirmed membership switches the repair checklist to development projects. A completed room keeps its repair. Partially filled rooms give no discount on the [development form](https://stardewvalleywiki.com/Joja_Community_Development_Form).

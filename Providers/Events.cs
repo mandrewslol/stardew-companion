@@ -326,6 +326,14 @@ internal sealed partial class Scanner
                 sve && id==Townhouse.Start ? map=>map=="JojaMart" && TownhouseStore() :
                 scene is { Script: false } && Interiors.Known(scene.Map) ? FirstVisit(scene.Map) : visited;
             var best = EventRules.Best(variants, access, (int)Game1.season);
+            // The pack's town token lives outside the key. Check the same
+            // grants as the recipe guide after the real entry queue is built.
+            bool recovery = age && GuildRecipes.Recovery(id);
+            bool holdRecovery = recovery && !seen && (guildRecipes == null || variants.Count != 1 ||
+                !eventCache.TryGetValue(best.Map, out var keys) || !keys.Any(key => guildRecipes.CanRecover(id, best.Map, key)));
+            if (recovery) safe = false;
+            if (holdRecovery && best.State is State.Now or State.Today)
+                best = EventEntry.Check(best, "Confirm the Guild recipe reward and completed town route.");
             if (!seen && best.Uncertain == "" && best.Locked == "" && best.HasProgressGate &&
                 best.State is State.Check or State.Now or State.Today)
             {
@@ -336,7 +344,7 @@ internal sealed partial class Scanner
             // Hidden can review only otherwise actionable trips. A reveal must
             // not turn an unknown script, repeat or duplicate into a new task.
             bool review = best.Locked != "" || best.Uncertain != "";
-            bool task = !seen && hostOnly != true && EventRules.Suggest(facts, id, review
+            bool task = !seen && !holdRecovery && hostOnly != true && EventRules.Suggest(facts, id, review
                     ? best with { State = State.Now, Days = 0, Locked = "", Uncertain = "" } : best,
                 review || access(best.Map), sve, rsv, age);
             if (task && JournalRoutes.Duplicates(id, activeQuest)) task = false;
@@ -401,6 +409,11 @@ internal sealed partial class Scanner
                 body.Append(facts.Seen("9280008")
                     ? "\n\nThe decision is already recorded. A later request may remain in the journal. Check your current progress."
                     : "\n\nReturn to the farm before taking a Slime Soul into the research wing. This keeps the handoff available for the request.");
+            if (recovery && !seen)
+            {
+                body.Append("\n\nComplete the Community Center or Joja projects and see both siblings' 2, 4, 6 and 8 heart scenes. Dating is optional.");
+                if (holdRecovery) body.Append(" The recipe visit is unconfirmed.");
+            }
             if (age && id == "9280008" && !seen)
             {
                 links = links.Prepend("quest:9280006").ToArray();
@@ -761,6 +774,8 @@ internal sealed partial class Scanner
                 "9280006" => "Slime Gem research",
                 "9280007" => "Research follow-up",
                 "9280008" => "Slime Soul research",
+                GuildRecipes.SoulsVisit => "Guild research recipes",
+                GuildRecipes.SeedsVisit => "Slime Heart Seeds recipe",
                 "9280011" or "9280012" => "The Wizard's help",
                 "9280020" => "True Slime Energy",
                 _ => null

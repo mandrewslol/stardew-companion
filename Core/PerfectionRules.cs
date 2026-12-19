@@ -7,8 +7,33 @@ internal readonly record struct PerfectionCount(int? Current, int? Target)
         Current == Target ? History.Complete : History.Incomplete;
 }
 
+internal readonly record struct CookingRecord(bool Learned, int Count, bool TrackerCredit)
+{
+    internal bool Complete => Learned && Count > 0;
+}
+
 internal static class PerfectionRules
 {
+    internal static string? PersonalTracker(string id) => id switch
+    {
+        "achievement:15" or "achievement:16" or "achievement:17" => "perfection:cooking",
+        "achievement:20" or "achievement:21" or "achievement:22" => "perfection:crafting",
+        "achievement:24" or "achievement:25" or "achievement:26" => "perfection:fishing",
+        "achievement:34" => "perfection:shipping",
+        _ => null
+    };
+
+    internal static bool AwardPending(string id, int? current, int? target) =>
+        target > 0 && current >= target && (PersonalTracker(id) != null || id == "achievement:27");
+
+    internal static bool AwardPending(Page page) => page.Subject == Subject.Achievements &&
+        page.History != History.Complete && AwardPending(page.Id, page.Current, page.Target);
+
+    // A missing species and an unreadable existing entry have different
+    // consequences for repeat catches, catch limits and the personal guide.
+    internal static int? CatchCount(bool recorded, int[]? values) =>
+        !recorded ? 0 : values is { Length: > 0 } && values[0] > 0 ? values[0] : null;
+
     // Keep both the order and the single-precision arithmetic of Utility.percentGameComplete.
     public static readonly (string Key, string Title, int Weight)[] Criteria =
     {
@@ -77,6 +102,18 @@ internal static class PerfectionRules
     // Cooking checks the raw output token, including any type prefix supplied by the pack.
     public static string? Output(string? recipe) => recipe?.Split('/', 4).ElementAtOrDefault(2)?
         .Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+
+    // A learned recipe and a positive dish count are separate evidence.
+    // A qualified object token can have its dish count stored under the
+    // bare object ID. Do not add both counters or change the game's score.
+    public static CookingRecord Cooking(bool learned, string output, Func<string, int?> read)
+    {
+        int? exact = read(output);
+        int count = exact.GetValueOrDefault();
+        if (count <= 0 && output.Length > 3 && output.StartsWith("(O)", StringComparison.Ordinal))
+            count = read(output[3..]).GetValueOrDefault();
+        return new(learned, Math.Max(0, count), learned && exact.HasValue);
+    }
 
     // The game's denominator is always Count - 1, even for a pack that removed the ring.
     public static int? CraftTarget(int count, bool ringPresent) => ringPresent && count > 1 ? count - 1 : null;

@@ -199,6 +199,12 @@ Direct inspection of the installed `RidgesideVillage.dll`, `Dateables.NPC_engage
 
 [PerfectionRules](../../Core/PerfectionRules.cs#L45) and [Perfection](../../Providers/Perfection.cs#L91) model the best individual score per category. Do not pool two partial friendship lists. The active character data gives 2,000 points for romance candidates and 2,500 for other counted characters. A dynamic social gate can still contribute when an NPC cannot presently be met. Respect explicit exclusions and keep uncertain conditions unknown. A blocked Kiwi introduction can therefore affect official friendship even if a personal story entry becomes optional. Never remove a person from the official denominator simply to make the optional story total attainable.
 
+## Twelve event-created orders
+
+[StoryOrders](../../Core/StoryOrders.cs) checks the host's received rewards and follow-up scenes. O37–628 has eleven one-time rewards for the cart, two greenhouse projects, Daia and seven distinct crystals. The first greenhouse has no matching end scene in the order table. The seven colors share a follow-up, but an individual reward covers only one color. The final flame project at O2463–2485 has an empty reward list. Its scripted host follow-up provides the closure signal. A guest's record cannot substitute for the host's.
+
+The order guide retains actual team progress and active jobs. Missing host evidence does not establish failure. An inferred closure never awards completion or creates a delivery.
+
 ## Regression cases in priority order
 
 These are proposed checks. Use synthetic states, keep the current spoiler and relationship settings in each case and do not edit a live save.

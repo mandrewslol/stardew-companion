@@ -71,15 +71,6 @@ internal sealed partial class Scanner
             Add("tool:" + id, Subject.Skills, Name(id), $"Current upgrade level • {level}.\n" + stock.Summary(id),
                 links: ItemLinks(id));
         yield return 0;
-        foreach (var (n, record) in Game1.achievements.ToArray())
-        {
-            if (string.IsNullOrEmpty(record)) { SkippedRecords = true; continue; }
-            string[] f = record.Split('^');
-            if (f.Length < 2) continue;
-            bool done = p.achievements.Contains(n);
-            bool hidden = !done && !TaskAccess.Achievement(f, p.achievements.Contains);
-            AchievementDetails(n, f[0], f[1], done, hidden);
-        }
         bool checkedBoard = Has("checkedMonsterBoard");
         observedGuildBoard = checkedBoard;
         foreach (var (key, goal) in DataLoader.MonsterSlayerQuests(Game1.content))

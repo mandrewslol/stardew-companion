@@ -48,6 +48,7 @@ function New-StringSet {
 . "$PSScriptRoot\CellarEvidence.ps1"
 . "$PSScriptRoot\LolaEvidence.ps1"
 . "$PSScriptRoot\SwampEvidence.ps1"
+. "$PSScriptRoot\GuildRecipeEvidence.ps1"
 # Preserve exact case and leading zeros. Patches can reuse an ID across
 # multiple maps or replace a base row, so collect their evidence together.
 $records = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -230,6 +231,22 @@ $game = [Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $GamePath 'Star
 try {
     Assert-MachineMethods $game
     Assert-HuntMethods $game
+    # Compare personal collections with local fields. In particular, never
+    # call the game's shipping percentage helper to obtain a count.
+    $awards = $game.MainModule.GetType('StardewValley.Stats')
+    Assert-MethodEvidence $awards 'checkForCookingAchievements' @('call StardewValley.Game1::get_player',
+        'ldfld StardewValley.Farmer::cookingRecipes','ldfld StardewValley.Farmer::recipesCooked')
+    Assert-MethodEvidence $awards 'checkForCraftingAchievements' @('call StardewValley.Game1::get_player',
+        'ldfld StardewValley.Farmer::craftingRecipes','ldstr Wedding Ring')
+    Assert-MethodEvidence $awards 'checkForFishingAchievements' @('call StardewValley.Game1::get_player',
+        'ldfld StardewValley.Farmer::fishCaught','ldfld StardewValley.GameData.Objects.ObjectData::ExcludeFromFishingCollection')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Utility')) 'getFarmerItemsShippedPercent' @(
+        'call StardewValley.Game1::get_player','ldfld StardewValley.Farmer::basicShipped',
+        'stsfld StardewValley.Utility::recentlyDiscoveredMissingBasicShippedItem')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.SpecialOrders.SpecialOrder')) 'GetDaysLeft' @(
+        'ldfld StardewValley.SpecialOrders.SpecialOrder::dueDate','callvirt StardewValley.WorldDate::get_TotalDays')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.WorldDate')) 'get_TotalDays' @(
+        'call StardewValley.WorldDate::GetDaysPlayed')
     # The pack's condition spelling differs from the actual save flag.
     # Pin the exact membership key and the pending farm-wide delivery.
     $mart = $game.MainModule.GetType('StardewValley.Locations.JojaMart')
@@ -717,6 +734,7 @@ if ($known['SVE']) { Assert-Reef $known['SVE'] $dll }
 if ($known['SVE']) { Assert-Volcano $known['SVE'] $dll $cm }
 if ($known['SVE']) { Assert-TrioEvidence $known['SVE'] }
 if ($known['SVE']) { Assert-MarlonEvidence $known['SVE'] $dll }
+if ($known['AGE']) { Assert-GuildRecipeEvidence $known['AGE'] }
 Assert-HuntInventory $known
 Assert-MachineEvidence $cm $baseOrders $baseObjects ($known.ContainsKey('SVE'))
 Assert-CollectionEvidence $cm $baseOrders $known['SVE']
@@ -815,6 +833,7 @@ foreach ($pair in $orders.GetEnumerator()) {
     Assert-Story ($origin -eq $pair.Value.Pack) "order source $id"
     $start = Read-Rule OrderStart $id
     if ($start) {
+        Assert-Story ((Read-Rule OrderTags $id) -ceq [string]$pair.Value.Tags) "story order definition tags $id"
         $record = $records["Order/$id"]
         [void]$record.Flags.Add('scripted-start')
         [void]$record.Starts.Add($start)

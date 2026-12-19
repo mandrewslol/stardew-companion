@@ -4,6 +4,10 @@ namespace StardewCompanion;
 
 internal sealed partial class Scanner
 {
+    // Personal awards and farm Perfection share the game's collection tests.
+    // Keep the local result even when another farmer has the highest score.
+    private readonly Dictionary<string, PerfectionCount> personalCollections = new();
+
     private IEnumerable<int> Perfection()
     {
         // Utility.percentGameComplete is unsafe here. Its shipping helper constructs an
@@ -29,12 +33,17 @@ internal sealed partial class Scanner
         void Collection(string key, string prefix, ICollection<string> entries,
             Func<Farmer, string, bool> done, string instructions, bool reliable = true)
         {
-            int best = PerfectionRules.Best(farmers, f => entries.Count(id => done(f, id)));
             var missing = entries.Where(id => !done(p, id)).Select(id => prefix + id).ToArray();
+            int local = entries.Count - missing.Length;
+            int best = PerfectionRules.Best(farmers, f => ReferenceEquals(f, p) ? local : entries.Count(id => done(f, id)));
             if (!reliable || entries.Count == 0)
                 instructions += "\n\nThe loaded data does not establish a reliable total.";
-            else if (farmers.Length > 1)
-                instructions += $"\n\nYour record • {entries.Count - missing.Length}/{entries.Count}. The farm uses the highest individual total. Links follow your record.";
+            else
+            {
+                personalCollections[key] = new(local, entries.Count);
+                if (farmers.Length > 1)
+                    instructions += $"\n\nYour record • {local}/{entries.Count}. The farm uses the highest individual total. Links follow your record.";
+            }
             Goal(key, reliable ? best : null, reliable && entries.Count > 0 ? entries.Count : null, instructions, missing);
         }
 

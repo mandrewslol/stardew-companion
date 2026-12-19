@@ -28,8 +28,6 @@ internal sealed partial class TaskBoard
         "perfection:level" => "skill:",
         "perfection:stardrops" => "drop:",
         "perfection:walnuts" => "walnut:",
-        "achievement:15" or "achievement:16" or "achievement:17" or "achievement:20" or "achievement:21" or
-        "achievement:22" or "achievement:24" or "achievement:25" or "achievement:26" or "achievement:34" => "perfection:",
         "achievement:18" or "achievement:19" => "home",
         _ => null
     };
@@ -47,6 +45,8 @@ internal sealed partial class TaskBoard
     // rewards, mutually exclusive choices, related villagers or later quests.
     private IEnumerable<string> GoalChildren(Page page)
     {
+        if (page.Subject == Subject.Achievements && PerfectionRules.PersonalTracker(page.Id) is { } tracker &&
+            page.Links?.Contains(tracker) == true) yield return tracker;
         if (page.RequiresEvent is { } scene && page.Subject == Subject.Events) yield return scene;
         if (page.GoalSteps != null)
             foreach (string step in page.GoalSteps)
@@ -78,14 +78,26 @@ internal sealed partial class TaskBoard
 
     // A catalogue order gets a new ID when it enters the journal. Follow
     // only an exact key and a single numeric generation. Never jump between attempts.
+    private static bool Generation(ReadOnlySpan<char> suffix) =>
+        int.TryParse(suffix, out int seed) && suffix.SequenceEqual(seed.ToString());
+
+    private static string? AttemptKey(string id)
+    {
+        if (!id.StartsWith("order:", StringComparison.Ordinal)) return null;
+        int dot = id.LastIndexOf('.');
+        return dot > 6 && Generation(id.AsSpan(dot + 1)) ? id[6..dot] : null;
+    }
+
     private Page? Target(string id)
     {
         if (GoalPage(id) is { } current) return current;
+        if (AttemptKey(id) is { } attempt)
+            return GoalPage("finished:" + attempt) is { Subject: Subject.Journal, History: History.Complete } team ? team : null;
         if (!id.StartsWith("order-guide:", StringComparison.Ordinal) || source == null) return null;
         string key = id[12..], prefix = "order:" + key + ".";
-        if (GoalPage("finished:" + key) is { History: History.Complete } done) return done;
+        if (GoalPage("finished:" + key) is { Subject: Subject.Journal, History: History.Complete } done) return done;
         var active = source.Ordered.Where(p => p.Id.StartsWith(prefix, StringComparison.Ordinal) &&
-            int.TryParse(p.Id.AsSpan(prefix.Length), out _) && !p.Posting && p.Subject == Subject.Journal).Take(2).ToArray();
+            Generation(p.Id.AsSpan(prefix.Length)) && !p.Posting && !p.Excluded && p.Subject == Subject.Journal).Take(2).ToArray();
         return active.Length == 1 ? GoalPage(active[0].Id) : null;
     }
 
@@ -96,8 +108,13 @@ internal sealed partial class TaskBoard
         if (travel.Community != CommunityBranch.Open && CommunityProgress.Superseded(id))
             return new("This step isn't available on the farm's current path.");
         if (Target(id) is not { } root) return new("This goal isn't available in the current view. Check your visibility settings.");
+        if (root.Id != id && root.Id.StartsWith("finished:", StringComparison.Ordinal))
+            return new("The team has completed this order. The record does not identify the attempt.");
         if (root.History == History.Complete || root.PriorCompletion) return new("This goal is already recorded as complete.");
         if (root.Excluded) return new(root.Locked);
+        if (PerfectionRules.AwardPending(root))
+            return new("Your personal record meets the target. The achievement is still unconfirmed. Check the game's achievements.");
+        string? personal = root.Subject == Subject.Achievements ? PerfectionRules.PersonalTracker(id) : null;
         if (prefs.Dismissed.Contains(root.Id) || prefs.Snoozed.Contains(root.Id))
             return new("Restore the goal in Hidden before following it.");
         var queue = new Queue<(Page Page, string Path)>();
@@ -113,7 +130,10 @@ internal sealed partial class TaskBoard
         while (queue.TryDequeue(out var node))
         {
             var p = node.Page;
-            if (p.Excluded || p.History == History.Complete || p.PriorCompletion || completed.Contains(p.Id) ||
+            // Only this award's own collection can carry missing local entries
+            // after another farmer has completed the shared tracker.
+            bool localLinks = p.Subject == Subject.Perfection && p.Id == personal;
+            if (p.Excluded || !localLinks && (p.History == History.Complete || completed.Contains(p.Id)) || p.PriorCompletion ||
                 prefs.Dismissed.Contains(p.Id) || prefs.Snoozed.Contains(p.Id) || pending.Contains(p.Id)) continue;
             if (skipped.Contains(p.Id) || progress.Deferred(p.Id) || sharedActions.Held(p))
             {
@@ -200,8 +220,10 @@ internal sealed partial class TaskBoard
     private Page? FocusStep()
     {
         if (FollowedGoalId is not { } id) return null;
+        var target = Target(id);
         if (travel?.Community == CommunityBranch.Joja && CommunityProgress.Superseded(id) ||
-            Target(id) is { History: History.Complete } or { PriorCompletion: true } or { Excluded: true })
+            target is { History: History.Complete } or { PriorCompletion: true } or { Excluded: true } ||
+            target != null && PerfectionRules.AwardPending(target))
         {
             FollowedGoalId = null;
             return null;
@@ -242,7 +264,8 @@ internal sealed partial class TaskBoard
     private void ShowFocus()
     {
         if (!Walkthrough || firstView || guided.Length == 0 || FollowedGoalId is not { } id ||
-            Target(id) is not { History: not History.Complete, Excluded: false } goal) return;
+            Target(id) is not { History: not History.Complete, Excluded: false, PriorCompletion: false } goal ||
+            PerfectionRules.AwardPending(goal)) return;
         var row = guided[0];
         guided[0] = row with { Page = row.Page with { Steps = row.Directions().Append("Following • " + goal.Title).ToArray() } };
     }

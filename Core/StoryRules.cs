@@ -314,6 +314,28 @@ internal static class StoryRules
         _ => null
     };
 
+    // The definition can name an earlier eligibility event. Do not use
+    // these tags as evidence that the creation hook has actually fired.
+    public static string? OrderTags(string id) => id switch
+    {
+        "Clint2" => "event_8050107, !event_8050109",
+        "Robin3" => "event_2554902, !event_2554907",
+        "Apples" => "event_77759294, !event_7775927",
+        "MarlonFay2" or "Lance" => "event_65360182",
+        "MorrisTod2" => "event_6663406",
+        "MorrisTod3" => "event_746153081",
+        "Krobus" => "event_1090505",
+        "LegendaryTrio" => "event_1337930, !event_1337931",
+        "HenchmanHouseRepaired" => "event_1337730, !event_1337731",
+        "RSV.UntimedSpecialOrder.FixMinecart" => "event_75160189",
+        "RSV.UntimedSpecialOrder.FixGreenhouse" => "event_75160089",
+        DaiaOrder.Key => "event_75160187",
+        "RSV.UntimedSpecialOrder.HauntedGH" => "event_75160269",
+        SpiritRoute.Order => "",
+        _ when id.StartsWith("RSV.UntimedSpecialOrder.ColorCrystal", StringComparison.Ordinal) => "event_75160257",
+        _ => null
+    };
+
     public static string? OrderEnd(string id) => id switch
     {
         "Olivia" => ExpandedFollowUp.Reception, "Susan" => ExpandedFollowUp.Fertilizer,

@@ -37,7 +37,7 @@ internal sealed partial class Scanner
             catch (Exception ex) when (ex is FormatException or OverflowException) { continue; }
             if (inputs.Any(i => i.Short != 0)) continue;
             yield return new(key, id, Name(id), units, FreshOrder.Value(data.Price, 0, Game1.MasterPlayer.difficultyModifier),
-                !p.recipesCooked.TryGetValue(id[3..], out int count) || count == 0,
+                !PerfectionRules.Cooking(true, output[0], DishCount).Complete,
                 inputs.Select(i => (i.Id, i.Needed, Name(i.Id))).ToArray());
         }
     }

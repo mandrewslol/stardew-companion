@@ -309,7 +309,7 @@ internal sealed partial class TaskBoard
         // Presentation and timing never grant access. Keep reference rows available to
         // the guide and previously selected tasks, even if the player reveals spoilers.
         if (p.Locked != "" || p.GuideOnly || p.History == History.Complete || p.PriorCompletion || p.Subject is Subject.Items or Subject.Storage ||
-            p.Id == "calendar:today" || p.Id.StartsWith("total:")) return false;
+            p.Id == "calendar:today" || p.Id.StartsWith("total:") || PerfectionRules.AwardPending(p)) return false;
         if (p.Subject == Subject.Achievements && p.Id.StartsWith("slay:", StringComparison.Ordinal))
             return travel is { Partial: false } && RouteFacts.Candidate(p) &&
                 RoutePlanner.Plan(travel, new[] { p }) != null;

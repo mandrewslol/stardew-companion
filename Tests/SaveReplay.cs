@@ -380,7 +380,8 @@ internal static class SaveReplay
                 if (output.Length == 2 && (!int.TryParse(output[1], out batch) || batch < 1)) continue;
                 string id = output[0].StartsWith('(') ? output[0] :
                     !cooking && bool.TryParse(fields[3], out bool big) && big ? "(BC)" + output[0] : Rules.ObjectId(output[0]);
-                bool made = cooking ? cooked.Contains(id.StartsWith("(O)") ? id[3..] : id) : Number(recipe, "value") > 0;
+                bool made = cooking ? PerfectionRules.Cooking(true, output[0], token => cooked.Contains(token) ? 1 : null).Complete
+                    : Number(recipe, "value") > 0;
                 var input = CatalogRules.RecipeInputs(key, fields[0], !cooking && trapper);
                 var parts = CatalogRules.Ingredients(input, stock);
                 var needs = parts.Select(part => Acquisition.FromStock(stock, part.Id, "Ingredient", part.Needed,

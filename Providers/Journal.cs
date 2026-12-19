@@ -77,6 +77,14 @@ internal sealed partial class Scanner
         "-2" => "Gem",
         _ => "Item category " + id
     };
+    private bool OrderExpired(SpecialOrder order) => OrderSelection.Expired(
+        Orders.Timed(order.questKey.Value, Mod("FlashShifter.SVECode"), Mod("Rafseazz.RidgesideVillage")),
+        order.dueDate.Value, WorldDate.GetDaysPlayed(Game1.year, Game1.season, day));
+
+    private bool CurrentTeamOrder(SpecialOrder? order) => order != null && !order.readyForRemoval.Value &&
+        order.questState.Value == SpecialOrderStatus.InProgress && !string.IsNullOrWhiteSpace(order.questKey.Value) &&
+        !OrderExpired(order);
+
     private IEnumerable<int> Journal()
     {
         var quests = Strings("Quests");
@@ -90,22 +98,44 @@ internal sealed partial class Scanner
         if (!p.acceptedDailyQuest.Value && Game1.questOfTheDay is { } daily)
             Try("daily board", () => ReadQuest(daily, quests, true));
         yield return ScanScope.ReadyRows;
-        var inProgress = new HashSet<string>();
+        var selection = new OrderSelection();
+        List<SpecialOrder>? completedAttempts = null;
         foreach (var order in p.team.specialOrders.ToArray())
         {
-            if (order == null || order.readyForRemoval.Value) continue;
-            if (order.questState.Value == SpecialOrderStatus.InProgress) inProgress.Add(order.questKey.Value);
-            if (order.participants.ContainsKey(p.UniqueMultiplayerID))
-                Try("orders", () => ReadOrder(order, false));
+            if (order == null || string.IsNullOrWhiteSpace(order.questKey.Value)) continue;
+            bool participant = order.participants.ContainsKey(p.UniqueMultiplayerID);
+            if (CurrentTeamOrder(order))
+            {
+                selection.Active(order.questKey.Value);
+                if (participant) Try("orders", () => ReadOrder(order, false));
+            }
+            else if (participant)
+            {
+                var status = order.questState.Value;
+                if (status == SpecialOrderStatus.Complete && !order.readyForRemoval.Value)
+                    (completedAttempts ??= new()).Add(order);
+                else if (status == SpecialOrderStatus.Failed || status == SpecialOrderStatus.InProgress && OrderExpired(order))
+                    selection.End(order.questKey.Value, order.generationSeed.Value, order.orderType.Value,
+                        status == SpecialOrderStatus.Failed);
+            }
             yield return 0;
         }
+        // A retained reward can coexist with a later generation. Preserve
+        // the current participant's counters regardless of network list order.
+        if (completedAttempts != null)
+            foreach (var order in completedAttempts)
+            {
+                if (order.questState.Value == SpecialOrderStatus.Complete && !order.readyForRemoval.Value)
+                    Try("orders", () => ReadOrder(order, false));
+                yield return 0;
+            }
         var slots = new Dictionary<string, int>();
         foreach (var order in p.team.availableSpecialOrders.ToArray())
         {
             if (order?.orderType.Value is not { } type) continue;
             int slot = slots.GetValueOrDefault(type);
             slots[type] = slot + 1;
-            if (!order.readyForRemoval.Value && !inProgress.Contains(order.questKey.Value)
+            if (!order.readyForRemoval.Value && selection.CanPost(order.questKey.Value)
                 && order.questState.Value == SpecialOrderStatus.InProgress)
             {
                 bool taken = p.team.acceptedSpecialOrderTypes.Contains(type);
@@ -141,6 +171,7 @@ internal sealed partial class Scanner
                 history: History.Complete, hidden: title == null, source: pack, guideOnly: true, pack: pack, catalogue: true);
             yield return 0;
         }
+        Pages.AddRange(selection.Records(journalOrders));
     }
     private bool Posted(Quest q, string? description) =>
         Orders.DailyOffer(p.acceptedDailyQuest.Value, q.completed.Value || q.destroy.Value, description, q switch

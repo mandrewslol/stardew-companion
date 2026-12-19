@@ -1,5 +1,4 @@
 using StardewValley;
-using StardewValley.SpecialOrders;
 
 namespace StardewCompanion;
 
@@ -169,27 +168,6 @@ internal sealed partial class Scanner
             return before == null ? null : new[] { before };
         }
 
-        string[]? OrderStep(string key, string type)
-        {
-            if (StoryRules.OrderStart(key) is not { } start) return null;
-            string? end = StoryRules.OrderEnd(key);
-            if (key.StartsWith("RSV.UntimedSpecialOrder.", StringComparison.Ordinal))
-            {
-                if (!hostVillage || end != null && p.eventsSeen.Contains(end)) return null;
-                const string crystal = "RSV.UntimedSpecialOrder.ColorCrystal";
-                if (key.StartsWith(crystal, StringComparison.Ordinal) && key[crystal.Length..] is not
-                    ("Red" or "Orange" or "Yellow" or "Green" or "Blue" or "Purple" or "Gray")) return null;
-                string expected = key switch
-                {
-                    DaiaOrder.Key => DaiaOrder.Type, SpiritRoute.Order => "QF:RSVNonexistent", _ => "RSVNonexistent"
-                };
-                if (type != expected) return null;
-            }
-            else if (!expanded || type != MonsterCrops.Type || Utility.HasAnyPlayerSeenEvent(start) ||
-                end != null && Utility.HasAnyPlayerSeenEvent(end)) return null;
-            return SceneStep(start);
-        }
-
         // A bare completion topic cannot identify the species or the current
         // offer. Keep the generated fishing request separate from story IDs.
         if (ridge && !quests.ContainsKey(RidgeDaily.Carmen))
@@ -350,8 +328,9 @@ internal sealed partial class Scanner
         }
 
         yield return 0;
-        var team = p.team.specialOrders.ToArray().Where(order => order != null && !order.readyForRemoval.Value &&
-            order.questState.Value == SpecialOrderStatus.InProgress).Select(order => order.questKey.Value)
+        var hooks = new StoryOrders(expanded, ridge, communityBranch, scene => Utility.HasAnyPlayerSeenEvent(scene),
+            Game1.MasterPlayer.eventsSeen.Contains, Game1.MasterPlayer.mailReceived.Contains);
+        var team = p.team.specialOrders.ToArray().Where(CurrentTeamOrder).Select(order => order.questKey.Value)
             .ToHashSet(StringComparer.Ordinal);
         foreach (var (key, data) in DataLoader.SpecialOrders(Game1.content))
         {
@@ -370,27 +349,37 @@ internal sealed partial class Scanner
                 }
                 string pack = StoryRules.OrderPack(key, type);
                 var links = new List<string>();
-                string info = StoryOrderStart(key, type, data.RequiredTags, data.Condition, links);
                 bool optional = StoryRules.OptionalOrder(key, type, data.RequiredTags, data.Repeatable);
                 // An unrecognized pack has uncertain rules. Only a known
                 // branch or a repeatable definition proves an optional goal.
                 bool extra = data.Repeatable || optional && pack != "Other";
                 if (journalOrders.TryGetValue(key, out var current) && present.TryGetValue(current, out int index))
                 {
+                    StoryOrderStart(key, type, data.RequiredTags, data.Condition, links);
                     var live = Pages[index];
                     // Future route descriptions are hidden. A public active page
                     // only links to a scene if the filtered guide contains it.
                     Pages[index] = live with
                     {
-                        OptionalGoal = extra,
+                        OptionalGoal = live.OptionalGoal || extra,
                         Links = (live.Links ?? Array.Empty<string>()).Concat(links).Distinct().ToArray()
                     };
                     return;
                 }
                 bool active = team.Contains(key);
+                bool recorded = active || journalOrders.ContainsKey(key) || p.team.completedSpecialOrders.Contains(key);
                 string? title = OrderText(data.Name);
                 if (string.IsNullOrWhiteSpace(title) || title.Contains('{') || title.Contains('['))
                     title = (string.IsNullOrWhiteSpace(data.Requester) ? "" : Place(data.Requester) + " • ") + Place(key);
+                bool standard = string.IsNullOrWhiteSpace(data.Condition) && StoryRules.OrderTags(key) == (data.RequiredTags ?? "");
+                if (standard && hooks.Closed(key, type, data.Repeatable, recorded) is { } closed)
+                {
+                    Pages.Add(new Page("order-guide:" + key, Subject.Journal, "Order • " + Clean(title), closed,
+                        State.Blocked, History.Unknown, Hidden: true, Source: pack, Pack: pack, Locked: closed,
+                        GuideOnly: true, Catalogue: true) { Excluded = true, OptionalGoal = true });
+                    return;
+                }
+                string info = StoryOrderStart(key, type, data.RequiredTags, data.Condition, links);
                 string state = active ? "Active for the team. Your participation is not confirmed." :
                     "Not in your journal or on a verified board. No team completion record was found.";
                 if (data.Repeatable) state += "\nRepeatable. No repeat is required.";
@@ -416,9 +405,9 @@ internal sealed partial class Scanner
                     state + requester + goal + "\n\n" + info + "\n" + duration + "\n\nOrder ID • " + key,
                     history: optional || !string.IsNullOrWhiteSpace(data.Condition) ? History.Unknown : History.Incomplete,
                     hidden: true, links: links.Distinct().ToArray(), source: pack, guideOnly: true, pack: pack,
-                    catalogue: catalogue, goalSteps: catalogue && !active && !data.Repeatable &&
-                        string.IsNullOrWhiteSpace(data.Condition) && !journalOrders.ContainsKey(key) &&
-                        !p.team.completedSpecialOrders.Contains(key) ? OrderStep(key, type) : null, optionalGoal: extra);
+                    catalogue: catalogue, goalSteps: catalogue && standard && !recorded && !data.Repeatable &&
+                        hooks.Start(key, type, Game1.IsMasterGame) is { } start
+                        ? SceneStep(start) : null, optionalGoal: extra);
             });
             if (++count % 10 == 0) yield return 0;
         }

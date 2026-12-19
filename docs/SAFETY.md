@@ -1,6 +1,8 @@
-# Save safety and mod compatibility for 1.3.10
+# Save safety and mod compatibility for 1.3.11
 
 The current walkthrough goal exists only on the session's task board. Previewing it uses the filtered guide and current travel snapshot. Enabling Routes uses the same preference as the existing checkbox. No goal, secret or search history is saved.
+
+The personal award guide reuses collection scans. It never runs achievement checks, grants a recipe, resolves an order or executes an event script. The shipping helper that writes shared state remains outside the mod. Failed attempts and closed stories only affect Companion's session views.
 
 **Scope** — Windows, Stardew Valley 1.6.15 and SMAPI 4.5.2. See the [current candidate and hash](STATUS.md) for the latest verified build. The review uses compiled code, installed assembly metadata and isolated tests. Live behavior still needs checking in the owner's game.
 

@@ -226,6 +226,14 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.11 Personal records and special orders
+
+Run the file-based checks and compare the journal reports and task sequence with 1.3.10. [GoalGuideChecks](../Tests/GoalGuideChecks.cs) covers a farmer missing a personal award after someone else completed the shared category. Check hidden entries, unrelated links, disabled categories, regressed totals, award delays and exact seeded order keys. [PerfectionChecks](../Tests/PerfectionChecks.cs) covers shared dish outputs, qualified aliases, zero entries and malformed catches.
+
+[OrderSelectionChecks](../Tests/OrderSelectionChecks.cs) exercises a failed or elapsed attempt, partial scans, the final playable day, a fresh posting and later participation. [StoryOrderChecks](../Tests/StoryOrderChecks.cs) covers ten Expanded projects and twelve Ridgeside projects. Compare the loaded definition tags with [StoryAudit](../Tests/StoryAudit.ps1). Test existing orders, repeatables, the other town route, conflicting evidence, individual host rewards and guest-only history.
+
+[GuildRecipeEvidence](../Tests/GuildRecipeEvidence.ps1) checks six recipes, eleven teaching commands and thirteen event entries or answers against the installed Guild pack. [GuildRecipeChecks](../Tests/GuildRecipeChecks.cs) exercises both decisions, each missing friendship scene, town completion through either route, conflicting history, the alternate marriage source, spoiler settings and a stale journal. Live patch variants, co-op handoffs, conflicting mods and award timing remain owner checks.
+
 ## 1.3.10 Conditional stories
 
 Use [ExpandedPathChecks](../Tests/ExpandedPathChecks.cs) for opposite and conflicting paths, personal and shared introductions, changing social access, unaffected journals, and a Follow target concealed before a choice. Test the pet and romance cases against a non-romanceable villager. [HostStoryChecks](../Tests/HostStoryChecks.cs) compares host-only entry, mixed alternatives, negative or malformed conditions, local history and partial scans. [CompletionChecks](../Tests/CompletionChecks.cs) covers all four combinations of Guild decision flags. [GuildNoteChecks](../Tests/GuildNoteChecks.cs) exercises all five read counts plus no pages read, co-op, opt-in, uncertain notes and duplicates. Test the early decision with and without the actual request under [event eligibility](../Tests/EventEligibilityChecks.cs) and in the installed definitions.

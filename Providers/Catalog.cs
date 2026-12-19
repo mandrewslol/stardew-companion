@@ -328,7 +328,8 @@ internal sealed partial class Scanner
         int held = stock.Count(id);
         if (obj.Type == "Litter" && !shippable && held == 0) return;
         bool shipped = p.basicShipped.TryGetValue(key, out int sent) && sent > 0;
-        bool caught = p.fishCaught.TryGetValue(id, out var record);
+        int? catchCount = PerfectionRules.CatchCount(p.fishCaught.TryGetValue(id, out var record), record);
+        bool caught = catchCount > 0;
         bool donatedHere = donated.Contains(id);
         bool seen = held > 0 || shipped || caught || donatedHere || knownItems.Contains(id);
         // Name() uses the same object data. Reuse display text already read
@@ -428,18 +429,27 @@ internal sealed partial class Scanner
                 acquisition.Add(source.Text);
                 links.AddRange(source.Links);
             }
-        if (obj.Type == "Fish")
+        if (obj.Type == "Fish" && catchCount == null)
+        {
+            const string unknown = "The catch record exists, but its quantity is unconfirmed.";
+            fishGates[id] = ("", unknown);
+            if (!obj.ExcludeFromFishingCollection)
+                Add("fish:" + key, Subject.Fishing, title, unknown, State.Check, History.Unknown,
+                    hidden: hidden, links: ItemLinks(id).ToArray(), item: id, uncertain: unknown,
+                    pack: pack, guideOnly: true, catalogue: true);
+        }
+        else if (obj.Type == "Fish")
         {
             // Also collect routes for previously caught species. A catch record
             // doesn't prove a fresh request can be filled today.
             string[] fields = (fish ?? "").Split('/');
-            var result = FishingWindows(id, fields, hidden, record?.FirstOrDefault() ?? 0);
+            var result = FishingWindows(id, fields, hidden, catchCount.GetValueOrDefault());
             var gate = FishGate(id);
             fishingSupply = result.State is State.Now or State.Today && gate.Locked == "" && gate.Uncertain == "";
             if (!obj.ExcludeFromFishingCollection)
             {
                 Track("Fishing", caught);
-                string detail = caught ? $"Caught {record?.FirstOrDefault() ?? 1}." : "No recorded catch.";
+                string detail = caught ? $"Caught {catchCount}." : "No recorded catch.";
                 bool trap = fields.ElementAtOrDefault(1) == "trap";
                 var state = caught ? State.Reference : gate.Locked != "" ? State.Blocked :
                     gate.Uncertain != "" ? State.Check : result.State;

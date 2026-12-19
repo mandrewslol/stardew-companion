@@ -52,6 +52,32 @@ internal static class PerfectionChecks
             PerfectionRules.Output("1 1/home/Dish/default") == "Dish" &&
             PerfectionRules.Output("broken") == null && PerfectionRules.Output("1 1/home//default") == null,
             "Cooking checks the raw output key and malformed outputs cannot claim credit");
+        var dishes = new Dictionary<string, int> { ["Dish"] = 4 };
+        check(PerfectionRules.CatchCount(false, null) == 0 && PerfectionRules.CatchCount(true, [7, 19]) == 7 &&
+            PerfectionRules.CatchCount(true, null) == null && PerfectionRules.CatchCount(true, []) == null &&
+            PerfectionRules.CatchCount(true, [0]) == null && PerfectionRules.CatchCount(true, [-2]) == null,
+            "missing, repeated and malformed catch counts stay distinct");
+        check(PerfectionRules.PersonalTracker("achievement:27") == null &&
+            PerfectionRules.AwardPending("achievement:27", 107, 100) &&
+            !PerfectionRules.AwardPending("achievement:27", 99, 100),
+            "the total catches award accepts repeats and never requires a new species");
+        int? Count(string key) => dishes.TryGetValue(key, out int value) ? value : null;
+        check(PerfectionRules.Cooking(true, "Dish", Count) is { Complete: true, TrackerCredit: true, Count: 4 } &&
+            PerfectionRules.Cooking(false, "Dish", Count) is { Complete: false, TrackerCredit: false, Count: 4 } &&
+            PerfectionRules.Cooking(true, "(O)Dish", Count) is { Complete: true, TrackerCredit: false, Count: 4 } &&
+            !PerfectionRules.Cooking(true, "(BC)Dish", Count).Complete,
+            "a shared output cannot teach a second recipe or alter the game's raw tracker key");
+        dishes["(O)Dish"] = 3;
+        check(PerfectionRules.Cooking(true, "(O)Dish", Count) is { Complete: true, TrackerCredit: true, Count: 3 },
+            "the positive raw record wins without double counting an alias");
+        dishes.Remove("Dish");
+        check(PerfectionRules.Cooking(true, "(O)Dish", Count).Complete &&
+            !PerfectionRules.Cooking(false, "(O)Dish", Count).Complete,
+            "a qualified-only dish count can confirm a learned recipe");
+        dishes["(O)Dish"] = 0;
+        check(PerfectionRules.Cooking(true, "(O)Dish", Count) is { Complete: false, TrackerCredit: true } &&
+            PerfectionRules.Cooking(true, "Dish", Count) is { Complete: false, TrackerCredit: false },
+            "a zero count provides no personal dish evidence even when the raw key exists");
         check(PerfectionRules.CraftTarget(11, true) == 10 && PerfectionRules.CraftTarget(10, false) == null,
             "Crafting excludes the ring and flags a modified denominator");
         check(PerfectionDetails.BookKeys.Distinct().Count() == 19 && !PerfectionDetails.BookKeys.Contains("Book_QueenOfSauce") &&
