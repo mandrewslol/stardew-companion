@@ -8,6 +8,8 @@ The [1.2.58 verification record](STATUS.md) supersedes the ten findings and the 
 
 The [1.2.59 arrival checks](TESTS.md#1259-arrival-aware-routing) cover the separate scene-priority risk below. The example describes behavior in the reviewed build.
 
+The [1.2.60 checks](TESTS.md#1260-shared-goals-and-approaches) cover conflicting deliveries and the five Expanded letter requirements. They confirm the difference between the two friendship keys in the installed pack. Whether a player can gain points with the original character under those patches remains open.
+
 ## First fixes
 
 ### 1. An expiring donation can still recommend spending rare ingredients after closing

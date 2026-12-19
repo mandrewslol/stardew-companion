@@ -10,16 +10,19 @@ internal static class DayLetterChecks
             all.All(l=>l.Next=="" || StorySources.Events.ContainsKey(l.Next)),"known trigger letters and follow-ups");
         foreach (var l in all)
         {
-            for (int mask=0;mask<64;mask++)
+            for (int mask=0;mask<128;mask++)
             {
                 bool full=(mask&1)!=0,inbox=(mask&2)!=0,sent=(mask&4)!=0,read=(mask&8)!=0;
-                bool room=(mask&16)!=0,access=(mask&32)!=0;
-                var p=l.Observe(full,inbox,sent,read,room,access);
-                bool trip=inbox && !sent && room && access && !l.Notice;
+                bool room=(mask&16)!=0,access=(mask&32)!=0,silent=(mask&64)!=0;
+                var p=l.Observe(full,inbox,sent,read,room,access,silent:silent);
+                bool conflict=silent || sent && (inbox || read);
+                bool trip=inbox && !sent && !silent && room && access && !l.Notice;
                 check((p!=null)==(full || inbox && !l.Notice),"letter discovery "+l.Mail+" "+mask);
                 if (p==null) continue;
                 check(p.Hidden && !p.Catalogue && p.GuideOnly!=trip && p.Active==trip &&
-                    p.History==(inbox || sent ? History.Incomplete : read ? History.Complete : History.Unknown) &&
+                    p.History==(conflict ? History.Unknown : inbox || sent ? History.Incomplete : read ? History.Complete : History.Unknown) &&
+                    (p.State==State.Check)==conflict && (p.Uncertain!="")==conflict &&
+                    new LetterDelivery(inbox,sent,read,silent).Matches(true,null)==(inbox && !sent && !silent) &&
                     RouteFacts.Candidate(p)==trip && SharedActions.Supported(p)==trip &&
                     (trip ? p.Trip==StoryLetter.Box : p.Trip==null) &&
                     (l.Person=="" ? p.Relationships==null : p.Relationships?.Single()==l.Person),

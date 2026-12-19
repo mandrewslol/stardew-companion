@@ -10,6 +10,14 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Shared stops for 1.2.60
+
+A group's value can change with the order of the stops. A local chest costs ten minutes. Visiting it before a cast can lose the final start time for a second counter even when the primary request is open all day. A proposed extra errand can also make an entire group less productive.
+
+[SharedGoals](../Core/SharedGoals.cs) compares candidates for the same action on the same map, with separate rules for verified cross-map hunts. It uses the panel's [compatibility checks](../Core/SharedActions.cs). The upper bound includes every compatible peer. The actual score drops each peer that misses its window or encounters a competing entry. This keeps a faster route with fewer opportunities from eliminating a slower route early. The bounded search keeps its best shorter option while trying longer groups.
+
+[Independent schedules](../Tests/SharedPlanningChecks.cs) enumerate every legal order of three tasks and an optional pickup, starting each action as soon as its door opens. These checks cover the ordering decision under fixed travel and service times. They do not model random catches or every possible deliberate delay.
+
 ## Competing entrances for 1.2.59
 
 [EntryBlocks](../Core/EntryBlocks.cs) merges the inclusive times of earlier eligible keys in asset order. The first clear entry after 10:50 is 11:00. A scene can itself lose one time slot and still take priority over a later key for the remainder of its original window. Do not replace its window with the first clear slot. Identical IDs and distinct verified Ridgeside landing tiles are exceptions.

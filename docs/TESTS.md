@@ -226,6 +226,14 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.2.60 Shared goals and approaches
+
+- [Route choices](../Tests/SharedPlanningChecks.cs) compare 560 synthetic schedules with an independent enumeration of three jobs and an optional chest pickup. Check that the secondary counter fits, all three deadlines survive, the finish matches and the panel shows the same extra goal. Include a crowded list, incompatible fishing areas, repeated scans, a stronger short route and hidden, dismissed, blocked or completed tasks.
+- [Item reservations](../Tests/SharedActionChecks.cs) include competing orders, a due delivery and the first shipment. [Letters](../Tests/LetterChecks.cs) test a changing number of available triggers before, during and after a competing event. Check all 32 delivery states for each of 32 story letters and all 128 combinations for each [day letter](../Tests/DayLetterChecks.cs).
+- [Approach checks](../Tests/ApproachChecks.cs) distinguish the western road from a cart arrival, a winter visit from another approach, and a Ridgeside exit from a village arrival. Check a missing required item before the first pickup and keep independent scene blockers in force.
+- [Expanded friendship](../Tests/MarlonLetterChecks.cs) exercises separate characters, all five thresholds, focus labels, secrecy and receipt. [Installed definitions](../Tests/MarlonEvidence.ps1) must still use the exact keys and social settings.
+- **Pending owner test** on a disposable copy. Check a shared fishing window, leave the chest untouched through a refresh, then compare the pickup directions after collecting the stack. Approach Town on foot and by cart. Confirm mail changes after sleep, especially when another mod also delivers mail.
+
 ## 1.2.59 Arrival-aware routing
 
 - [Priority](../Tests/EntryPriorityChecks.cs) checks the Town conflict from the P34 review, unseen and filtered competitors, alternate keys, protected NPC windows, landing tiles, task instructions and replanning. [Installed data](../Tests/StoryAudit.ps1) checks the Town key order and the journal entrances.
@@ -247,7 +255,7 @@ A normal game save changes file contents. Never interpret a hash mismatch after 
 
 ## 1.2.56 Day changes
 
-[Mailbox checks](../Tests/DayLetterChecks.cs) exercise 64 combinations per key, changed trip data, invitations, prerequisites, person selection and spoiler protection. [Shared letters](../Tests/LetterChecks.cs) check one four-goal stop with two reward instructions. [Definition checks](../Tests/DayMailEvidence.ps1) fingerprint the actions, conditions and patch variants in a local report. Verify 65 rows and 56 keys with all three expansions installed.
+[Mailbox checks](../Tests/DayLetterChecks.cs) exercise 128 combinations per key, changed trip data, invitations, prerequisites, person selection and spoiler protection. [Shared letters](../Tests/LetterChecks.cs) check one four-goal stop with two reward instructions. [Definition checks](../Tests/DayMailEvidence.ps1) fingerprint the actions, conditions and patch variants in a local report. Verify 65 rows and 56 keys with all three expansions installed.
 
 ## 1.2.55 Vanilla visits
 

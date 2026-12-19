@@ -177,6 +177,14 @@ internal static class SharedActionChecks
             History.Incomplete, "Farm", Action: "Bring Cress", Needs: new[] { load with { Quantity = 3 } },
             Trip: new("Farm"));
         var prior = RoutePlanner.Plan(state, new[] { shipping, delivery })!;
+        var dueDelivery = delivery with { Days = 0 };
+        var otherOrder = harvest with { Id = "order:Second" };
+        var scores = SharedGoals.Find([shipping, harvest, otherOrder], null);
+        check(scores?.For(shipping) == null && scores?.For(harvest)?.Maximum.Steps == 1 &&
+            scores?.For(otherOrder)?.Maximum.Steps == 1 &&
+            RoutePlanner.Search(state, [shipping, harvest, otherOrder, dueDelivery]) is { Ids.Length: 2 } safe &&
+            safe.Path.Order.Contains(dueDelivery) && safe.Path.Order.Contains(shipping),
+            "two orders competing for one harvest cannot outscore a due delivery and its remaining single shipment");
         var keep = SharedActions.CombineShipments(state, prior, new[] { shipping, harvest, delivery });
         check(keep == prior && keep.Path.Order.Contains(delivery) && !keep.Path.Order.Contains(harvest),
             "a batch upgrade cannot spend another stop's supplies");

@@ -4,8 +4,8 @@ namespace StardewCompanion;
 
 internal sealed partial class Scanner
 {
-    private List<(StoryLetter Letter,bool Inbox)>? activeLetters;
-    private List<string>? dayInbox;
+    private List<(string Mail,bool Inbox,string? Marker)>? activeLetters;
+    private bool SilentMail(string key) => p.mailForTomorrow.Contains(key+"%&NL&%");
 
     private void DayMail(EventFacts facts,HashSet<string> reported,bool townBalloon)
     {
@@ -22,9 +22,9 @@ internal sealed partial class Scanner
             bool inbox=p.mailbox.Contains(item.Mail);
             if (!full && !inbox || !definitions.TryGetValue(item.Mail,out var text) || string.IsNullOrWhiteSpace(text)) continue;
             var page=item.Observe(full,inbox,p.mailForTomorrow.Contains(item.Mail),Has(item.Mail),
-                facts.FreeSlots>0 || !text.Contains("%item",StringComparison.OrdinalIgnoreCase),reachable,townBalloon);
+                facts.FreeSlots>0 || !text.Contains("%item",StringComparison.OrdinalIgnoreCase),reachable,townBalloon,SilentMail(item.Mail));
             if (page==null) continue;
-            if (page.Trip!=null) (dayInbox??=new()).Add(item.Mail);
+            if (page.Trip!=null) (activeLetters??=new()).Add((item.Mail,true,null));
             Pages.Add(page);
         }
     }
@@ -46,7 +46,7 @@ internal sealed partial class Scanner
                 mail.TryGetValue(l.Mail,out string? text) && !string.IsNullOrWhiteSpace(text),
                 farm && (l.Place=="Farm" || home) && key.Ready && !JournalFestival,
                 p.mailbox.Contains(l.Mail),p.mailForTomorrow.Contains(l.Mail),overhaul,olivia,conflict,
-                facts.FreeSlots>0 || text!=null && !text.Contains("%item",StringComparison.OrdinalIgnoreCase));
+                facts.FreeSlots>0 || text!=null && !text.Contains("%item",StringComparison.OrdinalIgnoreCase),SilentMail(l.Mail));
             if (l.Observe(facts,status) is not { } page) continue;
             if (page.Trip is { } trip)
             {
@@ -66,15 +66,21 @@ internal sealed partial class Scanner
                         page=page with {Steps=page.Steps!.Prepend("Wait outside until the entry window clears.").ToArray(),
                             Body=advice+"\n"+page.Body};
                     }
-                    (activeLetters??=new()).Add((l,status.InMailbox));
+                    (activeLetters??=new()).Add((l.Mail,status.InMailbox,l.Id));
                 }
             }
             reported.Add(l.Id);
             Pages.Add(page);
         }
     }
-    private bool LetterChanged() => dayInbox!=null && dayInbox.Any(id=>!p.mailbox.Contains(id) || p.mailForTomorrow.Contains(id)) ||
-        activeLetters!=null && activeLetters.Any(a=>
-        p.eventsSeen.Contains(a.Letter.Id)!=a.Inbox || p.mailbox.Contains(a.Letter.Mail)!=a.Inbox ||
-        !a.Inbox && Has(a.Letter.Mail) || p.mailForTomorrow.Contains(a.Letter.Mail));
+    private bool LetterChanged()
+    {
+        if (activeLetters==null) return false;
+        foreach (var (mail,inbox,marker) in activeLetters)
+        {
+            var current=new LetterDelivery(p.mailbox.Contains(mail),p.mailForTomorrow.Contains(mail),Has(mail),SilentMail(mail));
+            if (!current.Matches(inbox,marker==null ? null : p.eventsSeen.Contains(marker))) return true;
+        }
+        return false;
+    }
 }

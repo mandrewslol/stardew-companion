@@ -1,5 +1,20 @@
 namespace StardewCompanion;
 
+// A repeat delivery can be in the mailbox after a previous copy was read.
+// A silent flag, or a second copy queued for tomorrow, is ambiguous.
+internal readonly record struct LetterDelivery(bool Inbox,bool Tomorrow,bool Received,bool Silent=false)
+{
+    internal const string Review="Delivery is unclear. Check the mailbox after the next refresh.";
+    internal bool Any => Inbox || Tomorrow || Received || Silent;
+    internal bool Unclear => Silent || Tomorrow && (Inbox || Received);
+    internal bool Ready => Inbox && !Unclear;
+
+    // A story visit has no marker until the sending condition fires. A
+    // regular day or reward letter has no corresponding story marker.
+    internal bool Matches(bool mailboxStop,bool? seen) =>
+        (!seen.HasValue || seen.Value==mailboxStop) && (mailboxStop ? Ready : !Any);
+}
+
 // SendMail is a side effect of checking an entry, even when no scene plays.
 // Match the installed trigger and read only conditions before the command.
 internal sealed record StoryLetter(string Id,string Mail,string Title,string Before,string Person="",string Next="")
@@ -56,7 +71,7 @@ internal sealed record StoryLetter(string Id,string Mail,string Title,string Bef
         (t==Box || t==l.Visit) && (l.Person=="" ? p.Relationships==null : p.Relationships is { Length:1 } && p.Relationships[0]==l.Person));
 
     internal sealed record Status(bool Installed,bool Defined,bool Ready,bool InMailbox,bool Tomorrow,
-        bool Overhaul,bool DatingOlivia,bool Conflict,bool Room);
+        bool Overhaul,bool DatingOlivia,bool Conflict,bool Room,bool Silent=false);
 
     private bool Patch(EventFacts f,Status s) => Id switch
     {
@@ -70,12 +85,12 @@ internal sealed record StoryLetter(string Id,string Mail,string Title,string Bef
     };
     internal Page? Observe(EventFacts f,Status s)
     {
-        bool sent=f.Seen(Id),read=f.Mail(Mail);
-        if (!s.Installed || !s.Defined || !sent && (read || s.InMailbox || s.Tomorrow)) return null;
-        bool inbox=sent && s.InMailbox;
-        bool pending=sent && !inbox && !read && s.Tomorrow;
-        bool complete=sent && read && !inbox;
-        if (sent && !inbox && !pending && !complete) return null;
+        bool sent=f.Seen(Id);
+        var delivery=new LetterDelivery(s.InMailbox,s.Tomorrow,f.Mail(Mail),s.Silent);
+        if (!s.Installed || !s.Defined || sent!=delivery.Any) return null;
+        bool inbox=delivery.Ready;
+        bool pending=s.Tomorrow && !delivery.Unclear;
+        bool complete=delivery.Received && !inbox && !delivery.Unclear;
         Route? gate=null;
         if (!sent)
         {
@@ -85,25 +100,26 @@ internal sealed record StoryLetter(string Id,string Mail,string Title,string Bef
         }
         var trip=inbox ? Box : Visit;
         bool room=!inbox || s.Room;
-        bool active=!complete && !pending && room && RouteFacts.Fits(trip,f.Time,f.Money);
-        string first=complete ? "Letter recorded as received." :
+        bool active=delivery.Matches(inbox,sent) && room && RouteFacts.Fits(trip,f.Time,f.Money);
+        string first=delivery.Unclear ? LetterDelivery.Review : complete ? "Letter recorded as received." :
             pending ? "The letter is queued for tomorrow. Check the farm mailbox after sleeping." :
             inbox ? (room ? "Check your farm mailbox. Read through the letters and collect any attachments." :
                 "Make a free backpack slot before collecting mail.") :
             House ? "Enter your farmhouse. If inside, leave and return." :
                 "Return to your farm. If already there, step inside the farmhouse and come back out.";
         string second=sent ? "" : "The letter should arrive tomorrow. Another scene can take precedence. Recheck after it ends.";
-        string follow=Next=="" ? "" : House ? "After the notice triggers, enter the Forbidden Maze to check for the repair request." :
+        string follow=Next=="" || delivery.Unclear ? "" : House ? "After the notice triggers, enter the Forbidden Maze to check for the repair request." :
             "Read the letter before checking the linked visit.";
         string[] steps=new[]{first,second,follow}.Where(t=>t!="").ToArray();
         var links=new List<string>(gate?.Links ?? Array.Empty<string>());
         if (Next!="") links.Add("event:"+Next);
         if (Person!="" && !links.Contains("person:"+Person)) links.Add("person:"+Person);
         return new("event:"+Id,Subject.Events,Title,string.Join("\n",steps)+"\n"+gate?.Description,
-            complete ? State.Reference : active ? State.Today : State.Blocked,
-            complete ? History.Complete : History.Incomplete,trip.Map,Pack,Hidden:true,Links:links.ToArray(),
+            delivery.Unclear ? State.Check : complete ? State.Reference : active ? State.Today : State.Blocked,
+            delivery.Unclear ? History.Unknown : complete ? History.Complete : History.Incomplete,trip.Map,Pack,Hidden:true,Links:links.ToArray(),
             Action:active ? (inbox ? "Read mail" : House ? "Enter the farmhouse" : "Return to the farm")+" • "+Title : "",
             Hint:inbox ? "Farm mailbox" : House ? "Farmhouse" : "Farm",Steps:steps,GuideOnly:!active,
-            Relationships:Person=="" ? null : new[]{Person},Pack:Pack,Trip:active?trip:null);
+            Relationships:Person=="" ? null : new[]{Person},Pack:Pack,Trip:active?trip:null,
+            Uncertain:delivery.Unclear ? LetterDelivery.Review : "");
     }
 }

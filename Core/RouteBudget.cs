@@ -49,7 +49,7 @@ internal sealed class RouteBudget
     // legal pickup areas (see Usable). Read all claims once, then compare
     // the backpack alone and the feasible singletons and pairs.
     internal static Journey? PlanTrip(TravelState state, IReadOnlyList<Page> pages,
-        bool preserveOrder, out string[] packing, out int[] pickupLines)
+        bool preserveOrder, out string[] packing, out int[] pickupLines, SharedGoals? timingGoals = null)
     {
         packing = Array.Empty<string>();
         pickupLines = Array.Empty<int>();
@@ -58,7 +58,8 @@ internal sealed class RouteBudget
         if (budget.lots.TrueForAll(lot => lot.Carried))
         {
             if (!budget.Select(0, out var carried)) return null;
-            var direct = RouteTravel.Plan(state.Origin, state.Time, pages, Array.Empty<string>(), state.Access, preserveOrder);
+            var direct = RouteTravel.Plan(state.Origin, state.Time, pages, Array.Empty<string>(), state.Access, preserveOrder,
+                timing: timingGoals);
             if (direct != null)
             {
                 budget.AddExtras(ref carried);
@@ -137,8 +138,11 @@ internal sealed class RouteBudget
             }
             bool flexible = firstUse.Used != firstUse.Required || secondUse.Used != secondUse.Required;
             var path = RouteTravel.Plan(state.Origin, state.Time, pages, sitesForTrip, state.Access, preserveOrder,
-                firstUse.Required, secondUse.Required, flexible || initial != null ? Reserve : null);
-            if (path != null && (best == null || path.Finish < best.Finish ||
+                firstUse.Required, secondUse.Required, flexible || initial != null ? Reserve : null, timingGoals);
+            if (path == null) return true;
+            int priority = best == null || timingGoals == null ? 0 :
+                timingGoals.Missed(path).CompareTo(timingGoals.Missed(best));
+            if (best == null || priority < 0 || priority == 0 && (path.Finish < best.Finish ||
                 path.Finish == best.Finish && path.TravelMinutes < best.TravelMinutes))
             {
                 best = path;
@@ -175,7 +179,8 @@ internal sealed class RouteBudget
             if (a == 0 || b == 0)
             {
                 var actual = a == 0 && b == 0 ? Array.Empty<string>() : new[] { best.Pickups[a == 0 ? 1 : 0] };
-                best = RouteTravel.Plan(state.Origin, state.Time, pages, actual, state.Access, preserveOrder, a | b);
+                best = RouteTravel.Plan(state.Origin, state.Time, pages, actual, state.Access, preserveOrder, a | b,
+                    timing: timingGoals);
                 if (best == null) return null;
             }
         }

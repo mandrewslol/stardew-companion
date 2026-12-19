@@ -44,6 +44,30 @@ internal static class LetterChecks
                 l.Observe(f with { Mail=m=>m==l.Mail },status)==null &&
                 !StoryLetter.Valid(open with {Hidden=false}) && !StoryLetter.Valid(open with {Catalogue=true}) &&
                 !StoryLetter.Valid(open with {Trip=open.Trip! with {Minutes=20}}),"suppress unsafe letters "+l.Id);
+            for (int mask=0;mask<32;mask++)
+            {
+                bool marker=(mask&1)!=0,box=(mask&2)!=0,tomorrow=(mask&4)!=0,received=(mask&8)!=0,silent=(mask&16)!=0;
+                var observed=l.Observe(f with
+                {
+                    Seen=id=>id==l.Id ? marker : f.Seen(id),
+                    Mail=key=>key==l.Mail ? received : f.Mail(key)
+                },status with {InMailbox=box,Tomorrow=tomorrow,Silent=silent});
+                bool send=mask==0;
+                bool collect=marker && box && !tomorrow && !silent;
+                bool conflict=marker && (silent || tomorrow && (box || received));
+                bool complete=marker && received && !box && !tomorrow && !silent;
+                var current=new LetterDelivery(box,tomorrow,received,silent);
+                check(current.Matches(false,marker)==send && current.Matches(true,marker)==collect &&
+                    (observed?.Trip!=null)==(send || collect) &&
+                    (observed?.Trip?.Entry==true)==send && (observed?.Trip==StoryLetter.Box)==collect &&
+                    (observed?.History==History.Complete)==complete &&
+                    (observed?.State==State.Check)==conflict,
+                    "story mail snapshot and publication recheck agree "+l.Id+" "+mask);
+                if (conflict)
+                    check(observed is { GuideOnly:true, Hidden:true, History:History.Unknown, Action:"", Uncertain.Length:>0 } &&
+                        !RouteFacts.Candidate(observed) && !StoryLetter.Valid(observed),
+                        "inconsistent story mail cannot create a stale trip "+l.Id+" "+mask);
+            }
             foreach (var clause in l.Before.Split('/'))
             {
                 string[] parts=clause.Split(' ');
@@ -94,6 +118,13 @@ internal static class LetterChecks
             RoutePlanner.Plan(leaving,[late])==null && RoutePlanner.Plan(leaving,[second])?.Path.Arrival.Single()==1000,
             "travel into a scene delays later mail only when the full visit still fits, never mailbox reads");
         var share=new SharedActions();
+        var lettersAtDoor=SharedGoals.Find([visit,other,late],null)?.For(visit);
+        check(lettersAtDoor is { Timed:true, Maximum.Steps:2 } &&
+            lettersAtDoor.Missed(9*60+50).Steps==0 && lettersAtDoor.Missed(10*60).Steps==2 &&
+            lettersAtDoor.Missed(12*60).Steps==2 && lettersAtDoor.Missed(12*60+10).Steps==1,
+            "a farm arrival earns only the letters that can actually trigger in that ten-minute tick");
+        check(RoutePlanner.Search(leaving,[visit,other,late])?.Path is { Order.Length:1, Arrival:[1210] },
+            "a later farm entry can start two letters after an earlier competitor clears");
         check(share.Attach(visit,1000,[other,late],_=>true)==null && !share.Covered(other.Id) &&
             share.Attach(visit,1200,[other],_=>true)==null && share.Attach(other,1200,[visit],_=>true)==null &&
             share.Attach(visit,1210,[other,late],_=>true)?.Single()==other && !share.Covered(late.Id) &&
@@ -128,6 +159,17 @@ internal static class LetterChecks
         Show(second);
         check(board.Rows.Length==1 && board.Rows[0].Id==second.Id && board.Rows[0].Together==0 &&
             !Notes().Contains(claim.Title),"separate letter completion");
+        var reward=Find("1337335");
+        var duplicate=reward.Observe(Ready(reward) with {Seen=_=>true},inbox with {Tomorrow=true})!;
+        for (int refresh=0;refresh<3;refresh++)
+        {
+            Show(duplicate,second);
+            check(board.Rows.Length==1 && board.Rows[0].Id==second.Id && !Notes().Contains(duplicate.Title),
+                "unchanged conflicting mail leaves the unrelated mailbox trip intact");
+        }
+        Show(claim,second);
+        check(board.Rows.Length==1 && board.Rows[0].Together==1 && Notes().Contains(claim.Title),
+            "confirmed delivery rejoins the mailbox on refresh");
         board.ToggleSubject(Subject.Secrets);
         Show(claim,second);
         check(board.Rows.Length==0,"no letter leakage");

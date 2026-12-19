@@ -68,7 +68,8 @@ internal static partial class RoutePlanner
     public static bool Candidate(Page page, bool secrets) =>
         page.Trip != null && RouteFacts.Candidate(page) &&
         ((!page.Hidden && page.Subject != Subject.Secrets) || secrets) && page.Trip.Map.Length > 0;
-    public static RoutePlan? Plan(TravelState state, IReadOnlyList<Page> pages, bool preserveOrder = false)
+    public static RoutePlan? Plan(TravelState state, IReadOnlyList<Page> pages, bool preserveOrder = false,
+        SharedGoals? timing = null)
     {
         if (pages.Count is < 1 or > 5 || string.IsNullOrWhiteSpace(state.Origin)) return null;
         long cost = 0;
@@ -103,13 +104,14 @@ internal static partial class RoutePlanner
         string[] packing;
         int[] pickupLines = Array.Empty<int>();
         if (materials)
-            journey = RouteBudget.PlanTrip(state, pages, preserveOrder, out packing, out pickupLines);
+            journey = RouteBudget.PlanTrip(state, pages, preserveOrder, out packing, out pickupLines, timing);
         else
         {
             // Pure visits and purchases need no stack allocation or sorting.
-            journey = RouteTravel.Plan(state.Origin, state.Time, pages, Array.Empty<string>(), state.Access, preserveOrder);
+            journey = RouteTravel.Plan(state.Origin, state.Time, pages, Array.Empty<string>(), state.Access, preserveOrder, timing: timing);
             packing = cost > 0 && journey != null ? new[] { $"Budget {cost:N0}g" } : Array.Empty<string>();
         }
-        return journey == null ? null : new(journey, packing, state.Origin, state.Summit, state.Access, preserveOrder, pickupLines);
+        return journey == null ? null : new(journey, packing, state.Origin, state.Summit, state.Access,
+            preserveOrder || timing != null && journey.Order.Any(p => timing.For(p)?.Timed == true), pickupLines);
     }
 }

@@ -53,6 +53,9 @@ internal sealed partial class TaskBoard
         !p.Hidden && p.History == History.Incomplete && !p.PriorCompletion && p.Links is { Length: > 0 } &&
         p.Locked == "" && p.Uncertain == "" && Allowed(p) && !prefs.Dismissed.Contains(p.Id);
 
+    private HashSet<string>? GoalLinks() => Enabled(Subject.Perfection) || Enabled(Subject.Achievements)
+        ? book!.Ordered.Where(Goal).SelectMany(p => p.Links!).ToHashSet(StringComparer.Ordinal) : null;
+
     private static bool Preparatory(Page p) => p.Trip == null && p.History == History.Incomplete &&
         p.GatherToday is { Length: > 0 };
 
@@ -259,9 +262,7 @@ internal sealed partial class TaskBoard
             return;
         }
         var pool = VisibleTasks.Where(Consider).ToArray();
-        var linked = Enabled(Subject.Perfection) || Enabled(Subject.Achievements)
-            ? book.Ordered.Where(Goal).SelectMany(p => p.Links!).ToHashSet(StringComparer.Ordinal) : null;
-        var plan = RoutePlanner.Search(travel, pool.Where(Timed), linked);
+        var plan = RoutePlanner.Search(travel, pool.Where(Timed), GoalLinks());
         if (plan != null) plan = SharedActions.CombineShipments(travel, plan, pool);
         bool deadline = plan != null && plan.Path.Order.Any(RoutePlanner.Due);
         bool waiting = plan != null && !deadline && RoutePlanner.Waiting(plan, travel);
@@ -279,7 +280,9 @@ internal sealed partial class TaskBoard
         if (book == null) return;
         var ids = plan?.Ids ?? prep?.Order.Select(p => p.Id).ToArray() ?? Array.Empty<string>();
         if (preparing == (prep != null) && routeIds.Count == ids.Length && ids.All(routeIds.Contains) &&
-            (plan == null || plan.DayOrder == dayOrder && CurrentTrip?.Ids.SequenceEqual(ids) == true)) return;
+            (plan == null || plan.DayOrder == dayOrder && CurrentTrip is { } current && current.Ids.SequenceEqual(ids) &&
+                current.Path.Arrival.SequenceEqual(plan.Path.Arrival) && current.Path.Pickups.SequenceEqual(plan.Path.Pickups) &&
+                current.Path.PickupBefore.SequenceEqual(plan.Path.PickupBefore))) return;
         if (ids.Length == 0)
         {
             if (!HasTrip) return;
@@ -374,8 +377,23 @@ internal sealed partial class TaskBoard
         {
             if (justPlanned != null && justPlanned.Ids.SequenceEqual(remaining.Select(p => p.Id)))
                 CurrentTrip = justPlanned;
-            else if (dayOrder) CurrentTrip = RoutePlanner.Plan(travel, remaining, preserveOrder: true);
-            CurrentTrip ??= RoutePlanner.Plan(travel, remaining);
+            else
+            {
+                // The same stops can have several legal chest orders. Recheck
+                // today's visible peers before moving a pickup across a window.
+                SharedGoals? timing = null;
+                if (remaining.Any(p => p.Needs?.Any(n => n.Stored > 0) == true) &&
+                    remaining.Any(SharedActions.Supported))
+                {
+                    var choices = remaining.Select(p => p.Trip!.Choice).ToHashSet(StringComparer.Ordinal);
+                    if (choices.Contains(Volcano.Climb)) choices.Add(LolaOrder.Hunt);
+                    var peers = VisibleTasks.Where(p => p.Trip is { } t && choices.Contains(t.Choice) &&
+                        Timed(p) && Consider(p)).ToArray();
+                    if (SharedGoals.Find(peers, GoalLinks()) is { Timed: true } found) timing = found;
+                }
+                if (dayOrder) CurrentTrip = RoutePlanner.Plan(travel, remaining, preserveOrder: true, timing: timing);
+                CurrentTrip ??= RoutePlanner.Plan(travel, remaining, timing: timing);
+            }
         }
         if (CurrentTrip is not { } trip) return;
         var ordered = new List<Suggestion>();

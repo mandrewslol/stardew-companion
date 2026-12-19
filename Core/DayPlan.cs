@@ -12,37 +12,8 @@ internal static partial class RoutePlanner
     private static bool ReviewOnly(Page p) => p.Trip?.Choice.StartsWith("board:", StringComparison.Ordinal) == true;
     private static bool Advances(Page p) => !ReviewOnly(p) && p.CartFor == "" &&
         !(p.Subject == Subject.Calendar && p.History == History.Unknown);
-    private static bool GoalStep(Page p, HashSet<string>? linked) =>
+    internal static bool GoalStep(Page p, HashSet<string>? linked) =>
         Advances(p) && (p.Catalogue && p.History == History.Incomplete || linked?.Contains(p.Id) == true);
-
-    // Competing cavern attempts share one exclusive choice. Score the
-    // eligible objectives it covers before choosing the day's itinerary.
-    private static (int Due, int Steps, int Goals) RunBenefit(Page lead, Page[] pool, HashSet<string>? linked)
-    {
-        int due = 0, steps = 0, goals = 0;
-        foreach (var other in pool)
-        {
-            if (lead.Id == HighlandKey.Id)
-            {
-                if (other.Remaining != 1 || !HighlandKey.Counter(other)) continue;
-            }
-            else if (lead.Subject==Subject.Events && StoryLetter.Valid(lead))
-            {
-                // The score is cached before the crossing time is known.
-                // Don't promise an extra letter with its own entry window.
-                if (other.Id==lead.Id || other.Trip!=lead.Trip || other.EntryBlocks!=null || !StoryLetter.Valid(other)) continue;
-            }
-            else if (Volcano.Run(lead))
-            {
-                if (!Volcano.Covers(lead,other)) continue;
-            }
-            else if (!MineRun.Covers(lead, other)) continue;
-            steps++;
-            if (Due(other)) due++;
-            if (GoalStep(other, linked)) goals++;
-        }
-        return (due, steps, goals);
-    }
 
     private const int IndividualLimit = 10;
     private const int KindLimit = 11;
@@ -53,17 +24,18 @@ internal static partial class RoutePlanner
     // permutation of their IDs. Retain the original rows for instructions.
     private readonly record struct Window(string Map, int From, int Until, int Duration, int Cost,
         string Choice, string? Source, bool Deadline, bool Step, bool Goal);
-    private static Window VisitWindow(Page p, HashSet<string>? linked)
+    private static Window VisitWindow(Page p, HashSet<string>? linked, SharedGoals? shared)
     {
         var t = p.Trip!;
         return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice,
-            p.EntryBlocks != null || t.BeforeLeaving || ExpandedFollowUp.ReservesSlot(p.Id) ? p.Id :
+            p.EntryBlocks != null || t.BeforeLeaving || ExpandedFollowUp.ReservesSlot(p.Id) ||
+            shared?.For(p) != null ? p.Id :
             t.Via ?? p.Harvest?.Building ?? p.Mine?.Key ??
             (t.Choice == "mine:descent" ? t.Note : null),
             Due(p), Advances(p), GoalStep(p, linked));
     }
 
-    private static List<Page>[]? BatchVisits(TravelState state, Page[] pages, HashSet<string>? linked)
+    private static List<Page>[]? BatchVisits(TravelState state, Page[] pages, HashSet<string>? linked, SharedGoals? shared)
     {
         var batches = new Dictionary<Window, List<Page>>();
         List<Page>? carried = null;
@@ -80,7 +52,7 @@ internal static partial class RoutePlanner
                     if (carried.Count > 32) return null;
                 }
             }
-            var key = VisitWindow(page, linked);
+            var key = VisitWindow(page, linked, shared);
             if (!batches.TryGetValue(key, out var rows))
             {
                 if (batches.Count >= KindLimit) return null;
@@ -132,16 +104,15 @@ internal static partial class RoutePlanner
     // after those stops. Each state fixes the remaining wallet and the set
     // of mutually exclusive choices. Without competing entrances a later,
     // longer path to that same state cannot improve a continuation.
-    private static RoutePlan? DayPlan(TravelState state, Page[] pool, HashSet<string>? linked)
+    private static RoutePlan? DayPlan(TravelState state, Page[] pool, HashSet<string>? linked, SharedGoals? sharing)
     {
         if (pool.Length == 0) return null;
-        var eligible = pool;
         List<Page>[]? batches = null;
         int available = 26 * 60 - 1 - Minutes(state.Time);
         bool overfull = false;
         if (pool.Length > IndividualLimit)
         {
-            batches = BatchVisits(state, pool, linked);
+            batches = BatchVisits(state, pool, linked, sharing);
             if (batches == null) return null;
             overfull = pool.Length > available / pool.Min(p => p.Trip!.Minutes);
             pool = batches.Select(b => b[0]).ToArray();
@@ -170,6 +141,8 @@ internal static partial class RoutePlanner
         var due = new int[n];
         var steps = new int[n];
         var goals = new int[n];
+        var rewards = sharing == null ? null : new SharedGoals.Stop?[n];
+        int timed = 0, closing = 0;
         int materials = 0, entries = 0, schedule = 0, afterSchedule = 0, terminal = 0;
         int pond = 0, station = 0, village = 0;
         bool local = Pondwood.Local(state.Origin);
@@ -211,16 +184,17 @@ internal static partial class RoutePlanner
             // beat a round trip for one closing door. Keep actual deadlines
             // above every combination of those short windows.
             due[i] = Due(page) ? total + 1 : 0;
-            if (overfull && Tight(state, page)) due[i]++;
+            if ((overfull || sharing != null) && Tight(state, page))
+            {
+                if (overfull) due[i]++;
+                closing |= 1 << i;
+            }
             steps[i] = Advances(page) ? 1 : 0;
             goals[i] = GoalStep(page, linked) ? 1 : 0;
-            if (MineRun.CanShare(page) || page.Id == HighlandKey.Id || Volcano.Run(page) ||
-                page.Subject==Subject.Events && StoryLetter.Valid(page))
+            if (sharing?.For(page) is { } reward)
             {
-                var extra = RunBenefit(page, eligible, linked);
-                due[i] += extra.Due * (total + 1);
-                steps[i] += extra.Steps;
-                goals[i] += extra.Goals;
+                rewards![i] = reward;
+                if (reward.Timed) timed |= 1 << i;
             }
             distance[n, i] = RouteTravel.Approach(state.Origin, trip, state.Access);
             for (int j = 0; j < n; j++)
@@ -268,20 +242,33 @@ internal static partial class RoutePlanner
         // Bound the extra arrival times just like the main state table.
         // A saturated search falls back to the ordinary group planner.
         int arrivalBudget = MaxCells;
-        var best = (Due: 0, Steps: 0, Goals: 0, Shared: 0, Count: 0, Finish: int.MaxValue, Travel: int.MaxValue);
-        bool Triggers(string map, int arrival, int mask)
+        // Only paths that actually miss a shared window need an extra
+        // label. Keep equal losses together and bound all extra labels.
+        Dictionary<(int, int, Benefit), Arrivals>? delayed = null;
+        bool AdmitLate(int i, int slot, Benefit loss, int end, int walked, bool exact)
+        {
+            delayed ??= new();
+            var key = (i, slot, loss);
+            delayed.TryGetValue(key, out var labels);
+            if (!labels.Admit(end, walked, exact)) return false;
+            delayed[key] = labels;
+            return true;
+        }
+        var best = (Due: 0, Steps: 0, Goals: 0, Closing: 0, Shared: 0, Count: 0, Finish: int.MaxValue, Travel: int.MaxValue);
+        bool Triggers(string previous, string map, int arrival, int mask)
         {
             for (int pending = entries & ~mask; pending != 0; pending &= pending - 1)
             {
                 int i = System.Numerics.BitOperations.TrailingZeroCount((uint)pending);
                 var scene = pool[i].Trip!;
-                if (scene.Map == map && (arrival >= open[i] && arrival + scene.Minutes <= close[i] ||
+                if (scene.Map == map && (arrival >= open[i] && arrival + scene.Minutes <= close[i] &&
+                    RouteTravel.EntersFrom(previous, scene, state.Access) ||
                     pool[i].EntryStart(arrival) != arrival)) return true;
             }
             return false;
         }
         void Visit(int code, int mask, int from, int count, int clock, int travel, int funds, int urgent, int progress, int linkedSteps,
-            int combined = 0)
+            int combined = 0, Benefit missed = default, int appointments = 0)
         {
             for (int i = 0; i < n && arrivalBudget > 0; i++)
             {
@@ -299,16 +286,12 @@ internal static partial class RoutePlanner
                 if ((pond & (1 << i)) != 0 && Pondwood.Crosses(from == n ? state.Origin : pool[from].Trip!.Map,
                     trip.Map, local || (pond & mask) != 0, ~mask, station, village)) continue;
                 int leg = distance[from, i];
-                if (trip.Via is { } via)
-                {
-                    string previous = from == n ? state.Origin : pool[from].Trip!.Map;
-                    if (previous != via && Triggers(via,
-                        clock + RouteTravel.TravelMinutes(previous,via,state.Access),mask)) continue;
-                }
-                if (entries != 0 && leg > 0 && !trip.Entry && Triggers(trip.Map, clock + leg, mask)) continue;
+                string previous = from == n ? state.Origin : pool[from].Trip!.Map;
+                if (trip.Via is { } via && previous != via && Triggers(previous, via,
+                    clock + RouteTravel.TravelMinutes(previous,via,state.Access),mask)) continue;
+                if (entries != 0 && leg > 0 && !trip.Entry && Triggers(previous, trip.Map, clock + leg, mask)) continue;
                 if (entries != 0 && leg > 0 && trip.Map == SwampRoute.Clearing &&
-                    Triggers(SwampRoute.Maze, SwampRoute.Crossing(from == n ? state.Origin : pool[from].Trip!.Map,
-                        clock, clock + leg), mask)) continue;
+                    Triggers(previous, SwampRoute.Maze, SwampRoute.Crossing(previous, clock, clock + leg), mask)) continue;
                 if (trip.Choice == HighlandKey.Choice && trip.Minutes < HighlandKey.Minutes &&
                     (count != 0 || state.Origin != Highlands.Field)) continue;
                 int end = pool[i].EntryStart(Math.Max(clock + leg, open[i])) + trip.Minutes;
@@ -316,19 +299,40 @@ internal static partial class RoutePlanner
                 int next = mask | (1 << i);
                 int crossing = entries & ~(trip.Via == null ? next : mask);
                 if (crossing != 0 && leg > 0 && RouteTravel.CrossesBlock(
-                    from == n ? state.Origin : pool[from].Trip!.Map, trip.Map, trip.Via, state.Access,
+                    previous, trip.Map, trip.Via, state.Access,
                     clock, crossing, pool)) continue;
                 int walked = travel + leg;
                 int block = stride[i] * (capacity[i] + 1);
                 int slot = code - code / block * stride[i];
-                bool exactClock = (entries & ~next) != 0;
-                if (!FitsBag(next) || !seen[i][slot].Admit(end, walked, exactClock)) continue;
-                if (exactClock && --arrivalBudget == 0) return;
+                bool exactClock = ((entries | timed) & ~next) != 0;
+                if (!FitsBag(next)) continue;
+                var losses = missed;
+                Benefit lost = default;
+                if ((timed & (1 << i)) != 0)
+                {
+                    lost = rewards![i]!.Missed(end - trip.Minutes);
+                    losses += lost;
+                }
+                if (losses.Steps == 0)
+                {
+                    if (!seen[i][slot].Admit(end, walked, exactClock)) continue;
+                }
+                else if (!AdmitLate(i, slot, losses, end, walked, exactClock)) continue;
+                if ((exactClock || losses.Steps != 0) && --arrivalBudget == 0) return;
                 if (count < order.Length) order[count] = batches?[i][taken[i]] ?? pool[i];
-                // A short hunt may precede another stop. Preserve its
-                // sharing benefit through the rest of the itinerary.
-                int shared = combined + Math.Max(0, steps[i] - 1);
-                var score = (-urgent - due[i], -progress - steps[i], -linkedSteps - goals[i], -shared, -count - 1, end, walked);
+                int shared = combined, deadlines = urgent + due[i], actions = progress + steps[i], targets = linkedSteps + goals[i];
+                if (rewards?[i] is { } bonus)
+                {
+                    var extra = bonus.Maximum - lost;
+                    shared += extra.Steps;
+                    deadlines += extra.Due * (total + 1);
+                    actions += extra.Steps;
+                    targets += extra.Goals;
+                }
+                // At equal progress protect a closing appointment before
+                // preferring a second counter on a single attempt.
+                int tight = appointments + ((closing >> i) & 1);
+                var score = (-deadlines, -actions, -targets, -tight, -shared, -count - 1, end, walked);
                 if (score.CompareTo(best) < 0)
                 {
                     best = score;
@@ -336,8 +340,8 @@ internal static partial class RoutePlanner
                 }
                 if ((terminal & (1 << i)) != 0) continue;
                 taken[i]++;
-                Visit(code + stride[i], next, i, count + 1, end, walked, funds - charge, urgent + due[i],
-                    progress + steps[i], linkedSteps + goals[i], shared);
+                Visit(code + stride[i], next, i, count + 1, end, walked, funds - charge, deadlines,
+                    actions, targets, shared, losses, tight);
                 taken[i]--;
             }
         }
@@ -357,6 +361,7 @@ internal static partial class RoutePlanner
             cursor = start + stop.Minutes;
         }
         if (keep < prefix.Length) Array.Resize(ref prefix, keep);
-        return Plan(state, prefix, preserveOrder: -best.Count > keep);
+        return Plan(state, prefix, preserveOrder: -best.Count > keep ||
+            timed != 0 && prefix.Any(page => sharing!.For(page)?.Timed == true));
     }
 }

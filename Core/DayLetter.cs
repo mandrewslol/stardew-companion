@@ -73,12 +73,13 @@ internal sealed record DayLetter(string Mail,string Title,string Advice,string P
     internal static bool Valid(Page p)=>ById.TryGetValue(p.Id,out var l) && !l.Notice &&
         p.Trip==StoryLetter.Box && p.Place=="Farm" && p.Pack==l.Pack && l.Focused(p);
 
-    internal Page? Observe(bool full,bool inbox,bool sent,bool read,bool room,bool reachable,bool townBalloon=false)
+    internal Page? Observe(bool full,bool inbox,bool sent,bool read,bool room,bool reachable,bool townBalloon=false,bool silent=false)
     {
         if (!full && (!inbox || Notice)) return null;
-        bool complete=read && !inbox && !sent;
-        bool ready=inbox && !sent && reachable && room && !Notice;
-        string status=inbox && sent ? "Check the mailbox after the next refresh." :
+        var delivery=new LetterDelivery(inbox,sent,read,silent);
+        bool complete=read && !inbox && !delivery.Unclear;
+        bool ready=delivery.Ready && reachable && room && !Notice;
+        string status=delivery.Unclear ? LetterDelivery.Review :
             inbox && !room ? "Free a backpack slot before collecting the attachment." :
             inbox ? "Open this letter at the farm mailbox." : sent ? "Look in tomorrow's mail." :
             complete ? "Recorded as received." : "Check for this letter after the requirements are met.";
@@ -87,10 +88,10 @@ internal sealed record DayLetter(string Mail,string Title,string Advice,string P
         if (Next!="") links.Add("event:"+(townBalloon && Mail=="harveyBalloon"?"528013":Next));
         if (Marker.Length>0 && Person=="Elliott" && Mail!="elliottLetter6")
             links.Add("letter:elliottLetter"+(Mail[^1]-'0'+1));
-        return new(Id,Subject.Events,Title,status+"\n"+Advice,complete?State.Reference:ready?State.Today:State.Blocked,
-            complete?History.Complete:inbox || sent?History.Incomplete:History.Unknown,"Farm",Pack,
+        return new(Id,Subject.Events,Title,status+"\n"+Advice,delivery.Unclear?State.Check:complete?State.Reference:ready?State.Today:State.Blocked,
+            delivery.Unclear?History.Unknown:complete?History.Complete:inbox || sent?History.Incomplete:History.Unknown,"Farm",Pack,
             Hidden:true,Links:links.ToArray(),Action:ready?"Read mail • "+Title:"",Hint:"Farm mailbox",
             Steps:new[]{status,Advice},Relationships:Person==""?null:new[]{Person},Pack:Pack,GuideOnly:!ready,
-            Trip:ready?StoryLetter.Box:null);
+            Trip:ready?StoryLetter.Box:null,Uncertain:delivery.Unclear ? LetterDelivery.Review : "");
     }
 }

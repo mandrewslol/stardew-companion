@@ -89,43 +89,60 @@ internal sealed class SharedActions
     // Both pages must have passed their own access, hours and visibility
     // gates. Identical notes are an additional check on the fishing subarea
     // or elevator checkpoint. Never infer a destination from display text.
+    internal static bool Compatible(Page lead, Page p)
+    {
+        var visit = lead.Trip!;
+        bool volcano = visit.Choice is Volcano.Climb or LolaOrder.Hunt;
+        if (p.Id == lead.Id || p.Trip is not { } t || !volcano && t.Choice != visit.Choice || t.Map != visit.Map ||
+            !Supported(p)) return false;
+        if (volcano)
+        {
+            if (!Volcano.Covers(lead, p)) return false;
+        }
+        else if (lead.Mine != null || p.Mine != null)
+        {
+            if (!MineRun.Covers(lead, p)) return false;
+        }
+        else if (t.Note != visit.Note || t.Minutes != visit.Minutes) return false;
+        if (lead.Mine == null && p.Mine == null && t.Choice == "mine:descent" &&
+            p.Current.HasValue && lead.Current.HasValue && p.Current != lead.Current) return false;
+        if (p.Harvest != lead.Harvest || t.ReturnBox != "" && t.ReturnBox != visit.ReturnBox || p.Gift != lead.Gift)
+            return false;
+        if (visit.Choice == FestivalBoard.Choice) return visit == t;
+        if (FreshOrder.Cooking(lead))
+            return lead.Subject != p.Subject && lead.Item == p.Item && FreshOrder.SameBatch(lead, p);
+        if (t.Choice.StartsWith("museum:", StringComparison.Ordinal)) return lead.Subject != p.Subject;
+        // A single physical load covers one order and its collection entry.
+        if (t.Choice.StartsWith("ship:", StringComparison.Ordinal))
+            return lead.Subject != p.Subject && p.Needs![0].Quantity <= lead.Needs![0].Quantity;
+        return true;
+    }
+
+    internal static bool SinglePeer(Page lead) => lead.Trip!.Choice == FestivalBoard.Choice ||
+        lead.Trip.Choice.StartsWith("museum:", StringComparison.Ordinal) ||
+        lead.Trip.Choice.StartsWith("ship:", StringComparison.Ordinal) || FreshOrder.Cooking(lead);
+
+    internal static bool FitsAt(Page p, int minute)
+    {
+        var trip = p.Trip!;
+        return minute >= RouteFacts.Minutes(trip.Open) && minute + trip.Minutes <= RouteFacts.Minutes(trip.Close) &&
+            p.EntryStart(minute) == minute;
+    }
+
     internal Page[]? Attach(Page lead, int arrival, IEnumerable<Page> visible, Func<Page, bool> eligible)
     {
         if (!lead.EntryAvailable(arrival)) return null;
         var visit = lead.Trip!;
-        bool volcano=visit.Choice is Volcano.Climb or LolaOrder.Hunt;
+        int minute = RouteFacts.Minutes(arrival);
         List<Page>? matches = null;
         foreach (var p in visible)
         {
             // A single bus ticket gets the player to both sides of the board.
             int? reserved = visit.Choice == FestivalBoard.Choice && p.Trip == visit ? visit.Cost : null;
-            if (p.Id == lead.Id || p.Trip is not { } t || !volcano && t.Choice != visit.Choice || t.Map != visit.Map ||
-                t.Open > arrival || !p.EntryAvailable(arrival) ||
-                !RouteFacts.Fits(t, arrival, reserved) || !Supported(p) || !eligible(p)) continue;
-            if (volcano)
-            {
-                if (!Volcano.Covers(lead,p)) continue;
-            }
-            else if (lead.Mine != null || p.Mine != null)
-            {
-                if (!MineRun.Covers(lead, p)) continue;
-            }
-            else if (t.Note != visit.Note || t.Minutes != visit.Minutes) continue;
-            if (lead.Mine == null && p.Mine == null && t.Choice == "mine:descent" &&
-                p.Current.HasValue && lead.Current.HasValue && p.Current != lead.Current)
-                continue;
-            if (p.Harvest != lead.Harvest || t.ReturnBox != "" && t.ReturnBox != visit.ReturnBox) continue;
-            if (p.Gift != lead.Gift) continue;
-            if (visit.Choice == FestivalBoard.Choice && (matches != null || visit != t)) continue;
-            if (FreshOrder.Cooking(lead) && (matches != null || lead.Subject == p.Subject ||
-                lead.Item != p.Item || !FreshOrder.SameBatch(lead, p))) continue;
-            if (t.Choice.StartsWith("museum:", StringComparison.Ordinal) &&
-                (lead.Subject == p.Subject || matches != null)) continue;
-            // Only the collection and one order can share a physical load.
-            // If the planner reserved one item, never direct a larger shipment.
-            if (t.Choice.StartsWith("ship:", StringComparison.Ordinal) &&
-                (lead.Subject == p.Subject || matches != null || p.Needs![0].Quantity > lead.Needs![0].Quantity)) continue;
+            if (p.Trip is not { } t || !RouteFacts.Fits(t, t.Open, reserved) || !FitsAt(p, minute) ||
+                !Compatible(lead, p) || !eligible(p)) continue;
             (matches ??= new()).Add(p);
+            if (SinglePeer(lead)) break;
         }
         if (matches == null) return null;
         // Don't search for a second stop to cover work that already fits.

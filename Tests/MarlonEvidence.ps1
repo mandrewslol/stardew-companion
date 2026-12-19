@@ -17,6 +17,40 @@ function Assert-QueryMethods($game) {
 }
 
 function Assert-MarlonEvidence($root,$dll) {
+    # The two internal names share a translated label. Only the original
+    # friendship record occurs in the five Farm letter prerequisites.
+    $file='code/NPCs/MarlonFay.json'
+    $doc=Read-CompanionPackJson ([IO.File]::ReadAllText((Join-Path $root $file))) $file
+    $characters=@{}
+    foreach ($patch in $doc['Changes']) {
+        if ([string]$patch['Target'] -ine 'Data/Characters' -or $null -eq $patch['Entries']) { continue }
+        foreach ($name in 'Marlon','MarlonFay') {
+            if ($null -eq $patch['Entries'][$name]) { continue }
+            Assert-Story ($null -eq $patch['When'] -and !$characters.ContainsKey($name)) "unique character patch $name"
+            $characters[$name]=$patch['Entries'][$name]
+        }
+    }
+    Assert-Story ($characters.Count -eq 2 -and
+        [string]$characters['Marlon']['DisplayName'] -ceq [string]$characters['MarlonFay']['DisplayName'] -and
+        [string]$characters['Marlon']['SocialTab'] -ceq 'HiddenAlways' -and
+        [string]$characters['Marlon']['CanSocialize'] -ieq 'false' -and
+        [string]$characters['Marlon']['CanReceiveGifts'] -ieq 'false' -and
+        [string]$characters['MarlonFay']['SocialTab'] -ceq 'UnknownUntilMet' -and
+        [string]$characters['MarlonFay']['CanSocialize'] -ieq 'true') 'distinct original and Expanded Marlon records'
+    $file='code/Other/Mail.json'
+    $doc=Read-CompanionPackJson ([IO.File]::ReadAllText((Join-Path $root $file))) $file
+    $supplies=@('CherryBomb','CherryBombX','Bomb','MegaBomb','Potions')
+    $matchesFound=New-StringSet
+    foreach ($patch in $doc['Changes']) {
+        if ([string]$patch['Target'] -ine 'Data/Events/Farm' -or $null -eq $patch['Entries']) { continue }
+        for ($i=0;$i -lt $supplies.Count;$i++) {
+            $key='{0}/f Marlon {1}/x MarlonLetter{2}' -f (1337001+$i),(500*($i+1)),$supplies[$i]
+            if ($null -eq $patch['Entries'][$key]) { continue }
+            Assert-Story ($null -eq $patch['When'] -and [string]$patch['Entries'][$key] -ceq 'null' -and
+                $matchesFound.Add($key)) "Farm letter $key"
+        }
+    }
+    Assert-Story ($matchesFound.Count -eq 5) 'five original Marlon friendship gates'
     $file='code/OtherEvents/SpecialOrder.json'
     $doc=Read-CompanionPackJson ([IO.File]::ReadAllText((Join-Path $root $file))) $file
     $binding=[Reflection.BindingFlags]'Static,NonPublic'
@@ -38,5 +72,5 @@ function Assert-MarlonEvidence($root,$dll) {
             [string]$line['Data']['DropBox'] -ceq 'MarlonChest' -and [string]$line['Data']['DropBoxGameLocation'] -ceq 'AdventureGuild' -and
             [string]$line['Data']['AcceptedContextTags'] -ceq @('item_cherry_bomb','item_bomb','item_mega_bomb')[$i]) "Guild donation $i"
     }
-    Write-Output 'Verified individual kill gate, three Guild donation counters and post-order summit visit.'
+    Write-Output 'Verified distinct Marlon records, five supply letter gates, individual kill gate, three Guild donation counters and post-order summit visit.'
 }

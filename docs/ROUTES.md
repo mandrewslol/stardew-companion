@@ -9,9 +9,17 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 3. Play normally. Companion updates the remaining stops when the game reports progress. When you’re finished, the next group appears in Active. If there’s only one useful stop, the guide can pick that too.
 4. Click the minus beside a stop to skip it for the rest of today or until you reload. If you skip a Help Wanted posting and then accept the job yourself, the new assignment can still appear. Turn Routes off to see your manual tasks in their original order.
 
+### One stop, several goals
+
+Routes checks how many of your enabled goals a visit can advance at the time you get there. Suppose your journal asks for a fish and a second order needs the same catch before 8:30. If a trip to the chest would make you late, the checklist can send you fishing first and put the pickup before your next errand. Each catch still has to count in the game.
+
+Shorter groups can win. A detour for one extra job might cost you two opportunities at the next stop. A delivery due today still takes priority, and Routes checks that you have enough items for the entire group. Open a stop to see what you can do together.
+
 ### When to enter
 
 Two scenes can use the same entrance. Companion checks which one has priority at your estimated arrival, including stops and supply pickups along the way. If the entrance clears at 11 am, you may see **Wait outside** or an errand that fits before 11. A filtered scene can affect the time without revealing its name.
+
+If the checklist says to walk into Town from the Bus Stop, follow that road even if the minecart is unlocked. The cart drops you off at a different entrance.
 
 If a detour takes you through the scene too early, Routes can change the order or leave a stop for another trip. When no clear time remains, check again after the competing scene plays. Times are estimates. A different path, a change in someone’s schedule or another mod can change which scene plays.
 

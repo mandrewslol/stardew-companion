@@ -1,6 +1,10 @@
-# Coverage of 1.2.59
+# Coverage of 1.2.60
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
+
+[Shared stops](ROUTES.md#one-stop-several-goals) use the same compatibility checks for scoring and showing related goals. Fishing areas, access, active counters, quantities, selected villagers and arrival times can change the result. A board that offers a choice still gives you one decision. A letter with conflicting delivery records stays out of Routes until the game reports a clear state.
+
+Five supply letters in the installed Expanded pack test the original `Marlon` friendship record. The social character uses `MarlonFay`. Companion keeps those records separate and labels both in F8 if both are known and have the same name. Reaching the necessary friendship on an ordinary Expanded farm remains unverified.
 
 Read the [Completion and Traveling Cart notes](COMPLETION.md) for the quest, order, recipe and secret inventories. Read [Routes](ROUTES.md) for grouping requirements. The installed definition audit has 130 quest IDs and 83 order IDs. Seven more scripted hooks had no matching definition. A found definition is not proof of a reachable or completed path. Exclusive choices, dynamic patches and private quest data limit any claim of complete coverage.
 

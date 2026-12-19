@@ -2,14 +2,31 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Planning only**. The P34 authorization ends with the 1.2.59 release. Keep the continuous goal stopped. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
+| Mode | **Planning only** after the authorized P34 patch, verification and push of 1.2.60. The continuous goal is stopped. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.59 (`dist/StardewCompanion-1.2.59-A2091C38.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `A2091C38B447049EFBD7E7C83F4C40D8F549F3E6D72D8EEC2EC75043A803BB71` |
-| Next action | Await owner direction. A possible next P34 review is conflicting mail state and friendship keys in older expansion letters. |
+| Release | Stardew Companion 1.2.60 (`dist/StardewCompanion-1.2.60-F6CD1DC7.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `F6CD1DC703140BD79FC4DCABCC3161C2CD6D718E7098FB83B79D8C8BDA2A9CDF` |
+| Next action | Await owner direction. A possible next P34 pass could compare alternative handoff combinations within one special order against other commitments on the same trip. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.60 • Shared goals at the planned arrival
+
+The owner authorized one P34 route optimization patch, verification and push. [SharedGoals](../Core/SharedGoals.cs) and [SharedActions](../Core/SharedActions.cs) use the same compatibility checks to choose and describe stops. The [day planner](../Core/DayPlan.cs) and [group search](../Core/RouteSearch.cs) account for other goals that still fit after travel and pickups. A shorter trip can beat an extension that loses two closing opportunities. [The panel](../Core/Walkthrough.cs) preserves a time-sensitive pickup order on refresh.
+
+[Approach checks](../Core/RouteTravel.cs) distinguish walking from a minecart arrival and allow some crossings before collecting a required scene item. [Mail](../Providers/StoryLetters.cs) with conflicting delivery evidence cannot become a stop or block unrelated results. Five Expanded letters require the original Marlon record. F8 distinguishes it from the Expanded character when both are known and their labels coincide.
+
+On 2026-12-18, `pwsh -NoProfile -File Build.ps1 -Package` passed with zero compiler warnings and errors. The [regression suite](TESTS.md#1260-shared-goals-and-approaches) passed 138,755 checks including 560 independently enumerated schedules, plus 287 lifecycle assertions including 22 interruptions, 641 event eligibility cases and 1,953 paths. The installed data checks covered SVE 1.15.11, RSV 2.5.17 and AGE 2.3.2. The [safety audit](SAFETY.md) retained 235 roots, 362 bodies or signatures and 50 review points. Isolated preference checks, both `Tests/Preview.ps1 -Verify` modes and the two-file Vortex ZIP check passed.
+
+`Tests/CompareLoading.ps1 -Baseline v1.2.59` ran with both journal reports for 13 and 25 pairs per profile. Task IDs, order, median first and final update counts, 1,116 journal records, 76 target slots, 66 harvest inputs and 845 grouped or linked examples matched within each comparison. Median final times in milliseconds follow.
+
+| Pairs | Panel, old → new | Guide, old → new | All categories, old → new |
+| ---: | ---: | ---: | ---: |
+| 13 | 85.100 → 85.925 | 125.381 → 125.216 | 132.095 → 135.148 |
+| 25 | 108.142 → 109.021 | 165.916 → 169.625 | 204.570 → 205.643 |
+
+These measurements use a substitute scanner and show small timing costs in several profiles. They cannot measure farm visibility. The planner estimates travel and uses bounded searches on busy days. It does not guarantee an optimal full playthrough. Seven script hooks still lack matching quest or order definitions. The original Marlon friendship may be unobtainable with the installed patches. No game launch, real save access or deployment. Live travel, cutscenes, mail and runtime mod interactions remain unverified.
 
 ## 1.2.59 • Arrival-aware routing
 

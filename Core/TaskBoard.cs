@@ -219,9 +219,21 @@ internal sealed partial class TaskBoard
             firstView = false;
             source = next;
             // Only known people, even with the guide's spoiler reveal active.
+            // Expanded uses the same display name for two separate friendship
+            // records. The older supply letters still test the original ID.
+            bool bothMarlons = next.Pages.TryGetValue("person:Marlon", out var original) &&
+                next.Pages.TryGetValue("person:MarlonFay", out var expanded) &&
+                original is { Subject: Subject.People, Hidden: false } &&
+                expanded is { Subject: Subject.People, Hidden: false } &&
+                string.Equals(original.Title, expanded.Title, StringComparison.OrdinalIgnoreCase);
             People = next.Ordered.Where(page => page.Subject == Subject.People && !page.Hidden &&
                     page.Id.StartsWith("person:", StringComparison.Ordinal) && page.Id.Length > 7)
-                .Select(page => (page.Id[7..], page.Title)).ToArray();
+                .Select(page => (page.Id[7..], bothMarlons ? page.Id switch
+                {
+                    "person:Marlon" => page.Title + " (base)",
+                    "person:MarlonFay" => page.Title + " (SVE)",
+                    _ => page.Title
+                } : page.Title)).ToArray();
         }
         book = next = source!.ForTasks(prefs.SecretsEnabled);
         Reconcile();
