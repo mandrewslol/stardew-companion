@@ -53,8 +53,9 @@ internal static class RouteFacts
 
     internal static bool Candidate(Page page)
     {
-        if (page.Action.Length == 0 || page.GuideOnly || page.Locked != "" || page.Uncertain != "" ||
+        if (page.Excluded || page.Action.Length == 0 || page.GuideOnly || page.Locked != "" || page.Uncertain != "" ||
             page.PriorCompletion || page.History == History.Complete || page.Days > 0) return false;
+        if (SearchAttempt.IsSearch(page)) return SearchAttempt.Valid(page);
         if (Volcano.Attempt(page)) return Volcano.Valid(page);
         if (page.Trip?.Landing!=null || page.Subject==Subject.Events && RidgeLanding.For(page.Id)!=null)
             return RidgeLanding.For(page.Id)?.Valid(page)==true;

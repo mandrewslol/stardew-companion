@@ -32,7 +32,6 @@ internal sealed partial class Scanner
     private void Recipe(string key, string id, string[] f, bool cooking, int episode)
     {
         string pageId = (cooking ? "cook:" : "craft:") + key;
-        bool details = full || Tracked(pageId);
         string[] outputs = f[2].Split(' ', StringSplitOptions.RemoveEmptyEntries);
         bool learned = (cooking ? p.cookingRecipes : p.craftingRecipes).TryGetValue(key, out int count);
         bool complete = learned && count > 0;
@@ -116,8 +115,8 @@ internal sealed partial class Scanner
             if (gap > 0) ready = false;
             // A panel dependency uses the structured quantities for steps,
             // recipes and cart matching. Skip formatting the same stock again.
-            if (details) body.Append("\n\n").Append(Need(ingredient, amount));
-            if (details && gap > 0)
+            if (full) body.Append("\n\n").Append(Need(ingredient, amount));
+            if (full && gap > 0)
             {
                 body.Append($" Short by {gap} in known stock after reserving other ingredients.");
                 if (firstSource.TryGetValue(ingredient, out var how) && (!how.Restricted || !learned))
@@ -127,7 +126,7 @@ internal sealed partial class Scanner
             if (ingredient.StartsWith('-'))
             {
                 var options = stock.Get(ingredient).Select(l => l.Id).Distinct().Take(4).ToArray();
-                if (details && options.Length > 0) body.Append(" Matching stock includes ").AppendJoin(", ", options.Select(Name)).Append('.');
+                if (full && options.Length > 0) body.Append(" Matching stock includes ").AppendJoin(", ", options.Select(Name)).Append('.');
                 links.AddRange(options.SelectMany(ItemLinks));
             }
             else

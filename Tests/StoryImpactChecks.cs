@@ -31,27 +31,22 @@ internal static class StoryImpactChecks
         var d = After("D", b);
         var prefs = new Preferences { CategoriesConfigured = true, Walkthrough = true };
         var board = new TaskBoard(prefs);
-        void Show(params Page[] pages) => board.Publish(new Index(pages, false, dayOfMonth: 3), state);
+        void Show(params Page[] pages) => board.Publish(new Index(pages, dayOfMonth: 3), state);
         bool Explains() => board.Rows.Single().Directions().Any(s => s.Contains("later scene"));
         Show(a, b, c, d, After("E", a));
         check(board.Rows is [var chosen] && chosen.Id == b.Id && chosen.Directions().Any(s => s.Contains("2 later scenes")) &&
             board.Upcoming.All(s => s.Id != c.Id && s.Id != d.Id), "prefer the event needed for more visible follow-ups");
-        foreach (var omit in new[] { c with { Hidden = true }, c with { History = History.Complete },
+        foreach (var omit in new[] { c with { History = History.Complete },
             c with { History = History.Unknown }, c with { Uncertain = "Check" }, c with { Catalogue = false },
             c with { Relationships = ["Unknown"] }, c with { RequiresEvent = null }, c with { PriorCompletion = true } })
         {
             Show(a, b, omit);
-            check(!Explains(), "unconfirmed, hidden, optional or past follow-ups never add impact");
+            check(!Explains(), "unconfirmed, unselected or past follow-ups never add impact");
         }
         Show(a, b, c with { Hidden = true });
-        board.ToggleSubject(Subject.Secrets);
-        check(board.Rows.Single().Id == b.Id && Explains(), "explicit reveal can add a hidden dependency");
-        board.ToggleSubject(Subject.Secrets);
-        check(!Explains(), "a revoked reveal drops the dependency immediately");
-        prefs.Dismiss(c.Id);
-        Show(a, b, c);
-        check(!Explains(), "a dismissed follow-up no longer influences the route");
-        prefs.Dismiss(c.Id);
+        check(board.Rows.Single().Id == b.Id && Explains(), "a verified event prerequisite contributes automatically");
+        Show(a, b);
+        check(!Explains(), "a withdrawn follow-up removes the prerequisite explanation");
         var due = new Page("quest:urgent", Subject.Journal, "Urgent", "", State.Today, History.Incomplete,
             Days: 0, Action: "Visit", Trip: new("Town", 800, 830, 30));
         Show(a, b, c, d, due);

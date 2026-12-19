@@ -16,6 +16,15 @@ namespace StardewCompanion
                 Scanner.Releases == n && helper.Writes == 0;
             check(Starts(0) && helper.Path == "config.json" && host.Subscriptions(0),
                 "entry only reads global settings and attaches the four startup handlers");
+            Context.IsMultiplayer = true;
+            host.Load();
+            host.Render();
+            host.Tick(8);
+            host.Hud();
+            check(Starts(0) && host.Subscriptions(0) && TaskOverlay.Draws == 0,
+                "a co-op host cannot start providers, read farm preferences or attach farm handlers");
+            host.Title();
+            Context.IsMultiplayer = false;
             host.Load();
             host.Tick();
             host.Hud();
@@ -30,7 +39,7 @@ namespace StardewCompanion
             Game1.eventUp = true;
             host.Render();
             Game1.eventUp = false;
-            Game1.activeClickableMenu = new JournalMenu();
+            Game1.activeClickableMenu = new CompanionConfig();
             host.Render();
             Game1.activeClickableMenu = null;
             host.Tick();
@@ -53,25 +62,31 @@ namespace StardewCompanion
             check(Starts(1) && TaskOverlay.Draws == 1, "one session, one published scan and one visible HUD");
 
             var first = Game1.player;
+            host.Title();
+            Context.IsMultiplayer = true;
             Context.ScreenId = 1;
             Game1.player = new Farmer { UniqueMultiplayerID = 43 };
             host.Load();
-            host.Tick();
-            host.Hud();
             host.Render();
-            check(Starts(1) && TaskOverlay.Draws == 1, "joining screen needs its own frame and a later tick");
             host.Tick(8);
-            check(Starts(2) && helper.Path == "preferences/123-43.json" && host.Subscriptions(1),
-                "second screen gets its own preferences without duplicate handlers");
-            host.Title();
-            host.Tick();
             host.Hud();
-            check(Starts(2) && TaskOverlay.Draws == 1, "exiting a screen drops its session and first frame");
+            host.Press(SButton.F8);
+            host.Press(SButton.F9);
+            check(Starts(1) && TaskOverlay.Draws == 1 && helper.Suppressed == 0 && Game1.activeClickableMenu == null,
+                "a split-screen player cannot use the HUD or hotkeys after a solo session");
+            host.Title();
             Context.ScreenId = 0;
             Game1.player = first;
+            Context.IsMultiplayer = false;
+            host.Load();
             host.Tick();
             host.Hud();
-            check(Starts(2) && TaskOverlay.Draws == 2, "the original screen stays live after the other screen exits");
+            check(Starts(1) && TaskOverlay.Draws == 1, "returning to solo play waits for a new frame");
+            host.Render();
+            host.Tick(8);
+            host.Hud();
+            check(Starts(2) && TaskOverlay.Draws == 2 && helper.Path == "preferences/123-42.json" && host.Subscriptions(1),
+                "the original farmer resumes solo play without duplicate handlers");
 
             host.Load();
             host.Tick();
@@ -106,16 +121,19 @@ namespace StardewCompanion
             host.Tick(8);
             check(Starts(5), "another clear frame restores startup");
 
-            foreach (var pause in new Action<bool>[] { b => Game1.game1.IsSaving = b, b => Game1.eventUp = b })
+            foreach (var pause in new Action<bool>[] {
+                b => Game1.game1.IsSaving = b, b => Game1.eventUp = b, b => Context.IsMultiplayer = b })
             {
                 int scans = Scanner.Releases;
                 pause(true);
+                host.Hud();
                 host.Tick(3);
+                host.Render();
                 pause(false);
                 host.Tick();
                 host.Hud();
                 check(Scanner.Releases == scans && TaskOverlay.Draws == 2,
-                    "saving or a cutscene suspends the old HUD and waits for a new frame");
+                    "saving, a cutscene or co-op suspends the old HUD and requires a fresh solo frame");
                 host.Render();
                 host.Tick(8);
                 check(Scanner.Releases == scans + 1 && helper.Reads == 6 && helper.Writes == 0,
@@ -147,6 +165,7 @@ namespace StardewCompanion
             foreach (var transition in new Action<bool>[] {
                 on => Game1.dialogueUp = on, on => Game1.fadeToBlackAlpha = on ? .01f : 0f,
                 on => Game1.game1.takingMapScreenshot = on, on => Game1.eventUp = on,
+                on => Context.IsMultiplayer = on,
                 on => Game1.game1.IsSaving = on, on => Game1.chatBox.Selected = on,
                 on => Game1.keyboardDispatcher.Selected = on, on => Context.CanPlayerMove = !on })
             {
@@ -157,22 +176,10 @@ namespace StardewCompanion
                     "unsafe world input leaves hotkeys untouched");
                 transition(false);
             }
-            first = Game1.player;
-            Context.ScreenId = 1;
-            Game1.player = new Farmer { UniqueMultiplayerID = 45 };
-            host.Load();
-            host.Render();
-            host.Tick(8);
             before = Scanner.Releases;
             for (int i = 0; i < 25; i++) host.Chest();
             host.Tick(36);
             check(Scanner.Releases == before + 1 && helper.Writes == 0, "coalesce a burst of related chest changes");
-            host.Title();
-            Context.ScreenId = 0;
-            Game1.player = first;
-            host.Tick(12);
-            check(Scanner.Releases == before + 2 && helper.Writes == 0 && host.Subscriptions(1),
-                "a shared chest also invalidates the other screen without duplicating subscriptions");
             Game1.displayHUD = false;
             host.Press(SButton.F8);
             check(helper.Suppressed == 1 && Game1.activeClickableMenu is CompanionConfig && helper.Writes == 0,

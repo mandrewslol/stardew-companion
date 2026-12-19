@@ -54,31 +54,21 @@ internal static class ExpandedFollowUpChecks
             check(stop?.Entry == true && RoutePlanner.Search(state, [after, page]) is { Ids.Length: 2 } plan &&
                 plan.Ids[0] == pageId, "visit before grouped handoff " + key);
             var book = new Index([page, new("person:Lance", Subject.People, "Lance", ""),
-                new("person:Krobus", Subject.People, "Krobus", "")], false, dayOfMonth: f.Day, here: from);
+                new("person:Krobus", Subject.People, "Krobus", "")], dayOfMonth: f.Day, here: from);
             var board = new TaskBoard(new Preferences { CategoriesConfigured = true });
             board.Publish(book, state);
-            check(board.Rows.Length == 0, "spoiler opt-in " + key);
-            board.ToggleSubject(Subject.Secrets);
             if (id is "65360182" or "1090507")
             {
                 check(board.Rows.Length == 0, "focus required " + key);
                 board.TogglePerson(id == "65360182" ? "Lance" : "Krobus");
             }
-            check(board.Rows.SingleOrDefault()?.Id == pageId, "manual recommendation " + key);
-            board.SetWalkthrough(true);
             check(board.Rows.SingleOrDefault() is { } guided && guided.Id == pageId &&
                 guided.Directions().Contains(visit.Advice), "walkthrough and directions " + key);
-            board.ToggleSubject(Subject.Secrets);
-            check(board.Rows.Length == 0, "hide active secret " + key);
-            board.SetWalkthrough(false);
-            board.Sync(new Index([page, new("person:Lance", Subject.People, "Lance", ""),
-                new("person:Krobus", Subject.People, "Krobus", "")], true, only: Subject.Events,
-                dayOfMonth: f.Day, here: from));
-            check(board.Upcoming.Length == 0, "revealed guide event stays out of Upcoming " + key);
-            board.ToggleSubject(Subject.Secrets);
-            check(board.Upcoming.SingleOrDefault()?.Id == pageId, "panel opt-in over guide reveal " + key);
-            board.ToggleSubject(Subject.Secrets);
-            check(board.Upcoming.Length == 0 && !board.TrackUpcoming(pageId), "panel opt-out over guide reveal " + key);
+            if (id is "65360182" or "1090507")
+            {
+                board.SetAllPeople(false);
+                check(!board.HasTrip && board.Rows.Length == 0, "deselecting the person removes the visit " + key);
+            }
 
             switch (id)
             {
@@ -99,10 +89,8 @@ internal static class ExpandedFollowUpChecks
                             StoryRules.OrderEnd("Lance") == Highlands.Reward &&
                             ScriptEvents.Reference(Highlands.Chest, true) is { Trip: null, History: History.Unknown } note &&
                             note.Links!.Contains(pageId), "silent outpost marker never grants or gates the reward");
-                        board.SetWalkthrough(true);
-                        board.ToggleSubject(Subject.Secrets);
                         board.Publish(new Index([page with { State = State.Reference, History = History.Complete },
-                            ScriptEvents.Reference(Highlands.Chest, false)!], false), state);
+                            ScriptEvents.Reference(Highlands.Chest, false)!]), state);
                         check(board.Rows.Length == 0, "recorded farm visit retires even with no outpost marker");
                     }
                     var errand = after with { Place = from, Trip = new(from) };

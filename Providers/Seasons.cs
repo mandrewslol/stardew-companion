@@ -336,6 +336,9 @@ internal sealed partial class Scanner
                 }
                 if (!posted && page.Subject == Subject.Journal && orderVisits.TryGetValue(page.Id, out var parts))
                     page = NextOrderVisit(page, parts);
+                // The mine search has its own time, gear and access checks in
+                // Routes. Never turn it into an untimed gathering suggestion.
+                if (!posted && MineSupply(page) != null) continue;
                 if (posted && limits.TryGetValue(page.Id, out int deadline))
                     page = GrowSite.ReviewPosting(page, deadline, n => harvests.ContainsKey(n.Id) ? Source(n) : SupplyRoute.Unknown);
                 page = Pages[i] = gate.Apply(page, posted, limits.GetValueOrDefault(page.Id), out bool resolved);

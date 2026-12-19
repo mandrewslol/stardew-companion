@@ -85,7 +85,7 @@ internal static class CinemaChecks
             Allow(Admit,"event:other")==null && Allow(Buy,access:false)==null && Allow(Buy,festival:true)==null &&
             !Valid(page with { Hidden=false }) && !Valid(bought with { Needs=[ticket] }) &&
             !Valid(page with { Needs=null }) && !Valid(page with { Needs=[ticket with { Id="(O)388" }] }) &&
-            !RoutePlanner.Candidate(page,false) && RoutePlanner.Candidate(page,true),"ticket identity and cost");
+            RoutePlanner.Candidate(page),"ticket identity and cost");
         var errand=new Page("quest:delivery",Subject.Journal,"Errand","",State.Now,History.Incomplete,"Town",
             Action:"Deliver",Trip:new("Town"));
         var noTicket=state with { Items=new() };

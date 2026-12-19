@@ -6,7 +6,7 @@ namespace StardewCompanion;
 public sealed partial class ModEntry
 {
     // QuickSave can enter load mode without setting IsSaving.
-    internal static bool Live => Context.IsWorldReady && Game1.gameMode == Game1.playingGameMode &&
+    internal static bool Live => Context.IsWorldReady && !Context.IsMultiplayer && Game1.gameMode == Game1.playingGameMode &&
         Game1.game1 != null && !Game1.game1.IsSaving && !Game1.showingEndOfNightStuff && Game1.player != null;
     private static bool ClearWorld => Game1.currentLocation != null && Game1.activeClickableMenu == null &&
         !Game1.eventUp && !Game1.dialogueUp && !Game1.game1.takingMapScreenshot && Game1.fadeToBlackAlpha <= 0f;

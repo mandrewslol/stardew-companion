@@ -48,14 +48,12 @@ internal static class IslandTradeChecks
                 Plan(step, state, festival: true) == Guide && Plan(step, state, access: false) == Guide &&
                 Plan(step, state with { Origin = "Unknown" }) == Guide,
                 "trade with failed clock, interaction, festival, access and connectivity " + stage);
-            var board = new TaskBoard(new Preferences { CategoriesConfigured = true, Walkthrough = false });
-            var book = new Index(new[] { task }, false, dayOfMonth: 8, here: state.Origin);
+            var board = new TaskBoard(new Preferences { CategoriesConfigured = true });
+            var book = new Index(new[] { task }, dayOfMonth: 8, here: state.Origin);
             board.Sync(book);
-            check(book.Pages.Count == 0 && board.Upcoming.Length == 0, "trade hidden " + stage);
-            board.ToggleSubject(Subject.Secrets);
-            check(board.Upcoming.Single().Id == IslandTrade.Key, "one visible trade " + stage);
-            board.ToggleSubject(Subject.Secrets);
-            check(board.Upcoming.Length == 0, "trade concealed again " + stage);
+            check(board.Upcoming.Single().Id == IslandTrade.Key, "one available trade " + stage);
+            board.Sync(new Index([Guide]));
+            check(board.Upcoming.Length == 0, "a reference alone cannot authorize a trade " + stage);
             if (step.Island)
             {
                 var start = state with { Origin = "IslandSouth" };
@@ -95,10 +93,10 @@ internal static class IslandTradeChecks
         var first = At(1);
         var visit = Plan(Read(1, first), first);
         progress.Follow(first, RoutePlanner.Plan(first, new[] { visit }), null);
-        progress.Check(new Index(new[] { visit }, true), first with { Time = 1310 });
+        progress.Check(new Index(new[] { visit }), first with { Time = 1310 });
         check(progress.Deferred(visit.Id), "stall holds current exchange");
         var second = At(2);
-        progress.Check(new Index(new[] { Plan(Read(2, second), second) }, true), second with { Time = 1320 });
+        progress.Check(new Index(new[] { Plan(Read(2, second), second) }), second with { Time = 1320 });
         check(!progress.Deferred(visit.Id), "new item releases the next stage under the same key");
     }
 }

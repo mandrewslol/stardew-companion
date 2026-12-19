@@ -36,8 +36,8 @@ internal static class KiarraChecks
                 !Confirmed(s, "Town", 1, false, [s.Key]) && !Confirmed(s, s.Map, 1, false, null),
                 "pin the entire installed key before planning " + id);
             check(Tip(id, false) is { Hint: Changed, GoalSteps: null, RequiresEvent: null } &&
-                Reference(Tip(id)) && Tip(id).Relationships is ["Kiarra"] &&
-                !Reference(Ref(id) with { Hidden = false }), "limit guide references to opted-in Kiarra entries " + id);
+                Tip(id) is { GuideOnly: true, Relationships: ["Kiarra"] } &&
+                new Index([Tip(id)]).Pages.ContainsKey(Tip(id).Id), "retain Kiarra's personal prerequisites " + id);
         }
         check(Ready(Two, true) && !Ready(Four) && Tip(Four).GoalSteps is ["event:75160325"] &&
             !Ready(Six) && !Ready(Eight), "personal station chain before the first visit");
@@ -121,17 +121,17 @@ internal static class KiarraChecks
     {
         var p = new Progress(2000, false, false, false, false, false, false, true, true);
         Page Visit(string id) => Guide(Ref(id), id, p, true, prior => prior == Two);
-        var prefs = new Preferences { CategoriesConfigured = true, SecretsEnabled = true, FocusedPeople = { "Kiarra" } };
+        var prefs = new Preferences { CategoriesConfigured = true, FocusedPeople = { "Kiarra" } };
         var board = new TaskBoard(prefs);
         var station = Visit(Four) with { GuideOnly = false, History = History.Incomplete, Place = RidgeLanding.Station,
             State = State.Today, Action = "Enter", Days = 0,
             Trip = new(RidgeLanding.Station, 600, 1820, 20, "event:" + RidgeLanding.Station) };
-        var index = new Index([new("person:Kiarra", Subject.People, "Kiarra", ""), station, Visit(Six), Visit(Eight)], false);
+        var index = new Index([new("person:Kiarra", Subject.People, "Kiarra", ""), station, Visit(Six), Visit(Eight)]);
         board.Publish(index, new("BusStop", 900, 10, new(), 0));
-        check(board.NextStep("event:" + Eight).StepId == station.Id && board.FollowGoal("event:" + Eight) &&
-            board.CurrentTrip?.Ids is ["event:75160326"], "follow eight hearts through the actual personal chain");
+        check(board.NextStep("event:" + Eight).StepId == station.Id &&
+            board.CurrentTrip?.Ids is ["event:75160326"], "the eight-heart chain starts at the station");
         board.TogglePerson("Kiarra");
         check(!board.HasTrip && board.NextStep("event:" + Eight).StepId == null &&
-            !index.ForTasks(false).Pages.ContainsKey(station.Id), "preserve relationship and spoiler settings");
+            index.Pages.ContainsKey(station.Id), "deselecting Kiarra withdraws the visit without changing the snapshot");
     }
 }

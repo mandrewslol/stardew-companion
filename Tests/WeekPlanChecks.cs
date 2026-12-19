@@ -9,7 +9,7 @@ internal static class WeekPlanChecks
         TaskBoard Plan(params Page[] rows)
         {
             var board = new TaskBoard(prefs);
-            board.Publish(new Index(rows, false, dayOfMonth: state.Day), state);
+            board.Publish(new Index(rows, dayOfMonth: state.Day), state);
             return board;
         }
         static string Text(TaskBoard board) => string.Join("\n", board.Rows.SelectMany(r => r.Directions()));
@@ -36,15 +36,13 @@ internal static class WeekPlanChecks
             !Text(Plan(lead, next, second with { Subject = Subject.Events })).Contains("Recheck together"),
             "pairing requires enough common service time and no entry or spending assumptions");
 
-        prefs.ShownChecks.Add("shown");
-        prefs.Dismissed.Add("dismissed");
         Page Blocked(string id) => Review(id, 2) with { Action = "Excluded " + id, DueIn = 3 };
-        string gated = Text(Plan(lead, Blocked("shown") with { Uncertain = "unknown" },
-            Blocked("hidden") with { Hidden = true }, Blocked("closed") with { Locked = "closed" },
-            Blocked("dismissed"), Blocked("done") with { History = History.Complete },
+        string gated = Text(Plan(lead, Blocked("uncertain") with { Uncertain = "unknown" },
+            Blocked("guide") with { GuideOnly = true }, Blocked("closed") with { Locked = "closed" },
+            Blocked("prior") with { PriorCompletion = true }, Blocked("done") with { History = History.Complete },
             Blocked("late") with { DueIn = 1 }, Blocked("growth") with { Seasonal = new(2, 4, "Spring", true) }));
         check(!gated.Contains("Excluded") && !gated.Contains("Due if still open"),
-            "hidden, uncertain, locked, completed and infeasible forecasts produce no reminders");
+            "guide-only, uncertain, locked, completed and infeasible forecasts produce no reminders");
 
         var bean = new Requirement("(O)Bean", "Bean", 3, 1, 0, "");
         var stone = new Requirement("(O)Stone", "Stone", 1, 0, 0, "");

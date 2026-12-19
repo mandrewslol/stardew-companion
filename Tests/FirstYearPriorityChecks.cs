@@ -61,8 +61,8 @@ internal static class FirstYearPriorityChecks
 
         var board = new TaskBoard(new() { CategoriesConfigured = true, Walkthrough = true, FocusedPeople = { "Sam" } });
         var person = new Page("person:Sam", Subject.People, "Sam", "");
-        var book = new Index([errand, person, sam], false, dayOfMonth: 28, here: "Farm");
-        board.Publish(new Index([errand, person], false, dayOfMonth: 28, here: "Farm"), state);
+        var book = new Index([errand, person, sam], dayOfMonth: 28, here: "Farm");
+        board.Publish(new Index([errand, person], dayOfMonth: 28, here: "Farm"), state);
         check(board.CurrentTrip?.Ids is ["quest:local"], "local plan before a personal event becomes eligible");
         board.Publish(book, state);
         check(board.CurrentTrip?.Ids is ["event:733330"], "a newly available last-day scene interrupts the retained plan");
@@ -73,7 +73,7 @@ internal static class FirstYearPriorityChecks
         filtered.Publish(book, state);
         check(filtered.CurrentTrip?.Ids is ["quest:local"], "no deadline can override personal focus");
         filtered.TogglePerson("Sam");
-        filtered.Publish(new Index([errand, person, sam with { Hidden = true }], false), state);
-        check(filtered.CurrentTrip?.Ids is ["quest:local"], "no deadline can reveal a concealed scene");
+        filtered.Publish(new Index([errand, person, sam with { Hidden = true }]), state);
+        check(filtered.CurrentTrip?.Ids is ["event:733330"], "the selected friend's eligible last-day scene is available");
     }
 }

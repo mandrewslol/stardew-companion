@@ -59,7 +59,7 @@ internal sealed partial class Scanner
         var need = item == null ? null : ForTask(item, 1);
         string? desk = MuseumCounter();
         string confirm = desk == null ? "Confirm the museum entrance, counter and an available display." :
-            need == null ? "Bring an artifact or mineral that isn't on display. Check the Museum list." : "";
+            need == null ? "Bring an artifact or mineral that isn't on display." : "";
         string action = need == null ? "Find a new museum donation" : "Donate " + need.Label;
         var steps = new List<string>();
         if (need != null) steps.Add(need.Bag > 0 ? "Bring one " + need.Label + "." : need.Action);

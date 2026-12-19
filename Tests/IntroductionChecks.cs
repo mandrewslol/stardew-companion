@@ -106,7 +106,7 @@ internal static class IntroductionChecks
         var state = new TravelState("Town", 900, 1, new Stock(), 0);
         var prefs = new Preferences { Walkthrough = true };
         var board = new TaskBoard(prefs);
-        void Publish(params Page[] pages) => board.Publish(new Index(pages, false, dayOfMonth: 1), state);
+        void Publish(params Page[] pages) => board.Publish(new Index(pages, dayOfMonth: 1), state);
         var talk = new Page("other", Subject.Journal, "Quick visit", "", State.Today,
             History.Incomplete, Action: "Visit", Trip: new("Town", Close: 910));
         var stable = three.Select(p => p with { Until = 1400 }).ToArray();
@@ -119,10 +119,10 @@ internal static class IntroductionChecks
         board.ToggleSubject(Subject.Journal);
         check(!board.HasTrip && board.Rows.Length == 0, "disabling Quests hides the whole visit immediately");
         board.ToggleSubject(Subject.Journal);
-        prefs.Dismissed.Add(quest.Id);
         Publish(Next(3));
-        check(!board.HasTrip, "a dismissed introduction cannot rejoin");
-        prefs.Dismissed.Clear();
+        check(board.SkipStop(quest.Id), "the current introduction can be skipped");
+        Publish(Next(3));
+        check(!board.HasTrip, "the same introduction cannot rejoin on the day it was skipped");
 
         board = new TaskBoard(prefs);
         Publish(Next(3));

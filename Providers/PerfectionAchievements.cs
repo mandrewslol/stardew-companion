@@ -60,7 +60,7 @@ internal sealed partial class Scanner
             }
             else text += "\nYour collection count is unconfirmed.";
             if (pending)
-                text += "\nYou meet the target, but the award is still unconfirmed. Check Achievements " + recheck;
+                text += "\nYou meet the target, but the award is still unconfirmed. Check Achievements in the game's Collections menu " + recheck;
             else if (!done)
                 text += "\n" + instructions;
         }
@@ -72,14 +72,14 @@ internal sealed partial class Scanner
                     "\nSell produce or ship goods. Spending money does not lower this record.";
                 break;
             case 5 or 28:
-                text += $"\nMuseum pieces • {Game1.netWorldState.Value.MuseumPieces.Length}. Bring undonated artifacts and minerals to Gunther. Check Museum for missing pieces.";
+                text += $"\nMuseum pieces • {Game1.netWorldState.Value.MuseumPieces.Length}. Bring Gunther artifacts and minerals that aren't already on display.";
                 links.Add("drop:museumComplete");
                 break;
             case 6 or 7 or 9 or 11 or 12 or 13:
                 int hearts = n is 7 or 9 ? 10 : 5;
                 int need = n switch { 9 => 8, 11 => 4, 12 => 10, 13 => 20, _ => 1 };
                 int friends = p.friendshipData.Values.Count(f => f != null && f.Points >= hearts * 250);
-                text += $"\nFriends at {hearts} hearts or more • {friends}/{need}. Check People for birthdays and loved gifts.";
+                text += $"\nFriends at {hearts} hearts or more • {friends}/{need}. Check the calendar for birthdays and bring loved gifts.";
                 links.Add("perfection:friendship");
                 break;
             case 15 or 16 or 17:
@@ -99,7 +99,7 @@ internal sealed partial class Scanner
                 break;
             case 24 or 25 or 26:
                 Collection("fishing", n == 24 ? 10 : n == 25 ? 24 : 0,
-                    "Choose an uncaught species in Fishing. Catch it with a rod or a crab pot as appropriate.",
+                    "Catch a species missing from your fishing collection. Use a rod or a crab pot, depending on the species.",
                     "after your next catch with a rod.");
                 break;
             case 27:
@@ -112,7 +112,7 @@ internal sealed partial class Scanner
                 pending = !done && PerfectionRules.AwardPending(pageId, current, target);
                 text += current == null ? "\nYour catch total is unconfirmed." :
                     $"\nCollection catches • {current}/100. Repeat catches of eligible species count.";
-                if (pending) text += "\nYou meet the target. Check Achievements after your next catch.";
+                if (pending) text += "\nYou meet the target. Check Achievements in the game's Collections menu after your next catch.";
                 links.Add("perfection:fishing");
                 break;
             case 29 or 30:
@@ -127,7 +127,7 @@ internal sealed partial class Scanner
                 if (crops.Length == 0) { text += "\nEligible crops could not be confirmed."; break; }
                 text += n == 31 ? $"\nEligible crops shipped at least 15 times • {crops.Count(x => x.count >= 15)}/{crops.Length}."
                     : $"\nHighest qualifying shipment count • {crops[0].count}/300.";
-                text += " Use a shipping bin. Check the related crop records after sleeping.";
+                text += " Use a shipping bin. Check your crop totals in the game's Collections menu after sleeping.";
                 var todo = n == 31 ? crops.Where(x => x.count < 15) : crops.Take(5);
                 links.AddRange(todo.Select(x => "ship:" + x.id));
                 if (todo.Any()) Tip(string.Join("\n", todo.Select(x => $"{Name(x.id)} • {Math.Max(0, (n == 31 ? 15 : 300) - x.count)} more")));

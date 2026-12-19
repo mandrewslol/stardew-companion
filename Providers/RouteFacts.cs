@@ -178,6 +178,9 @@ internal sealed partial class Scanner
         bool bridge = host.mailReceived.Contains("Island_UpgradeBridge");
         bool onIsland = GroupStops.Island(here);
         var AccessibleTrip = AccessChecks(here, axe);
+        int? space = null;
+        bool? armed = null;
+        int FreeSlots() => space ??= Math.Max(0, p.MaxItems - p.Items.Count(item => item != null));
         // Removing a fish suspends a request without clearing its item.
         var ponds = new Dictionary<string, (string Item, int Count)>(StringComparer.Ordinal);
         foreach (var site in sites)
@@ -218,7 +221,7 @@ internal sealed partial class Scanner
             // Recheck every prebuilt catch while the original trip is attached.
             var hint = page.Trip;
             // Keep the original load attached for the final door and NPC
-            // review at publication, including on a compact manual scan.
+            // review at publication.
             if (page.Handoffs != null || hint is { DonationStop: true } or { Deliveries: not null }) continue;
             if (hint?.Choice.StartsWith("cast:", StringComparison.Ordinal) == true && page.Subject == Subject.Journal)
             {
@@ -268,7 +271,7 @@ internal sealed partial class Scanner
                         Action = page.Title, Uncertain = "Check whether the pickup is still available." };
                 continue;
             }
-            if (page.GuideOnly || page.Action == "" || page.History == History.Complete ||
+            if (page.GuideOnly || page.Action == "" && page.Subject != Subject.Museum || page.History == History.Complete ||
                 page.Uncertain != "" || page.Locked != "" || page.PriorCompletion) continue;
             if (page.Subject == Subject.Journal && page.Remaining > 0 &&
                 IntroductionPage(page, here, trip => AccessibleTrip(trip, page.Id)) is { } introductions)
@@ -283,6 +286,22 @@ internal sealed partial class Scanner
                 Pages[i] = page with { GatherToday = null, Uncertain = "The fish pond request changed. Check the pond again." };
                 continue;
             }
+            if (hint == null && MineSupply(page) is { } source)
+            {
+                Page? search = null;
+                if (!Partial && stock.Complete && pick && duplicateLocations?.Contains("Mine") != true &&
+                    Game1.objectData.TryGetValue(source.Need.Id[3..], out var item) && item?.Category == source.Category &&
+                    !string.IsNullOrWhiteSpace(item.Name) &&
+                    (page.Subject != Subject.Museum || stock.Count(page.Item) == 0 && MuseumCounter() != null))
+                    search = MineSources.Route(page, source.Need, ReadMines(), p.deepestMineLevel, pick,
+                        armed ??= Armed(), JournalVisited("Mine"), FreeSlots(), t => AccessibleTrip(t, page.Id));
+                if (search != null) Pages[i] = search;
+                else if (page.Subject != Subject.Museum)
+                    Pages[i] = page with { State = State.Check, GatherToday = null,
+                        Uncertain = "Confirm mine access, equipment, backpack space and time before gathering." };
+                continue;
+            }
+            if (page.Action == "") continue;
             if (page.Id == "walnut:BananaShrine") page = page with { Needs = new[] { ForTask("91", 1) } };
             if (page.Id == "drop:CF_Statue") page = page with { Needs = new[] { ForTask("417", 1) } };
             if (potMaterials.TryGetValue(page.Id, out var pot)) page = page with { Needs = pot };
@@ -291,6 +310,16 @@ internal sealed partial class Scanner
                 var windows = RequestedCasts(page, fish);
                 Pages[i] = windows.Count == 0 ? GroupStops.CastPage(page, null) :
                     GroupStops.CastChoices(page, windows, trip => AccessibleTrip(trip, page.Id), here, time, ReadTravelAccess());
+                continue;
+            }
+            if (hint == null && SearchAttempt.SingleSite(page))
+            {
+                var forage = Partial || !stock.Complete ? null :
+                    SearchAttempt.Forage(page, here, time, ReadTravelAccess(), FreeSlots(), t => AccessibleTrip(t, page.Id));
+                int next = 1 << ((seasonNumber + 1) % 4);
+                Pages[i] = forage == null ? page with { GatherToday = null } :
+                    forage with { SeasonalPriority = forageSeasons.TryGetValue(forage.Item, out int mask) &&
+                        (mask & (1 << seasonNumber)) != 0 && (mask & next) == 0 };
                 continue;
             }
             if (hint == null && !routeHints.TryGetValue(page.Id, out hint))
@@ -344,7 +373,7 @@ internal sealed partial class Scanner
             var routed = page with { Trip = trip };
             if (RouteFacts.Candidate(routed)) Pages[i] = climbing?.Guide(routed) ?? routed;
         }
-        if (!full || Partial || !singleTroutVisit || communityBranch != CommunityBranch.Joja ||
+        if (Partial || !singleTroutVisit || communityBranch != CommunityBranch.Joja ||
             !p.eventsSeen.Contains(ExpandedFish.Request) || p.eventsSeen.Contains(ExpandedFish.Beach) ||
             !eventCache.TryGetValue("Beach", out var keys) || !ExpandedRoutesInstalled()) yield break;
         int beach = Pages.FindIndex(page => page.Id == "event:" + ExpandedFish.Beach);

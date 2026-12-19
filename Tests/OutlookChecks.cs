@@ -61,7 +61,7 @@ internal static class OutlookChecks
             Action: "Visit neighbor", Trip: new("Town"), Days: 0);
         var prefs = new Preferences { Walkthrough = true };
         var board = new TaskBoard(prefs);
-        void Publish(params Page[] rows) => board.Publish(new Index(rows, false, dayOfMonth: state.Day), state);
+        void Publish(params Page[] rows) => board.Publish(new Index(rows, dayOfMonth: state.Day), state);
         string Text() => string.Join("\n", board.Rows.SelectMany(r => r.Directions()));
         Publish(one, two, last);
         check(board.CurrentPrep?.Order is { Length: 1 } planted && planted[0].Id == last.Id && Text().Contains("Last start today") &&
@@ -73,19 +73,17 @@ internal static class OutlookChecks
         var farm = state with { Origin = "Farm" };
         var errand = now with { Days = null };
         var atHome = new TaskBoard(prefs);
-        atHome.Publish(new Index(new[] { last, errand }, false, dayOfMonth: farm.Day), farm);
+        atHome.Publish(new Index(new[] { last, errand }, dayOfMonth: farm.Day), farm);
         check(atHome.CurrentPrep?.Order.Single().Id == last.Id, "plant before leaving home for a flexible errand");
-        atHome.Publish(new Index(new[] { last, errand with { Trip = new("Town", 900, 1030) } },
-            false, dayOfMonth: farm.Day), farm);
+        atHome.Publish(new Index(new[] { last, errand with { Trip = new("Town", 900, 1030) } }, dayOfMonth: farm.Day), farm);
         check(atHome.CurrentTrip?.Ids.Single() == errand.Id, "keep the closing appointment ahead of planting");
 
         var later = request with { Id = "later", Action = "Find beans", Needs = null,
             Seasonal = new(1, 4, "Spring", true) };
-        prefs.Dismissed.Add("dismissed");
-        prefs.ShownChecks.Add("uncertain");
         Page Block(string id) => later with { Id = id, Action = "Never " + id, Seasonal = null, Days = 2 };
-        Publish(now, later, Block("beyond") with { Days = 8 }, Block("dismissed"), Block("uncertain") with { Uncertain = "Maybe" },
-            Block("secret") with { Hidden = true }, Block("category") with { Subject = Subject.Cooking },
+        Publish(now, later, Block("beyond") with { Days = 8 }, Block("prior") with { PriorCompletion = true },
+            Block("uncertain") with { Uncertain = "Maybe" },
+            Block("reference") with { GuideOnly = true }, Block("category") with { Subject = Subject.Cooking },
             Block("locked") with { Locked = "No" }, Block("done") with { History = History.Complete },
             Block("excluded") with { Seasonal = new(2, 2, "Spring", false) },
             Block("unfocused") with { Relationships = new[] { "Nobody" } });

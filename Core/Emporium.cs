@@ -9,9 +9,6 @@ internal static class Emporium
     internal const string MeetingPage = "event:" + Meeting;
     private const string Dry = Meeting + "/e 6665293/t 600 1830/w sunny/H";
     private const string Wet = Meeting + "/e 6665293/t 600 1830/w rainy/H";
-    internal const int SafeMinute = 18 * 60 + 40;
-    internal const string Hold = "Wait outside Town until 6:40 pm to protect friendship, including on the way to pickups. To see the scene today, follow the Town visit in Completion.";
-    internal const string Confirm = "This Town visit reduces friendship with Pierre, Caroline and Abigail before you can skip. Follow only if you want to see it today.";
     private const string Door = "LockedDoorWarp 17 27 Custom_JojaEmporium 800 2200";
     private const string WaitHost = "Wait for the host to finish the four Town visits and the new layout to appear.";
     private const string WaitDay = "Check again the next morning for the next Town visit.";
@@ -19,20 +16,12 @@ internal static class Emporium
     internal static bool ChangedKey(Route route) => route.Uncertain == Changed;
     internal static Route Unverified(Route route) => EventEntry.Check(route with
         { Safe = false, HasProgressGate = false, RequiredScene = null }, Changed);
-    internal const string Warning = "Entering Town through 6:30 pm can start a separate scene that reduces friendship with Pierre, Caroline and Abigail before you can skip. To avoid it today, wait until 6:40 pm to enter Town. Earlier tasks may have to wait.";
 
     internal static bool Layout(string name) =>
         name.Equals("Maps/Town", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("Maps\\Town", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("Maps/" + Map, StringComparison.OrdinalIgnoreCase) ||
         name.Equals("Maps\\" + Map, StringComparison.OrdinalIgnoreCase);
-
-    // The guide may be scoped to Unlocks while task spoilers are enabled.
-    // Keep only the dormant links needed to follow the network milestone.
-    internal static bool Reference(Page page) =>
-        page.GuideOnly && page.Id is "event:5553214" or "event:5553210" or "event:6665297" or "event:6665296" or
-            "event:6665295" or "event:6665294" or "event:6665293" or "event:6665292" &&
-        (page.GoalSteps is { Length: 1 } || page.Locked is WaitHost or WaitDay);
 
     internal static bool Front(Func<string, int, int, bool, string?> tile,
         Func<string, int, int, string, int, int, bool> warp, Func<string, int, int, bool> floor) =>
@@ -58,13 +47,6 @@ internal static class Emporium
         ExpandedFish.Request => map == "Town" && key == "1056732/t 900 1400/w sunny",
         _ => Marker(id) && map == "Town" && key == id + "/H"
     };
-
-    // Compute risk before the queue or an estimated walk can rule out a
-    // scene. The player can arrive early or re-enter after another event.
-    internal static bool CanTrigger(EventFacts f, CommunityBranch branch, string key, Route row) =>
-        branch == CommunityBranch.Joja && f.Host && f.Time is >= 600 and <= 1830 &&
-        !f.Seen(Meeting) && f.Seen(ExpandedFish.Election) && f.Seen("6665293") &&
-        Matches(Meeting, row.Map, key) && row.State == State.Now && row.Locked == "" && row.Uncertain == "";
 
     internal static bool VerifiedPair(string[]? keys, int count, bool unparsed) =>
         !unparsed && count == 2 && keys != null && keys.Contains(Dry) && keys.Contains(Wet);
@@ -128,25 +110,23 @@ internal static class Emporium
         {
             ExpandedFish.Store when waiting => WaitHost,
             ExpandedFish.Store => "After the host's fourth Town visit, check the next morning. Enter the front doors south of JojaMart from 8 am to 9:50 pm. Each farmer needs their own visit, which can be silent.",
-            Meeting => Warning,
+            Meeting => "Enter Town from 6 am through 6:30 pm.",
             Offer => "This offer is a separate choice. Visiting the Emporium does not commit you to buying the vineyard.",
             _ when marker => "As host, enter Pelican Town. The visit can be silent. Check again the next morning before making another trip.",
             _ => ""
         };
-        if (id == ExpandedFish.Election && !seen(Meeting))
-            tip += " Once the layout changes, a later Town visit through 6:30 pm can cost friendship with three villagers.";
-        if (host && !seen(Meeting) && seen(ExpandedFish.Election) &&
-            id is ExpandedFish.Store or Connection or ExpandedFish.Request)
-            tip = (tip == "" ? "" : tip + " ") + Warning;
         if (tip == "") return page;
+        string direction = id == Meeting
+            ? tip + " This scene reduces friendship with Pierre, Caroline and Abigail before you can skip."
+            : tip;
         string action = marker ? EventEntry.FollowUps[id].Title : id switch
         {
-            Meeting => "Town visit • friendship loss",
-            ExpandedFish.Store => host && !seen(Meeting) ? "Emporium • check friendship risk" : "Enter Joja Emporium",
+            Meeting => "Town visit after the election",
+            ExpandedFish.Store => "Enter Joja Emporium",
             _ => page.Action
         };
         return page with { Body = tip + "\n\n" + page.Body, Action = page.GuideOnly ? page.Action : action,
             Locked = waiting ? WaitHost : tomorrow ? WaitDay : page.Locked,
-            Steps = page.GuideOnly ? page.Steps : (page.Steps ?? Array.Empty<string>()).Prepend(tip).ToArray() };
+            Steps = page.GuideOnly ? page.Steps : (page.Steps ?? Array.Empty<string>()).Prepend(direction).ToArray() };
     }
 }

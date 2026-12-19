@@ -43,7 +43,7 @@ internal sealed partial class Scanner
         }
 
         // Bound this chain to the nine requests needed for the family achievement.
-        // Later random requests are repeatable and never re-enter Upcoming.
+        // Later random requests are repeatable and stay off the checklist.
         int today = WorldDate.GetDaysPlayed(Game1.year, Game1.season, day);
         int wait = Goals.RequestWait(completed, today, world.DaysPlayedWhenLastRaccoonBundleWasFinished);
         for (int n = 1; n <= Math.Min(9, completed); n++)
@@ -68,7 +68,7 @@ internal sealed partial class Scanner
         }
         else if (seasonIndex == -1)
         {
-            body += "\nSpeak to the raccoon to open the next request. Check back here for ingredients after that conversation.";
+            body += "\nSpeak to the raccoon to open the next request, then check the basket for ingredients.";
         }
         else if (seasonIndex is >= 0 and <= 3 && world.raccoonBundles.Length >= 2)
         {

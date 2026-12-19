@@ -69,20 +69,6 @@ internal sealed class CastSet
         }
     }
 
-    // A short opening isn't the last chance for a task which can still
-    // be attempted elsewhere after the other appointments.
-    internal bool CanWait(TravelState state)
-    {
-        foreach (var (trip, _) in stops)
-        {
-            int walk = RouteTravel.Approach(state.Origin, trip, state.Access);
-            // One clock tick beyond the planner's one-hour closing band.
-            int start = Math.Max(RouteFacts.Minutes(state.Time) + walk + 70, RouteFacts.Minutes(trip.Open));
-            if (start + trip.Minutes <= Math.Min(RouteFacts.Minutes(trip.Close), 26 * 60 - 1)) return true;
-        }
-        return false;
-    }
-
     internal static Page Recheck(Page page, Func<Trip, Trip?> permit)
     {
         if (page.Casts is not { } set)

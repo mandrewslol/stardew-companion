@@ -51,7 +51,7 @@ internal sealed partial class Scanner
                 plantingBeds ??= new();
                 foreach (var crop in MonsterCrops.Lines) Watch(crop.Product);
             }
-            if (order.questKey.Value == DaiaOrder.Key && prefs.SecretsEnabled)
+            if (order.questKey.Value == DaiaOrder.Key)
                 foreach (var line in DaiaOrder.Lines)
                     if (line.How is DaiaOrder.Method.Flower or DaiaOrder.Method.Ground) Watch(line.Item);
             // A player may have finished gathering and then shipped, used or

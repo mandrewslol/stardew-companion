@@ -46,25 +46,25 @@ internal static class MorrisStoryChecks
         check(town is { DueIn: 0, Trip.Map: "Town", OptionalGoal: true } && pending is
             { GuideOnly: true, Trip: null, GoalSteps: [Town] } && !pending.Body.Contains("later year"),
             "the existing appointment has one predecessor and its earlier deadline matters");
-        var prefs = new Preferences { CategoriesConfigured = true, Walkthrough = true, SecretsEnabled = true,
+        var prefs = new Preferences { CategoriesConfigured = true, Walkthrough = true,
             FocusedPeople = { "MorrisTod" } };
         var board = new TaskBoard(prefs);
         var person = new Page(Person, Subject.People, "Morris", "", State.Now, History.Incomplete,
             "Farm", Action: "Meet", Trip: new("Farm"));
         var state = new TravelState("Farm", 900, 28, new(), 0, Season: "winter");
-        board.Publish(new Index([pending, town, person], false), state);
-        check(board.NextStep(Shop).StepId == Town && board.FollowGoal(Shop), "F8 can follow the shop back to today's Town entry");
+        board.Publish(new Index([pending, town, person]), state);
+        check(board.NextStep(Shop).StepId == Town, "the shop requires today's Town entry");
         var rainy = Read(facts, false, rain: true);
-        board.Publish(new Index([Read(facts, true, rainy), rainy, person], false), state);
+        board.Publish(new Index([Read(facts, true, rainy), rainy, person]), state);
         check(board.NextStep(Shop).StepId == null && board.NextStep(Shop).Explanation.Contains("last day"),
             "rain on the last day must not imply the prerequisite can wait until next year");
         var yearTwo = facts with { Year = 2, Day = 1, Season = "spring" };
         var missed = Read(yearTwo, false);
         var expired = Read(yearTwo, true, missed);
-        board.Publish(new Index([expired, missed, person], false), state with { Year = 2, Season = "spring", Day = 1 });
+        board.Publish(new Index([expired, missed, person]), state with { Year = 2, Season = "spring", Day = 1 });
         check(expired is { Excluded: true, Trip: null, GoalSteps: null, Links: null } &&
-            board.FollowedGoalId == null && board.ActiveRows.All(row => row.Id == Person) &&
-            board.NextStep(Shop).StepId == null, "losing the real predecessor retires Follow without cancelling a chosen friendship");
+            board.Rows.All(row => row.Id == Person) && board.NextStep(Shop).StepId == null,
+            "losing the predecessor removes the shop while preserving the chosen friendship");
         check(Read(yearTwo, true) is { Excluded: false, Trip: null, GoalSteps: null } unknown &&
             unknown.Hint.Contains("uncertain"), "an absent or changed Town key does not prove a failed opportunity");
         var met = yearTwo with { Seen = id => id == "6663501", Time = 1740 };
@@ -94,14 +94,18 @@ internal static class MorrisStoryChecks
             check(row is { Trip: null, GoalSteps: null } && row.Links?.Contains(Person) != true &&
                 copy.Contains(MorrisStory.Closed) && !copy.Contains("give gifts") && !copy.Contains("talking to Morris") &&
                 !copy.Contains("Talk to him"), "no gift advice after social closure " + row.Id);
-            board.Publish(new Index([row,person], false), state);
+            board.Publish(new Index([row,person]), state);
             check(board.NextStep(row.Id).StepId == null, "no gift trip after social closure " + row.Id);
         }
         check(Read(met with { Points = _ => 999 }, true).GoalSteps is [Person],
             "open friendship can still lead to four hearts");
-        var noSpoilers = new TaskBoard(new Preferences { CategoriesConfigured = true, Walkthrough = true,
-            FocusedPeople = { "MorrisTod" } });
-        noSpoilers.Publish(new Index([ready, person with { GuideOnly = true }], false), state);
-        check(!noSpoilers.HasTrip && !noSpoilers.FollowGoal(Shop), "no goal or trip without spoiler consent");
+        var relationships = new TaskBoard(new Preferences { CategoriesConfigured = true, Walkthrough = true,
+            SelectedCategory = GuideCategory.Relationships });
+        relationships.Publish(new Index([ready, person with { GuideOnly = true }]), state);
+        check(!relationships.HasTrip && !relationships.NextStep(Shop).CanFollow,
+            "an unselected person cannot supply a shop visit");
+        relationships.TogglePerson("MorrisTod");
+        check(relationships.Rows is [{ Id: Shop }] && relationships.NextStep(Shop).StepId == Shop,
+            "selecting Morris makes the verified shop visit available");
     }
 }

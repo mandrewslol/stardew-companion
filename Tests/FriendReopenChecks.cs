@@ -16,7 +16,7 @@ internal static class FriendReopenChecks
         static TaskBoard Board() => new(new Preferences
             { Walkthrough = true, CategoriesConfigured = true, FocusedPeople = { "Alice" } });
         static void Scan(TaskBoard board, TravelState state, params Page[] pages) =>
-            board.Publish(new Index(pages, false, dayOfMonth: state.Day, here: state.Origin), state);
+            board.Publish(new Index(pages, dayOfMonth: state.Day, here: state.Origin), state);
         TaskBoard Finish(Page complete)
         {
             var board = Board();

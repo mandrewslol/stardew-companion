@@ -219,34 +219,31 @@ internal static class FirstYearChecks
                 RoutePlanner.Search(lastDay with { Time = 1430 }, pair)?.Ids is ["event:3219870"],
                 "a missed vineyard deadline or lost slot leaves the shop available");
         }
-        var prefs = new Preferences { CategoriesConfigured = true, Walkthrough = true, SecretsEnabled = true,
+        var prefs = new Preferences { CategoriesConfigured = true, Walkthrough = true,
             FocusedPeople = { "Sam","Andy" } };
         var board = new TaskBoard(prefs);
         var person = local with { Id = "person:Sam", Subject = Subject.People };
         var low = f with { Points = _ => 749 };
         var goal = sam.Page(low, sam.Read(low));
-        board.Publish(new Index([goal,person], false), state);
+        board.Publish(new Index([goal,person]), state);
         check(goal.GoalSteps is ["person:Sam"] && !goal.Hidden && board.NextStep(goal.Id).StepId == person.Id,
             "Sam remains a normal friendship goal while low");
         var lastFall = low with { Season = "fall", Day = 28 };
         var rainy = sam.Page(lastFall, sam.Read(lastFall, rain:true));
-        board.Publish(new Index([rainy,person], false),state with { Season="fall", Day=28 });
-        check(rainy.GoalSteps == null && board.NextStep(rainy.Id).StepId == null && !board.FollowGoal(rainy.Id),
+        board.Publish(new Index([rainy,person]),state with { Season="fall", Day=28 });
+        check(rainy.GoalSteps == null && board.NextStep(rainy.Id).StepId == null && !board.NextStep(rainy.Id).CanFollow,
             "a rainy final day cannot send a player on a fruitless friendship errand");
         var first = andy.Page(f, andy.Read(f));
-        board.Publish(new Index([waiting,first,new("person:Andy",Subject.People,"Andy","")], false),state);
-        check(board.NextStep(waiting.Id).StepId == first.Id && board.FollowGoal(waiting.Id),
-            "Andy has a real follow path with only the task spoiler filter on");
+        board.Publish(new Index([waiting,first,new("person:Andy",Subject.People,"Andy","")]),state);
+        check(board.NextStep(waiting.Id).StepId == first.Id && board.CurrentTrip?.Ids.Contains(first.Id) == true,
+            "Andy's first available visit appears for a selected friend");
         var expired = f with { Season = "summer", Day = 1 };
         var missed = morning.Page(expired, morning.Read(expired));
-        board.Publish(new Index([missed], false), state with { Season = "summer", Day = 1 });
-        check(board.FollowedGoalId == null && !board.HasTrip && board.NextStep(missed.Id).Explanation.Contains("ended"),
-            "first-spring expiry retires a followed goal");
-        board.SetWalkthrough(false);
-        prefs.TaskIds.Add(goal.Id);
-        prefs.Pins.Add(goal.Id);
-        board.Publish(new Index([sam.Page(expired with {Year = 2}, sam.Read(expired with {Year = 2})), person], false),state with {Year=2});
-        check(board.Active.Length == 0 && !board.Upcoming.Any(p => p.Id == goal.Id) && prefs.Pins.Contains(goal.Id),
-            "expired manual tasks leave the checklist without erasing the player's pin");
+        board.Publish(new Index([missed]), state with { Season = "summer", Day = 1 });
+        check(!board.HasTrip && board.NextStep(missed.Id).Explanation.Contains("ended"),
+            "first-spring expiry retires a missed visit");
+        board.Publish(new Index([sam.Page(expired with {Year = 2}, sam.Read(expired with {Year = 2})), person]),state with {Year=2});
+        check(!board.Rows.Any(p => p.Id == goal.Id) && !board.Upcoming.Any(p => p.Id == goal.Id),
+            "expired scenes stay off the checklist the next year");
     }
 }

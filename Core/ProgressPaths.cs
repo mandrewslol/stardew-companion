@@ -21,27 +21,16 @@ internal static class ProgressPaths
 {
     public static int NextFloor(int deepest) => Math.Clamp((Math.Clamp(deepest, 0, 120) / 5 + 1) * 5, 5, 120);
 
-    // Resolve through the public index, after session spoiler filtering. Never infer
-    // the existence of a secret recipe or ingredient from a missing link.
-    public static IEnumerable<string> Steps(Index index, Page goal, Preferences prefs)
+    // A missing link cannot prove that a recipe or ingredient is available.
+    public static IEnumerable<string> Steps(Index index, Page goal)
     {
-        if (goal.FinalDonationHeld)
-        {
-            // Keep the manual checklist useful without sending the player
-            // to retrieve or hand over the last item.
-            yield return goal.Hint;
-            if (goal.Needs != null)
-                foreach (var item in goal.Needs)
-                    yield return $"{item.Label} x{item.Quantity} • {item.Bag} carried, {item.Stored} stored.";
-            yield break;
-        }
         // Limit runaway expansion of highly branching or cyclic mod recipes.
         int remaining = 512;
         var path = new HashSet<string> { goal.Id };
         if (goal.DailyOffer ||
             goal.Id.StartsWith("order:") && goal.Title.StartsWith("Board •"))
             yield return "Check the board and accept the request before collecting items.";
-        bool Visible(string id, out Page? page) => index.Pages.TryGetValue(id, out page) && !prefs.Dismissed.Contains(id);
+        bool Visible(string id, out Page? page) => index.Pages.TryGetValue(id, out page);
 
         IEnumerable<string> Gather(Requirement need, int depth)
         {
@@ -66,7 +55,7 @@ internal static class ProgressPaths
                         int shortage = need.Missing - ready;
                         bool stocked = false;
                         var product = ordinary && shortage > 0 ? AcquisitionChoices.Best(
-                            AcquisitionChoices.Methods(index, item, need.Id, prefs), shortage, out stocked) : null;
+                            AcquisitionChoices.Methods(index, item, need.Id), shortage, out stocked) : null;
                         var listing = ordinary && !stocked ? item.Supply?.Listing(shortage) : null;
                         // A known search area and a base listing are two
                         // different leads. Neither makes the item available.
@@ -75,8 +64,6 @@ internal static class ProgressPaths
                             goal.Locked == "" && goal.Uncertain == "" && goal.Seasonal is not { Wait: > 0 }
                             ? goal.GatherToday?.FirstOrDefault(n => n.Id == need.Id && n.Missing == need.Missing &&
                                 AcquisitionChoices.Standard(n))?.ForageMaps : null;
-                        if (areas is { Length: > 0 } && !prefs.Walkthrough)
-                            yield return $"Look for {need.Label} in {string.Join(" or ", areas.Distinct().Select(RouteTravel.Label))}. Spawns vary.";
                         if (listing != null)
                             yield return listing.Advice(shortage, need.Label);
                         if (product?.Needs is { Length: > 0 })
@@ -127,7 +114,7 @@ internal static class ProgressPaths
                 foreach (var step in Gather(need, 0)) yield return step;
             }
         }
-        if (remaining < 0) yield return "Long ingredient list shortened. Check the remaining recipes in the guide.";
+        if (remaining < 0) yield return "Long ingredient list shortened. Check the remaining recipes in your crafting or cooking menu.";
         foreach (string step in goal.Steps is { Length: > 0 } ? goal.Steps : goal.Body.Split('\n'))
             if (!string.IsNullOrWhiteSpace(step)) yield return step.Trim();
     }

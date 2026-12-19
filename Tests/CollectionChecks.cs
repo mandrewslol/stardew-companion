@@ -147,12 +147,11 @@ internal static class CollectionChecks
         var other = pickup with { Id = "quest:132", Title = "Egg pickup", Days = 0, Target = 1,
             Needs = [pickup.Needs!.Single() with { Id = "-5", Quantity = 1 }] };
         var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
-        board.Publish(new Index([other, pickup], false, dayOfMonth: 8, here: "Farm"), coop);
+        board.Publish(new Index([other, pickup], dayOfMonth: 8, here: "Farm"), coop);
         check(board.Rows.Length == 1 && board.Rows.Single().Together > 0 &&
             board.CurrentTrip?.Packing.Length == 0, "one pickup for the quest and Gus, with no donation yet");
         var ready = Start(gus, 24);
-        board.Publish(new Index([other with { History = History.Complete }, Plan(gus, ready, 24, 0)],
-            false, dayOfMonth: 8, here: "Farm"), ready);
+        board.Publish(new Index([other with { History = History.Complete }, Plan(gus, ready, 24, 0)], dayOfMonth: 8, here: "Farm"), ready);
         check(board.Rows.Single().Id == pickup.Id && board.Rows.Single().Together == 0 &&
             board.CurrentTrip?.Packing.Length > 0, "one new load for Gus after the quest finishes");
     }

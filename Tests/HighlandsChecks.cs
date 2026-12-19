@@ -90,11 +90,8 @@ internal static class HighlandsChecks
                 check((window.State==State.Now)==ok && (RoutePlanner.Plan(start with { Time=time },[page])!=null)==ok,
                     "Highlands time " + id + "/" + time);
             }
-            var book = new Index([page,summit],false,dayOfMonth:14,here:Summit);
+            var book = new Index([page,summit],dayOfMonth:14,here:Summit);
             var board = new TaskBoard(new Preferences { Walkthrough=true, CategoriesConfigured=true });
-            board.Publish(book,start);
-            check(board.Rows.Length==1 && board.Rows[0].Id==summit.Id,"concealed Highlands " + id);
-            board.ToggleSubject(Subject.Secrets);
             board.Publish(book,start);
             check(board.Rows.Length==2 && board.Rows[1].Id==page.Id && board.Rows.All(r=>r.Together==(map==Field?1:0)),
                 "Summit pairing " + id + " " + string.Join(",",board.Rows.Select(r=>r.Id+"/"+r.Together)) +

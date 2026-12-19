@@ -150,10 +150,10 @@ internal sealed class MaterialGate
             int remaining = page.Options > 0 ? page.Options : needs.Length;
             string status = ready > 0 ? $"{Math.Min(remaining, ready)} of {remaining} ready" : "Gather supplies";
             var steps = ready == 0 && page.BundleRoom == "AbandonedJojaMart"
-                ? new[] { "Check the remaining options in the field guide after gathering supplies." }
+                ? new[] { "Check the remaining options at the abandoned store after gathering supplies." }
                 : new[] { page.Steps?.FirstOrDefault() ?? "Check the destination.",
                     $"Donate any ready option. {remaining} left to finish this bundle.",
-                    "See the field guide for the full list." };
+                    "Check the bundle for the full list." };
             page = page with { Needs = now, Hint = status, Steps = steps,
                 Options = Math.Min(now.Length, remaining) };
         }

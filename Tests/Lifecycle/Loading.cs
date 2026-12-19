@@ -4,6 +4,11 @@ using StardewModdingAPI;
 
 namespace StardewCompanion;
 
+#if BASELINE_PICKER
+// Only the pinned v1.3.31 session checks for the former guide menu.
+internal sealed class JournalMenu { }
+#endif
+
 // Offline scheduling benchmark. Keep this source identical for both builds.
 // The game host is replaced. Session, ScanWork, Index, TaskBoard, supply
 // checks and route selection are the actual code from each version.
@@ -66,8 +71,8 @@ internal static class Loading
         stock.Detach();
     }
 
-    // Hold the selected route constant for the price comparison. Measure the
-    // change in scheduling decisions on a separate, untimed example.
+    // Give both versions the same eight deliveries. They have different
+    // limits on the number of visits they can recommend together.
     private static void MeasureRoutes()
     {
         var stock = new Stock();
@@ -77,12 +82,7 @@ internal static class Loading
         var jobs = Enumerable.Range(0, 8).Select(i => new Page("job" + i, Subject.Journal,
             "Visit " + i, "", State.Today, History.Incomplete, Action: "Deliver", Days: i < 4 ? 0 : null,
             Trip: new(i < 5 ? "Town" : "Blacksmith"), Needs: new[] { item })).ToArray();
-#if BASELINE_PICKER
-        var tracked = new HashSet<string>();
-        RoutePlan Search(Page[] rows) => RoutePlanner.Search(state, rows, tracked, guide: true).Single();
-#else
         RoutePlan Search(Page[] rows) => RoutePlanner.Search(state, rows) ?? throw new InvalidOperationException("Missing route");
-#endif
         RoutePlan plan = Search(jobs);
         for (int i = 0; i < 5; i++) Search(jobs);
         const int samples = 15;
@@ -98,11 +98,24 @@ internal static class Loading
         }
         Array.Sort(times);
         Array.Sort(allocations);
-        if (plan.Path.Order.Length != 5 || !plan.Path.Pickups.SequenceEqual(new[] { "Farm" }))
-            throw new InvalidOperationException("Expected one pickup and five deliveries");
+#if BASELINE_PICKER
+        string[] deliveries = ["job0", "job1", "job2", "job3", "job4"];
+        string[] visits = ["job0", "job1", "job3", "job4", "job2"];
+        const int pickupCount = 2;
+        const bool visitCrossing = true;
+#else
+        string[] deliveries = ["job0", "job1", "job2"];
+        string[] visits = ["job0", "job3", "job4"];
+        const int pickupCount = 1;
+        const bool visitCrossing = false;
+#endif
+        if (!plan.Ids.SequenceEqual(deliveries) || plan.Path.Pickups is not ["Farm"] || plan.Path.PickupBefore is not [0])
+            throw new InvalidOperationException("Unexpected deliveries or chest pickup for " + string.Join(',', plan.Ids));
         var appointments = jobs.Take(5).Select((p, i) => p with { Needs = null, Days = null,
             Trip = i < 3 ? new("Farm", Minutes: 60) : new("Farm", 1130, 1220, 20) }).ToArray();
         var schedule = Search(appointments);
+        if (!schedule.Ids.SequenceEqual(visits))
+            throw new InvalidOperationException("Unexpected appointment order " + string.Join(',', schedule.Ids));
         state = state with { Origin = "Town" };
         var pickup = Search(new[] {
             jobs[0] with { Needs = null, Trip = new("Town", Close: 920) },
@@ -114,6 +127,9 @@ internal static class Loading
             Id = "visit" + i, Days = null, Needs = null,
             Trip = i == 11 ? new("Custom_GE_MonsterHouse", Close: 1040) : new("BusStop", Minutes: 20)
         }).ToArray());
+        if (pickup.Ids.Length != pickupCount || pickup.Ids[0] != "job0" ||
+            busy.Ids.Contains("visit11") != visitCrossing)
+            throw new InvalidOperationException($"Unexpected groups {string.Join(',', pickup.Ids)} / {string.Join(',', busy.Ids)}");
         Console.WriteLine($"{times[samples/2]}|{allocations[samples/2]}|" +
             $"{string.Join(',', plan.Ids)}@{plan.Path.Finish}|{string.Join(',', schedule.Ids)}@{schedule.Path.Finish}|" +
             $"{pickup.Ids.Length}|{busy.Ids.Contains("visit11")}");
@@ -148,10 +164,14 @@ internal static class Loading
             if (session.Book.Pages.Count >= 97)
             {
                 if (firstTick == 0 || earliest != "quest:visit" || session.Partial || store.Writes != 0 ||
-                    !session.Book.Pages.ContainsKey(earliest) || board.Walkthrough && board.CurrentTrip?.Ids[0] != earliest)
+                    !session.Book.Pages.ContainsKey(earliest) || session.Prefs.Walkthrough && board.CurrentTrip?.Ids[0] != earliest)
                     throw new Exception("Missing or invalid task publication");
                 string tasks = string.Join(",", board.Active.Select(t => t.Id)) + "/" +
+#if BASELINE_PICKER
                     string.Join(",", board.Upcoming.Select(t => t.Id));
+#else
+                    string.Join(",", board.Candidates.Select(t => t.Id));
+#endif
                 Console.WriteLine($"{profile}|{first:F3}|{frames + cost:F3}|{firstWork:F3}|{work:F3}|{longest:F3}|{firstTick}|{tick}|{tasks}");
                 return;
             }

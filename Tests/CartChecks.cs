@@ -40,7 +40,7 @@ internal static class CartChecks
         var need = new Requirement("(O)24", "Parsnip", 2, 0, 0, "");
         var quest = new Page("quest:abc", Subject.Journal, "Caroline", "", State.Today, History.Incomplete, Needs: new[] { need });
         CartMatch? Find(Page page, string id = "(O)24", int left = 0) =>
-            CartRules.Match(new[] { page }, id, -75, "(O)24", _ => false, _ => left, 4);
+            CartRules.Match(new[] { page }, id, -75, "(O)24", _ => left, 4);
         check(Find(quest) is { Grow: false } && Find(quest, "(O)472", 6) is { Grow: true } &&
             Find(quest, "(O)472", 4) == null, "seeds must mature before deadline");
         check(CartRules.CanGrow(24, 4, true, false) && !CartRules.CanGrow(25, 4, true, false) &&
@@ -68,12 +68,12 @@ internal static class CartChecks
         var cooked = new Page("cook:Sashimi", Subject.Cooking, "Sashimi", "", History: History.Complete, Item: "(O)227",
             Needs: new[] { new Requirement("-4", "Fish", 1, 1, 0, "") });
         CartMatch? Ingredient(Page goal, Page recipe) => CartRules.Match(new[] { goal }, "(O)137", -4, null,
-            _ => false, _ => 0, 0, new[] { recipe }.ToLookup(r => r.Item));
+            _ => 0, 0, new[] { recipe }.ToLookup(r => r.Item));
         check(Ingredient(dish, cooked) is { IngredientFor: "Sashimi", Need.Missing: 1 } ingredient &&
             ingredient.Goal == dish && Ingredient(dish, cooked with { Yield = 2 }) == null,
             "cart covers a learned quest ingredient after first cook and respects stock and batches");
         var fish = quest with { Id = "quest:fish", Needs = new[] { need with { Id = "(O)137" } } };
-        CartMatch? Ranked(params Page[] pages) => CartRules.Match(pages, "(O)137", -4, null, _ => false, _ => 0,
+        CartMatch? Ranked(params Page[] pages) => CartRules.Match(pages, "(O)137", -4, null, _ => 0,
             0, new[] { cooked }.ToLookup(r => r.Item));
         check(Ranked(dish, fish)?.Goal == dish && Ranked(fish, dish)?.Goal == fish &&
             Ranked(dish with { Needs = dish.Needs!.Concat(fish.Needs!).ToArray() })?.Need.Id == "(O)137",
@@ -96,23 +96,27 @@ internal static class CartChecks
         check(posting.Trip == null && posting.Hint.Contains("Unaccepted") && posting.Body.Contains("before buying"),
             "optional board purchases stay out of routes until accepted");
         var prefs = new Preferences();
+        prefs.StartAutomaticPanel();
         var board = new TaskBoard(prefs);
-        var book = new Index(new[] { alert, quest }, false);
+        var book = new Index(new[] { alert, quest });
         board.Sync(book);
-        check(board.Upcoming.First().Id == alert.Id && alert.Body.Contains("1 of 2") && !CompletionCatalogue.Goal(alert),
-            "the cart announces useful short supply without changing completion totals");
+        check(board.Upcoming.First().Id == alert.Id && alert.Body.Contains("1 of 2") && alert.CartFor == "bundle:1",
+            "the cart announces useful short supply for the requested bundle");
         prefs.CartAlerts = false;
         board.Sync(book);
         check(board.Upcoming.All(r => r.Id != alert.Id), "cart is independently optional");
         prefs.CartAlerts = true;
         var poor = alert with { Locked = "Short" };
-        board.Sync(new Index(new[] { poor }, false));
+        board.Sync(new Index(new[] { poor }));
         check(!board.Upcoming.Any(), "cannot afford cart");
         var gift = CartRules.Alert(visit, row with { Observed = true }, 1, 900, "Parsnip", "Alex", Subject.People,
             "person:Alex", 1, 600, "Alex");
-        board.Sync(new Index(new[] { gift, new Page("person:Alex", Subject.People, "Alex", "") }, false));
+        board.Sync(new Index(new[] { gift, new Page("person:Alex", Subject.People, "Alex", "") }));
+        board.SelectCategory(GuideCategory.Relationships);
         check(!board.Upcoming.Any(), "no unsolicited relationship sales");
         board.TogglePerson("Alex");
         check(board.Upcoming.Single().Page.Source == "Cart stock", "selected relationship receives observed cart alert");
+        board.SelectCategory(GuideCategory.Progress);
+        check(!board.Upcoming.Any(), "a personal gift alert stays out of Progress even for a selected person");
     }
 }

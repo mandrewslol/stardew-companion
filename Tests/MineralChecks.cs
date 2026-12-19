@@ -106,6 +106,30 @@ internal static class MineralChecks
         check(MineRun.Covers(early, slime) && MineRun.Covers(ice, jelly) && MineRun.Covers(fire, brute) &&
             !MineRun.Covers(ice, brute) && !MineRun.Covers(fire, slime) && !MineRun.Covers(early, jelly),
             "pair each hunt only with compatible rock floors");
+        var competing = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
+        void AtMine(params Page[] pages) =>
+            competing.Publish(new Index(pages, dayOfMonth: local.Day, here: local.Origin), local);
+        AtMine(slime);
+        check(competing.CurrentTrip?.Ids.Single() == slime.Id, "a lone reachable hunt starts the trip");
+        AtMine(slime, ice, jelly);
+        check(competing.CurrentTrip?.Path.Order is [var pair] && pair.Trip == ice.Trip &&
+            competing.Rows.Single().Cue.Contains("2 goals"),
+            "a newly reachable pair beats an unrelated solo hunt without changing location or time");
+        int sequence = competing.GuideSequence;
+        AtMine(HuntAt(jelly.Id), Plan(Job("(O)536"), local), HuntAt(slime.Id));
+        check(competing.GuideSequence == sequence && competing.Rows.Single().Cue.Contains("2 goals"),
+            "reordered observations of the same visits keep the winning pair stable");
+        var second = HuntAt("quest:9280004");
+        var dust = HuntChecks.Route(Journal("order:Clint.1"), Hunt.Order("Clint", 1, "", "Week", 4,
+            "Dust Spirit", "Dust Spirit", 50, 2, true, false)!);
+        AtMine(slime, second, ice, jelly, dust);
+        var lead = competing.CurrentTrip!.Path.Order.Single();
+        check(lead.Trip == ice.Trip && competing.Rows.Single().Cue.Contains("3 goals"),
+            "three compatible counters outrank a competing pair");
+        AtMine(slime, second, lead);
+        check(competing.CurrentTrip?.Path.Order is [var newLead] && newLead.Trip == slime.Trip &&
+            competing.Rows.Single().Cue.Contains("2 goals"),
+            "losing companions reopens the choice even though the old lead is still possible");
         var last = Plan(Job("(O)536", 29, 0, 1), local);
         var wizard = WizardOrder.Match(WizardOrder.Ghost, 1, 1, null, 0, "Wizard", "item_ectoplasm", 0)!;
         var ghost = MineRun.ForHunt(Hunt.ForWizard(wizard, 55, 2330)!, Ordinary, 55, false, true, false)!;
@@ -117,9 +141,9 @@ internal static class MineralChecks
         var earlyTrip = Plan(Job("(O)536"), local, 34);
         var later = local with { Time = 1200 };
         waiting.Follow(local, RoutePlanner.Plan(local, [earlyTrip]), null);
-        waiting.Check(new Index([earlyTrip], false), later);
+        waiting.Check(new Index([earlyTrip]), later);
         check(waiting.Deferred(earlyTrip.Id), "unchanged mineral visit eventually yields");
-        waiting.Check(new Index([Plan(Job("(O)536"), later, 35)], false), later);
+        waiting.Check(new Index([Plan(Job("(O)536"), later, 35)]), later);
         check(!waiting.Deferred(earlyTrip.Id), "a new elevator checkpoint advances the search before the first drop");
         check(last.Trip?.Close < 2000 && MineRun.Covers(last, jelly) && !MineRun.Covers(jelly, last) &&
             Plan(Job("(O)536", 29, 0, 1), local, 25).Trip == null &&
@@ -143,7 +167,7 @@ internal static class MineralChecks
             "one compatible descent leads three independently counted objectives");
         var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true };
         var board = new TaskBoard(prefs);
-        void Publish(Page next) => board.Publish(new Index([rex, next, omni, cavern], false, dayOfMonth: 8, here: "Desert"), desert);
+        void Publish(Page next) => board.Publish(new Index([rex, next, omni, cavern], dayOfMonth: 8, here: "Desert"), desert);
         string Notes() => string.Join(" ", board.Rows.SelectMany(r => r.Directions()));
         Publish(shard);
         check(board.Rows.Single().Id == cavern.Id && Notes().Contains("floor 25") && Notes().Contains("Omni Geode") &&
@@ -152,10 +176,9 @@ internal static class MineralChecks
         Publish(Plan(Job("(O)74", 2, 1), desert));
         check(Notes().Contains("Prismatic Shard pickups 2/4") && Notes().Contains("donated 1/4") &&
             Notes().Contains("Omni Geode pickups 0/30"), "separate counters update on the same descent");
-        prefs.Dismissed.Add(shard.Id);
-        Publish(shard);
+        Publish(shard with { Locked = "Order closed" });
         check(!Notes().Contains("Prismatic Shard") && Notes().Contains("Omni Geode"),
-            "dismissal removes only the hidden objective from the group");
+            "a closed shard order leaves the geode objective in the group");
         var spot = new HarvestSpot("(O)749", "Farm", 3, 2, HarvestKind.Machine, Machine: "(BC)127");
         var farm = Start("Farm", "");
         var task = Job("(O)749");

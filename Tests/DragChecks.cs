@@ -61,9 +61,9 @@ internal static class DragChecks
             "reset returns to the configured position and keeps the tracked list");
         int edge = initial.Frame.Bottom - 1;
         check(initial.ResizeEdge.Y == initial.Footer.Bottom && initial.ResizeEdge.Height >= 10 &&
-            initial.Locate(initial.Frame.X, edge, false, false, false).Hit == Hit.Resize &&
-            initial.Locate(initial.Frame.Right - 1, edge, true, true, false).Hit == Hit.Resize &&
-            initial.Locate(initial.Frame.X, edge, false, false, true).Hit != Hit.Resize &&
+            initial.Locate(initial.Frame.X, edge).Hit == Hit.Resize &&
+            initial.Locate(initial.Frame.Right - 1, edge, expanded: true).Hit == Hit.Resize &&
+            initial.Locate(initial.Frame.X, edge, selecting: true).Hit != Hit.Resize &&
             !drag.Start(folded, folded.Frame.X, folded.Frame.Bottom - 1), "resize occupies only the open bottom edge");
         check(drag.Start(initial, initial.Frame.X, edge) && drag.Resizing &&
             !drag.Update(400, edge + 27, 1280, 720, true, true) && Draw().Capacity == 4 &&

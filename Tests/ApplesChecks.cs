@@ -6,8 +6,8 @@ internal static class ApplesChecks
     {
         var choice = new Page("event:7776011", Subject.Events, "Choice", "", State.Reference,
             History.Unknown, Hidden: true, Pack: "SVE", GuideOnly: true) { GoalSteps = ["event:7776010"] };
-        check(new Index([choice], true, only: Subject.Unlocks).ForTasks(true).Pages.ContainsKey(choice.Id),
-            "revealed vineyard decision retains its two personal paths in the scoped guide");
+        check(new Index([choice]).Pages.ContainsKey(choice.Id),
+            "the vineyard decision remains available for prerequisite tracing");
         const string west = ForestVisits.West, room = Vineyard.Original;
         const CommunityBranch open = CommunityBranch.Open;
         var seen = new HashSet<string>();
@@ -107,7 +107,7 @@ internal static class ApplesChecks
             live ? State.Now : State.Reference, History.Unknown, west, Hidden: true, Pack: "SVE", GuideOnly: !live,
             Action: live ? "Enter" : "", Trip: live ? new(west, Minutes: 20, Choice: "event:" + west) : null),
             open, progress, seen.Contains);
-        choice = Vineyard.Guide(choice, open, false, seen.Contains, _ => false, false, Vineyard.OrderPage);
+        choice = Vineyard.Guide(choice, open, false, seen.Contains, _ => false, Vineyard.OrderPage);
         var power = PackGoals.StarfruitMastery(open, progress)!;
         check(power is { OptionalGoal: true, Hidden: true, Current: 0, GoalSteps: ["event:7776009"] } &&
             PackGoals.StarfruitMastery(CommunityBranch.Joja, progress) == null &&
@@ -117,22 +117,21 @@ internal static class ApplesChecks
             Story("7776010").GoalSteps is ["event:7776009"], "a shared benefit cannot complete a personal follow-up");
         var pages = new List<Page> { power, choice, new("person:Apples", Subject.People, "Apples", "") };
         pages.AddRange(rows.Select(r => Story(r.Key.Split('/')[0], r.Points == 2000)));
-        var scope = new Index(pages, true, only: Subject.Unlocks, dayOfMonth: 9);
-        var prefs = new Preferences { CategoriesConfigured = true, SecretsEnabled = true };
+        var scope = new Index(pages, dayOfMonth: 9);
+        var prefs = new Preferences { CategoriesConfigured = true };
         var board = new TaskBoard(prefs);
         var world = new TravelState("Forest", 800, 9, new(), 0) { Community = open };
         board.Publish(scope, world);
-        check(board.NextStep(power.Id).StepId == null && board.Upcoming.Length == 0,
-            "explicit friendship focus required even with all categories revealed");
+        check(board.NextStep(choice.Id).StepId == null && !board.HasTrip && board.Upcoming.Length == 0,
+            "the visit needs explicit friendship focus");
         board.TogglePerson("Apples");
         board.Publish(scope, world);
-        check(board.NextStep(power.Id).StepId == "event:7776006" &&
-            board.NextStep(choice.Id).StepId == "event:7776006" &&
-            !scope.ForTasks(false).Pages.Keys.Any(k => k.StartsWith("event:")),
-            "scoped F8 goals reach the independent eight-heart entrance without unrelated earlier stories");
-        board.ToggleSubject(Subject.Secrets);
-        check(board.NextStep(power.Id).StepId == null && board.NextStep(choice.Id).StepId == null &&
-            board.Upcoming.Length == 0, "hiding the story withdraws both routes");
+        check(board.CurrentTrip?.Ids is ["event:7776006"] && board.NextStep(power.Id).StepId == "event:7776006" &&
+            board.NextStep(choice.Id).StepId == "event:7776006",
+            "both goals reach the independent eight-heart entrance without unrelated earlier stories");
+        board.TogglePerson("Apples");
+        check(!board.HasTrip && board.NextStep(power.Id).StepId == null && board.NextStep(choice.Id).StepId == null &&
+            board.Upcoming.Length == 0, "deselecting Apples withdraws both routes");
         check(Story("7776003", true).Steps![0].Contains("125") && Story("7776003").Body.Contains("30"),
             "the player sees both friendship outcomes before choosing");
         seen.Add("7776009");

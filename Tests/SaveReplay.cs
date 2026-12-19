@@ -231,22 +231,13 @@ internal static class SaveReplay
         var questOnly = withSources.Concat(learned.Select(p => p with { State = State.Reference })).ToArray();
         var prefs = new Preferences();
         var boardView = new TaskBoard(prefs);
-        Page[] Rank(bool reveal)
-        {
-            prefs.SecretsEnabled = reveal;
-            var index = new Index(questOnly, reveal, only: Subject.Secrets, dayOfMonth: day);
-            boardView.Sync(index);
-            var ranked = boardView.Upcoming.Select(t => t.Page).ToArray();
-            Verify(index.Pages.Values.All(p => !p.Hidden || reveal) &&
-                ranked.All(p => p.History != History.Complete && !p.PriorCompletion && (!p.Hidden || reveal)));
-            boardView.Sync(new Index(questOnly.Reverse(), reveal, only: Subject.Secrets, dayOfMonth: day));
-            Verify(ranked.Select(p => p.Id).SequenceEqual(boardView.Upcoming.Select(t => t.Id)));
-            return ranked;
-        }
-        var visible = Rank(false);
-        var revealed = Rank(true);
-        Verify(visible.Select(p => p.Id).SequenceEqual(Rank(false).Select(p => p.Id)));
-        var estimator = new TaskEffort(new Index(questOnly, false, dayOfMonth: day), prefs);
+        var index = new Index(questOnly, dayOfMonth: day);
+        boardView.Sync(index);
+        var visible = boardView.Candidates;
+        Verify(visible.All(p => p.History != History.Complete && !p.PriorCompletion));
+        boardView.Sync(new Index(questOnly.Reverse(), dayOfMonth: day));
+        Verify(visible.Select(p => p.Id).SequenceEqual(boardView.Candidates.Select(t => t.Id)));
+        var estimator = new TaskEffort(index);
         Verify(visible.SequenceEqual(visible.OrderBy(p => estimator.Estimate(p).Key)));
         int confirmed = 0;
         foreach (var p in visible.Concat(learned))
@@ -269,11 +260,10 @@ internal static class SaveReplay
                 (nested.Exact ? $"nested units covered {nested.Covered}, " : "") +
                 $"pickup stops {estimate.Pickups}, difficulty {estimate.Difficulty}, workload {estimate.Work})";
         }
-        report.Add($"Sampled Upcoming ({visible.Length}) in production rank order, up to five rows");
+        report.Add($"Sampled eligible tasks ({visible.Length}) in production rank order, up to five rows");
         report.AddRange(visible.Take(5).Select((p, i) => $"  {i + 1}. {Summary(p)}"));
-        report.Add($"Scoped opt-in yielded {revealed.Length} eligible, hidden records {pages.Count(p => p.Hidden)}, " +
-            $"seasonally deferred {pages.Count(p => p.Seasonal != null && !revealed.Any(x => x.Id == p.Id))}. Default scope restored.");
-        var mixed = new Index(withSources.Concat(learned), false, dayOfMonth: day);
+        report.Add($"Seasonally deferred {pages.Count(p => p.Seasonal != null && !visible.Any(x => x.Id == p.Id))}.");
+        var mixed = new Index(withSources.Concat(learned), dayOfMonth: day);
         boardView.Sync(mixed);
         Verify(boardView.Upcoming.All(row => row.Page.Subject is not (Subject.Cooking or Subject.Crafting)) &&
             boardView.Upcoming.Select(row => row.Id).SequenceEqual(visible.Select(p => p.Id)));
@@ -293,7 +283,7 @@ internal static class SaveReplay
         report.Add($"Separate run with ready first-time recipes yielded {suggestions.Length} suggestions, including " +
             $"{ready.Count(p => p.Subject == Subject.Crafting)} crafting and {ready.Count(p => p.Subject == Subject.Cooking)} cooking tasks.");
         Controls(lots);
-        report.Add("Separate invented controls passed for carried, stored, single and bulk tasks, completion, hidden scope, selection and removal.");
+        report.Add("Separate invented controls passed for carried, stored, single and bulk tasks, completion, hidden scope and automatic filtering.");
         report.Add("Selected handoffs and orders use generic titles, visible base crop timing and observed object stacks. Recipe counts assume one independent batch at a time. Missing definitions, conditional patches, shop and harvest access, kitchen availability, storage locks, player location and live SMAPI state are omitted.");
         return report.ToArray();
     }
@@ -342,16 +332,13 @@ internal static class SaveReplay
                 task.Uncertain == "" && task.Needs!.ToHashSet().SetEquals(held));
         }
         var board = new TaskBoard(new Preferences());
-        foreach (bool reveal in new[] { false, true })
-        {
-            board.Sync(new Index(sample, reveal));
-            Verify(board.Upcoming.Length == eligible);
-            var fresh = sample.Select(page => page with { History = History.Incomplete, Hidden = true,
-                GuideOnly = !CommunityProgress.CanDonate(true, false, false, false, false, false, 0, 0) });
-            board.Sync(new Index(fresh, reveal));
-            Verify(board.Upcoming.Length == 0);
-        }
-        report.Add($"Checked {sample.Count} saved bundle rows. A simulated pre-unlock farm offered zero donations with guide spoilers on or off.");
+        board.Sync(new Index(sample));
+        Verify(board.Candidates.Length == eligible);
+        var fresh = sample.Select(page => page with { History = History.Incomplete, Hidden = true,
+            GuideOnly = !CommunityProgress.CanDonate(true, false, false, false, false, false, 0, 0) });
+        board.Sync(new Index(fresh));
+        Verify(board.Candidates.Length == 0);
+        report.Add($"Checked {sample.Count} saved bundle rows. A simulated pre-unlock farm offered zero donations.");
         report.Add($"Open rooms had {ready} stock-covered options among {pending} outstanding item choices. Verified exact stock-only directions.");
     }
 
@@ -458,26 +445,14 @@ internal static class SaveReplay
         var retrieve = Example("Retrieve", chest, 1);
         var small = Example("Small", chest, stock.Count(chest) + 1);
         var bulk = Example("Bulk", chest, stock.Count(chest) + 100);
-        var hidden = immediate with { Id = "Hidden", Hidden = true, Subject = Subject.Secrets };
-        var sample = new[] { hidden, bulk, small, retrieve, immediate,
+        var clue = immediate with { Id = "Clue", Hidden = true, Subject = Subject.Secrets };
+        var sample = new[] { clue, bulk, small, retrieve, immediate,
             immediate with { Id = "Done", History = History.Complete }, immediate with { Id = "Repeat", PriorCompletion = true } };
         var prefs = new Preferences();
         var board = new TaskBoard(prefs);
-        var normal = new Index(sample, false);
-        board.Sync(normal);
+        board.Sync(new Index(sample));
         var expected = new[] { immediate.Id, retrieve.Id, small.Id, bulk.Id };
-        Verify(board.Upcoming.Select(t => t.Id).SequenceEqual(expected));
-        Verify(board.Add(retrieve.Id) && board.Upcoming.All(t => t.Id != retrieve.Id));
-        board.Switch(true);
-        Verify(board.Active.Single().Id == retrieve.Id && board.Untrack(retrieve.Id));
-        board.Switch(false);
-        board.Sync(new Index(sample, true));
-        Verify(board.Upcoming.Select(t => t.Id).SequenceEqual(expected));
-        prefs.SecretsEnabled = true;
-        board.Sync(normal);
-        Verify(board.Upcoming.Any(t => t.Id == hidden.Id));
-        prefs.SecretsEnabled = false;
-        board.Sync(normal);
-        Verify(board.Upcoming.Select(t => t.Id).SequenceEqual(expected));
+        Verify(board.Candidates.Any(t => t.Id == clue.Id));
+        Verify(board.Candidates.Where(t => t.Id != clue.Id).Select(t => t.Id).SequenceEqual(expected));
     }
 }

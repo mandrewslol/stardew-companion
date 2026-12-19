@@ -80,21 +80,21 @@ internal static class MovieGoalChecks
             check(goal.GoalSteps?.Single() == expected && goal.GuideOnly && goal.Trip == null,
                 "Joja repairs, host milestone, personal eligibility, already funded " + i);
         }
-        TaskBoard Board(bool optIn = true) => new(new() { CategoriesConfigured = true, SecretsEnabled = optIn });
+        TaskBoard Board() => new(new() { CategoriesConfigured = true });
         var goalCenter = center.Guide(raw, mixed, null, false);
         var goalJoja = joja.Guide(raw, mixed, null, true);
         var board = Board();
-        board.Publish(new Index([goalCenter, donation], false), state);
-        check(board.NextStep(Award).StepId == donation.Id && board.FollowGoal(Award) && board.CurrentTrip?.Ids is ["bundle:425"],
-            "Follow selects the actual store visit in a scoped index");
+        board.Publish(new Index([goalCenter, donation]), state);
+        check(board.NextStep(Award).StepId == donation.Id && board.CurrentTrip?.Ids is ["bundle:425"],
+            "the checklist selects the actual store visit");
         var jojaState = state with { Community = CommunityBranch.Joja };
-        board.Publish(new Index([goalJoja, project], false), jojaState);
-        check(board.FollowedGoalId == Award && board.NextStep(Award).StepId == project.Id &&
-            board.CurrentTrip?.Ids is ["project:theater"], "Follow drops the old path and reaches the new counter");
+        board.Publish(new Index([goalJoja, project]), jojaState);
+        check(board.NextStep(Award).StepId == project.Id && board.CurrentTrip?.Ids is ["project:theater"],
+            "the new counter replaces the donation when the farm changes paths");
         var desk = Task("event:" + CommunityProgress.DeskScene, "Town") with
             { Subject = Subject.Events, Hidden = true, Pack = "SVE" };
         var locked = project with { GoalSteps = [desk.Id], Trip = null, GuideOnly = true, State = State.Blocked, Action = "" };
-        board.Publish(new Index([goalJoja, locked, desk], true, only: Subject.Achievements), jojaState);
+        board.Publish(new Index([goalJoja, locked, desk]), jojaState);
         check(board.NextStep(Award).StepId == desk.Id, "no shortcut past a personal desk replacement");
         board.ToggleSubject(Subject.Events);
         check(board.NextStep(Award).StepId == null, "desk respects disabled scenes");
@@ -108,31 +108,26 @@ internal static class MovieGoalChecks
             var at = north ? jojaState : state;
             var award = (path with { Funded = true }).Guide(raw, mixed, bought, north);
             check(award.Body.Contains(north ? "[52,19]" : "[95,50]") && award.Body.Contains(north ? "[55,20]" : "[98,51]") &&
-                !award.Body.Contains("Claire") && !award.Body.Contains("Martin") && CompletionCatalogue.Goal(award) &&
+                !award.Body.Contains("Claire") && !award.Body.Contains("Martin") && award.Id == Award &&
                 award.GoalSteps == null && award.Links == null && Valid(award),
                 "only the confirmed entrance, no construction or private scene " + north);
-            var hidden = new Index([award], false);
-            var scoped = new Index([award], true, only: Subject.Achievements);
-            var closed = Board(false);
-            closed.Publish(scoped, at);
-            check(hidden.Pages.Count == 0 && scoped.Pages.Count == 1 && scoped.ForTasks(false).Pages.Count == 0 &&
-                closed.Upcoming.Length == 0 && !closed.FollowGoal(Award), "guide visibility does not enable secret tasks");
+            var admission = new Index([award]);
             var active = Board();
-            active.Publish(hidden, at);
-            check(active.Upcoming is [{ Id: Award }] && active.NextStep(Award).StepId == Award &&
-                active.FollowGoal(Award) && active.CurrentTrip?.Ids is [Award], "personal admission without an event " + north);
+            active.Publish(admission, at);
+            check(active.Rows is [{ Id: Award }] && active.NextStep(Award).StepId == Award &&
+                active.CurrentTrip?.Ids is [Award], "personal admission without an event " + north);
             active.ToggleSubject(Subject.Achievements);
             check(!active.HasTrip && active.NextStep(Award).StepId == null, "respect the achievement category");
             active.ToggleSubject(Subject.Achievements);
-            active.Publish(hidden, at with { Partial = true });
+            active.Publish(admission, at with { Partial = true });
             check(active.GuidePaused && active.CurrentTrip == null && active.Rows.Length == 0 &&
                 active.NextStep(Award).StepId == null, "require the full scan");
-            active.Publish(new Index([award with { Hidden = false, History = History.Complete, Trip = null }], false), at);
-            check(active.FollowedGoalId == null && !active.HasTrip && active.Upcoming.Length == 0,
+            active.Publish(new Index([award with { Hidden = false, History = History.Complete, Trip = null }]), at);
+            check(!active.HasTrip && active.Upcoming.Length == 0,
                 "own award closes the goal immediately");
             var wait = path.Guide(raw, mixed, new(null, null, "Wait until Monday."), north);
             var waiting = Board();
-            waiting.Publish(new Index([wait], false), at);
+            waiting.Publish(new Index([wait]), at);
             check(waiting.Upcoming.Length == 0 && waiting.NextStep(Award).Explanation.Contains("Monday"),
                 "week gate explains the wait with no stale Earn task");
         }

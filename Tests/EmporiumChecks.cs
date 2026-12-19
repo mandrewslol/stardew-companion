@@ -52,19 +52,19 @@ internal static class EmporiumChecks
                 "Town visit waits for earlier scene " + id);
             var chain = markers.Append("5553214").Select(current =>
                 Guide(current, current == id, true, false)).ToArray();
-            check(Next(chain, true).StepId == "event:" + id && Next(chain, false).StepId == null,
-                "F8 follows only the current personal prerequisite through dormant references " + id);
+            check(Next(chain).StepId == "event:" + id,
+                "only the current personal prerequisite is available through dormant references " + id);
             var lights = new HashSet<string> { "908072", "908073", "908074", "908076", "908078", "908090" };
             var goal = PackGoals.Nexus(joe, true, lights.Contains, new(lights.Contains, _ => true, _ => false));
-            var scoped = new Index(chain.Append(goal), true, only: Subject.Unlocks, dayOfMonth: 3);
-            var scopedBoard = new TaskBoard(new() { CategoriesConfigured = true, SecretsEnabled = true });
+            var scoped = new Index(chain.Append(goal), dayOfMonth: 3);
+            var scopedBoard = new TaskBoard(new() { CategoriesConfigured = true });
             scopedBoard.Publish(scoped, new TravelState("Farm", 950, 3, new(), 100) { Community = joe });
-            check(scoped.Pages.Count == 1 && scopedBoard.NextStep(goal.Id).StepId == "event:" + id &&
-                !scoped.ForTasks(false).Pages.ContainsKey("event:5553214"), "scoped network guide with task spoilers " + id);
+            check(scopedBoard.NextStep(goal.Id).StepId == "event:" + id,
+                "the network milestone points to the available Town visit " + id);
             scopedBoard.ToggleSubject(Subject.Events);
             check(scopedBoard.NextStep(goal.Id).StepId == null, "scoped network respects event filter " + id);
             var deferred = chain.Select(p => p.Id == "event:" + id ? Guide(id, false, true, false) : p).ToArray();
-            check(Next(deferred, true) is { StepId: null } later && later.Explanation.Contains("next morning"),
+            check(Next(deferred) is { StepId: null } later && later.Explanation.Contains("next morning"),
                 "a missing live key waits for a patch refresh without inventing a trip " + id);
             seen.Add(id);
             check(!Eligible(facts, id, Visit(facts)), "recorded visit retires " + id);
@@ -78,19 +78,27 @@ internal static class EmporiumChecks
                 Action: active ? "Enter" : "", Pack: "SVE", Catalogue: true);
             return Emporium.Guide(page, joe, host, layout, true, seen.Contains);
         }
-        GoalStep Next(Page[] chain, bool spoilers)
+        GoalStep Next(Page[] chain)
         {
-            var board = new TaskBoard(new() { CategoriesConfigured = true, SecretsEnabled = spoilers });
-            board.Publish(new Index(chain, spoilers, dayOfMonth: 3),
+            var board = new TaskBoard(new() { CategoriesConfigured = true });
+            board.Publish(new Index(chain, dayOfMonth: 3),
                 new TravelState("Farm", 950, 3, new(), 100, Season: "spring") { Community = joe });
             return board.NextStep("event:5553214");
         }
-        check(Guide("5553214", true, true, true).Body.Contains("before you can skip") &&
-            Guide("5553213", true, true, true).Action.Contains("friendship loss"),
-            "the host gets a warning before an independent consequential scene");
+        var meeting = Guide(Emporium.Meeting, true, true, true);
+        check(meeting.Steps!.Any(step => step.Contains("Pierre, Caroline and Abigail before you can skip")) &&
+            !meeting.Action.Contains("friendship") && !meeting.Body.Contains("friendship"),
+            "the host sees the friendship cost in the meeting's expanded directions");
+        foreach (string id in new[] { ExpandedFish.Store, Emporium.Connection, ExpandedFish.Request })
+        {
+            var independent = Guide(id, true, true, true);
+            check(!independent.Action.Contains("friendship") && !independent.Body.Contains("friendship") &&
+                !Suggestion.From(independent).Directions().Any(step => step.Contains("friendship")),
+                "the independent meeting does not change another task's directions " + id);
+        }
         seen.Clear();
         var wait = Guide("5553214", false, false, false);
-        check(wait.GoalSteps == null && Next([wait], true).Explanation.Contains("host") &&
+        check(wait.GoalSteps == null && Next([wait]).Explanation.Contains("host") &&
             !Guide("5553214", true, false, true).Body.Contains("friendship") &&
             Guide("5553214", true, false, true).GoalSteps == null, "a guest neither triggers nor repeats the host's visits");
 
@@ -128,10 +136,10 @@ internal static class EmporiumChecks
             !Trip.SameOuting(new("Town"), scene, 40, access), "pair a nearby errand only with a reachable entrance");
         var spot = new Page("event:" + store, Subject.Events, store, "", State.Today, History.Unknown,
             map, Hidden: true, Trip: scene, Action: "Enter");
-        check(RoutePlanner.Candidate(spot, true) && !RoutePlanner.Candidate(spot, false) &&
+        check(RoutePlanner.Candidate(spot) &&
             RoutePlanner.Plan(new("Town", 2130, 3, new(), 0, Access: access), [spot]) != null &&
             RoutePlanner.Plan(new("Town", 2140, 3, new(), 0, Access: access), [spot]) == null &&
-            RoutePlanner.Plan(new("Town", 950, 3, new(), 0), [spot]) == null, "actual trip and spoiler checks");
+            RoutePlanner.Plan(new("Town", 950, 3, new(), 0), [spot]) == null, "actual trip and door checks");
 
         const string meetingKey = "5553213/e 6665293/t 600 1830/w ";
         foreach (bool wet in new[] { false, true })

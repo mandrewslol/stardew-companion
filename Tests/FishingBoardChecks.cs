@@ -17,7 +17,7 @@ internal static class FishingBoardChecks
     // There's time to make the walk to the meeting or to try the early
     // cast in Town, but not both. A second cast is possible after the talk.
     private static Page Meeting() => new("quest:shoreTalk", Subject.Journal, "Interview", "",
-        State.Today, History.Incomplete, Action: "Interview the captain", Days: 0, Trip: new("Beach", 830, 900, 30));
+        State.Today, History.Incomplete, Action: "Interview the captain", Days: 0, Trip: new("Beach", 830, 910, 30));
     private static Page Request() => GroupStops.CastChoices(
         new("quest:shoreCatch", Subject.Journal, "Captain's request", "", State.Today, History.Incomplete,
             Action: "Catch Moonfin", Days: 0, Needs: [Need(Shore, 3)]),
@@ -42,7 +42,7 @@ internal static class FishingBoardChecks
     }
 
     private static void Publish(TaskBoard board, TravelState state, params Page[] pages) =>
-        board.Publish(new Index(pages, false, dayOfMonth: state.Day), state);
+        board.Publish(new Index(pages, dayOfMonth: state.Day), state);
     private static bool Shows(TaskBoard board, string text) =>
         board.Rows.Any(r => r.Title.Contains(text) || r.Cue.Contains(text) || r.Directions().Any(s => s.Contains(text)));
 
@@ -102,17 +102,14 @@ internal static class FishingBoardChecks
         board.ToggleSubject(Subject.Fishing);
         check(Shows(board, "3 goals"), "enabling fishing restores one shared collection goal");
 
-        var secret = survey with { Hidden = true, Title = "Unseen study" };
-        Publish(board, state, Meeting(), request, collection, secret);
-        check(!Shows(board, "Unseen study") && Shows(board, "2 goals"),
-            "an unseen order cannot lend its nonprimary cast to a visible request");
-        board.ToggleSubject(Subject.Secrets);
-        check(Shows(board, "Unseen study") && Shows(board, "3 goals") && board.Expand(request.Id),
-            "explicit reveal includes the hidden survey at the chosen window");
-        board.ToggleSubject(Subject.Secrets);
-        check(!Shows(board, "Unseen study") && Shows(board, "2 goals") &&
-            board.Expanded?.Directions().Any(s => s.Contains("Unseen study")) != true,
-            "revocation clears hidden alternate directions even on the expanded row");
+        var study = survey with { Hidden = true, Title = "Field study" };
+        Publish(board, state, Meeting(), request, collection, study);
+        check(Shows(board, "Field study") && Shows(board, "3 goals") && board.Expand(request.Id),
+            "the eligible survey contributes its alternate cast at the chosen window");
+        Publish(board, state, Meeting(), request, collection, study with { History = History.Complete });
+        check(!Shows(board, "Field study") && Shows(board, "2 goals") &&
+            board.Expanded?.Directions().Any(s => s.Contains("Field study")) != true,
+            "a completed survey leaves no stale instructions on the expanded row");
         foreach (var other in new[]
         {
             Collection(Early(Shore), pier with { Open = 830, Close = 900 }),
@@ -133,10 +130,8 @@ internal static class FishingBoardChecks
         check(board.Rows is [_, var first] && first.Id == collection.Id && first.Page.Trip == pier &&
             first.Cue.Contains("Beach") && Shows(board, "off the pier") && !Shows(board, "fountain"),
             "a first catch can use a different spot without displaying the standalone instructions");
-        board.SetWalkthrough(false);
-        check(prefs.TaskIds.SequenceEqual([collection.Id]) && board.Active is [var pin] &&
-            pin.Page.Trip == Early(Shore) && pin.Directions().Single().Contains("fountain") && pin.Together == 0,
-            "manual mode keeps the standalone location, directions and pin");
+        check(collection.Trip == Early(Shore) && collection.Steps!.Single().Contains("fountain"),
+            "planning a shared catch preserves the standalone record");
     }
 
     private static void SkippedCast(Action<bool, string> check)

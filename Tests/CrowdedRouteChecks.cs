@@ -11,35 +11,31 @@ internal static class CrowdedRouteChecks
         new("quest:" + name, Subject.Journal, name, "", State.Today, History.Incomplete, Action: "Deliver " + name,
             Days: due ? 0 : null, Trip: trip, Needs: need == null ? null : [need]);
 
-    private readonly record struct Window(int Open, int Close, int Minutes, int Cost, int Units, bool Due)
-    {
-        internal bool Closing => Close <= 70 + Minutes;
-    }
+    private readonly record struct Window(int Open, int Close, int Minutes, int Cost, int Units, bool Due);
 
     // The farmer starts in Town at 8. A single local chest takes ten
-    // minutes and supplies every delivery. Each window has more than
-    // five independent clients. Enumerate all possible appointment
-    // sequences, up to five stops, without using the production planner.
-    private static (int Due, int Closing, int Jobs, int Finish) Best(Window[] windows, int funds, int units)
+    // minutes and supplies every delivery. Each window has enough distinct
+    // clients to fill a checklist. Try every sequence with overlapping hours.
+    private static (int Due, int Jobs, int EarlierClose) Best(Window[] windows, int funds, int units)
     {
-        var best = (0, 0, 0, int.MinValue);
-        void Try(int time, int gold, int supply, int due, int closing, int count)
+        var best = (0, 0, int.MinValue);
+        void Try(int time, int gold, int supply, int due, int open, int close, int count)
         {
             if (count > 0)
             {
-                var result = (due, closing, count, -Clock(time));
+                var result = (due, count, -close);
                 if (result.CompareTo(best) > 0) best = result;
             }
-            if (count == 5) return;
+            if (count == 3) return;
             foreach (var job in windows)
             {
                 int end = Math.Max(time, job.Open) + job.Minutes;
-                if (end > job.Close || job.Cost > gold || job.Units > supply) continue;
+                if (job.Open >= close || job.Close <= open || end > job.Close || job.Cost > gold || job.Units > supply) continue;
                 Try(end, gold - job.Cost, supply - job.Units, due + (job.Due ? 1 : 0),
-                    closing + (job.Closing ? 1 : 0), count + 1);
+                    Math.Max(open, job.Open), Math.Min(close, job.Close), count + 1);
             }
         }
-        Try(10, funds, units, 0, 0, 0);
+        Try(10, funds, units, 0, 0, int.MaxValue, 0);
         return best;
     }
 
@@ -88,7 +84,7 @@ internal static class CrowdedRouteChecks
                 path.Order.DistinctBy(p => p.Id).Count() == path.Order.Length,
                 "one visit to the chest, distinct jobs for " + sample);
             if (path == null) continue;
-            int elapsed = 10, remaining = units, balance = funds, urgent = 0, closing = 0;
+            int elapsed = 10, remaining = units, balance = funds, urgent = 0, open = 0, close = int.MaxValue;
             for (int i = 0; i < path.Order.Length; i++)
             {
                 var row = path.Order[i];
@@ -97,14 +93,15 @@ internal static class CrowdedRouteChecks
                 remaining -= w.Units;
                 balance -= w.Cost;
                 if (w.Due) urgent++;
-                if (w.Closing) closing++;
-                check(Clock(elapsed) == path.Arrival[i] && elapsed + w.Minutes <= w.Close &&
+                open = Math.Max(open, w.Open);
+                close = Math.Min(close, w.Close);
+                check(open < close && Clock(elapsed) == path.Arrival[i] && elapsed + w.Minutes <= w.Close &&
                     remaining >= 0 && balance >= 0 && rows.Any(r => ReferenceEquals(r, row)),
                     "replay the original delivery and its budget for " + sample);
                 elapsed += w.Minutes;
             }
             var expected = Best(windows, funds, units);
-            var actual = (urgent, closing, path.Order.Length, -path.Finish);
+            var actual = (urgent, path.Order.Length, -close);
             check(actual == expected && path.Finish == Clock(elapsed) && stock.Count(Ink) == units,
                 $"independent crowded comparison for {sample}, expected {expected}, got {actual}");
         }
@@ -125,14 +122,14 @@ internal static class CrowdedRouteChecks
         var wax = Acquisition.FromStock(stock, Wax, "Wax", 1);
         var state = new TravelState("Town", 800, 1, stock, 100);
         var claims = Enumerable.Range(0, 200).Select(i =>
-            Job("ink" + i, new("Town", Choice: "claim:" + i), i == 0 ? exact : alias)).ToArray();
+            Job("ink" + i, new("Town", Choice: "claim:" + i) { DonationStop = true }, i == 0 ? exact : alias)).ToArray();
         var others = Enumerable.Range(0, 4).Select(i => Job("wax" + i, new("Town"), wax)).ToArray();
-        check(RoutePlanner.Search(state, [..claims, ..others])?.Path is { Order.Length: 5, Finish: 850 } plan &&
-            plan.Order.Count(p => p.Needs![0].Id == Wax) == 4 &&
+        check(RoutePlanner.Search(state, [..claims, ..others])?.Path is { Order.Length: 3, Finish: 830 } plan &&
+            plan.Order.Count(p => p.Needs![0].Id == Wax) == 2 &&
             stock.Count(Ink) == 1 && stock.Count(Wax) == 4, "a sole physical stack supports one claim among 200 aliases");
         stock.Add(ink with { });
-        check(RoutePlanner.Search(state, [..claims, ..others.Take(3)])?.Path is { Order.Length: 5 } pair &&
-            pair.Order.Count(p => p.Needs![0].Id == Wax) == 3,
+        check(RoutePlanner.Search(state, [..claims, others[0]])?.Path is { Order.Length: 3 } pair &&
+            pair.Order.Count(p => p.Needs![0].Id == Wax) == 1,
             "separate identical stacks still supply separate claims");
 
         var last = Box(5, "Farm");
@@ -148,9 +145,10 @@ internal static class CrowdedRouteChecks
             Job("early" + i, new("Town", Close: 830, Choice: "early:" + i)));
         var post = Job("post", new("Town", 830, 840));
         var desk = Job("desk", new("Town", 840, 850));
-        check(RoutePlanner.Search(state, [..dense, post, desk])?.Path is { Order.Length: 5, Finish: 850 } busy &&
-            busy.Order[3] == post && busy.Order[4] == desk,
-            "three local visits fill the first window without excluding later deadlines");
+        check(RoutePlanner.Search(state, [..dense, post, desk])?.Path is { Order.Length: 3, Finish: 830 } busy &&
+            busy.Order.All(p => p.Trip!.Close == 830) &&
+            RoutePlanner.Search(state with { Time = 830 }, [..dense, post, desk])?.Path.Order is [var next] && next == post,
+            "three local visits fill the first window and the next deadline becomes eligible on its own");
 
         // A free errand consumes a third of the slot. A paid long job
         // consumes all of it. Three short last-day errands fit together.

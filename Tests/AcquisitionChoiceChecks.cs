@@ -19,8 +19,8 @@ internal static class AcquisitionChoiceChecks
         var costly = Method("Single", 1, Iron);
         var chest = Method("Chest", 4, Iron with { Bag = 0, Stored = 2, Where = "Chest" });
         var item = Item(costly, chest, easy);
-        string[] Read(Page target, params Page[] options) => ProgressPaths.Steps(new Index(options, false),
-            target, prefs).ToArray();
+        string[] Read(Page target, params Page[] options) => ProgressPaths.Steps(new Index(options),
+            target).ToArray();
         var steps = Read(goal, item, costly, chest, easy);
         check(steps.Contains("Make 2 batches of Bulk.") && steps.Any(x => x.Contains("iron x4")) &&
             steps.Contains("Retrieve 1 gear from Farm crate.") && !steps.Any(x => x.Contains("Single") || x.Contains("Chest")),
@@ -32,9 +32,8 @@ internal static class AcquisitionChoiceChecks
             easy with { Yield = 0 }, easy with { Needs = [Iron with { Quantity = int.MaxValue }] } })
             check(Read(goal, item, costly, chest, omit).Contains("Craft Chest."),
                 "ineligible or unrepresentable recipe leaves the affordable storage route");
-        prefs.Dismiss(easy.Id);
-        check(Read(goal, item, costly, chest, easy).Contains("Craft Chest."), "respect a dismissed method");
-        prefs.Dismiss(easy.Id);
+        check(Read(goal, item, costly, chest).Contains("Craft Chest."),
+            "a stale link to a missing recipe leaves the affordable storage route");
 
         // Independent direct-batch comparison. Each combination has two
         // competing yields, full/partial carried supplies and a storage option.
@@ -57,10 +56,10 @@ internal static class AcquisitionChoiceChecks
             var y = Cost(1, yield, 3, 1);
             bool chooseA = x.CompareTo(y) <= 0;
             var candidate = chooseA ? x : y;
-            var book = new Index([a, b, Item(b, a)], false);
-            var estimate = new TaskEffort(book, prefs).Estimate(ask);
+            var book = new Index([a, b, Item(b, a)]);
+            var estimate = new TaskEffort(book).Estimate(ask);
             check(estimate.Batches == candidate.Batches && estimate.Missing == candidate.Gap &&
-                ProgressPaths.Steps(book, ask, prefs).Contains(chooseA ? "Craft A." : "Craft B."),
+                ProgressPaths.Steps(book, ask).Contains(chooseA ? "Craft A." : "Craft B."),
                 $"recipe order and estimate for {count} requested, {bag} carried, {stored} stored, yield {yield}");
         }
 
@@ -76,8 +75,11 @@ internal static class AcquisitionChoiceChecks
         check(Read(goal, shop, easy).All(s => !s.Contains("Market")) &&
             Read(goal, shop with { Supply = new(Ready: 4) }, easy).All(s => !s.Contains("Craft")),
             "use carried ingredients or a ready output before checking an unconfirmed store");
-        var forage = Read(Goal(Output with { ForageMaps = ["Town", "Mountain"] }), shop, costly);
-        check(forage.Any(s => s.Contains("Mountain") && s.Contains("Spawns vary")) &&
+        var search = new TaskBoard(new Preferences());
+        search.Publish(new Index([Goal(Output with { ForageMaps = ["Town", "Mountain"] }), shop, costly]),
+            new TravelState("Mountain", 900, 2, new Stock(), 50));
+        var forage = search.Rows.Single().Directions();
+        check(forage.Any(s => s.Contains("Mountain") && s.Contains("spawns vary")) &&
             forage.Any(s => s.Contains("Market")), "a base listing cannot hide an eligible seasonal search");
         foreach (var n in new[] { Output with { Fresh = true }, Output with { Quality = 2 }, Output with { LotLabel = "Age" } })
             check(Read(Goal(n), shop, easy).All(s => !s.Contains("Market") && !s.Contains("Craft") && !s.Contains("ready")),
@@ -93,7 +95,7 @@ internal static class AcquisitionChoiceChecks
         stock.Add(new(Output.Id, 1, 0, 0, Output.Label, "", "Bag", true));
         stock.Add(new(Output.Id, 1, 0, 0, Output.Label, "Farm", "Farm crate", false));
         var state = new TravelState("Town", 800, 7, stock, 1000);
-        var snapshot = new Index([goal, item, easy, alert], false, dayOfMonth: 7);
+        var snapshot = new Index([goal, item, easy, alert], dayOfMonth: 7);
         board.Publish(snapshot, state);
         check(board.CurrentTrip == null && board.CurrentPrep?.Reason == "Craft Bulk • 2 batches" &&
             board.Rows.Single().Directions().Contains("Craft Bulk.") && stock.Count(Output.Id) == 2 &&
@@ -103,8 +105,6 @@ internal static class AcquisitionChoiceChecks
             "physical ingredients gone despite page counts, restore the observed cart");
         board.Publish(snapshot, state);
         check(board.CurrentPrep?.Reason == "Craft Bulk • 2 batches", "recover a lower-cost method after an inventory update");
-        board.SetWalkthrough(false);
-        check(board.Upcoming.Any(s => s.Id == alert.Id) && settings.TaskIds.Count == 0,
-            "manual mode retains the original cart alert and preferences");
+        check(settings.TaskIds.Count == 0, "a changing acquisition method never persists tasks");
     }
 }

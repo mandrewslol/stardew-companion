@@ -49,8 +49,7 @@ internal sealed partial class Scanner
         if (full && JournalVisited(Highlands.Field) &&
             helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString()=="1.15.11")
         {
-            // The ordinary journal survives a reveal toggle. Keep details
-            // about enemies and the shadow storyline on a separate page.
+            // Keep enemy and shadow storyline details with the seed sources.
             var sources=MonsterCrops.Lines.Where(l=>needs.Any(n=>n.Id==l.Product && n.Missing>0) &&
                     stock.Count(l.Source)==0 && NeedsSeed(l))
                 .Select(l=>MonsterCropGuide(l,true)).ToArray();
@@ -93,13 +92,10 @@ internal sealed partial class Scanner
 
     private Page PlanMonsterCrops(Page page)
     {
-        if (prefs.SecretsEnabled)
-        {
-            seedMask=SeedRun.Want(page,stock,NeedsSeed);
-            var root=MonsterCrops.Lines[3];
-            var growing=MonsterPlot(root);
-            cavernNeeds=CavernCrop.Want(page,stock,growing!=null,growing?.Verb=="Harvest",VerifiedCrop(root));
-        }
+        seedMask=SeedRun.Want(page,stock,NeedsSeed);
+        var root=MonsterCrops.Lines[3];
+        var growing=MonsterPlot(root);
+        cavernNeeds=CavernCrop.Want(page,stock,growing!=null,growing?.Verb=="Harvest",VerifiedCrop(root));
         foreach (var line in MonsterCrops.Lines.Where(l=>page.Needs!.Any(n=>n.Id==l.Product && n.Missing>0))
             .OrderByDescending(l=>l.Fits(seasonNumber,day)).ThenBy(l=>l.LastDay))
             page=page with { Body=page.Body+"\n\n"+MonsterCropGuide(line,false) };

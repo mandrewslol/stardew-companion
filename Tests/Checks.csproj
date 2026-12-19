@@ -12,7 +12,6 @@
     <Compile Include="../Core/**/*.cs" />
     <Compile Include="../UI/TaskOverlay.cs" />
     <Compile Include="../UI/CompanionConfig.cs" />
-    <Compile Include="../UI/JournalMenu.cs" />
-    <Compile Include="../UI/CompletionPanel.cs" />
+    <Compile Include="../UI/PanelText.cs" />
   </ItemGroup>
 </Project>

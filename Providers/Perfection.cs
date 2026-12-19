@@ -45,7 +45,7 @@ internal sealed partial class Scanner
             {
                 personalCollections[key] = new(local, entries.Count);
                 if (farmers.Length > 1)
-                    instructions += $"\n\nYour record • {local}/{entries.Count}. The farm uses the highest individual total. Links follow your record.";
+                    instructions += $"\n\nYour record • {local}/{entries.Count}. The farm uses the highest individual total.";
             }
             Goal(key, reliable ? best : null, reliable && entries.Count > 0 ? entries.Count : null, instructions, missing);
         }
@@ -61,7 +61,7 @@ internal sealed partial class Scanner
             if (++scanned % 100 == 0) yield return 0;
         }
         Collection("shipping", "ship:", shipments, (f, id) => f.basicShipped.ContainsKey(id),
-            "Put one of each missing item in a shipping bin. Check the record after sleeping. Direct shop sales do not count. Open Shipping and filter by Missing to find more items.");
+            "Put one of each missing item in a shipping bin. Check your shipping record in the game's Collections menu after sleeping. Direct shop sales do not count.");
         yield return 0;
 
         // Match GetNumberBuildingsConstructed without resolving or loading a location.
@@ -120,14 +120,14 @@ internal sealed partial class Scanner
         static int Drops(Farmer f) => PerfectionRules.DropCount(f.mailReceived.Contains("gotMaxStamina"),
             f.chestConsumedMineLevels.GetValueOrDefault(100), f.hasOrWillReceiveMail);
         Goal("stardrops", PerfectionRules.Best(farmers, Drops) == 7 ? 1 : 0, 1,
-            $"Your records • {Drops(p)}/7. Collect all seven on one farmer for the full score. The tracker can count a mailed reward before you open it. Reveal protected guides to review individual sources.",
+            $"Your records • {Drops(p)}/7. Collect all seven on one farmer for the full score. The tracker can count a mailed reward before you open it.",
             PerfectionRules.Drops.Select(id => "drop:" + id));
         yield return 0;
 
         var cooking = CraftingRecipe.cookingRecipes.ToDictionary(row => row.Key, row => PerfectionRules.Output(row.Value));
         Collection("cooking", "cook:", cooking.Keys,
             (f, key) => f.cookingRecipes.ContainsKey(key) && cooking[key] is string id && f.recipesCooked.ContainsKey(id),
-            "Learn each recipe and cook its dish at least once. Check the cooking show, friendship mail and shops. Use a kitchen or cookout kit with the ingredients listed on the recipe page.",
+            "Learn each recipe and cook its dish at least once. Check the cooking show, friendship mail and shops. Use a kitchen or cookout kit to check the ingredients and cook the dish.",
             cooking.Values.All(id => id != null));
         var craft = CraftingRecipe.craftingRecipes;
         Collection("crafting", "craft:", craft.Keys.Where(key => key != "Wedding Ring").ToArray(),
@@ -135,9 +135,9 @@ internal sealed partial class Scanner
             "Learn each recipe and craft it at least once. Check skill rewards, shops and mail. The Wedding Ring is excluded. Turn on advanced crafting information in Options to check your counts.",
             PerfectionRules.CraftTarget(craft.Count, craft.ContainsKey("Wedding Ring")) != null);
         Collection("fishing", "fish:", fish, (f, id) => f.fishCaught.ContainsKey(Rules.ObjectId(id)),
-            "Catch each species in the fishing collection, including crab pot catches. Use Fishing and filter by Missing for seasons, places and times. Buying a fish gives no catch credit.");
+            "Catch each species in the fishing collection, including crab pot catches. Check the game's Collections menu for missing catches. Buying a fish gives no catch credit.");
         Goal("walnuts", Math.Min(world.GoldenWalnutsFound, 130), 130,
-            "Find all 130 golden walnuts. Spending them on upgrades keeps your credit. Use the island hints and individual guides for remaining finds.",
+            "Find all 130 golden walnuts. Spending them on upgrades keeps your credit. Ask the parrot in the eastern hut for a hint.",
             Pages.Where(x => x.Id == "walnuts" || x.Id.StartsWith("walnut:", StringComparison.Ordinal) && x.History != History.Complete).Select(x => x.Id));
         yield return 0;
 
@@ -191,11 +191,11 @@ internal sealed partial class Scanner
             if (points >= required)
                 route = "You need no further visits with Kiwi for Great Friends.";
             else if (kiwiScan is { Social: true })
-                route = "Your farmer can socialize with Kiwi. Check the friendship page for today's opportunities.";
+                route = "Your farmer can socialize with Kiwi.";
             else if (kiwiScan is { Standard: true, Social: false } && kiwiIntroduction != null)
             {
                 links.Add("event:" + KiwiStory.Intro);
-                route = "Check the linked cliff introduction for your farmer's requirements. Another farmer can change Kiwi's schedule before you can socialize.";
+                route = "Your farmer needs the cliff introduction to socialize with Kiwi. Another farmer can change Kiwi's schedule before then.";
             }
             else
                 route = "Kiwi's current social access is unconfirmed. Existing friendship points still count.";
@@ -203,7 +203,7 @@ internal sealed partial class Scanner
         else if (gate is { } scene)
         {
             links.Add("event:" + scene.Event);
-            route += "\n" + scene.Who + " must see the linked story scene. " + (scene.Event switch
+            route += "\n" + scene.Who + " must see the story scene first. " + (scene.Event switch
             {
                 "103042015" => "After the museum milestone, check the farm between 6 and 7 am.",
                 "6951319" => "Reach the volcano summit.",
@@ -217,7 +217,7 @@ internal sealed partial class Scanner
                 "75160338" => "Reach four hearts with Maive and follow her story into the Purple Mansion.",
                 "75160386" => "After the preceding scene, visit the Hike on a sunny Thursday before 2 pm.",
                 "94620000" => "Check the farm in fall or winter.",
-                _ => "Check the scene page for any additional requirements."
+                _ => "Additional scene requirements are unconfirmed."
             });
         }
         if (name == "Dwarf") links.AddRange(Enumerable.Range(96, 4).Select(id => "museum:" + id));

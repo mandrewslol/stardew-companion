@@ -8,7 +8,7 @@ internal static class SeasonChecks
     {
         Windows(check);
         Suggestions(check);
-        Snoozing(check);
+        SeasonChange(check);
     }
 
     private static void Windows(Action<bool, string> check)
@@ -89,124 +89,83 @@ internal static class SeasonChecks
     }
 
     private static Page Task(string id, int wait = 2) => new(id, Subject.Fishing, id, "Go to the river.",
-        State.Blocked, History.Incomplete, Seasonal: new SeasonWindow(wait, wait, "Spring", true));
+        State.Today, History.Incomplete, Action: "Fish at the river", Trip: new("Town"),
+        Seasonal: new SeasonWindow(wait, wait, "Spring", true));
 
     private static void Suggestions(Action<bool, string> check)
     {
         var prefs = new Preferences();
+        prefs.StartAutomaticPanel();
         var board = new TaskBoard(prefs);
-        board.SetAll(true);
         var fish = Task("fish", 4);
-        var calendar = new Page("visit", Subject.Calendar, "Visit", "", Days: 4);
-        board.Sync(new Index(new[] { fish, calendar }, false, dayOfMonth: 25));
-        check(board.Upcoming.Length == 0, "both exact and plain date previews wait for the last three days");
-        board.Sync(new Index(new[] { fish, calendar }, false, dayOfMonth: 26));
-        check(board.Upcoming.Length == 2 && board.Upcoming.Single(x => x.Id == "fish").Cue.Contains("Spring"),
-            "both calendar and seasonal forecasts can appear on day 26 with an explicit seasonal cue");
-        prefs.ForecastDays = 3;
-        board.Sync(new Index(new[] { fish, calendar }, false, dayOfMonth: 26));
-        check(board.Upcoming.Length == 0, "a shorter forecast removes both predictions");
-        prefs.Dismissed.Add("dismissed");
-        prefs.HiddenSubjects.Add(nameof(Subject.Journal));
-        board.Sync(new Index(new[]
+        var calendar = new Page("visit", Subject.Calendar, "Visit", "", State.Today, History.Incomplete,
+            Action: "Go to the festival", Days: 4, Trip: new("Town"));
+        void Publish(int day, params Page[] pages) => board.Publish(new Index(pages, dayOfMonth: day),
+            new("Town", 900, day, new(), 500, Season: "winter"));
+        foreach (var category in new[] { GuideCategory.Progress, GuideCategory.Perfection })
         {
-            Task("available"), Task("dismissed"), Task("secret") with { Hidden = true },
-            Task("disabled") with { Subject = Subject.Journal }, Task("done") with { History = History.Complete },
-            Task("stock") with { Subject = Subject.Storage }, Task("item") with { Subject = Subject.Items },
-            Task("total:fish"), Task("calendar:today"),
-            Task("conditional") with { State = State.Today, Seasonal = new SeasonWindow(2, 2, "Spring", false) }
-        }, false, dayOfMonth: 27));
-        check(board.Upcoming.Select(t => t.Id).SequenceEqual(new[] { "available" }),
-            "preview cannot override spoilers, filters, dismissals, completion, uncertainty or excluded subjects");
+            board.SelectCategory(category);
+            foreach (int day in new[] { 25, 26, 27, 28 })
+            {
+                Publish(day, fish, calendar);
+                check(board.Rows.Length == 0, $"an upcoming season or calendar date is never a ready {category} task on day {day}");
+            }
+            var ready = calendar with { Days = 0 };
+            var available = fish with { Seasonal = null };
+            Publish(28, available, ready);
+            check(board.Rows.Length == 1 && board.Rows[0].Id == (category == GuideCategory.Progress ? ready.Id : available.Id),
+                $"positive date evidence makes the {category} visit available");
+        }
+        prefs.ForecastDays = 3;
+        Publish(27, Task("available") with { Seasonal = null }, Task("next"),
+            Task("closed") with { Seasonal = null, Hidden = true, Locked = "Area closed" },
+            Task("disabled") with { Seasonal = null, Subject = Subject.Journal },
+            Task("done") with { Seasonal = null, History = History.Complete },
+            Task("stock") with { Seasonal = null, Subject = Subject.Storage },
+            Task("item") with { Seasonal = null, Subject = Subject.Items },
+            Task("total:fish") with { Seasonal = null }, Task("calendar:today") with { Seasonal = null },
+            Task("conditional") with { Seasonal = new SeasonWindow(2, 2, "Spring", false) });
+        check(board.Rows is [{ Id: "available" }],
+            "a nearby forecast cannot override access, filters, completion, uncertainty or excluded subjects");
     }
 
-    private static void Snoozing(Action<bool, string> check)
+    private static void SeasonChange(Action<bool, string> check)
     {
         var later = Task("later");
         var other = Task("other");
-        var ordinary = new Page("now", Subject.Farm, "Routine", "", State.Now);
-        var pages = new[] { later, other, ordinary, Task("untracked"), Task("secret") with { Hidden = true } };
-        var index = new Index(pages, false, dayOfMonth: 27);
-        var prefs = new Preferences { TaskIds = new() { "later", "now", "other", "secret" } };
-        int writes = 0;
-        var board = new TaskBoard(prefs, () => writes++);
-        board.SetAll(true);
-        board.Sync(index);
-        check(!board.ToggleSnooze("later") && !board.CommitSnoozes(), "Upcoming has no snooze action");
-        board.Switch(true);
-        check(!board.ToggleSnooze("untracked") && !board.ToggleSnooze("now") &&
-            !board.ToggleSnooze("secret") && !board.ToggleSnooze("absent"), "only visible tracked off-season rows can snooze");
-        check(board.ToggleSnooze("later") && board.Pending("later") && board.Active.Length == 3 &&
-            prefs.Snoozed.Count == 0 && writes == 0, "a pending snooze leaves the task visible without writing preferences");
-        board.Sync(index);
-        check(board.ToggleSnooze("later") && !board.Pending("later") && !board.CommitSnoozes() && writes == 0,
-            "undo remains possible after a refresh until the next fold");
-        check(board.Expand("later") && board.ToggleSnooze("later") && board.Expand("later") &&
-            board.Expanded == null && prefs.Snoozed.SetEquals(new[] { "later" }) && writes == 1,
-            "collapsing expanded directions commits one snooze");
-        check(board.Contains("later") && !board.Active.Concat(board.Upcoming).Any(t => t.Id == "later") &&
-            !board.ToggleSnooze("later"), "a committed snooze hides both rows but retains the tracked ID");
-        board.ToggleSnooze("other");
-        board.Switch(false);
-        check(writes == 2 && !board.Pending("other") && prefs.Snoozed.SetEquals(new[] { "later", "other" }),
-            "leaving Active commits pending choices exactly once");
-
-        var reloaded = JsonSerializer.Deserialize<Preferences>(JsonSerializer.Serialize(prefs))!;
-        var again = new TaskBoard(reloaded, () => writes++);
-        again.Sync(index);
-        check(again.Active.Select(t => t.Id).SequenceEqual(new[] { "now" }) && writes == 2,
-            "reloading preferences preserves snoozes without redundant writes");
-        again.Sync(new Index(new[] { later with { Hidden = true, Seasonal = null } }, false));
-        check(reloaded.Snoozed.Count == 2 && writes == 2, "missing and concealed pages do not imply a season change");
-        var returned = later with { Seasonal = null, State = State.Now };
-        again.Sync(new Index(new[] { returned, other, ordinary }, false, dayOfMonth: 1));
-        check(reloaded.Snoozed.SetEquals(new[] { "other" }) && writes == 3 &&
-            again.Active.Select(t => t.Id).SequenceEqual(new[] { "later", "now" }),
-            "positive evidence wakes just the eligible task in its original position");
-        again.RestoreSnoozed();
-        check(reloaded.Snoozed.Count == 0 && again.Active.Length == 3 && writes == 4,
-            "manual restore also returns tasks whose season has not arrived");
-        again.Switch(true);
-        again.ToggleSnooze("other");
-        again.Sync(new Index(new[] { other with { Seasonal = null, State = State.Today } }, false));
-        check(!again.Pending("other") && !again.CommitSnoozes() && writes == 4,
-            "a season change while the eye is pending cancels the stale hide");
-        again.Sync(index);
-        again.Expand("other");
-        again.ToggleSnooze("other");
-        check(again.Untrack("other") && !again.Pending("other") && !again.Contains("other") &&
-            !again.CommitSnoozes(), "removing the task cancels a pending snooze");
-
-        var session = new Session(pages);
-        session.Board.SetAll(true);
-        session.Board.Add("later");
-        session.Board.Switch(true);
-        session.Board.ToggleSnooze("later");
-        session.CycleHud();
-        check(session.Prefs.Collapsed && session.Prefs.Snoozed.Contains("later") && session.Writes == 1,
-            "folding the full panel saves the fold and snooze together");
-
-        var completed = later with { History = History.Complete };
-        session.Board.Sync(new Index(new[] { completed }, false));
-        check(session.Prefs.Snoozed.Count == 0 && !session.Board.CanSnooze(completed.Id) &&
-            session.Board.Active.Single().Id == completed.Id, "completion clears a stale seasonal gate without losing the selection");
-        var excluded = new Preferences
+        var legacy = new Preferences
         {
-            TaskIds = new() { "later", "other", "secret" },
-            Snoozed = new() { "later", "orphan" },
-            HiddenSubjects = new() { nameof(Subject.Fishing) },
-            Dismissed = new() { "other" }
+            TaskIds = ["later", "other", "secret"], Snoozed = ["later", "orphan"],
+            Dismissed = ["other"], SelectedCategory = GuideCategory.Perfection
         };
-        var limited = new TaskBoard(excluded);
-        limited.Sync(index);
-        limited.Switch(true);
-        check(excluded.Snoozed.SetEquals(new[] { "later" }) && limited.Active.Length == 0,
-            "reload drops untracked snoozes but retains a disabled category's tracked seasonal choice");
-        limited.RestoreSnoozed();
-        check(limited.Active.Length == 0 && !limited.ToggleSnooze("later"),
-            "restore does not bypass category, spoiler or dismissal filters");
-        limited.ToggleSubject(Subject.Fishing);
-        check(limited.Active.Select(t => t.Id).SequenceEqual(new[] { "later" }) &&
-            !limited.Upcoming.Any(t => limited.Contains(t.Id)), "restored selections return only to Active");
+        var prefs = JsonSerializer.Deserialize<Preferences>(JsonSerializer.Serialize(legacy))!;
+        prefs.StartAutomaticPanel();
+        var board = new TaskBoard(prefs);
+        var today = new TravelState("Town", 900, 27, new(), 500, Season: "winter");
+        void Publish(TravelState state, params Page[] pages) =>
+            board.Publish(new Index(pages, dayOfMonth: state.Day), state);
+        Publish(today, later, other);
+        check(board.Category == GuideCategory.Perfection && prefs.TaskIds.Count == 0 &&
+            prefs.Snoozed.Count == 0 && prefs.Dismissed.Count == 0 && board.Rows.Length == 0,
+            "older panel choices do not override the current season or change the selected category");
+        var spring = today with { Day = 1, Season = "spring", Year = 2 };
+        var ready = later with { Seasonal = null, Hidden = true };
+        var locked = ready with { Id = "secret", Locked = "Area closed" };
+        Publish(spring, ready with { Uncertain = "Unknown source" }, locked);
+        check(board.Rows.Length == 0 && !board.Expand(later.Id), "an unverified or locked source does not prove availability");
+        Publish(spring, ready, other, locked);
+        check(board.Rows is [{ Id: "later" }] && board.Expand(later.Id) &&
+            board.Expanded!.Directions().Contains("Go to the river."),
+            "confirmed seasonal availability opens just the matching task and its instructions");
+        Publish(spring, later, other);
+        check(board.Rows.Length == 0 && board.Expanded == null && !board.SkipStop(later.Id),
+            "a seasonal restriction withdraws previously expanded directions and the stale skip target");
+        Publish(spring, ready, other);
+        check(board.SkipStop(ready.Id) && board.Rows.Length == 0, "an eligible catch can be skipped for today");
+        Publish(spring with { Time = 930 }, ready, other with { Seasonal = null });
+        check(board.Rows is [{ Id: "other" }], "a skip affects only that catch while other sources can open");
+        Publish(spring with { Day = 2 }, ready, other with { History = History.Complete, Seasonal = null }, locked);
+        check(board.Rows is [{ Id: "later" }] && prefs.Snoozed.Count == 0,
+            "tomorrow restores the skipped catch while completed and locked entries stay excluded");
     }
 }

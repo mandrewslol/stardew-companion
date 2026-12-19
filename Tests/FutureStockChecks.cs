@@ -20,7 +20,7 @@ internal static class FutureStockChecks
             Action: "Meet", Days: 1, Needs: [first with { Quantity = 2, Quality = 2 }]) { DueIn = 2 };
         string Pack(params Page[] pages)
         {
-            board.Publish(new Index(pages, false, dayOfMonth: state.Day), state);
+            board.Publish(new Index(pages, dayOfMonth: state.Day), state);
             return string.Join("\n", board.CurrentTrip?.Packing ?? []);
         }
         check(Pack(donate).Contains("Bean") && Pack(donate, later).Contains("Pea") &&
@@ -45,19 +45,21 @@ internal static class FutureStockChecks
         check(extra.Contains("Pea (gold) for More") && extra.Contains("Wood (gold) for More") &&
             extra.Split("Also needed for Later").Length == 2,
             "a required conflict cannot block an unrelated spare donation or suppress its warning • " + extra);
-        foreach (var skipped in new[] { later with { Hidden = true }, later with { DueIn = 6 },
+        check(Pack(donate, later with { Hidden = true }).Contains("Pea"),
+            "an accepted story delivery also reserves its future supplies");
+        foreach (var skipped in new[] { later with { GuideOnly = true }, later with { DueIn = 6 },
             later with { Days = 3 }, later with { History = History.Complete }, later with { Uncertain = "Hidden" },
             later with { Options = 1 }, later with { Locked = "Door" }, later with { DueIn = null },
             later with { Needs = [first with { Quantity = 2, Fresh = true }] } })
             check(Pack(donate, skipped).Contains("Bean") && !Pack(forced, skipped).Contains("Later"),
-                "exclude hidden, expired, optional, fresh and unverifiable claims");
+                "exclude references, expired, optional, fresh and unverifiable claims");
         stock.Add(bean with { Quality = 0 });
         check(Pack(donate, later).Contains("Bean for Bundle") &&
             Pack(forced with { Needs = [first with { Quality = 2 }] }, later).Contains("Also needed"),
             "lower grades can cover the flexible donation but never the later gold need");
-        prefs.Dismissed.Add(later.Id);
-        check(!Pack(forced with { Needs = [first with { Quality = 2 }] }, later).Contains("Later"),
-            "dismissal clears every advisory hold on refresh");
+        string released = Pack(forced with { Needs = [first with { Quality = 2 }] });
+        check(released.Contains("Bean") && !released.Contains("Later"),
+            "a withdrawn future request releases the gold bean while today's donation stays available");
 
         stock = new Stock();
         var gold = bean with { Number = 1 };
@@ -65,7 +67,6 @@ internal static class FutureStockChecks
         stock.Add(gold);
         stock.Add(plainBean);
         state = state with { Origin = "Farm", Items = stock };
-        prefs.Dismissed.Clear();
         board = new TaskBoard(prefs);
         var flexible = first with { Bag = 1, Stored = 1 };
         var stop = forced with { Needs = [flexible], Trip = new("Farm") };

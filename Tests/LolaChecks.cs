@@ -138,7 +138,7 @@ internal static class LolaChecks
         {
             var late = bench with { Time = time };
             var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
-            board.Publish(new Index([Plan(late, 13, learned, today)], false, dayOfMonth: 8, here: "Farm"), late);
+            board.Publish(new Index([Plan(late, 13, learned, today)], dayOfMonth: 8, here: "Farm"), late);
             check(!board.HasTrip && RoutePlanner.Search(late, [urgent]) == null &&
                 Plan(late, 13, learned).Trip?.Map == "Farm", "no last-day ring after closing, earlier days allow home crafting");
         }

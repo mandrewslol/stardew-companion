@@ -14,7 +14,7 @@ internal static class ReentryChecks
         static TaskBoard Board(TravelState state, params Page[] pages)
         {
             var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
-            board.Publish(new Index(pages, false, dayOfMonth: state.Day), state);
+            board.Publish(new Index(pages, dayOfMonth: state.Day), state);
             return board;
         }
 
@@ -69,8 +69,7 @@ internal static class ReentryChecks
             split.Rows[1].Directions().Any(d => d.Contains("enter again")),
             "a forced delivery before a scene breaks the co-visit bracket and gives explicit reentry directions");
         var singleton = RoutePlanner.Plan(inside, new[] { urgent });
-        check(singleton != null && RoutePlanner.Reconsider(inside, singleton, exact) &&
-            !RoutePlanner.Reconsider(inside, singleton, later) &&
+        check(singleton != null && RoutePlanner.Plan(inside, new[] { urgent, later }) != null &&
             RoutePlanner.Plan(inside, new[] { urgent, exact }) == null,
             "an incoming scene that misses its deadline after a local delivery triggers replanning");
 
@@ -79,21 +78,20 @@ internal static class ReentryChecks
         var flexible = Delivery(stock, "SeedShop", 940);
         var tight = Delivery(stock, "SeedShop", 920);
         check(RoutePlanner.Plan(outside, new[] { tight, Scene("SeedShop") }) == null &&
-            RoutePlanner.Search(outside, new[] { tight, Scene("SeedShop") })?.Ids.SequenceEqual(new[] { "scene" }) == true &&
+            RoutePlanner.Search(outside, new[] { tight, Scene("SeedShop") })?.Ids.SequenceEqual(new[] { tight.Id }) == true &&
             RoutePlanner.Plan(outside, new[] { tight, Scene("SeedShop", open: 1000) })?.Path.Arrival
                 .SequenceEqual(new[] { 910, 1000 }) == true,
             "an active scene triggers on the first crossing before a handoff, an earlier visit can precede a later window");
         var joined = Board(outside, flexible, earlier);
-        check(joined.CurrentTrip is { } one && one.Ids.SequenceEqual(new[] { earlier.Id, flexible.Id }) &&
+        check(RoutePlanner.Plan(outside, new[] { flexible, earlier }) is { } one && one.Ids.SequenceEqual(new[] { earlier.Id, flexible.Id }) &&
             one.Path.Arrival.SequenceEqual(new[] { 910, 930 }) && one.Path is { TravelMinutes: 10, Finish: 940, SavedMinutes: 20 } &&
-            one.Walk(1) == "" && joined.Rows.Length == 2 &&
-            joined.Rows.All(r => r.Together == 1 && r.Directions().Any(d => d.Contains("in one visit"))),
-            "a handoff after an entry scene shares the visit and keeps the normal bracket");
+            one.Walk(1) == "" && joined.Rows is [{ Id: "delivery", Together: 0 }],
+            "the visit allows time for the automatic scene and only asks the player to deliver");
 
         var just = RoutePlanner.Plan(inside, new[] { Scene("SeedShop", open: 1120) });
         var longWait = RoutePlanner.Plan(inside, new[] { Scene("SeedShop", open: 1130) });
-        check(just != null && RoutePlanner.IdleBefore(just, inside, 0) == 120 && !RoutePlanner.Waiting(just, inside) &&
-            longWait != null && RoutePlanner.Waiting(longWait, inside),
+        check(just != null && RoutePlanner.IdleBefore(just, inside, 0) == 120 &&
+            longWait != null && RoutePlanner.IdleBefore(longWait, inside, 0) > 120,
             "the two-hour idle threshold excludes the exit and return");
 
         var stored = new Stock();
@@ -110,9 +108,9 @@ internal static class ReentryChecks
         var repeated = Enumerable.Range(0, 10).Select(i => new Page("local" + i, Subject.Journal, "Talk", "",
             State.Today, History.Incomplete, Action: "Talk", Trip: new("SeedShop"))).Append(exact);
         var day = RoutePlanner.Search(inside, repeated);
-        check(day is { DayOrder: true } && day.Path.Order.Length == 5 && day.Path.Order[0].Id == exact.Id &&
-            day.Path.Arrival.SequenceEqual(new[] { 920, 940, 950, 1000, 1010 }) &&
-            day.Path is { Finish: 1020, TravelMinutes: 20 },
-            "the batched day search must start with the only legal entry before ten flexible local jobs");
+        check(day != null && day.Path.Order.Length == 3 && day.Path.Order[0].Id == exact.Id &&
+            day.Path.Arrival.SequenceEqual(new[] { 920, 940, 950 }) &&
+            day.Path is { Finish: 1000, TravelMinutes: 20 },
+            "the only legal entry comes before the two flexible local jobs");
     }
 }

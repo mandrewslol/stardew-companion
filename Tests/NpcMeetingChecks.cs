@@ -51,10 +51,10 @@ internal static class NpcMeetingChecks
         var far = Meet("far", 83, 0, 950);
         var earlier = Meet("far", 83, 0, 940);
         var trip = RoutePlanner.Search(state, new[] { far, near });
-        check(trip != null && trip.Ids.SequenceEqual(new[] { near.Id, far.Id }) &&
-            trip.Path.Finish == 950 && RoutePlanner.Plan(state, new[] { near, earlier }) == null &&
+        check(trip?.Ids is ["near"] && RoutePlanner.Plan(state, [near, far])?.Path.Finish == 950 &&
+            RoutePlanner.Plan(state, new[] { near, earlier }) == null &&
             RoutePlanner.Search(state, new[] { near, earlier })?.Ids.Length == 1,
-            "a departure at the exact finish fits but an earlier departure splits the trip");
+            "a feasible walk does not merge appointments whose available hours only touch");
         var pickup = RouteTravel.Plan("Town", 900, new[] { far }, new[] { "Town" });
         check(pickup is { Finish: 950, TravelMinutes: 30 } && pickup.Arrival.Single() == 940 &&
             RouteTravel.Plan("Town", 900, new[] { earlier }, new[] { "Town" }) == null,
@@ -78,7 +78,7 @@ internal static class NpcMeetingChecks
 
         var prefs = new Preferences { Walkthrough = true };
         var board = new TaskBoard(prefs);
-        void Publish(params Page[] rows) => board.Publish(new Index(rows, false), state);
+        void Publish(params Page[] rows) => board.Publish(new Index(rows), state);
         var ordinary = new Page("ordinary", Subject.Journal, "Ordinary", "", State.Today, History.Incomplete,
             Place: "Town", Action: "Visit town", Trip: new("Town"));
         var firstFar = Meet("firstFar", 83, 0, 940);
@@ -107,26 +107,28 @@ internal static class NpcMeetingChecks
             "leaving the map resets the old NPC position");
         var atStart = Meet("atStart", 0, 0, 910);
         var earlyErrand = ordinary with { Trip = new("Town", 910, 920) };
-        check(RoutePlanner.Search(state, new[] { atStart, earlyErrand, far })?.Ids.Length == 2 &&
-            RoutePlanner.Search(state, new[] { atStart, earlyErrand, Meet("later", 83, 0, 1000) })?.Path is
+        var lateMeeting = Meet("later", 83, 0, 1000);
+        check(RoutePlanner.Search(state, [atStart, earlyErrand, far])?.Ids is ["atStart"] &&
+            RoutePlanner.Search(state, [atStart, earlyErrand, lateMeeting])?.Ids is ["atStart"] &&
+            RoutePlanner.Plan(state, [atStart, earlyErrand, lateMeeting], preserveOrder: true)?.Path is
                 { Order.Length: 3, TravelMinutes: 30, Finish: 1000 },
-            "whole-day search and fixed-order replay agree across the expiry boundary");
+            "non-overlapping windows remain separate even if each can be reached in turn");
         var initialErrand = RoutePlanner.Plan(state, new[] { ordinary, Meet("later", 83, 0, 950) }, preserveOrder: true);
         check(initialErrand is { Path.TravelMinutes: 30, Path.Finish: 950 } &&
             RoutePlanner.IdleBefore(initialErrand, state, 1) == 0, "a first ordinary errand preserves the player's approach");
         var arrived = Meet("visitor", 0, 0, 1300);
         Publish(ordinary);
         Publish(ordinary, arrived);
-        check(board.CurrentTrip?.Ids.Length == 2 && board.Contains(arrived.Id),
-            "an observed arrival can join a working trip with no idle time");
+        check(board.CurrentTrip?.Ids.Single() == ordinary.Id && !board.Contains(arrived.Id),
+            "a nearby arrival does not interrupt a working trip");
         Publish(ordinary, arrived with { Trip = null });
         check(board.CurrentTrip?.Ids.Single() == ordinary.Id && !board.Contains(arrived.Id),
             "losing the sighting removes the stop without credit");
         Publish(ordinary, arrived with { Hidden = true });
         check(!board.Contains(arrived.Id), "a concealed sighting cannot rejoin the route");
-        Publish(ordinary, arrived);
+        Publish(ordinary with { History = History.Complete }, arrived);
         check(board.Contains(arrived.Id) && prefs.TaskIds.Count == 0 &&
-            board.SkipStop(arrived.Id), "a fresh observation can rejoin without a manual pin");
+            board.SkipStop(arrived.Id), "the visitor becomes eligible after the current errand");
         Publish(ordinary, arrived);
         check(!board.Contains(arrived.Id), "same-day skips survive another observation");
     }

@@ -63,7 +63,6 @@ internal static class RidgePond
     {
         if (map == Map && linkedOrder) return false;
         if (here == map) return true;
-        // A visible item page survives hiding spoilers without a rescan.
         return (known || hiddenPage) && RouteTravel.TravelMinutes(here, map, access) < RouteTravel.Unreachable;
     }
 

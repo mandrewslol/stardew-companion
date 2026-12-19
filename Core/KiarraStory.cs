@@ -44,9 +44,6 @@ internal static class KiarraStory
     internal static Scene? Find(string id) => Visits.GetValueOrDefault(id);
     internal static bool Confirmed(Scene scene, string map, int count, bool unparsed, string[]? keys) =>
         count == 1 && !unparsed && scene.Map == map && keys?.Contains(scene.Key) == true;
-    internal static bool Reference(Page page) => page is { GuideOnly: true, Hidden: true, Subject: Subject.Events, Pack: "RSV" }
-        && page.Id.StartsWith("event:", StringComparison.Ordinal) && Find(page.Id[6..]) != null;
-
     // Keep the original rows in the entrance queue. Only one matching live
     // key can authorize a task or a directed prerequisite in the guide.
     internal static Route Verify(Route best, bool confirmed, bool access)

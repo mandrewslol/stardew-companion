@@ -35,33 +35,24 @@ var pages = new[] {
 };
 var prefs = new Preferences();
 prefs.Pins.Add("concealed");
-var index = new Index(pages, false);
-Check(index.Ordered.Length == 3 && index.Neighbors("quest:3", prefs).Single().Id == "item:(O)284",
-    "reciprocal links appear once without disclosing hidden neighbors");
-Check(!index.Filter(prefs, View.All, null, "SENTINEL", "").Any() && !index.Filter(prefs, View.Pinned, null, "", "").Any(), "spoiler");
-Check(index.Pages["quest:3"].History == History.Unknown && !new Index(pages.Skip(1), false, index).Pages.ContainsKey("quest:3"), "absent quest");
-Check(index.Filter(prefs, View.Complete, null, "", "").Single().Active, "repeatable");
-Check(new Index(pages, true).Pages.Count == 4 && new Index(pages, false).Pages.Count == 3, "session reset");
+var index = new Index(pages);
+Check(index.Ordered.Length == 3 && index.Pages["quest:3"].Links is ["item:(O)284"] &&
+    index.Pages["item:(O)284"].Links is ["quest:3"], "reciprocal links preserve only visible prerequisites");
+Check(!index.Pages.ContainsKey("concealed") && !index.Ordered.Any(p => p.Hidden), "unverified event stays out");
+Check(index.Pages["quest:3"].History == History.Unknown && !new Index(pages.Skip(1), index).Pages.ContainsKey("quest:3"), "absent quest");
+Check(index.Ordered.Single(p => p.History == History.Complete).Active, "repeatable");
 Check(Rules.Time(600) == "6:00 am" && Rules.Time(1210) == "12:10 pm" && Rules.Time(2510) == "1:10 am", "game time");
 Check(Rules.Window(850, 900, 1700) == State.Today && Rules.Window(900, 900, 1700) == State.Now, "window");
-Check(index.New.Count == 0, "no load alert");
-var changed = new Index(pages.Append(new Page("offer", Subject.Journal, "Offer", "Town", State.Today)), false, index);
-Check(changed.New.SetEquals(new[] { "offer" }), "new offer");
-Check(new Index(pages, false).New.Count == 0, "new session");
-Check(!index.Filter(prefs, View.Dismissed, null, "", "").Any(), "initial restore list");
-prefs.Pin("quest:3");
-Check(index.Filter(prefs, View.Pinned, null, "", "").Single().Title == "Beets", "pin isolation");
-prefs.Dismiss("quest:3");
-Check(!index.Filter(prefs, View.All, Subject.Journal, "beets", "").Any() &&
-      index.Filter(prefs, View.Dismissed, null, "", "").Single().History == History.Unknown, "dismissed history");
-prefs.Dismiss("quest:3");
-Check(index.Filter(prefs, View.All, Subject.Journal, "beets", "").Single().Id == "quest:3", "restore");
+var changed = new Index(pages.Append(new Page("offer", Subject.Journal, "Offer", "Town", State.Today)), index);
+Check(changed.Pages["offer"].Active && !index.Pages.ContainsKey("offer"), "new offer leaves previous snapshot intact");
+prefs.Dismissed.Add("quest:3");
 Check(index.Ordered.Select(x => x.Title).SequenceEqual(new[] { "Beet", "Beets", "Repeat" }), "neutral order");
 var tmp = Path.Combine(AppContext.BaseDirectory, "fixture-preferences.json");
 File.WriteAllText(tmp, System.Text.Json.JsonSerializer.Serialize(prefs));
 var copied = System.Text.Json.JsonSerializer.Deserialize<Preferences>(File.ReadAllText(tmp))!;
 Check(copied.Pins.SetEquals(prefs.Pins) && copied.Dismissed.SetEquals(prefs.Dismissed), "preference round trip");
-Check(!index.Filter(copied, View.Pinned, null, "", "").Any(), "hidden pins on reload");
+copied.StartAutomaticPanel();
+Check(copied.Pins.Count == 0 && copied.Dismissed.Count == 0, "legacy overrides reset on load");
 var stock = new Stock();
 var bin = new object();
 Check(stock.Visit(bin) && !stock.Visit(bin) && stock.Visit(new object()), "container identity");
@@ -74,12 +65,9 @@ stock.Add(new("(O)495", 4, 0, -74, "Spring Seeds", "Town", "Town chest", false))
 Check(stock.Count("-777") == 4, "wild seed category");
 stock.Complete = false;
 Check(stock.Summary("284").Contains("could not be checked"), "partial coverage");
-var search = new Index(new[]{new Page("stock:(O)284",Subject.Storage,"Beet x10","Farm chest",Place:"Town|Farm"),
-    new Page("x",Subject.Journal,"Summer request","Carry beets",State.Now,History.Incomplete,"Farm")}, false);
-Check(search.Filter(prefs, View.All, null, "where are my beets?", "Farm").Single().Subject == Subject.Storage, "inventory question");
-Check(search.Filter(prefs, View.All, null, "what can I do here today?", "Farm").Single().Id == "x", "location question");
-Check(search.Filter(prefs, View.All, null, "what am I missing?", "Farm").Single().Id == "x", "missing question");
-Check(search.Filter(prefs, View.Here, null, "", "Town").Count() == 1 && !search.Filter(prefs, View.Here, null, "", "Mine").Any(), "map filter");
+var stored = new Page("stock:(O)284", Subject.Storage, "Beet x10", "Farm chest", Place: "Town|Farm");
+Check(Index.IsHere(stored, "Farm") && Index.IsHere(stored, "Town") && !Index.IsHere(stored, "Mine") &&
+    !Index.IsHere(stored, ""), "storage can match multiple known maps");
 Check(Conditions.CanGive(0, 2, true, false) && !Conditions.CanGive(1, 1, true, true) && !Conditions.CanGive(0, 2, false, false), "birthday exception");
 Check(Conditions.Duration(1) == "Last day", "deadline");
 Check(!Conditions.TooLate(24, 4, false, false) && Conditions.TooLate(25, 4, false, false) &&
@@ -201,9 +189,7 @@ IslandTradeChecks.Run(Check);
 RidgeShrineChecks.Run(Check);
 RidgePondChecks.Run(Check);
 EmporiumChecks.Run(Check);
-EmporiumGuardChecks.Run(Check);
 MorrisProjectChecks.Run(Check);
-GuardedPickupChecks.Run(Check);
 VineyardChecks.Run(Check);
 StarfruitChecks.Run(Check);
 StarfruitPackingChecks.Run(Check);
@@ -213,7 +199,7 @@ ApplesQueueChecks.Run(Check);
 VictorChecks.Run(Check);
 VictorQueueChecks.Run(Check);
 ClaireChecks.Run(Check);
-ClaireBundleChecks.Run(Check);
+OptionalSceneChecks.Run(Check);
 FriendReopenChecks.Run(Check);
 KiarraDoorChecks.Run(Check);
 KiarraChecks.Run(Check);
@@ -227,6 +213,9 @@ SlotRewardChecks.Run(Check);
 LinkedFishChecks.Run(Check);
 SpiritChecks.Run(Check);
 KartChecks.Run(Check);
+SearchAttemptChecks.Run(Check);
+ChecklistChecks.Run(Check);
+GuideCategoryChecks.Run(Check);
 FreshChecks.Run(Check);
 FestivalChecks.Run(Check);
 IntroductionChecks.Run(Check);
@@ -319,20 +308,16 @@ for (int i = 0; i < 300; i++)
     for (int j = 0; j < 3; j++) world.Add(new($"crop:{i}.{j}", Subject.Farm, $"Crop {j}", "Water today", State.Today, Place: "Map" + i));
     for (int j = 0; j < 10; j++) world.Add(new($"object:{i}.{j}", Subject.Items, $"Item {j}", "Source " + i, Hidden: j == 9));
 }
-var sample = new Index(world, false);
+var sample = new Index(world);
 double build = sw.Elapsed.TotalMilliseconds;
-Check(sample.Ordered.Length == 3600 && sample.Filter(prefs, View.Today, null, "", "").Count() == 900, "large snapshot");
-sw.Restart();
-for (int j = 0; j < 20; j++)
-    Check(sample.Filter(prefs, View.All, null, "crop", "").Count() == 900, "repeat search " + j);
-Console.WriteLine($"Synthetic index {build:F2} ms, search {sw.Elapsed.TotalMilliseconds / 20:F2} ms average, total test allocation {GC.GetAllocatedBytesForCurrentThread() - bytes:N0} bytes");
+Check(sample.Ordered.Length == 3600 && sample.Ordered.Count(p => p.Active) == 900, "large snapshot");
+Console.WriteLine($"Synthetic index {build:F2} ms, total test allocation {GC.GetAllocatedBytesForCurrentThread() - bytes:N0} bytes");
 var board = new TaskBoard(new Preferences());
 board.SetAll(true);
 sw.Restart();
 board.Sync(sample);
 double panelCost = sw.Elapsed.TotalMilliseconds;
 Check(board.Upcoming.Length == 900 && board.Upcoming.Select(t => t.Id).Distinct().Count() == 900, "large panel has no duplicates");
-string lastId = board.Upcoming[899].Id;
-Check(board.Add(lastId) && board.Active.Single().Id == lastId && board.Upcoming.Length == 899, "last prediction selectable");
+Check(board.Upcoming.All(row => row.Page.Subject == Subject.Farm), "large snapshot excludes item records from suggestions");
 Console.WriteLine($"Synthetic panel prepared 900 suggestions in {panelCost:F2} ms.");
 Console.WriteLine($"{count} checks passed");

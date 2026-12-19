@@ -62,14 +62,14 @@ internal static class EntryPriorityChecks
         var page = new Page("event:target", Subject.Events, "Visit", "", State.Today, History.Incomplete, "Town",
             Action: "Enter town", Trip: new("Town", 900, 1620, 20, "event:Town", Note: RouteFacts.Scene))
             { EntryBlocks = held };
-        var secret = page with { Id = "event:secret", Title = "Spoiler", Hidden = true, EntryBlocks = null };
+        var other = page with { Id = "event:other", Title = "Neighbor visit", Relationships = ["Neighbor"], EntryBlocks = null };
         var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
-        void Publish(Page row, int time) => board.Publish(new Index([row, secret], false, dayOfMonth: 3, here: "Farm"),
+        void Publish(Page row, int time) => board.Publish(new Index([row, other], dayOfMonth: 3, here: "Farm"),
             new TravelState("Farm", time, 3, new Stock(), 500));
         Publish(page, 950);
         string Directions() => string.Join(" ", board.Rows.SelectMany(row => row.Directions()));
         check(board.CurrentTrip?.Path.Arrival is [1100] && Directions().Contains("Wait outside") &&
-            !Directions().Contains("Spoiler"), "hidden competitors affect the walkthrough without spoiling them");
+            !Directions().Contains("Neighbor visit"), "an unselected visit can still occupy an entrance");
         Publish(page, 1020);
         check(board.CurrentTrip?.Path.Arrival is [1200], "republishing rechecks the next slot as time passes");
         Publish(page with { EntryBlocks = null }, 1020);

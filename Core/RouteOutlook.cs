@@ -58,12 +58,22 @@ internal sealed partial class TaskBoard
     private bool StartsToday(Page page) => page.PlantingStart is { Latest: 0 } &&
         OutlookReady && MaterialGate.Sowings(page).Any(s => s.Latest == 0);
 
-    private bool LastFishingDay(Page page) => page.CatchSeason is { } season && OutlookReady &&
-        (!page.Hidden || prefs.SecretsEnabled) && season.Matches(page, travel!);
+    internal string SeasonLabel => travel?.Season.ToLowerInvariant() switch
+    {
+        "spring" => "Spring", "summer" => "Summer", "fall" => "Fall", "winter" => "Winter", _ => "Today"
+    };
 
-    // A tie preference only. Today's windows, budget and deadlines still apply.
-    private Page OutlookScore(Page page) => LastFishingDay(page) || RouteOutlook.Overnight(page) != null && OutlookReady
-        ? page with { RouteValue = page.RouteValue + 1 } : page;
+    private bool SeasonalCatch(Page page) => page.CatchSeason is { } season && OutlookReady &&
+        season.Matches(page, travel!);
+    private string FishingSeasonNote => travel?.Day == 28 ? CatchSeason.Note : CatchSeason.SeasonNote;
+
+    // Favor seasonal opportunities after actual deadlines. Check today's windows and available supplies.
+    private Page OutlookScore(Page page)
+    {
+        if (SeasonalCatch(page)) return page with { SeasonalPriority = true, RouteValue = page.RouteValue + 1 };
+        return RouteOutlook.Overnight(page) != null && OutlookReady
+            ? page with { RouteValue = page.RouteValue + 1 } : page;
+    }
 
     private int PreviewOffset(Page page, int horizon)
     {
@@ -102,7 +112,7 @@ internal sealed partial class TaskBoard
 
     private void ShowOutlook()
     {
-        if (!Walkthrough || firstView || guided.Length == 0 || !OutlookReady) return;
+        if (firstView || guided.Length == 0 || !OutlookReady) return;
         string[] lines = Ahead(travel!).ToArray();
         if (lines.Length == 0) return;
         var row = guided[0];

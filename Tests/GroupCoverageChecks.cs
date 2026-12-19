@@ -36,14 +36,14 @@ internal static class GroupCoverageChecks
             "RSV caches require a hoe, the cliff window is late and random note drops stay outside routes");
         var dig = Secret("secret:dig:4", "IslandWest");
         dig = dig with { Trip = Stop(dig) };
-        check(RoutePlanner.Candidate(dig, true) && !RoutePlanner.Candidate(dig, false) &&
+        check(RoutePlanner.Candidate(dig) &&
             !RouteFacts.Candidate(dig with { State = State.Reference }) &&
             !RouteFacts.Candidate(dig with { History = History.Unknown }) &&
             !RouteFacts.Candidate(dig with { Uncertain = "Check" }) &&
             !RouteFacts.Candidate(dig with { Locked = "Unread" }) &&
             !RouteFacts.Candidate(dig with { GuideOnly = true }) &&
             !RouteFacts.Candidate(dig with { Id = "secret:made-up" }),
-            "verified dig route requires opt-in and cannot grant visibility to a locked or generic secret");
+            "only the verified dig route qualifies, with its access and history intact");
         var midnight = Secret("secret:note:21") with { Days = 0, State = State.Today };
         check(Stop(midnight) is { Open: 2440, Close: 2450, Minutes: 10 } &&
             Stop(midnight with { Days = 1 }) == null &&

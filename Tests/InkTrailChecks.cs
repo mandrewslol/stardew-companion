@@ -83,9 +83,9 @@ internal static class InkTrailChecks
                 JournalRouteAudit.Pair(task, state, peer) && !Trip.SameOuting(peer.Trip!, task.Trip!, gap + 20),
                 "share the approach only with a verified, timely follow-up " + map);
             var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
-            board.Publish(new Index(new[] { task, peer }, false, dayOfMonth: 8, here: via), state);
+            board.Publish(new Index(new[] { task with { Trip = Door(key, map, false) }, peer }, dayOfMonth: 8, here: via), state);
             check(board.Rows.Length == 1 && board.Rows[0].Id == peer.Id && board.Rows[0].Together == 0,
-                "concealed trail cannot affect grouping " + map);
+                "an unavailable entrance cannot affect grouping " + map);
         }
     }
 }

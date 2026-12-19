@@ -37,11 +37,11 @@ internal static class MarlonLetterChecks
 
         var original = new Page("person:Marlon", Subject.People, "Marlon", "");
         var expanded = original with { Id = "person:MarlonFay" };
-        var prefs = new Preferences { CategoriesConfigured = true, SecretsEnabled = true };
+        var prefs = new Preferences { CategoriesConfigured = true, SelectedCategory = GuideCategory.Relationships };
         var board = new TaskBoard(prefs);
         var travel = new TravelState("Town", 900, 7, new Stock(), 1000);
-        void Show(Page a, Page b, bool reveal = false) =>
-            board.Publish(new Index(visits.Append(a).Append(b), reveal, dayOfMonth: 7, here: "Town"), travel);
+        void Show(Page a, Page b) =>
+            board.Publish(new Index(visits.Append(a).Append(b), dayOfMonth: 7, here: "Town"), travel);
         Show(original, expanded);
         check(board.People.Length == 2 && board.People.Contains(("Marlon", "Marlon (base)")) &&
             board.People.Contains(("MarlonFay", "Marlon (SVE)")) && board.Upcoming.Length == 0,
@@ -49,17 +49,17 @@ internal static class MarlonLetterChecks
         board.TogglePerson("MarlonFay");
         check(board.Upcoming.Length == 0, "focusing Expanded Marlon never selects the original's letters");
         board.TogglePerson("Marlon");
-        check(board.Upcoming.Length == 5 && visits.All(p => board.Upcoming.Any(row => row.Id == p.Id)),
+        check(visits.All(p => board.Active.Concat(board.Upcoming).Any(row => row.Id == p.Id)),
             "the separate original focus permits all five qualifying visits");
-        board.SetWalkthrough(true);
         check(board.Rows is [{ Together: 1 }] && board.Rows[0].Cue.StartsWith("5 goals / "),
             "all five supply letters can share a single return to the farm");
-        board.ToggleSubject(Subject.Secrets);
-        Show(original, expanded, true);
-        check(board.Rows.Length == 0 && board.Upcoming.Length == 0, "guide reveal does not enable letter tasks");
-        Show(original with { Hidden = true }, expanded, true);
-        check(board.People is [("MarlonFay", "Marlon")], "a hidden original record leaves the displayed name unchanged");
-        Show(original, expanded with { Hidden = true }, true);
+        board.SelectCategory(GuideCategory.Progress);
+        check(board.Rows.Length == 0 && board.Upcoming.Length == 0, "Progress excludes personal supply letters");
+        board.SelectCategory(GuideCategory.Relationships);
+        Show(original with { Hidden = true }, expanded);
+        check(board.People is [("MarlonFay", "Marlon")] && board.Rows.Length == 0,
+            "an unknown original Marlon leaves the displayed name unchanged and cannot supply letters");
+        Show(original, expanded with { Hidden = true });
         check(board.People is [("Marlon", "Marlon")], "a hidden Expanded record leaves the displayed name unchanged");
         Show(original, expanded with { Title = "Guild Captain" });
         check(board.People.Contains(("Marlon", "Marlon")) && board.People.Contains(("MarlonFay", "Guild Captain")),

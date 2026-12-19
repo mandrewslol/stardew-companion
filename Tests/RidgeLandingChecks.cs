@@ -16,7 +16,7 @@ internal static class RidgeLandingChecks
             var entry=new Page("event:"+door.Id,Subject.Events,"Visit","",route.State,History.Incomplete,
                 Place:door.Map,Action:"Enter",Hidden:true,Trip:trip,Pack:"RSV",Relationships:route.Relationships,
                 Steps:[route.Window,door.Directions]);
-            check(route.Landing==door && RoutePlanner.Candidate(entry,true) && !RoutePlanner.Candidate(entry,false) &&
+            check(route.Landing==door && RoutePlanner.Candidate(entry) &&
                 EventRules.ActivePlaces([route],_=>true)==door.Map &&
                 Read(facts,door.Map,door.Key+"/H",false,true)?.State==State.Check &&
                 Read(facts,"Town",door.Key,false,true)?.State==State.Check &&
@@ -37,7 +37,7 @@ internal static class RidgeLandingChecks
             foreach (var changed in new[]{entry with {Hidden=false},entry with {Trip=trip with {Landing=null}},
                 entry with {Trip=trip with {Open=600}},entry with {Pack="Base"},entry with {Relationships=[]},
                 entry with {History=History.Complete},entry with {Locked="wait"},entry with {Days=1}})
-                check(!RoutePlanner.Candidate(changed,true) && RoutePlanner.Plan(state,[changed])==null &&
+                check(!RoutePlanner.Candidate(changed) && RoutePlanner.Plan(state,[changed])==null &&
                     RoutePlanner.Search(state,[changed])==null,name+" reject unsupported visit");
             check(RoutePlanner.Search(state with {Partial=true},[entry])==null &&
                 (RoutePlanner.Search(state with {Origin="Farm"},[entry])!=null)==(door==Sean),name+" no assumed transport");
@@ -57,9 +57,9 @@ internal static class RidgeLandingChecks
                     $"{name} via {door.Via} from {from} at {now}");
             }
             var person=new Page("person:"+name,Subject.People,name,"",GuideOnly:true);
-            var prefs=new Preferences{Walkthrough=true,CategoriesConfigured=true,SecretsEnabled=true};
+            var prefs=new Preferences{Walkthrough=true,CategoriesConfigured=true};
             var board=new TaskBoard(prefs);
-            var index=new Index([entry,person],false,dayOfMonth:1,here:door.Map);
+            var index=new Index([entry,person],dayOfMonth:1,here:door.Map);
             board.Publish(index,state);
             check(board.Rows.Length==0,name+" focus required");
             prefs.FocusedPeople.Add(name);

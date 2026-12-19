@@ -85,7 +85,7 @@ internal static class MonsterPlantingChecks
         var other=new Page("quest:24",Subject.Journal,"Another task","",State.Today,History.Incomplete,
             Place:"Farm",Action:"Other",Trip:new("Farm"));
         var board=new TaskBoard(new Preferences { Walkthrough=true, CategoriesConfigured=true });
-        board.Publish(new Index([other,single.Page],false,dayOfMonth:1,here:"Farm"),start);
+        board.Publish(new Index([other,single.Page],dayOfMonth:1,here:"Farm"),start);
         check(board.Rows.Length==2 && board.Rows.All(r=>r.Together==1) &&
             board.Rows.Single(r=>r.Id==Order).Directions().Any(d=>d.Contains("[2, 3]")),
             "shared farm visit preserves planting coordinates");

@@ -46,7 +46,7 @@ internal static class StackDeliveryChecks
         var large = Inventory(Fish(Amber, 5));
         var outside = Inventory(Fish(Amber, 2), Fish(Amber, 3, 2, "Farm"));
         var whole = Need(outside, Amber, 3);
-        var steps = ProgressPaths.Steps(new Index(Array.Empty<Page>(), false), Visit("Give", whole), new()).ToArray();
+        var steps = ProgressPaths.Steps(new Index(Array.Empty<Page>()), Visit("Give", whole)).ToArray();
         check(steps.Any(s => s.Contains("one stack")) && !steps.Any(s => s.Contains("Retrieve 1")) &&
             !whole.Action.Contains("Retrieve 1") && !OrderVisits.HasStack(whole, outside, "IslandWest"),
             "manual delivery needs one intact stack and an island start cannot assume farm storage");

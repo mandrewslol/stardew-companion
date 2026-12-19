@@ -22,7 +22,7 @@ internal sealed partial class Scanner
         if (string.IsNullOrWhiteSpace(raw)) return;
         // A named alternative can veto urgency. Never resolve an item query.
         var named = ExpandedFish.Alternative(raw);
-        if (named == null && (!full || day != 28)) return;
+        if (named == null && !full) return;
         specialCatches ??= new(StringComparer.Ordinal);
         if (named != null) specialCatches.Add(named);
         foreach (var token in raw.Split(' ', StringSplitOptions.RemoveEmptyEntries))
@@ -97,10 +97,10 @@ internal sealed partial class Scanner
     {
         // These are the only roots of ScanScope.Required. With none, avoid
         // loading both recipe assets just to discover an empty closure.
-        if (!full && kitchenOrder == null && requests.Count == 0 &&
-            !Pages.Any(page => page.History != History.Complete && page.Needs is { Length: > 0 }))
-            yield break;
-        foreach (var step in ReadRecipes()) yield return step;
+        if (full || kitchenOrder != null || requests.Count > 0 ||
+            Pages.Any(page => page.History != History.Complete && page.Needs is { Length: > 0 }))
+            foreach (var step in ReadRecipes()) yield return step;
+        if (!full) requiredItems.UnionWith(requestedFish);
         if (kitchenOrder is int index)
         {
             using var food = PrepareFood(index).GetEnumerator();
@@ -188,7 +188,7 @@ internal sealed partial class Scanner
                         forageSeasons[id] = forageSeasons.GetValueOrDefault(id) | mask;
                         // Keep maps separate from the combined seasonal forecast.
                         // Unsupported conditions and local overrides were excluded above.
-                        if ((full || prefs.Walkthrough) && ForageEvidence.Public(key) &&
+                        if (ForageEvidence.Public(key) &&
                             (spawn.Season == null || (int)spawn.Season.Value is >= 0 and <= 3) &&
                             ForageEvidence.Current(mask, seasonNumber, spawn.Chance,
                                 spawn.RandomItemId is { Count: > 0 }, spawn.IsRecipe) &&
@@ -260,7 +260,7 @@ internal sealed partial class Scanner
             if (held || !cropSeeds.ContainsKey(harvest)) cropSeeds[harvest] = seed;
             if (!held) continue;
             knownItems.Add(harvest);
-            if (!full && !Tracked("seed:" + seed)) continue;
+            if (!full) continue;
             bool next = crop.Seasons.Contains((Season)(((int)Game1.season + 1) % 4));
             bool current = crop.Seasons.Contains(Game1.season);
             var site = ProtectedSite(seed, crop);
@@ -449,8 +449,9 @@ internal sealed partial class Scanner
         }
         bool fishingSupply = false;
         if (made != null)
-            acquisition.Add("See the linked " + (made.Any(m => m.StartsWith("cook:")) ? "cooking" : "crafting") +
-                " recipe for the ingredients and how to learn it.");
+            acquisition.Add(made.Any(m => m.StartsWith("cook:"))
+                ? "Learn the recipe, then check the ingredients at a kitchen or cookout kit."
+                : "Learn the recipe, then check the ingredients in the Crafting menu.");
         if (acquisitionHints.TryGetValue(id, out var routes))
             foreach (var source in routes.Where(h => !h.Restricted || hidden).Take(8))
             {
@@ -474,7 +475,7 @@ internal sealed partial class Scanner
             var result = FishingWindows(id, fields, hidden, catchCount.GetValueOrDefault(), out var ending);
             var gate = FishGate(id);
             fishingSupply = result.State is State.Now or State.Today && gate.Locked == "" && gate.Uncertain == "";
-            if (full && id == ExpandedFish.Trout && obj.ExcludeFromFishingCollection && obj.ExcludeFromShippingCollection)
+            if (id == ExpandedFish.Trout && obj.ExcludeFromFishingCollection && obj.ExcludeFromShippingCollection)
             {
                 body += "\n\nFishing" + result.Detail;
                 troutAvailable = fishingSupply && specialCatches?.Contains(id) != true &&
@@ -510,17 +511,15 @@ internal sealed partial class Scanner
                 links.Add("fish:" + key);
                 acquisition.Insert(0, trap ? result.Steps?.FirstOrDefault() ?? "Confirm the crab pot location." :
                     result.Steps is { Length: > 1 } ? "Fish with a rod. " + result.Steps[1] :
-                    "Check the Fishing entry for the required map, season and time.");
+                    "Check the location, season and time before fishing.");
                 if (full) body += "\n\nFishing" + result.Detail;
             }
         }
         if (full && acquisition.Count > 0) firstSource[id] = (acquisition[0], hidden);
-        // The compact panel follows item links, raw acquisition steps and Supply.
-        // Preserve tracked rows for reconciliation without rendering every
-        // shipping and museum entry in a bundle's ingredient list.
-        bool shipping = shippable && (full || Tracked("ship:" + key));
-        bool donation = (full || Tracked("museum:" + key)) && TownVisit.Donatable(obj.Type, obj.ContextTags);
-        string how = !full && !shipping && !donation ? "" :
+        // A compact scan needs item links and supplies without collection pages.
+        bool shipping = full && shippable;
+        bool donation = full && TownVisit.Donatable(obj.Type, obj.ContextTags);
+        string how = !full ? "" :
             acquisition.Count > 0 ? "\n\nHow to get it\n" + string.Join("\n", acquisition.Distinct()) :
             "\n\nNo acquisition route confirmed in the available data.";
         if (full) body += how;
@@ -684,7 +683,7 @@ internal sealed partial class Scanner
         {
             // Account for every distinct spawn, including unfamiliar maps
             // omitted above. A missing alternative prevents a seasonal claim.
-            if (full && day == 28 && caught == 0 && spots != null && casts.ContainsKey(id) &&
+            if (full && caught == 0 && spots != null && casts.ContainsKey(id) &&
                 !Partial && stock.Complete && gear == ("", ""))
                 ending = CatchSeason.Observe(id, seasonNumber, day, spots.Count, routes.Select(r => r.Dates),
                     alternateRod || stock.Count(CatchSeason.Bait) > 0 || specialCatches?.Contains(id) == true);

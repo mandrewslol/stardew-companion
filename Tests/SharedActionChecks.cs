@@ -19,21 +19,19 @@ internal static class SharedActionChecks
         var state = new TravelState("Town", 800, 7, new Stock(), 20);
         static Preferences Settings() => new() { Walkthrough = true, CategoriesConfigured = true };
         var prefs = Settings();
-        prefs.TaskIds.Add(collection.Id);
-        int writes = 0;
-        var board = new TaskBoard(prefs, () => writes++);
-        void Publish(params Page[] pages) => board.Publish(new Index(pages, false, dayOfMonth: state.Day), state);
+        var board = new TaskBoard(prefs);
+        void Publish(params Page[] pages) => board.Publish(new Index(pages, dayOfMonth: state.Day), state);
         bool Shows(string text) => board.Rows.SelectMany(r => r.Directions()).Any(line => line.Contains(text));
         Publish(order, collection, journal);
         check(board.CurrentTrip?.Path is { Finish: 830, Order.Length: 1 } && board.Rows.Single().Id == journal.Id &&
             board.Rows.Single().Together > 0 && board.Rows.Single().Cue.Contains("3 goals") &&
             Shows("3 more Silverfin today") && Shows("Silver study") && Shows("2 more Silverfin") &&
             Shows("Fishing collection") && Shows("Catches vary") && board.CurrentTrip.Packing.Length == 0 &&
-            state.Items.Count(fish) == 0 && writes == 0,
+            state.Items.Count(fish) == 0,
             "one timed attempt covers an expiring request, a second fresh counter and the missing catch independently");
         board.ToggleSubject(Subject.Fishing);
-        check(!Shows("Fishing collection") && Shows("Silver study") && prefs.TaskIds.SequenceEqual(new[] { collection.Id }),
-            "disabling fishing hides its benefit without altering the manual selection");
+        check(!Shows("Fishing collection") && Shows("Silver study") && prefs.TaskIds.Count == 0,
+            "disabling fishing hides its benefit without recording tasks");
         board.ToggleSubject(Subject.Fishing);
         check(Shows("Fishing collection"), "restoring the category recomputes the same scheduled cast immediately");
         state = state with { Partial = true };
@@ -51,10 +49,6 @@ internal static class SharedActionChecks
             "an observed completion stays complete today and a missing objective is never credited");
         Publish(journal, order);
         check(Shows("Silver study"), "a temporarily missing secondary objective can rejoin");
-        board.SetWalkthrough(false);
-        Publish(collection, order, journal);
-        check(board.Active.Single().Id == collection.Id && board.Active.Single().Together == 0 &&
-            prefs.TaskIds.SequenceEqual(new[] { collection.Id }), "manual mode keeps its original individual task");
 
         // A shared action must cover the actual scheduled half hour. A
         // different time in the same window, subarea or target never suffices.
@@ -75,26 +69,24 @@ internal static class SharedActionChecks
             order with { History = History.Unknown }, order with { PriorCompletion = true },
             order with { GuideOnly = true }, order with { Locked = "Unavailable" },
             order with { Uncertain = "Check" }, order with { Seasonal = new(1, 1, "Fall", true) },
-            order with { Days = 1 }, order with { Hidden = true }
+            order with { Days = 1 }, order with { Excluded = true }
         })
         {
             Publish(journal, other);
             check(board.Rows.Any(r => r.Id == journal.Id && r.Together == 0) && !Shows("Silver study"),
                 "a different or unverified window, target, quantity rule or access gate cannot share a cast");
         }
-        prefs.Dismissed.Add(order.Id);
-        Publish(journal, order);
-        check(!Shows("Silver study"), "dismissed companions stay hidden");
-        prefs.Dismissed.Clear();
-        board.ToggleSubject(Subject.Secrets);
+        Publish(journal, order with { History = History.Complete, Trip = null });
+        check(board.Rows.Single().Id == journal.Id && !Shows("Silver study"),
+            "finishing the study leaves the journal's catch requirement intact");
         Publish(journal, collection with { Hidden = true });
-        check(Shows("Fishing collection"), "an explicit reveal can show a verified hidden companion");
-        board.ToggleSubject(Subject.Secrets);
-        check(!Shows("Fishing collection"), "revoking secrets immediately removes a shared title from directions");
+        check(Shows("Fishing collection"), "a verified matching collection joins the cast automatically");
+        Publish(journal, collection with { Hidden = true, Locked = "Closed" });
+        check(!Shows("Fishing collection"), "a new access restriction removes the shared title from directions");
 
         board = new TaskBoard(Settings());
         var early = new Page("quest:talk", Subject.Journal, "Hello", "", State.Today, History.Incomplete,
-            Action: "Talk", Trip: new("Town", Close: 810));
+            Action: "Talk", Days: 0, Trip: new("Town", Close: 810));
         Publish(early, journal, order);
         check(board.CurrentTrip?.Path.Arrival.SequenceEqual(new[] { 800, 810 }) == true &&
             board.Rows.All(r => r.Together == 1) && !Shows("Silver study"),

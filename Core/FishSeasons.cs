@@ -103,10 +103,11 @@ internal sealed record CatchSeason
 {
     internal const string Bait = "(O)908";
     internal const string Note = "The usual fishing season ends today. Special bait and other sources can differ.";
+    internal const string SeasonNote = "This is a good season to catch it. It usually won't bite next season.";
     private readonly string item;
-    private readonly int season;
+    private readonly int season, day;
 
-    private CatchSeason(string item, int season) => (this.item, this.season) = (item, season);
+    private CatchSeason(string item, int season, int day) => (this.item, this.season, this.day) = (item, season, day);
 
     // Count every loaded location row, even ones withheld from today's
     // directions. A missed row, an unknown condition, a special picker or a
@@ -114,7 +115,7 @@ internal sealed record CatchSeason
     internal static CatchSeason? Observe(string item, int season, int day, int expected,
         IEnumerable<FishSeasons> routes, bool bypass)
     {
-        if (day != 28 || season is < 0 or > 3 || bypass || expected <= 0 ||
+        if (day is < 1 or > 28 || season is < 0 or > 3 || bypass || expected <= 0 ||
             !item.StartsWith("(O)", StringComparison.Ordinal) || item.Length < 4 || item[3] == '-' ||
             item is "(O)158" or "(O)161" or "(O)162") return null;
         int next = 1 << ((season + 1) % 4);
@@ -125,11 +126,11 @@ internal sealed record CatchSeason
             union |= route.Mask;
             seen++;
         }
-        return seen == expected && (union & (1 << season)) != 0 ? new(item, season) : null;
+        return seen == expected && (union & (1 << season)) != 0 ? new(item, season, day) : null;
     }
 
     internal bool Matches(Page page, TravelState state) =>
-        state.Day == 28 && !state.Partial && state.Items.Complete && state.Items.Count(Bait) == 0 &&
+        state.Day == day && !state.Partial && state.Items.Complete && state.Items.Count(Bait) == 0 &&
         string.Equals(state.Season, season switch { 0 => "spring", 1 => "summer", 2 => "fall", _ => "winter" },
             StringComparison.OrdinalIgnoreCase) &&
         page is { Subject: Subject.Fishing, Active: true, History: History.Incomplete, Catalogue: true,

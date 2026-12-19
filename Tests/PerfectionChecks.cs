@@ -39,13 +39,15 @@ internal static class PerfectionChecks
             PerfectionRules.DropCount(false, true, id => id != "CF_Mines") == 7 &&
             PerfectionRules.DropCount(true, false, _ => false) == 7,
             "Stardrop records include the older mine chest and the completion mail flag");
-        check(PerfectionRules.CountsForFriendship(true, "PLAYER_HAS_SEEN_EVENT Current 1") == true &&
+        const string introduction = "PLAYER_HAS_SEEN_EVENT Current 1";
+        check(PerfectionRules.CountsForFriendship(false, introduction) == false &&
+            PerfectionRules.CountsForFriendship(true, introduction) == true &&
             PerfectionRules.CountsForFriendship(true, "true, !TrUe") == false &&
             PerfectionRules.CountsForFriendship(true, "false") == false &&
             PerfectionRules.CountsForFriendship(true, "!FALSE") == true &&
             PerfectionRules.CountsForFriendship(false, null) == false &&
             PerfectionRules.CountsForFriendship(true, "CUSTOM \"a, b\"") == null,
-            "Temporary friendship gates count and unsupported quoted conditions stay uncertain");
+            "The loaded score flag decides whether a gated friendship counts and ambiguous conditions stay uncertain");
         check(PerfectionRules.FriendshipTarget(true) == 2000 && PerfectionRules.FriendshipTarget(false) == 2500,
             "Perfection uses the eight and ten heart thresholds");
         check(PerfectionRules.Output("1 1/home/(O)Dish 2/default") == "(O)Dish" &&

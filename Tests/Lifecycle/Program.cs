@@ -14,6 +14,7 @@ void Check(bool condition, string name)
 }
 IModHelper Reset()
 {
+    Game1.dayOfMonth = 2;
     Game1.player = new();
     Game1.Host = null;
     Game1.Other = null;
@@ -29,6 +30,7 @@ IModHelper Reset()
     Game1.currentSeason = "spring";
     Game1.showingEndOfNightStuff = false;
     Context.IsWorldReady = true;
+    Context.IsMultiplayer = false;
     Context.CanPlayerMove = Game1.displayHUD = true;
     Game1.eventUp = Game1.dialogueUp = false;
     Context.ScreenId = 0;
@@ -53,6 +55,7 @@ Action[] transitions =
     () => Game1.game1.IsSaving = true,
 #if STARTUP
     () => Game1.eventUp = true,
+    () => Context.IsMultiplayer = true,
 #endif
     () => Game1.gameMode = 6,
     () => Game1.showingEndOfNightStuff = true,
@@ -145,7 +148,7 @@ foreach (bool automatic in new[] { false, true })
     session.Invalidate(true);
     for (uint i = 12; i < 50; i++) session.Tick(i);
     Check(session.Book.Pages["test"].Trip?.Map == "Farm" && store.Writes == 0,
-        "a later confirmed meeting restores the row in either mode");
+        "a confirmed meeting restores the row with either old preference");
 }
 #endif
 {
@@ -164,6 +167,9 @@ foreach (bool automatic in new[] { false, true })
     Check(session.RouteReady && store.Writes == 0, "successful read-only refresh");
 }
 foreach (var damage in new Action<IModHelper>[] {
+#if STARTUP
+    h => h.Value = new() { SelectedCategory = (GuideCategory)999 },
+#endif
     h => h.Value = new() { TaskIds = new() { null! } }, h => h.Value = new() { Snoozed = new() { " " } },
     h => h.Value = new() { HiddenSubjects = new() { null! } }, h => h.Value = new() { Pins = new() { "" } },
     h => h.ReadFailure = true, h => h.Value = new() { TaskIds = null! },
@@ -196,10 +202,13 @@ foreach (var damage in new Action<IModHelper>[] {
 }
 {
     var store = Reset();
-    store.Value = new() { PanelRows = int.MaxValue, ForecastDays = int.MinValue, TaskIds = new() { "x", "x", "y" } };
+    store.Value = new() { PanelRows = int.MaxValue, ForecastDays = int.MinValue, TaskIds = new() { "x", "x", "y" },
+        Dismissed = new() { "test" }, Pins = new() { "test" }, Snoozed = new() { "test" }, ShownChecks = new() { "test" } };
     using var session = new Session(store, new());
     Check(session.Prefs.PanelRows == PanelLayout.MaxSavedRows && session.Prefs.ForecastDays == 1 &&
-        session.Prefs.TaskIds.SequenceEqual(new[] { "x", "y" }) && store.Writes == 0, "clamp settings without startup write");
+        session.Prefs.Walkthrough && session.Prefs.TaskIds.Count == 0 && session.Prefs.Pins.Count == 0 &&
+        session.Prefs.Snoozed.Count == 0 && session.Prefs.Dismissed.Count == 0 && session.Prefs.ShownChecks.Count == 0 &&
+        store.Writes == 0, "ignore manual tracking state and clamp settings without a startup write");
 }
 foreach (bool duringSetup in new[] { false, true })
 {
@@ -248,7 +257,7 @@ foreach (bool duringSetup in new[] { false, true })
     Context.CanPlayerMove = true;
     foreach (var toggle in new Action<bool>[] {
         flag => Game1.game1.IsSaving = flag, flag => Game1.dialogueUp = flag, flag => Game1.eventUp = flag,
-        flag => Game1.activeClickableMenu = flag ? new JournalMenu() : null,
+        flag => Game1.activeClickableMenu = flag ? new CompanionConfig() : null,
         flag => Game1.game1.takingMapScreenshot = flag, flag => Game1.displayHUD = !flag,
         flag => Game1.keyboardDispatcher.Selected = flag, flag => Game1.chatBox.Selected = flag,
         flag => Game1.showingEndOfNightStuff = flag, flag => Context.IsWorldReady = !flag })
@@ -379,26 +388,23 @@ foreach (bool fail in new[] { false, true })
         "only healthy scans can offer early tasks and changed journals withdraw them");
     Scanner.Reset();
     for (uint i = 7; i < 15; i++) session.Tick(i);
-    Check(session.Board.Upcoming.Single().Id == "test", "fresh observation recovers the list");
+    Check(session.Board.Rows.Single().Id == "test", "fresh observation recovers the list");
 }
 #if STARTUP
-// Claire's protected visit needs a full look at Town before suggesting a route.
-// Include a change that lands between requesting and publishing early rows.
-foreach (string focus in new[] { "Sam", "Claire", "late", "Pierre", "Caroline", "Abigail" })
+// Personal story preferences cannot stall an independent journal entry.
 {
     var store = Reset();
-    store.Value = new() { Walkthrough = true, CategoriesConfigured = true, SecretsEnabled = true,
-        FocusedPeople = { focus == "late" ? "Sam" : focus } };
+    store.Value = new() { Walkthrough = true, SelectedCategory = GuideCategory.Progress,
+        FocusedPeople = { "Pierre", "Claire" } };
     Game1.player.eventsSeen.Add("5553210");
     Game1.player.eventsSeen.Add("6665293");
     using var session = new Session(store, new());
     bool visible = false;
     Scanner.Early = true;
-    if (focus == "late") Scanner.First = () => session.Prefs.FocusedPeople.Add("Claire");
     Scanner.AfterEarly = () => visible = session.Board.Rows.Length > 0;
     for (uint tick = 1; tick < 20; tick++) session.Tick(tick);
-    Check(visible == (focus == "Sam") && session.RouteReady && session.Board.HasTrip && store.Writes == 0,
-        $"only offer provisional directions before a protected visit is requested ({focus})");
+    Check(visible && session.RouteReady && session.Board.HasTrip && store.Writes == 0,
+        "a focused person leaves the first independent journal entry available in Progress");
 }
 // Keep the farmhand's matching letter throughout. Changing just the host
 // record can open or close a ceremony without changing any collection size.
@@ -565,6 +571,12 @@ foreach (var change in new Action<Farmer>[] {
     f => ((LostItemQuest)f.questLog[5]).npcName.Value = "Another",
     f => ((LostItemQuest)f.questLog[5]).ItemId.Value = "replaced",
     f => ((LostItemQuest)f.questLog[5]).itemFound.Value = true,
+    f => f.questLog[6].dailyQuest.Value = false,
+    f => f.questLog[6].dayQuestAccepted.Value++,
+    f => ((ResourceCollectionQuest)f.questLog[6]).numberCollected.Value++,
+    f => ((ResourceCollectionQuest)f.questLog[6]).number.Value++,
+    f => ((ResourceCollectionQuest)f.questLog[6]).ItemId.Value = "380",
+    f => ((ResourceCollectionQuest)f.questLog[6]).target.Value = "Changed",
     f => ((StardewValley.SpecialOrders.Objectives.SlayObjective)f.specialOrders[0].objectives[3]).targetNames[0] = "Grub",
     f => ((StardewValley.SpecialOrders.Objectives.SlayObjective)f.specialOrders[0].objectives[3]).ignoreFarmMonsters.Value = false,
     f => f.questLog[0] = new Quest { id = new("replacement") },
@@ -660,6 +672,7 @@ foreach (var change in new Action<Farmer>[] {
     Game1.player.questLog.Add(new SlayMonsterQuest());
     Game1.player.questLog.Add(new GoSomewhereQuest());
     Game1.player.questLog.Add(new LostItemQuest());
+    Game1.player.questLog.Add(new ResourceCollectionQuest { dailyQuest = new(true), dayQuestAccepted = new(7) });
     Game1.player.DialogueQuestionsAnswered.Add("other");
     Game1.player.mailReceived.Add("other");
     Game1.player.queued.Add("unrelated");
@@ -727,6 +740,20 @@ foreach (var change in new Action<Farmer>[] {
 #if STARTUP
 {
     var store = Reset();
+    Scanner.MineSearch = Scanner.Omit = true;
+    using var session = new Session(store, new());
+    for (uint tick = 1; tick <= 12; tick++) session.Tick(tick);
+    Check(session.RouteReady && session.Board.Rows.Single().Page.Search != null,
+        "a confirmed shortage with space for the pickup can lead a mine trip");
+    session.StorageChanged();
+    Check(session.RouteOutdated && !session.RouteReady, "a chest change retires the search before rechecking stock");
+    Scanner.MineSearch = Scanner.Omit = false;
+    for (uint tick = 13; tick <= 100; tick++) session.Tick(tick);
+    Check(session.RouteReady && session.Board.Rows.Single().Id == "test" && store.Writes == 0,
+        "a refreshed scan can replace the obsolete mine search with an unrelated visit");
+}
+{
+    var store = Reset();
     store.Value = new() { Walkthrough = true };
     Scanner.Machine = true;
     using var session = new Session(store, new());
@@ -776,14 +803,14 @@ foreach (var change in new Action<Farmer>[] {
     Scanner.Finish = session.Refresh;
     session.Refresh();
     for (uint i = 100; i < 120; i++) session.Tick(i);
-    Check(ReferenceEquals(before, session.Book) && session.Board.Upcoming.Single().Id == "test" &&
+    Check(ReferenceEquals(before, session.Book) && session.Board.Rows.Single().Id == "test" &&
         Scanner.Releases is > 0 and < 12 && session.RouteOutdated && store.Writes == 0,
-        "warm manual scans discard changed supplies without restarting on every update");
+        "warm scans discard changed supplies without restarting on every update");
     Scanner.Reset();
     Scanner.Omit = true;
     for (uint i = 120; i < 136; i++) session.Tick(i);
-    Check(!session.Board.Upcoming.Any() && !session.RouteOutdated && Scanner.Releases == 1,
-        "a settled inventory replaces the manual list promptly");
+    Check(!session.Board.Rows.Any() && !session.RouteOutdated && Scanner.Releases == 1,
+        "a settled inventory replaces the automatic list promptly");
 }
 foreach (bool duringRead in new[] { false, true })
 {
@@ -816,19 +843,17 @@ foreach (bool duringRead in new[] { false, true })
     var store = Reset();
     using var session = new Session(store, new());
     for (uint i = 1; i <= 6; i++) session.Tick(i);
-    Check(!session.Indexed && !session.RouteReady && !session.Board.Walkthrough, "initial compact manual list");
-    session.Board.SetWalkthrough(true, session.RouteReady);
-    Check(!session.Board.HasTrip && session.RouteOutdated && session.Board.InActive,
-        "waiting for route inputs hides manual tasks immediately");
+    Check(!session.Indexed && session.Board.Category == GuideCategory.Progress,
+        "a fresh installation starts with the compact Progress scan");
     for (uint i = 7; i <= 12; i++) session.Tick(i);
     Check(session.RouteReady && !session.RouteOutdated && session.Board.Rows.Single().Id == "test" &&
-        store.Writes == 1, "mode change bypasses inventory debounce and publishes one stop");
+        store.Writes == 0, "startup publishes the first stop without settings changes");
+    Game1.dayOfMonth++;
     session.Invalidate(true);
     Check(session.RouteOutdated, "day change immediately invalidates old skip targets");
-    session.Board.SetWalkthrough(false, session.RouteReady);
     for (uint i = 13; i <= 18; i++) session.Tick(i);
-    Check(!session.Board.InActive && !session.Board.HasTrip && session.Board.Rows.Single().Id == "test" &&
-        store.Writes == 2, "turning off an invalidated route restores manual mode");
+    Check(session.RouteReady && session.Board.HasTrip && session.Board.Rows.Single().Id == "test" &&
+        store.Writes == 0, "the automatic list resumes after a day change");
 }
 StartupChecks.Run(Reset(), Check);
 SceneRouteAudit.Run();
@@ -842,7 +867,7 @@ namespace StardewModdingAPI
         public static int ScreenId;
         public static bool IsWorldReady;
         public static bool CanPlayerMove;
-        public static bool IsMultiplayer => false;
+        public static bool IsMultiplayer;
     }
     internal enum LogLevel { Trace, Warn }
     internal sealed class IMonitor
@@ -917,7 +942,7 @@ namespace StardewValley
         public static object? activeClickableMenu;
         public static Game1? currentLocation => game1;
         public string Name => "Farm";
-        public static int dayOfMonth => 2;
+        public static int dayOfMonth = 2;
         public static string currentSeason = "spring";
         public static int year => 1;
         public static int timeOfDay => 700;
@@ -949,7 +974,6 @@ namespace StardewValley
 namespace StardewCompanion
 {
     internal sealed partial class CompanionConfig { }
-    internal sealed class JournalMenu { }
     internal sealed partial class TaskOverlay
     {
         public TaskOverlay(Session session) { }
@@ -967,7 +991,7 @@ namespace StardewCompanion
             Preferences prefs, bool full, CartStock cart, StoryCache storyCache) { this.full = full; }
         public static int? Wallet(Farmer player) { Probe?.Invoke(); return Funds; }
         public static int Funds;
-        public static bool Fault, SkipOptional, Omit, Early, Pickup, Machine;
+        public static bool Fault, SkipOptional, Omit, Early, Pickup, Machine, MineSearch;
         public static Action? AfterEarly;
         public static int Reads, Releases;
         public static Action? First, Finish, Probe, Release;
@@ -976,7 +1000,7 @@ namespace StardewCompanion
             Reads = Releases = 0;
             First = Finish = Probe = Release = null;
             Funds = 100;
-            Fault = SkipOptional = Omit = Early = Pickup = StalePickup = StaleGuild = StalePath = StaleDoor = Machine = StaleMeeting = false;
+            Fault = SkipOptional = Omit = Early = Pickup = StalePickup = StaleGuild = StalePath = StaleDoor = Machine = MineSearch = StaleMeeting = false;
             AfterEarly = null;
         }
         public List<Page> Pages { get; } = new();
@@ -1029,6 +1053,14 @@ namespace StardewCompanion
                 if (!Omit) Pages.Add(new("test", Subject.Journal, "Test", "Test", State.Now, History.Incomplete,
                     Action: "Visit", Trip: new("Farm")));
 #if STARTUP
+                if (MineSearch)
+                {
+                    var need = new Requirement("(O)66", "Amethyst", 1, 0, 0, "");
+                    var page = new Page("board:7", Subject.Journal, "Delivery", "", State.Blocked,
+                        History.Incomplete, Action: need.Action, Needs: [need], Item: need.Id) { DueIn = 1 };
+                    Pages.Add(MineSources.Route(page, need, new(false, false, false, false, 0, 0, -1),
+                        10, true, true, true, 1, trip => trip)!);
+                }
                 if (Machine)
                 {
                     var spot = new HarvestSpot("(O)388", "Farm", 1, 2, HarvestKind.Machine, -16, Machine: "(BC)211");
@@ -1055,7 +1087,11 @@ namespace StardewCompanion
             var stock = new Stock();
             if (Pickup) stock.Add(new("(O)24", 1, 0, -75, "Parsnip", "Farm", "Box", false));
             Finish?.Invoke();
-            return new(map, 700, 2, stock, Funds, Partial: Partial, Season: Game1.currentSeason, Year: Game1.year);
+            var travel = new TravelState(map, 700, 2, stock, Funds, Partial: Partial, Season: Game1.currentSeason, Year: Game1.year);
+#if STARTUP
+            if (MineSearch) return travel with { FreeSlots = 1 };
+#endif
+            return travel;
         }
     }
 }

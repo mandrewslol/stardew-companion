@@ -84,9 +84,9 @@ internal static class HighlandKeyChecks
         Page Ninja(int done) => Partner(Hunt.Order(Hunt.Ninja,1,"RSVNinjaSO","Month",6,"Pepper Rex","Pepper Rex",50,done,true,false)!);
         check(Counter(freddie) && !Counter(freddie with { Remaining=0 }) && !Counter(freddie with { State=State.Blocked }) &&
             !Counter(freddie with { History=History.Complete }), "eligible journal counters only");
-        var prefs = new Preferences { Walkthrough=true, CategoriesConfigured=true, SecretsEnabled=true };
+        var prefs = new Preferences { Walkthrough=true, CategoriesConfigured=true };
         var board = new TaskBoard(prefs);
-        void Show(params Page[] pages) => board.Publish(new Index(pages,false,dayOfMonth:14,here:local.Origin),local);
+        void Show(params Page[] pages) => board.Publish(new Index(pages,dayOfMonth:14,here:local.Origin),local);
         string Notes() => string.Join(" ",board.Rows.SelectMany(r=>r.Directions()));
         Show(fight,freddie,Ninja(19));
         check(board.Rows.Length==1 && board.Rows[0].Id==Id && board.Rows[0].Together==1 &&
@@ -96,8 +96,7 @@ internal static class HighlandKeyChecks
         board.ToggleSubject(Subject.Journal);
         Show(fight,freddie,Ninja(19));
         check(!Notes().Contains("Freddie") && !Notes().Contains("31 left") && board.Rows[0].Together==0,"hidden counters");
-        board.ToggleSubject(Subject.Secrets);
-        Show(fight,freddie,Ninja(19));
-        check(board.Rows.Length==0,"no hunt leak");
+        Show(freddie,Ninja(19));
+        check(board.Rows.Length==0,"no stale key hunt after the encounter disappears");
     }
 }

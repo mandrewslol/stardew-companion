@@ -107,45 +107,48 @@ internal static class ExpandedFishChecks
             "use the actual river for both story alternatives and retain Beach instructions");
         var attempt = GroupStops.CastChoices(fish, sites, x => x, "Town", 900, clock.Access);
         var next = beach with { GoalSteps = [attempt.Id] };
-        var prefs = new Preferences { CategoriesConfigured = true, Walkthrough = true, SecretsEnabled = true };
+        var prefs = new Preferences { CategoriesConfigured = true, Walkthrough = true };
         var board = new TaskBoard(prefs);
-        void Publish(bool reveal) => board.Publish(new Index([next, attempt], reveal, dayOfMonth: 3), clock);
-        Publish(false);
+        board.Publish(new Index([next, attempt], dayOfMonth: 3), clock);
         check(board.CurrentTrip?.Ids.Single() == attempt.Id && board.NextStep(beach.Id).StepId == attempt.Id &&
             board.NextStep(beach.Id).Explanation.Contains("Beach") &&
             board.Rows.Single().Directions().Any(s => s.Contains("backpack") && s.Contains("Beach")),
-            "explicit task spoilers can follow the personal scene without adding a collection record");
+            "the personal scene can prompt a fishing attempt without adding a collection record");
         board.ToggleSubject(Subject.Events);
         check(!board.HasTrip && board.NextStep(beach.Id).StepId == null, "respect event filters on the optional catch");
         board.ToggleSubject(Subject.Events);
         board.ToggleSubject(Subject.Fishing);
         check(!board.HasTrip && board.NextStep(beach.Id).StepId == null, "respect fishing filters on the optional catch");
         board.ToggleSubject(Subject.Fishing);
-        prefs.SecretsEnabled = false;
-        Publish(true);
-        check(!board.HasTrip && board.NextStep(beach.Id).StepId == null, "guide-only reveal cannot expose the story in Routes");
+        board.Publish(new Index([attempt], dayOfMonth: 3), clock);
+        check(!board.HasTrip, "the optional catch needs an active Beach request");
+        var automatic = new TaskBoard(new Preferences { SelectedCategory = GuideCategory.Progress, Walkthrough = true });
+        automatic.Publish(new Index([next, attempt], dayOfMonth: 3), clock);
+        check(automatic.Rows.SingleOrDefault()?.Id == attempt.Id,
+            "a story catch advances Progress even without a collection entry");
+        automatic.SelectCategory(GuideCategory.Perfection);
+        check(!automatic.HasTrip, "a story-only catch stays out of Perfection");
 
         var locked = new Page("fish:" + ExpandedFish.Kitty[3..], Subject.Fishing, "Test", "", State.Blocked,
-            History.Incomplete, Hidden: true, Locked: ExpandedFish.Missing) { GoalSteps = ["event:69069247"] };
+            History.Incomplete, Hidden: true, Action: "Fish for Test", Locked: ExpandedFish.Missing)
+            { GoalSteps = ["event:69069247"] };
         var missing = new Page("event:69069247", Subject.Events, "Story", "", Pack: "SVE", Hidden: true,
             GuideOnly: true, Hint: ExpandedFish.TownHint(CommunityBranch.Joja, false));
         var earlier = missing with { Id = "event:1054932", Hint = ExpandedFish.FarmHint };
         string Advice(Page townPage, Page farmPage)
         {
-            board.Publish(new Index([locked, townPage, farmPage], true, only: Subject.Fishing, dayOfMonth: 3), clock);
+            board.Publish(new Index([locked, townPage, farmPage], dayOfMonth: 3), clock);
             return board.NextStep(locked.Id).Explanation;
         }
-        check(!Advice(missing, earlier).Contains("railway"), "guide-only fishing reveal conceals the introduction");
-        prefs.SecretsEnabled = true;
         check(Advice(missing, earlier).Contains("railway") && !board.HasTrip,
-            "with spoilers on, a missing introduction gives guidance without authorizing travel");
+            "a missing introduction gives guidance without authorizing travel");
         var readyForFarm = missing with { GoalSteps = [earlier.Id] };
-        check(Advice(readyForFarm, earlier).Contains(ExpandedFish.FarmHint), "the farm hint is available through a scoped guide");
+        check(Advice(readyForFarm, earlier).Contains(ExpandedFish.FarmHint), "the farm hint follows the earlier requirement");
         var live = earlier with { GuideOnly = false, State = State.Today, History = History.Incomplete, Action = "Enter farm",
             Trip = new("Farm", 1000, 1800, 20, "event:Farm") };
         Advice(readyForFarm, live);
         check(board.NextStep(locked.Id).StepId == live.Id, "only the confirmed farm visit can supply a real route");
         board.ToggleSubject(Subject.Events);
-        check(!Advice(missing, earlier).Contains("railway") && !board.HasTrip, "disabled events cannot reveal the fishing story");
+        check(!Advice(missing, earlier).Contains("railway") && !board.HasTrip, "disabled events cannot supply fishing steps");
     }
 }

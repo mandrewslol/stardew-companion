@@ -55,9 +55,9 @@ internal static class ApplesSlotChecks
             "a later full backpack excludes the entry without losing a normal conversation");
         var stop = talk with { Id = "quest:package", Subject = Subject.Journal, Trip = new(West) };
         var errands = Enumerable.Range(1, 11).Select(n => stop with { Id = "quest:errand" + n }).Append(page);
-        check(RoutePlanner.Search(state, errands) is { DayOrder: true, Ids: [Id, _, _, _, _] } &&
-            RoutePlanner.Search(full, errands) is { DayOrder: true, Ids.Length: 5 } rest && !rest.Ids.Contains(Id),
-            "a full day of similar handoffs still starts with the entry only while there is room");
+        check(RoutePlanner.Search(state, errands) is { Ids: [Id, _, _] } &&
+            RoutePlanner.Search(full, errands) is { Ids.Length: 3 } rest && !rest.Ids.Contains(Id),
+            "a crowded checklist starts with the entry only while there is room");
         var carried = new Lot("(O)Example.Parcel", 1, 0, 0, "Parcel", "Forest", "Bag", true);
         state.Items.Add(carried);
         var delivery = stop with { Needs = [Acquisition.FromStock(state.Items, carried.Id, "Parcel", 1)] };

@@ -48,7 +48,7 @@ internal static class ExpansionSecretChecks
             seen.Add(marker);
         }
         var diary = Torts();
-        check(diary is { Remaining: 2 } && !CompletionCatalogue.Goal(diary) && diary.Steps![0].Contains("backpack") &&
+        check(diary is { Remaining: 2, Hidden: true, Subject: Subject.Secrets } && diary.Steps![0].Contains("backpack") &&
             diary.Links!.SequenceEqual(new[] { "note:-75160", "note:-75162", "event:75160287" }),
             "RSV links only unread signed note IDs and their follow-up event");
         seen.Add("75160287");
@@ -82,20 +82,15 @@ internal static class ExpansionSecretChecks
         check(Digs().Length == 2 && Digs().All(p => p.Place != ExpansionSecretRules.Hike),
             "season reset restores unclaimed opportunities without duplicating owned items");
         var jobs = new[] { cliff!, vendor!, book!, diary! }.Concat(treasures).ToArray();
-        var board = new TaskBoard(new Preferences());
-        board.Sync(new Index(jobs, false));
-        check(board.Upcoming.Length == 0, "all expansion secrets off on first scan");
-        board.ToggleSubject(Subject.Secrets);
+        var prefs = new Preferences();
+        prefs.StartAutomaticPanel();
+        var board = new TaskBoard(prefs);
+        board.Sync(new Index(jobs));
         check(board.Upcoming.Select(t => t.Page.Source).ToHashSet().SetEquals(new[] { "SVE", "RSV", "AGE" }),
-            "the explicit opt-in can surface a qualifying task from each installed expansion");
-        board.Add(cliff!.Id);
-        board.Switch(true);
-        board.Expand(cliff.Id);
-        board.ToggleSubject(Subject.Secrets);
-        check(board.Expanded == null && board.Active.Length == 0 && board.Upcoming.Length == 0 &&
-            board.Contains(cliff.Id), "disabling secrets retracts tracked and expanded secret rows without deleting the selection");
+            "the first Progress scan includes qualifying tasks from each installed expansion");
+        board.SelectCategory(GuideCategory.Relationships);
+        check(board.Upcoming.Length == 0, "general exploration tasks stay out of Relationships");
         check(jobs.All(p => p.Subject == Subject.Secrets && p.Hidden && p.History == History.Incomplete &&
-            p.Steps?.Length >= 3 && p.Action.Length > 0) && new Index(jobs, false).Pages.Count == 0,
-            "all expansion opportunities have directions and remain hidden by default");
+            p.Steps?.Length >= 3 && p.Action.Length > 0), "all expansion opportunities carry directions");
     }
 }

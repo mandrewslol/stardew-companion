@@ -13,12 +13,12 @@ internal static class QuestRouteAudit
             Action: "Check journal", Pack: pack, Catalogue: !StoryRules.DailyQuest(id) && !StoryRules.ChoiceQuest(id));
         Require(page, StoryRules.QuestPack(id) == pack && StoryRules.CompletionId("questComplete_" + id) == id,
             "wrong pack or completion key");
-        // An indexed row, even with spoilers revealed, cannot start the quest.
-        var manual = new TaskBoard(new Preferences { Walkthrough = false, SecretsEnabled = true, CategoriesConfigured = true });
+        // An indexed row cannot start the quest.
+        var manual = new TaskBoard(new Preferences { Walkthrough = false, CategoriesConfigured = true });
         foreach (var excluded in new[] { page with { GuideOnly = true }, page with { PriorCompletion = true },
             page with { Locked = "Prerequisite" }, page with { Uncertain = "Check" }, page with { History = History.Complete } })
         {
-            manual.Sync(new Index(new[] { excluded }, true));
+            manual.Sync(new Index(new[] { excluded }));
             Require(page, manual.Upcoming.Length == 0, "excluded phase leaked into Upcoming");
         }
         if (StoryRules.DormantQuest(id)) return "Inactive";
@@ -314,12 +314,11 @@ internal static class QuestRouteAudit
         var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true };
         var board = new TaskBoard(prefs);
         void Publish(Page p) => board.Publish(new Index(people.Select(name =>
-            new Page("person:" + name, Subject.People, name, "")).Append(p), false, dayOfMonth: 8, here: origin), state);
-        if (job.Hidden || people.Length > 0)
+            new Page("person:" + name, Subject.People, name, "")).Append(p), dayOfMonth: 8, here: origin), state);
+        if (people.Length > 0)
         {
             Publish(job);
-            Require(job, board.Rows.Length == 0, "missing spoiler or focus opt-in");
-            prefs.SecretsEnabled = job.Hidden;
+            Require(job, board.Rows.Length == 0, "missing selected person");
             prefs.FocusedPeople.UnionWith(people);
         }
         Publish(job);

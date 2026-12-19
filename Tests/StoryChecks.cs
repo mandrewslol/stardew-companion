@@ -157,16 +157,13 @@ internal static class StoryChecks
             History.Unknown, Action: "Enter the room", Hidden: true, Catalogue: true, Pack: "AGE");
         var dormant = active with { Id = "event:dormant", GuideOnly = true, Action = "", State = State.Reference };
         var order = dormant with { Id = "order-guide:example", Subject = Subject.Journal };
-        var privateGuide = new Index(new[] { active, dormant, order }, false);
+        var index = new Index(new[] { active, dormant, order });
         var board = new TaskBoard(new Preferences());
         board.SetAll(true);
-        board.Sync(privateGuide);
-        check(privateGuide.Pages.Count == 0 && board.Upcoming.Length == 0, "catalogue route and order stay private");
-        board.ToggleSubject(Subject.Secrets);
-        board.Sync(privateGuide);
-        check(board.Upcoming.Select(t => t.Id).SequenceEqual(new[] { active.Id }) && privateGuide.Pages.Count == 0,
-            "a revealed optional event remains actionable without exposing the dormant catalogue");
-        board.Sync(new Index(new[] { active, dormant, order }, true));
-        check(board.Upcoming.Length == 1 && board.Upcoming[0].Id == active.Id, "guide-only records never become tasks after revealing");
+        board.Sync(index);
+        check(index.Pages.ContainsKey(active.Id) && board.Upcoming is [var task] && task.Id == active.Id,
+            "only an actionable event can become a task alongside dormant catalogue records");
+        board.Sync(new Index(new[] { dormant, order }));
+        check(board.Upcoming.Length == 0, "guide-only records never become tasks when the event disappears");
     }
 }

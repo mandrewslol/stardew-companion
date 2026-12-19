@@ -80,8 +80,8 @@ internal static class CommunityChecks
         var board = new TaskBoard(new Preferences());
         var locked = new Page("locked", Subject.Bundles, "Room", "", State.Today, History.Incomplete,
             Hidden: true, Days: 0, GuideOnly: true);
-        board.Sync(new Index(new[] { locked, locked with { Id = "open", Hidden = false, GuideOnly = false } }, true));
-        check(board.Upcoming.Single().Id == "open", "guide reveal keeps locked bundles out of Upcoming");
+        board.Sync(new Index(new[] { locked, locked with { Id = "open", Hidden = false, GuideOnly = false } }));
+        check(board.Upcoming.Single().Id == "open", "only the accessible bundle can be offered");
         Paths(check);
     }
 
@@ -116,7 +116,7 @@ internal static class CommunityChecks
         check(CommunityProgress.CanOrder(true, false, 40000, 40000, 2150, false) &&
             !CommunityProgress.CanOrder(true, false, 40000, 40000, 2150, false, 10) &&
             !CommunityProgress.CanOrder(true, false, 40000, 40000, 1000, true),
-            "walk, service time and festivals gate manual development orders");
+            "walking time, service time and festivals gate development orders");
         CommunityStep Invitation(bool note = true, bool read = false, bool seen = false, bool queued = false,
             bool inbox = false, bool received = false, bool active = false, bool visited = false) =>
             CommunityProgress.Invitation(note, read, seen, queued, inbox, received, active, visited);
@@ -132,11 +132,11 @@ internal static class CommunityChecks
             Invitation(note: false, inbox: true) == CommunityStep.None &&
             Invitation(seen: true, inbox: true) == CommunityStep.None,
             "read the scroll and switch to Joja before opening the letter, then follow the invitation in order");
-        var prefs = new Preferences { CategoriesConfigured = true, Pins = ["bundle:1"], TaskIds = ["bundle:1"] };
+        var prefs = new Preferences { CategoriesConfigured = true, Walkthrough = true };
         var board = new TaskBoard(prefs);
         var state = new TravelState("Town", 900, 7, new(), 50000, Season: "spring");
         void Show(CommunityBranch branch, params Page[] pages) =>
-            board.Publish(new Index(pages, false, dayOfMonth: 7), state with { Community = branch });
+            board.Publish(new Index(pages, dayOfMonth: 7), state with { Community = branch });
         var bus = new Page("unlock:bus", Subject.Unlocks, "Bus", "", State.Check, History.Incomplete);
         var locked = new Page("bundle:99", Subject.Bundles, "Unrevealed donation", "", State.Blocked, History.Incomplete,
             "CommunityCenter", Hidden: true, GuideOnly: true) { BundleRoom = "Vault", GoalSteps = ["community:open"] };
@@ -146,7 +146,7 @@ internal static class CommunityChecks
             "JojaMart", Action: "Fund bus repair", Trip: CommunityProgress.Order(40000));
         foreach (var (id, room) in new[] { ("unlock:bus", "Vault"), ("unlock:minecarts", "BoilerRoom"), ("unlock:greenhouse", "Pantry") })
         {
-            var index = new Index([bus with { Id = id }, locked with { BundleRoom = room }, open], false, dayOfMonth: 7);
+            var index = new Index([bus with { Id = id }, locked with { BundleRoom = room }, open], dayOfMonth: 7);
             board.Publish(index, state);
             var next = board.NextStep(id);
             check(!index.Pages.ContainsKey(locked.Id) && next.StepId == open.Id &&
@@ -164,21 +164,19 @@ internal static class CommunityChecks
         Show(CommunityBranch.Open, bus, locked, open with { Locked = "Closed." });
         check(board.NextStep(bus.Id).StepId == null, "a locked donation stays out of goal routing");
         Show(CommunityBranch.Open, bus, locked, open);
-        check(board.FollowGoal(open.Id), "follow the currently open donation");
+        check(board.NextStep(open.Id).StepId == open.Id, "an open donation is available");
         Show(CommunityBranch.Joining, bus);
-        check(board.FollowedGoalId == open.Id && board.NextStep(bus.Id).StepId == null,
-            "pending membership pauses a donation without retiring it");
+        check(!board.HasTrip && board.NextStep(bus.Id).StepId == null, "pending membership pauses donations");
         Show(CommunityBranch.Check, bus);
-        check(board.FollowedGoalId == open.Id, "co-op disagreement cannot retire a goal");
-        board.Publish(new Index([bus, project], false), state with { Community = CommunityBranch.Joja, Partial = true });
-        check(board.FollowedGoalId == open.Id, "an unfinished scan cannot retire a goal");
+        check(!board.HasTrip && board.NextStep(bus.Id).StepId == null, "conflicting ownership cannot imply a branch");
+        board.Publish(new Index([bus, project]), state with { Community = CommunityBranch.Joja, Partial = true });
+        check(!board.HasTrip && board.GuidePaused, "an unfinished scan cannot authorize a purchase");
         var repaired = project with { Id = "project:ccPantry", History = History.Complete, State = State.Reference, GuideOnly = true, Trip = null };
         var greenhouse = bus with { Id = "unlock:greenhouse", History = History.Complete };
         Show(CommunityBranch.Joja, bus, project, repaired, greenhouse);
-        check(board.FollowedGoalId == null && prefs.TaskIds.SequenceEqual([open.Id]) && prefs.Pins.SetEquals([open.Id]) &&
-            board.NextStep(bus.Id).StepId == project.Id && !board.NextStep(greenhouse.Id).CanFollow &&
+        check(board.NextStep(bus.Id).StepId == project.Id && !board.NextStep(greenhouse.Id).CanFollow &&
             board.CurrentTrip?.Ids.SequenceEqual([project.Id]) == true,
-            "confirmed conversion retires obsolete focus, preserves manual choices and skips previous repairs");
+            "confirmed conversion replaces donations with purchases and skips previous repairs");
         Show(CommunityBranch.Joja, bus, project with { History = History.Unknown, State = State.Reference, GuideOnly = true, Trip = null });
         check(board.NextStep(bus.Id).StepId == null && !board.HasTrip, "a disputed repair never requests a duplicate purchase");
         var quest = new Page("quest:1", Subject.Journal, "Accepted visit", "", State.Today, History.Incomplete, GuideOnly: true);

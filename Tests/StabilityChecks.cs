@@ -59,7 +59,7 @@ internal static class StabilityChecks
             pages.Add(new(recipe, Subject.Crafting, id, "", Item: id, Needs: Inputs("part" + (level + 1))));
         }
         Page goal = new("goal", Subject.Journal, "Goal", "Final hand-in", Needs: Inputs("part0"));
-        var steps = ProgressPaths.Steps(new Index(pages, false), goal, new()).Take(3000).ToArray();
+        var steps = ProgressPaths.Steps(new Index(pages), goal).Take(3000).ToArray();
         check(steps.Length < 3000 && steps[^1] == goal.Body && steps.Any(s => s.Contains("shortened")),
             "bounded branching retains the final hand-in and indicates truncation");
 

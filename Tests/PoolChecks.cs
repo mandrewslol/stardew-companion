@@ -129,7 +129,7 @@ internal static class PoolChecks
         check(west != null && east != null, "both overlapping drop boxes have an independently feasible stop");
         if (west == null || east == null) return;
         var board = new TaskBoard(new Preferences { Walkthrough = true });
-        board.Publish(new Index(new[] { west, east }, false), state);
+        board.Publish(new Index(new[] { west, east }), state);
         var steps = board.Rows.SelectMany(row => row.Directions()).ToArray();
         check(board.CurrentTrip is { Packing.Length: 4 } && board.Rows.Length == 2 &&
             board.Rows.All(row => row.Together == 1 && row.Page.History == History.Incomplete) &&

@@ -11,16 +11,12 @@ internal readonly record struct EffortEstimate(int Tier, int Days, long Missing,
 internal sealed class TaskEffort
 {
     private readonly Index index;
-    private readonly Preferences prefs;
     private ILookup<string, Page>? recipes;
 
-    public TaskEffort(Index index, Preferences prefs)
-    {
-        this.index = index;
-        this.prefs = prefs;
-    }
+    public TaskEffort(Index index) => this.index = index;
+
     private ILookup<string, Page> Recipes() => recipes ??= index.Ordered
-        .Where(p => AcquisitionChoices.Learned(p, prefs)).ToLookup(p => p.Item, StringComparer.Ordinal);
+        .Where(AcquisitionChoices.Learned).ToLookup(p => p.Item, StringComparer.Ordinal);
 
     public EffortEstimate Estimate(Page page)
     {
@@ -68,7 +64,7 @@ internal sealed class TaskEffort
             }
             if (shortfall == 0) return;
             var supply = index.Pages.TryGetValue("item:" + need.Id, out var item) &&
-                !item.Hidden && !prefs.Dismissed.Contains(item.Id) && need.Quality == 0 &&
+                !item.Hidden && need.Quality == 0 &&
                 need.Pool == null && need.LotLabel.Length == 0 ? item.Supply : null;
             if (supply is { Ready: > 0 } && !need.Fresh)
             {

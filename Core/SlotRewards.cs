@@ -37,13 +37,14 @@ internal sealed record SlotRewards(string Id, Route Visit, int Stacks)
     {
         if (visit is not { ReserveSlot: true, State: State.Now or State.Today } || slots > Limit) return visit;
         int leg = RouteTravel.TravelMinutes(origin, visit.Map, access);
-        if (leg >= RouteTravel.Unreachable) return visit;
+        if (leg == 0 || leg >= RouteTravel.Unreachable) return visit;
+        int clock = RouteFacts.Minutes(time);
         int farm = 0, town = 0, vineyard = 0, forest = 0;
         foreach (var reward in rewards)
         {
             string map = reward.Visit.Map;
-            if (map == visit.Map || map == origin || RouteTravel.SafeDeparture(StoryRisk.None, access,
-                RouteFacts.Minutes(time), origin, visit.Map, leg, slotReward: reward.Visit) < RouteTravel.Unreachable) continue;
+            if (map == visit.Map || map == origin ||
+                !RouteTravel.CrossesReward(origin, visit.Map, access, clock, reward.Visit)) continue;
             switch (map)
             {
                 case "Farm": farm = Math.Max(farm, reward.Stacks); break;
@@ -55,5 +56,42 @@ internal sealed record SlotRewards(string Id, Route Visit, int Stacks)
                 return EventEntry.Check(visit with { HasProgressGate = false, ReserveSlot = false }, Warning);
         }
         return visit;
+    }
+}
+
+internal static partial class RouteTravel
+{
+    private static bool TownDoor(string map) => map is "SeedShop" or "Saloon" or "Hospital" or "ManorHouse" or
+        "JoshHouse" or "HaleyHouse" or "SamHouse" or "Trailer" or "Trailer_Big" or "Blacksmith" or
+        "ArchaeologyHouse" or "JojaMart" or Townhouse.Map or "AbandonedJojaMart" or Cinema.Map or
+        "CommunityCenter" or "Sewer" or CellarOrder.House or Emporium.Map or ExpandedFish.Bridge;
+
+    // A door or cart can put the player on the reward map immediately.
+    // Walking to the next stop can consume the rest of that leg.
+    internal static bool CrossesReward(string from, string to, TravelAccess access, int clock, Route reward)
+    {
+        var paths = For(access);
+        int start = Stops[from].Index, end = Stops[to].Index;
+        int node = start;
+        for (int hops = 0; node != end && hops < Names.Length; hops++)
+        {
+            int prior = node;
+            node = paths.First[prior, end];
+            string previous = Maps[prior], map = Maps[node];
+            // Short links between shops also cross Town.
+            bool outside = reward.Map == "Town" && TownDoor(previous) && TownDoor(map);
+            if (map != reward.Map && !outside) continue;
+            bool immediate = outside || map == "Town" && (TownDoor(previous) ||
+                access.ValleyCarts && (previous == "BusStop" || access.MineCarts && previous == "Mine")) ||
+                map == "Farm" && previous is "FarmHouse" or "Greenhouse" or "FarmCave" or "Shed" or "Coop" or "Barn" ||
+                map == ExpandedFish.River && previous == "Custom_SophiaHouse" ||
+                map == ForestVisits.West && previous is Vineyard.Original or Vineyard.Restored or ForestVisits.Spring;
+            int arrival = clock + paths.Cost[start][node];
+            int earliest = immediate ? arrival - paths.Cost[prior][node] : arrival;
+            int firstTick = Math.Max(earliest, Minutes(reward.Opens));
+            int possible = reward.EntryBlocks?.Next(firstTick) ?? firstTick;
+            if (possible <= Math.Min(arrival, Minutes(reward.Closes))) return true;
+        }
+        return false;
     }
 }

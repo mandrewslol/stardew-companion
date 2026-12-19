@@ -115,12 +115,12 @@ internal static class StarfruitChecks
             Grow(3, 20, "Greenhouse", 1).PlantingStart is { Latest: null, Shelter: "Greenhouse", Duration: 13 } &&
             Grow(3, 20, GrowSite.Loft, 0).State == State.Check, "partial planting, summer cutoff and protected growing");
         var ready = new Page("item:(O)268", Subject.Items, "Starfruit", "", Supply: new(Ready: 8));
-        var index = new Index([last, ready], false, dayOfMonth: 15);
+        var index = new Index([last, ready], dayOfMonth: 15);
         var prefs = new Preferences { Walkthrough = true };
         var board = new TaskBoard(prefs);
         board.Publish(index, farm);
         check(board.CurrentPrep?.Reason == "Plant for 2 more Starfruit" &&
-            !ProgressPaths.Steps(index, last, prefs).Any(s => s.Contains("ready Starfruit")),
+            !ProgressPaths.Steps(index, last).Any(s => s.Contains("ready Starfruit")),
             "do not gather the same ripe plants again in place of the unsown balance");
         var picked = HarvestRoute.Choose(order with { Needs = [need with { Fresh = true }] }, [need with { Fresh = true }],
             [new(need.Id, "Greenhouse", 1, 2, HarvestKind.Grab)], farm with { FreeSlots = 1 }, false, false, t => t)!;

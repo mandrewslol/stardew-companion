@@ -88,9 +88,8 @@ internal sealed partial class Scanner
                 place: place, links: new[] { "item:" + id }, item: id);
             if (++i % 30 == 0) yield return 0;
         }
-        foreach (var (id, notes) in crops)
+        if (full) foreach (var (id, notes) in crops)
         {
-            if (!full && !Tracked("crop:" + id)) continue;
             // A single crop can be ready in one field and still growing in another.
             // Match the HUD location and quantity to the task being shown.
             var task = notes.OrderBy(n => n.Days ?? int.MaxValue).ThenByDescending(n => n.Verb == "Harvest").First();
@@ -138,7 +137,7 @@ internal sealed partial class Scanner
                 observedRods.Add(lot);
                 // FishingRod.GetBait reads slot zero. It is absent from loose
                 // stock. Don't invoke the getter or enumerate attachments.
-                if (full && day == 28 && !alternateRod)
+                if (full && !alternateRod)
                 {
                     if (rod.GetType() == typeof(StardewValley.Tools.FishingRod))
                         alternateRod = rod.attachments.Length > 0 && rod.attachments[0] is { } bait &&
@@ -217,7 +216,7 @@ internal sealed partial class Scanner
         foreach (var dresser in l.furniture.OfType<StorageFurniture>())
             if (dresser is not FishTankFurniture && Accessible(dresser.mutex))
                 Inventory(dresser.heldItems, loc, $"{label} [{dresser.TileLocation.X}, {dresser.TileLocation.Y}] dresser");
-        if ((full || Tracked("hay:" + l.NameOrUniqueName)) && l.GetHayCapacity() is int capacity && capacity > 0)
+        if (full && l.GetHayCapacity() is int capacity && capacity > 0)
             Add("hay:" + l.NameOrUniqueName, Subject.Farm, "Silo • " + label,
                 $"Hay stored • {l.piecesOfHay.Value}/{capacity}. Cut grass with a scythe or buy hay at Marnie's ranch and add it to a silo.",
                 l.piecesOfHay.Value == 0 ? State.Today : State.Reference,
@@ -250,7 +249,7 @@ internal sealed partial class Scanner
             if (placedKarts != null && obj.bigCraftable.Value && obj.itemId.Value == "159" && IsPlainObject(obj) &&
                 (loc == "FarmHouse" || ReferenceEquals(l, Game1.currentLocation)))
                 placedKarts.Add(new(loc, (int)tile.X, (int)tile.Y, true));
-            if (full && obj.bigCraftable.Value && obj.itemId.Value is "155" or "161" or "162")
+            if (obj.bigCraftable.Value && obj.itemId.Value is "155" or "161" or "162")
                 placedTrades.Add("(BC)" + obj.itemId.Value);
             // Object.placementAction converts the carried kit (O)926 to a temporary (BC)278.
             if (obj is Torch && obj.bigCraftable.Value && obj.itemId.Value == "278") placedCookoutKit = true;
@@ -267,9 +266,9 @@ internal sealed partial class Scanner
             else if (obj.bigCraftable.Value && obj.readyForHarvest.Value && obj.heldObject.Value is { } output && output is not Chest)
             {
                 if (ExistingId(obj) is not { } machineId || ExistingId(output) is not { } outputId) continue;
-                var product = (machineId, outputId);
                 readyOutputs[outputId] = (int)Math.Min(int.MaxValue, (long)readyOutputs.GetValueOrDefault(outputId) + output.Stack);
-                if (!full && !Tracked($"output:{l.NameOrUniqueName}:{machineId}:{outputId}")) continue;
+                if (!full) continue;
+                var product = (machineId, outputId);
                 ready ??= new();
                 if (!ready.TryGetValue(product, out var points)) ready[product] = points = new();
                 points.Add(($"{label} [{tile.X}, {tile.Y}]  {Variant(output, outputId)} x{output.Stack}", output.Stack));
@@ -287,9 +286,8 @@ internal sealed partial class Scanner
                 steps: new[] { $"Go to {label}.", $"Check {machine} output.", tiles[0].Tile }, guideOnly: true);
         }
 
-        foreach (var animal in l.animals.Values)
+        if (full) foreach (var animal in l.animals.Values)
         {
-            if (!full && !Tracked("animal:" + animal.myID.Value)) continue;
             if (!animalIds.Add(animal.myID.Value)) continue;
             var care = WorldRules.PetCare(animal.wasPet.Value, animal.wasAutoPet.Value, time);
             var data = animal.GetAnimalData();
@@ -338,9 +336,9 @@ internal sealed partial class Scanner
 
     private void BuildingPage(Building b, string loc, string label, string map)
     {
+        if (!full && b is not FishPond) return;
         var key = b.buildingType.Value;
         var id = $"site:{map}:{b.tileX.Value},{b.tileY.Value}";
-        if (!full && b is not FishPond && !Tracked(id)) return;
         int days = Math.Max(b.daysOfConstructionLeft.Value, b.daysUntilUpgrade.Value);
         string text = $"{label} [{b.tileX.Value}, {b.tileY.Value}]\n" + (days > 0 ? $"{days} construction days left." : "Built.");
         var links = new List<string> { "build:" + key };

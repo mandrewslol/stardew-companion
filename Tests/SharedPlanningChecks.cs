@@ -77,7 +77,7 @@ internal static class SharedPlanningChecks
         check(RoutePlanner.Search(state, [.. busy, urgent, study])?.Path.Order is [var winner] && winner == urgent,
             "a busy day still compares a shared attempt beyond the first dozen closing appointments");
         var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
-        var list = new Index([solo, urgent, study], false, dayOfMonth: 7, here: "Town");
+        var list = new Index([solo, urgent, study], dayOfMonth: 7, here: "Town");
         for (int i = 0; i < 3; i++)
         {
             board.Publish(list, state);
@@ -88,7 +88,7 @@ internal static class SharedPlanningChecks
         var repeats = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
         for (int i = 0; i < 3; i++)
         {
-            repeats.Publish(new Index([lead, study, ink], false, dayOfMonth: 7, here: "Town"), state);
+            repeats.Publish(new Index([lead, study, ink], dayOfMonth: 7, here: "Town"), state);
             check(repeats.CurrentTrip?.Path is { Arrival: [800, 840], PickupBefore: [1] } &&
                 repeats.Rows.Any(row => row.Id == lead.Id && row.Together > 0),
                 "a refresh cannot move the chest ahead of the shared cast and lose its closing window");
@@ -102,21 +102,19 @@ internal static class SharedPlanningChecks
             "a low-value pickup cannot displace two shared counters on a crowded day");
         foreach (var blocked in new[]
         {
-            study with { Hidden = true }, study with { Locked = "Missing access" },
+            study with { Excluded = true }, study with { Locked = "Missing access" },
             study with { Uncertain = "Check first" }, study with { GuideOnly = true },
             study with { PriorCompletion = true }, study with { History = History.Complete }
         })
         {
             var filtered = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
-            filtered.Publish(new Index([solo, urgent, blocked], false, dayOfMonth: 7, here: "Town"), state);
+            filtered.Publish(new Index([solo, urgent, blocked], dayOfMonth: 7, here: "Town"), state);
             check(filtered.Rows is [var only] && only.Id == solo.Id && only.Together == 0,
                 "ineligible tasks cannot silently break a tie or appear as extra goals");
         }
-        var options = new Preferences { Walkthrough = true, CategoriesConfigured = true };
-        options.Dismissed.Add(study.Id);
-        var dismissed = new TaskBoard(options);
-        dismissed.Publish(list, state);
-        check(dismissed.Rows is [var single] && single.Id == solo.Id,
-            "dismissing the secondary objective removes its influence on the next search");
+        var independent = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
+        independent.Publish(new Index([solo, urgent], dayOfMonth: 7, here: "Town"), state);
+        check(independent.Rows is [var single] && single.Id == solo.Id && single.Together == 0,
+            "without the secondary objective the independent appointment wins the tie");
     }
 }

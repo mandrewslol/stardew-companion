@@ -10,10 +10,11 @@ internal static class ScanScope
         if (pausedGuide && indexed && !dirty) return false;
         return unchecked(tick - lastScan) >= (dirty ? 24u : 600u);
     }
-    // The compact providers already read current quests, bundles, unlocks,
-    // their supply chains and today's travel facts.
-    public static bool Full(TaskBoard board) => board.FollowedGoalId != null || TaskBoard.Categories.Any(s =>
-        s is not (Subject.Journal or Subject.Bundles or Subject.Unlocks) && board.Enabled(s));
+    // The compact Progress pass includes story visits and calendar dates.
+    // Selected gift recipients need the people provider.
+    public static bool Full(TaskBoard board) => board.SingleCategory ? board.Category != GuideCategory.Progress ||
+            board.HasSelectedPeople : TaskBoard.Categories.Any(s =>
+                s is not (Subject.Journal or Subject.Bundles or Subject.Unlocks) && board.Enabled(s));
 
     internal const int ReadyRows = -1;
     internal static bool Early(Page p) =>

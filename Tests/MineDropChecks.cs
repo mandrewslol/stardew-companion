@@ -95,7 +95,7 @@ internal static class MineDropChecks
                 "match the kill and the drop on the same floor " + key);
             var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true };
             var board = new TaskBoard(prefs);
-            void Publish(Page page) => board.Publish(new Index([slay, page, floorGoal], false, dayOfMonth: 8, here: "Mine"), Here);
+            void Publish(Page page) => board.Publish(new Index([slay, page, floorGoal], dayOfMonth: 8, here: "Mine"), Here);
             string Directions() => string.Join(" ", board.Rows.SelectMany(r => r.Directions()));
             Publish(last);
             check(board.Rows.Single().Id == last.Id && Directions().Contains("4 left") &&
@@ -104,16 +104,16 @@ internal static class MineDropChecks
             Publish(Search(job, checkpoint, 98, 97, 1));
             check(Directions().Contains("4 left") && Directions().Contains("picked up 98/100, donated 97/100"),
                 "only the pickup counter has changed " + key);
-            prefs.Dismissed.Add(slay.Id);
-            Publish(last);
-            check(!Directions().Contains("4 left") && Directions().Contains("floor 120"), "dismiss only the kill goal " + key);
+            board.Publish(new Index([last, floorGoal], dayOfMonth: 8, here: "Mine"), Here);
+            check(!Directions().Contains("4 left") && Directions().Contains("floor 120"),
+                "the descent remains when the kill request disappears " + key);
             var progress = new GuideProgress();
             var prep = Search(job, Gear with { Depth = start - 6 });
             var later = Here with { Time = 1200 };
             progress.Follow(Here, RoutePlanner.Plan(Here, [prep]), null);
-            progress.Check(new Index([prep], false), later);
+            progress.Check(new Index([prep]), later);
             check(progress.Deferred(prep.Id), "a stalled descent yields " + key);
-            progress.Check(new Index([Search(job, Gear with { Depth = start - 5 })], false), later);
+            progress.Check(new Index([Search(job, Gear with { Depth = start - 5 })]), later);
             check(!progress.Deferred(prep.Id), "reopen on a newly reached checkpoint " + key);
         }
     }

@@ -31,7 +31,7 @@ internal sealed partial class Scanner
 
     private bool HutExit()
     {
-        if (Game1.currentLocation?.Name != InkTrail.Hut || !prefs.SecretsEnabled ||
+        if (Game1.currentLocation?.Name != InkTrail.Hut ||
             !Has("hasPickedUpMagicInk") || !firstLocation.ContainsKey(InkTrail.Tower)) return false;
         try
         {

@@ -85,13 +85,12 @@ internal static partial class JournalRouteAudit
             History.Incomplete, Action: "Visit", Place: trip.Map,
             Trip: Permit(new(trip.Map, Open: trip.Open), state, "quest:neighbor"));
         if (companion.Trip == null) return false;
-        var prefs = new Preferences { Walkthrough = true, SecretsEnabled = page.Hidden, CategoriesConfigured = true };
+        var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true };
         var people = page.Relationships ?? Array.Empty<string>();
         prefs.FocusedPeople.UnionWith(people);
         var board = new TaskBoard(prefs);
         void Publish(Page task) => board.Publish(new Index(people.Distinct().Select(name =>
-            new Page("person:" + name, Subject.People, name, "")).Append(task).Append(companion),
-            false, dayOfMonth: 8, here: state.Origin), state);
+            new Page("person:" + name, Subject.People, name, "")).Append(task).Append(companion), dayOfMonth: 8, here: state.Origin), state);
         Publish(page);
         bool together = board.CurrentTrip is { Ids.Length: 2 } route && route.Ids.Contains(page.Id) &&
             route.Ids.Contains(companion.Id) && board.Rows.Length == 2 && board.Rows.All(r => r.Together == 1);

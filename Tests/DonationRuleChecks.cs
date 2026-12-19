@@ -57,7 +57,7 @@ internal static class DonationRuleChecks
         var gate = new MaterialGate(Array.Empty<Page>(), _ => throw new Exception("Tried to grow a donation alias"));
         var waiting = gate.Apply(order, false, null, out bool resolved);
         check(!resolved && waiting.Uncertain != "" && waiting.GatherToday == null &&
-            CartRules.Match(new[] { order }, missing.Id, -75, null, _ => false, _ => 0, 0) == null,
+            CartRules.Match(new[] { order }, missing.Id, -75, null, _ => 0, 0) == null,
             "a pool shortage cannot create shopping or generic gathering");
         OrderHandIn Box(Requirement n, string map = "Town") => new(map, "", "South", 1800, "Use the south box.", new[] { n });
         var visit = OrderVisits.Choose(order, new[] { Box(available), Box(missing) }, state, t => t)!;
@@ -67,18 +67,16 @@ internal static class DonationRuleChecks
         var prior = new Requirement(item.Id, item.Label, 1, 0, 0, "", Fresh: true);
         check(OrderVisits.Choose(order with { Needs = new[] { available, prior } },
             new[] { Box(available) }, state, t => t) == null, "existing stacks never satisfy fresh collection");
-        var prefs = new Preferences { Walkthrough = false, CategoriesConfigured = true, TaskIds = new() { ready.Id } };
+        var prefs = new Preferences();
+        prefs.StartAutomaticPanel();
         var board = new TaskBoard(prefs);
-        board.Publish(new Index(new[] { ready }, false), state);
-        var manual = board.ActiveRows.Single().Directions().ToArray();
-        check(manual.Contains("One possible mix for this order") && manual.Any(s => s.Contains("3 x Sample Harvest")) &&
-            !manual.Any(s => s.Contains("(Donation)")), "the manual checklist gives an example without leaking an alias");
-        board.SetWalkthrough(true);
-        check(board.Rows.Single().Directions().Count(s => s.Contains("3 x Sample Harvest")) == 1 &&
-            !board.Rows.Single().Directions().Contains("One possible mix for this order"),
-            "automatic packing replaces the manual example");
-        board.Publish(new Index(new[] { ready with { Hidden = true } }, false), state);
-        check(board.Rows.Length == 0, "a hidden task must never leave a packing suggestion");
+        board.Publish(new Index(new[] { ready }), state);
+        var directions = board.Rows.Single().Directions().ToArray();
+        check(directions.Count(s => s.Contains("3 x Sample Harvest")) == 1 &&
+            !directions.Any(s => s.Contains("(Donation)")),
+            "automatic packing names the reserved stack once and keeps the donation alias hidden");
+        board.Publish(new Index(new[] { ready with { Locked = "Closed" } }), state);
+        check(board.Rows.Length == 0, "a closed destination removes its packing suggestion");
         const string forest = "Custom_Ridgeside_RidgeForest";
         var inland = state with { Origin = forest };
         var stop = Box(available, forest);

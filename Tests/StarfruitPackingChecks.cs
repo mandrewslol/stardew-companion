@@ -58,6 +58,7 @@ internal static class StarfruitPackingChecks
             "reuse the larger stack for a category claim instead of opening a second pickup");
 
         var herb = new Lot(Other, 1, 0, -81, "Herb", "Farm", "Crate", false);
+        FullBag(check, herb);
         var farm = Snapshot(1, Fruit(10), herb);
         var stop = Donation(farm, 9);
         var request = Acquisition.FromStock(farm.Items, Other, "Herb", 1);
@@ -93,5 +94,41 @@ internal static class StarfruitPackingChecks
             check(RoutePlanner.Plan(farm, [stop, companion]) == null &&
                 RoutePlanner.Plan(farm with { FreeSlots = 2 }, [stop, companion]) != null,
                 "leave room for another pickup on the vineyard trip • " + companion.Id);
+    }
+
+    private static void FullBag(Action<bool, string> check, Lot herb)
+    {
+        var full = Snapshot(0, herb);
+        var task = new Page("quest:herb", Subject.Journal, "Herb request", "", State.Today, History.Incomplete,
+            "Town", Action: "Deliver herb", Needs: [Acquisition.FromStock(full.Items, Other, "Herb", 1)], Trip: new("Town"));
+        var bundle = task with { Id = "bundle:herb", Subject = Subject.Bundles, Options = 1 };
+        static bool Reminder(string line) => line.Contains("Make room in your backpack");
+        foreach (var handIn in new[] { task, bundle })
+        {
+            var board = new TaskBoard(new Preferences { Walkthrough = true });
+            var book = new Index([handIn]);
+            board.Publish(book, full);
+            var directions = board.Rows.SelectMany(r => r.Directions()).ToArray();
+            int warning = Array.FindIndex(directions, Reminder);
+            int pickup = Array.FindIndex(directions, s => s.Contains("Crate") && s.Contains("1 x Herb"));
+            check(board.Rows is [var row] && row.Id == handIn.Id && board.CurrentTrip?.Path.Pickups is ["Farm"] &&
+                warning >= 0 && warning < pickup && full.Items.Count(Other) == 1,
+                "a full bag keeps the hand-in with a reminder before its actual pickup " + handIn.Id);
+            board.Publish(book, full with { FreeSlots = 1 });
+            check(board.CurrentTrip?.Path.Pickups is ["Farm"] && !board.Rows.Single().Directions().Any(Reminder),
+                "clearing a slot removes the reminder while retaining the pickup " + handIn.Id);
+        }
+        var carried = Snapshot(0, herb, herb with { Carried = true, Container = "Bag" });
+        check(RoutePlanner.Plan(carried, [task]) is { Path.Pickups.Length: 0 } direct && !direct.Packing.Any(Reminder),
+            "a full backpack already holding the item needs no pickup or reminder");
+        check(RoutePlanner.Plan(full, [task, bundle]) == null &&
+            RoutePlanner.Plan(Snapshot(0, herb with { Location = "LockedRoom" }), [task]) == null &&
+            RoutePlanner.Plan(full with { Partial = true }, [task]) == null,
+            "making room cannot supply another unit, open a closed store or fill in missing evidence");
+        var fish = new Page("fish:sample", Subject.Fishing, "Fish", "", State.Today, History.Incomplete,
+            Action: "Fish", Trip: new("Town", Choice: "cast:(O)Sample"));
+        check(RoutePlanner.Plan(full, [task, fish]) == null &&
+            RoutePlanner.Plan(full with { FreeSlots = 2 }, [task, fish]) != null,
+            "the reminder never substitutes for space needed by another attempt");
     }
 }

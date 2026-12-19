@@ -31,13 +31,13 @@ internal sealed partial class Scanner
 
     private IEnumerable<int> Events()
     {
-        if (!full && journalEntries == null) yield break;
+        bool stories = full || prefs.SelectedCategory == GuideCategory.Progress;
+        if (!stories && journalEntries == null) yield break;
         // A repaired minecart or boat doesn't grant access to every map in that region.
         bool Visited(string map) => p.locationsVisited.Contains(map) || Game1.currentLocation?.Name == map;
         bool sve = Mod("FlashShifter.StardewValleyExpandedCP");
-        bool expandedVisits = full && sve && ExpandedRoutesInstalled();
-        bool meetingToday = false;
-        if (full && (Game1.year == 1 || expandedVisits))
+        bool expandedVisits = stories && sve && ExpandedRoutesInstalled();
+        if (stories && (Game1.year == 1 || expandedVisits))
             firstYear = ReadFirstYear();
         if (expandedVisits)
         {
@@ -50,6 +50,8 @@ internal sealed partial class Scanner
                 Game1.worldStateIDs?.Contains(Cinema.Built) == true, SilentMail(Cinema.Built), Utility.HasAnyPlayerSeenEvent("191393"));
         }
         bool rsv = Mod("Rafseazz.RSVCP");
+        // The cliff introduction can be available before Kiwi is selectable.
+        if (stories && rsv && ShrineInstalled()) kiwiScan = ReadKiwi();
         if (rsv && p.mailReceived.Contains(RidgeVisits.Booked))
         {
             var guest = RidgeVisits.Guest(p.mailReceived, Game1.year, season, day);
@@ -102,7 +104,7 @@ internal sealed partial class Scanner
             StockSummary = id => stock.Summary(id),
             EventLabel = id => EventName(id, sve, rsv, age).Name
         };
-        var routes = new Dictionary<string, List<Route>>(full ? 512 : 0, StringComparer.Ordinal);
+        var routes = new Dictionary<string, List<Route>>(stories ? 512 : 0, StringComparer.Ordinal);
         bool tightBag = expandedVisits && facts.FreeSlots is > 0 and <= SlotRewards.Limit;
         bool guildRewards = tightBag && age && helper.ModRegistry.Get("supert.adventureguildexpanded")?.Manifest.Version.ToString() == "2.3.2";
         bool ridgeRewards = tightBag && rsv && ShrineInstalled();
@@ -112,7 +114,7 @@ internal sealed partial class Scanner
         HashSet<string>? unparsed = null;
         void SkipVariant(string key)
         {
-            if (!full) return;
+            if (!stories) return;
             int slash = key.IndexOf('/');
             string id = (slash < 0 ? key : key[..slash]).Trim();
             if (id == FirstYear.Claire) unreadableClaire = true;
@@ -129,7 +131,7 @@ internal sealed partial class Scanner
         Trip? summit=null;
         Func<string, string[]> split = Event.SplitPreconditions;
         // The exact indexed entrance can justify a first visit. Keep the
-        // original visit check for spoilers and for every other variant.
+        // original visit check for every other variant.
         bool Confirmed(string map) => map == DaiaOrder.Map ? NinjaEntry() : map == SpiritRoute.Map ? SpiritEntrance() :
             Visited(map) && (!Interiors.Known(map) || InteriorAccess(map));
         Func<string, bool> visited = Confirmed;
@@ -148,7 +150,7 @@ internal sealed partial class Scanner
             if (r.Description.Length > 0) body.Append('\n').Append(r.Description);
         }
         var requests = journalEntries?.Values.ToLookup(request => request.Map, StringComparer.Ordinal);
-        IEnumerable<string> maps = full ? firstLocation.Keys : requests!.Select(group => group.Key).Where(firstLocation.ContainsKey);
+        IEnumerable<string> maps = stories ? firstLocation.Keys : requests!.Select(group => group.Key).Where(firstLocation.ContainsKey);
         foreach (string map in maps)
         {
             if (!StoryCache.ValidId(map)) continue;
@@ -166,7 +168,7 @@ internal sealed partial class Scanner
             if (!eventCache.TryGetValue(map, out var keys) || keys.Length == 0) { yield return 0; continue; }
             var pending = requests != null && requests.Contains(map)
                 ? requests[map].Select(request => (Request: request, Index: request.Position(keys))).ToArray() : null;
-            int last = full ? keys.Length : pending!.Max(match => match.Index);
+            int last = stories ? keys.Length : pending!.Max(match => match.Index);
             if (last < 0) continue;
             bool? rain = null, green = null;
             try { (rain, green, _) = LocalWeather(map); }
@@ -184,7 +186,7 @@ internal sealed partial class Scanner
                 }
                 if (map is "Farm" or "FarmHouse" && StoryLetter.TryGet("event:"+id,out var letter))
                 {
-                    if (!full) return;
+                    if (!stories) return;
                     // A letter never occupies the scene slot itself. An earlier
                     // eligible scene can prevent the mail condition being reached.
                     bool ready=map==letter.Place && key==letter.Key &&
@@ -220,13 +222,8 @@ internal sealed partial class Scanner
                             id,route,green,true,rsv,age);
                     }
                     else route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
-                    if (expandedVisits && id == Emporium.Meeting &&
-                        !Game1.eventsSeenSinceLastLocationChange.Contains(id))
-                        meetingToday |= Emporium.CanTrigger(facts, communityBranch, key, route);
-                    if (victorPoints.HasValue && VictorStory.Known(id))
-                        storyRisk |= VictorStory.Risk(id, key, route, facts);
                     if (claire != null && ClaireStory.Title(id) != null)
-                        claire.Observe(id, key, route, facts.Festival == false);
+                        claire.Observe(id, key, route.Map);
                     if (rsv && (map == RidgeShrine.Falls || id == RidgePond.Intro))
                         route = RidgePond.Arrival(route, id, key, ShrineInstalled(), sceneOrigin, time, ReadTravelAccess());
                     if (sve && id is ExpandedFish.Farm or ExpandedFish.Town &&
@@ -306,7 +303,7 @@ internal sealed partial class Scanner
                         (!sve || !ExpandedRoutesInstalled() || !followUp.Matches(map, key, season)))
                         route = EventEntry.Check(route with { Safe = false, HasProgressGate = false, ReserveSlot = false, RequiredScene = null },
                             "Confirm the installed Expanded visit and season.");
-                    if (full && sve && FarmOrder.Scene(id) && FarmVisit(facts, id, map, key) is { } farm)
+                    if (stories && sve && FarmOrder.Scene(id) && FarmVisit(facts, id, map, key) is { } farm)
                         route = route with { FarmVisit = farm, Safe = false, HasProgressGate = true };
                     if ((route.Landing!=null || homeVisit!=null || opening!=null || followUp!=null && !route.ReserveSlot || route.FarmVisit!=null ||
                         rsv && RidgeCalendar.Visits.ContainsKey(id)) && route.State is State.Now or State.Today)
@@ -315,7 +312,7 @@ internal sealed partial class Scanner
                         route = EventEntry.Check(route, "Leave the area before checking this scene again.");
                     else
                     {
-                        if (!full)
+                        if (!stories)
                         {
                             queue.Observe(id, route);
                             return;
@@ -377,7 +374,7 @@ internal sealed partial class Scanner
                         triggers[route] = viaFarm || entry.HasRouteGate || route.RequiresPresence
                             ? entry.Conditions : Array.Empty<StoryCache.Clause>();
                 }
-                if (!full) return;
+                if (!stories) return;
                 if (!routes.TryGetValue(id, out var variants)) routes[id] = variants = new(1);
                 variants.Add(route);
             }
@@ -399,8 +396,7 @@ internal sealed partial class Scanner
             }
             yield return 0;
         }
-        if (!full) yield break;
-        if (claire != null) storyRisk |= claire.Risk;
+        if (!stories) yield break;
         rewards?.RemoveAll(reward => unparsed?.Contains(reward.Id) == true ||
             !routes.TryGetValue(reward.Id, out var rows) || rows.Count != 1 && !(reward.Id == "75160446" && rows.Count == 2));
         void Publish(string id, List<Route> variants)
@@ -493,7 +489,6 @@ internal sealed partial class Scanner
                     ChangedMorris(id);
                     if (!Emporium.ChangedKey(best)) best = Emporium.Unverified(best);
                 }
-                else if (id == Emporium.Meeting && meetingToday) storyRisk |= StoryRisk.Emporium;
             }
             if (!seen && sve && Vineyard.Known(id))
                 best = Vineyard.Verify(best, id, variants, unparsed?.Contains(id) == true);
@@ -507,8 +502,6 @@ internal sealed partial class Scanner
                 best = claire?.Verify(id, best, access(best.Map)) ?? ClaireStory.Hold(best);
             if (!seen && best.ReserveSlot && rewards is { Count: > 0 })
                 best = SlotRewards.Protect(best, rewards, facts.FreeSlots.GetValueOrDefault(), sceneOrigin, time, ReadTravelAccess());
-            if (sve && id == ExpandedFish.Beach)
-                singleTroutVisit = variants.Count == 1 && best.Map == "Beach" && unparsed?.Contains(id) != true;
             // The pack's town token lives outside the key. Check the same
             // grants as the recipe guide after the real entry queue is built.
             bool recovery = age && GuildRecipes.Recovery(id);
@@ -524,15 +517,12 @@ internal sealed partial class Scanner
                 else if (best.State == State.Check)
                     best = EventEntry.Check(best, "An event condition needs confirmation.");
             }
-            // Hidden can review only otherwise actionable trips. A reveal must
-            // not turn an unknown script, repeat or duplicate into a new task.
+            // Keep unknown scripts, repeats and duplicates out of the checklist.
             bool review = best.Locked != "" || best.Uncertain != "";
             bool task = !seen && !holdRecovery && hostOnly != true && EventRules.Suggest(facts, id, review
                     ? best with { State = State.Now, Days = 0, Locked = "", Uncertain = "" } : best,
                 review || access(best.Map), sve, rsv, age);
             if (task && JournalRoutes.Duplicates(id, activeQuest)) task = false;
-            if (sve && id == Vineyard.Night)
-                vineyardEvening = task && !review && best.State is State.Now or State.Today;
             var state = seen || hostOnly == true ? State.Reference : best.State;
             var (name, origin) = EventName(id, sve, rsv, age);
             if (farm != null)
@@ -611,7 +601,7 @@ internal sealed partial class Scanner
                     links = links.Prepend("event:9280007").ToArray();
                     body.Append("\n\nVisit the farm for the request first. Carrying a Slime Soul into the research wing early can trigger this decision before the request arrives.");
                 }
-                else body.Append("\n\nTake a Slime Soul into the research wing inside the Adventurer's Guild. Check the crafting page for Life Essence and Slime Gems.");
+                else body.Append("\n\nTake a Slime Soul into the research wing inside the Adventurer's Guild. Check the Crafting menu for Life Essence and Slime Gems.");
             }
             if (sve && id == "6951319")
                 body.Append("\n\nReach the caldera at the top of the Volcano Dungeon on Ginger Island.");
@@ -866,6 +856,13 @@ internal sealed partial class Scanner
                 pack: pack, catalogue: scene?.Script != true && farm == null, entryBlocks: best.EntryBlocks,
                 requiresEvent: history == History.Incomplete && scene is { Script: false } && !optional
                     ? StoryImpact.Required(id, variants) : null);
+            if (sve && id == ExpandedFish.Beach)
+            {
+                singleTroutVisit = variants.Count == 1 && best.Map == "Beach" && unparsed?.Contains(id) != true;
+                if (!full && singleTroutVisit && eventCache.TryGetValue(best.Map, out var beachKeys) &&
+                    ExpandedFish.Prepare(Pages[^1], communityBranch, facts.Seen, stock, beachKeys, !Partial) is { } cast)
+                    requestedFish.Add(cast.Item);
+            }
             if (kiarra != null)
                 Pages[^1] = KiarraStory.Guide(Pages[^1], id, kiarraScan, verifiedKiarra, facts.Seen);
             if (best.YearOne)
@@ -874,9 +871,8 @@ internal sealed partial class Scanner
         }
         int i = 0;
         var reported=new HashSet<string>(StringComparer.Ordinal);
-        if ((sve || age) && (full || prefs.SecretsEnabled || StoryLetter.All.Any(l=>Tracked("event:"+l.Id))))
-            Try("story letters",()=>StoryLetters(facts,letters,reported));
-        if (full || prefs.SecretsEnabled) Try("day letters",()=>DayMail(facts,reported,routes.ContainsKey("528013")));
+        if (sve || age) Try("story letters", () => StoryLetters(facts, letters, reported));
+        Try("day letters", () => DayMail(facts, reported, routes.ContainsKey("528013")));
         foreach (var (id, variants) in routes)
         {
             try { Publish(id, variants); }
@@ -1039,7 +1035,7 @@ internal sealed partial class Scanner
             Townhouse.Offer => "Morris's townhouse plans",
             Townhouse.Start => "Morris's Iron Bar request",
             Townhouse.Visit => "Visit the finished townhouse",
-            Emporium.Meeting => "Town visit • friendship loss",
+            Emporium.Meeting => "Town visit after the election",
             ExpandedFish.Store => "First Emporium visit",
             Emporium.Connection => "Emporium connection",
             Emporium.Offer => "Vineyard offer",

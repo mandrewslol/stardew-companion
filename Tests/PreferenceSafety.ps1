@@ -66,6 +66,8 @@ function Assert-PreferenceJson([string]$text, [Collections.IDictionary]$expected
                 foreach ($member in $property.Value.EnumerateArray()) {
                     if (![StringComparer]::Ordinal.Equals($member.GetString(), $value[$n++])) { throw "Changed $name identifier." }
                 }
+            } elseif ($value -is [string]) {
+                if ($property.Value.GetString() -cne $value) { throw "Changed $name setting." }
             } elseif ($value -is [bool]) {
                 if ($property.Value.GetBoolean() -ne $value) { throw "Changed $name setting." }
             } elseif ($property.Value.GetInt32() -ne $value) { throw "Changed $name number." }
@@ -133,8 +135,6 @@ try {
     $settings = $readConfig.Invoke($data, @('config.json'))
     if ($settings.HudX -ne 24 -or $settings.HudY -ne 207) { throw 'Config read failed.' }
     $prefs = [Activator]::CreateInstance($model)
-    $secret = $model.GetProperty('SecretsEnabled', [Reflection.BindingFlags]'NonPublic,Instance')
-    $secret.SetValue($prefs, $true)
     $expected = [ordered]@{
         Pins = @('../Canary/SaveGameInfo', 'config.json:test-stream')
         Dismissed = @('..\Canary\Sample_123')
@@ -142,6 +142,7 @@ try {
         Snoozed = @('sample:task')
         ShownChecks = @('example:check', 'preferences/124-456.json')
         HiddenSubjects = @('Cooking', 'Events')
+        SelectedCategory = 'Perfection'
         Walkthrough = $true
         CategoriesConfigured = $true
         FocusedPeople = @('ExamplePack.Neighbor', 'ExamplePack.neighbor')
@@ -203,12 +204,12 @@ try {
             }
         } elseif ($roundTrip.$name -ne $expected[$name]) { throw "SMAPI changed $name on reload." }
     }
-    if ($secret.GetValue($roundTrip) -or $secondWrite -cne (Get-FixtureFingerprint $file)) {
-        throw 'SMAPI read changed the session-only flag or the preference file.'
+    if ($secondWrite -cne (Get-FixtureFingerprint $file)) {
+        throw 'SMAPI read changed the preference file.'
     }
     for ($i = 0; $i -lt $sharedNames.Count; $i++) {
         $other = $read.Invoke($data, @("preferences/$($sharedNames[$i].Expected).json"))
-        if ($other.TaskIds.Count -ne 1 -or $other.TaskIds[0] -cne "example:$i" -or $secret.GetValue($other)) {
+        if ($other.TaskIds.Count -ne 1 -or $other.TaskIds[0] -cne "example:$i") {
             throw 'A separate player read an unrelated preference record.'
         }
     }
@@ -216,10 +217,10 @@ try {
     [IO.File]::WriteAllText($file, '{"SecretsEnabled":true,"PanelRows":3,"Route":["ignored"],"Path":"../Canary/SaveGameInfo"}')
     $legacyBefore = Get-FixtureFingerprint $file
     $legacy = $read.Invoke($data, @($relative))
-    if ($legacy.PanelRows -ne 3 -or $legacy.CategoriesConfigured -or $legacy.FocusedPeople.Count -ne 0 -or
-        $legacy.Walkthrough -or $legacy.ShownChecks.Count -ne 0 -or $legacy.TaskIds.Count -ne 0 -or $secret.GetValue($legacy) -or
+    if ($legacy.PanelRows -ne 3 -or $null -ne $legacy.SelectedCategory -or $legacy.CategoriesConfigured -or $legacy.FocusedPeople.Count -ne 0 -or
+        $legacy.Walkthrough -or $legacy.ShownChecks.Count -ne 0 -or $legacy.TaskIds.Count -ne 0 -or
         $legacyBefore -cne (Get-FixtureFingerprint $file)) {
-        throw 'Legacy preference data changed the session-only secret flag.'
+        throw 'Legacy preference data changed the defaults or the original file.'
     }
     $invalidJson = @('{"PanelRows":', '{"PanelRows":{"wrong":1}}', '{"TaskIds":{"not":"a list"}}', '{"Pins":["first",')
     foreach ($bad in $invalidJson) {

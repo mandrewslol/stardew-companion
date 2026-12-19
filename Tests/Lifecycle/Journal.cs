@@ -22,12 +22,16 @@ namespace StardewValley.Quests
     internal class Quest
     {
         public Field<string> id = new("quest");
-        public Field<bool> completed = new(false), destroy = new(false);
-        public Field<int> daysLeft = new(2);
+        public Field<bool> completed = new(false), destroy = new(false), dailyQuest = new(false);
+        public Field<int> daysLeft = new(2), dayQuestAccepted = new(0);
     }
 
     internal sealed class FishingQuest : Quest { public Field<int> numberFished = new(0); }
-    internal sealed class ResourceCollectionQuest : Quest { public Field<int> numberCollected = new(0); }
+    internal sealed class ResourceCollectionQuest : Quest
+    {
+        public Field<int> numberCollected = new(0), number = new(6);
+        public Field<string> ItemId = new("378"), target = new("Clint");
+    }
     internal sealed class SlayMonsterQuest : Quest
     {
         public Field<int> numberKilled = new(0), numberToKill = new(10);

@@ -68,9 +68,6 @@ internal static class FirstYear
             familiar("Backwoods") && warp("Backwoods",50,13,map,0,13) && warp(map,-1,13,"Backwoods",49,14),
         _ => false
     };
-    internal static bool Reference(Page p) => p.GuideOnly && p.Id.StartsWith("event:", StringComparison.Ordinal) &&
-        Known(p.Id[6..]) && (p.DueIn.HasValue || p.Excluded);
-
     internal static bool Daytime(string id) => id is Sophia or Claire or Summer or Promotion or MorrisStory.Shop;
     internal static bool Jellies(string id, string origin) => Daytime(id) &&
         origin is not ("Beach" or "FishShop" or "BoatTunnel" or "ElliottHouse" or "BeachNightMarket");

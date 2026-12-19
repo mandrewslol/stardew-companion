@@ -10,6 +10,9 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
     internal bool DonationStop { get; init; }
     // Preserve opaque expansion area IDs without putting them in the HUD.
     internal string FishArea { get; init; } = "";
+    // Some places have several work areas within a single map. Only the
+    // provider knows which ones are open and useful for this attempt.
+    internal WorkArea? Area { get; init; }
     // Already inside a room that may not allow re-entry.
     internal bool BeforeLeaving { get; init; }
     // The observed handoff isn't an independent scheduled visit. Clip the
@@ -125,9 +128,4 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
 // PickupBefore[k] is the first stop after visiting Pickups[k]. All indices
 // are zero based. Pickups are intermediate actions, never completed tasks.
 internal sealed record Journey(Page[] Order, int[] Arrival, string[] Pickups, int TravelMinutes,
-    int SavedMinutes, int Finish, int[] PickupBefore)
-{
-    // Departure delays on the winning path only, including chest visits.
-    internal int[]? WaitUntil { get; init; }
-    internal int[]? PickupWaitUntil { get; init; }
-}
+    int SavedMinutes, int Finish, int[] PickupBefore);

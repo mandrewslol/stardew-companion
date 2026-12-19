@@ -46,8 +46,8 @@ internal static class TrioChecks
         var trip=GroupHints.Scene(scheduled,terms,(_,_,e)=>e,facts.Carried,out _)!;
         var page=new Page("event:"+Meeting,Subject.Events,"Guild","",State.Today,History.Incomplete,
             Place:Guild,Hidden:true,Trip:trip,Action:"Visit",Days:0);
-        check(!RoutePlanner.Candidate(page,false) && RoutePlanner.Candidate(page,true) &&
-            RouteFacts.Access(trip,true,false,true,false,false,true,14,false,page.Id)==null,"Guild membership and spoiler");
+        check(RoutePlanner.Candidate(page) &&
+            RouteFacts.Access(trip,true,false,true,false,false,true,14,false,page.Id)==null,"Guild membership still required");
         foreach (string from in new[]{ Highlands.Summit,Guild })
         for (int t=0;t<120;t++)
         {

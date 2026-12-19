@@ -73,10 +73,10 @@ internal static class CastChoiceChecks
         var progress = new GuideProgress();
         progress.Follow(Morning, RoutePlanner.Plan(Morning, [order]), null);
         var after = Morning with { Time = 1100 };
-        progress.Check(new Index([withdrawn], false), after);
+        progress.Check(new Index([withdrawn]), after);
         check(progress.Deferred(order.Id), "a switch from seven catches to a smaller counter is not observed progress");
         var advanced = Order([A with { Quantity = 6 }, B], n => n == B ? [shore] : []);
-        progress.Check(new Index([advanced], false), after);
+        progress.Check(new Index([advanced]), after);
         check(!progress.Deferred(order.Id), "an observed catch of a different species releases the same stalled order");
 
         var firstA = First(A, town);
@@ -88,7 +88,7 @@ internal static class CastChoiceChecks
             match.Extra([firstA, firstB], [1900, 1850]) == default,
             "two catches help a mixed order once and only when its own stop is absent and a window fits");
         var board = new TaskBoard(new Preferences { CategoriesConfigured = true, Walkthrough = true });
-        void Show(params Page[] pages) => board.Publish(new Index(pages, false, dayOfMonth: 7), Morning);
+        void Show(params Page[] pages) => board.Publish(new Index(pages, dayOfMonth: 7), Morning);
         Show(order, firstB);
         check(board.Rows is [{ Page.Trip.Map: "Beach" } shared] && shared.Cue.Contains("2 goals"),
             "a remote first catch can improve a mixed order");
@@ -101,15 +101,16 @@ internal static class CastChoiceChecks
         Show(order, errand);
         check(board.Rows is [_, { Page.Trip.Map: "Beach" }], "a nearby cast wins after the fixed appointment");
         Show(order, errand, firstA);
-        check(board.Rows is [_, { Page.Trip.Map: "Town" } joint] && joint.Cue.Contains("2 goals"),
-            "a returning peer can justify switching from an alternate to the primary after the meeting");
+        check(board.Rows is [_, { Page.Trip.Map: "Beach" } joint] && !joint.Cue.Contains("2 goals"),
+            "a returning catch in Town does not belong to a beach appointment " +
+                string.Join(", ", board.Rows.Select(r => r.Id + " " + r.Cue)));
         Show(order, firstA, firstB);
         check(board.Rows.Length == 2 && board.Rows.Count(r => r.Cue.Contains("2 goals")) == 1,
             "each mixed order is credited once on the panel across two first catches • " +
                 string.Join(" / ", board.Rows.Select(r => r.Id + " " + r.Cue)));
         var retry = new TaskBoard(new Preferences { CategoriesConfigured = true, Walkthrough = true });
         var due = order with { Days = 0 };
-        var pair = new Index([due, firstB], false, dayOfMonth: 7);
+        var pair = new Index([due, firstB], dayOfMonth: 7);
         retry.Publish(pair, Morning);
         retry.Publish(pair, after);
         check(retry.CanRetry && retry.Rows.Length == 0, "a stalled alternative holds its companion until retry");
@@ -119,7 +120,7 @@ internal static class CastChoiceChecks
         retry.Publish(pair, after with { Partial = true });
         check(retry.GuidePaused && retry.CurrentTrip == null && !retry.CanRetry,
             "a partial snapshot cannot preserve a live alternate");
-        retry.Publish(new Index([due with { Locked = "Closed" }, firstB], false, dayOfMonth: 7), after);
+        retry.Publish(new Index([due with { Locked = "Closed" }, firstB], dayOfMonth: 7), after);
         check(retry.Rows is [var lone] && lone.Id == firstB.Id && !lone.Cue.Contains("2 goals"),
             "a fresh locked order cannot reattach its alternative");
         SharedWindows(check);
@@ -176,8 +177,17 @@ internal static class CastChoiceChecks
             long start = Stopwatch.GetTimestamp();
             var plan = RoutePlanner.Search(Morning, rows)!.Path;
             times[i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            check(plan.Order.DistinctBy(p => p.Id).Count() == plan.Order.Length &&
-                plan.Order.Any(p => (p.Id == request.Id || p.Id == order.Id) && p.Trip == request.Trip),
+            // The habitat can lead with its narrower Beach window. Both
+            // counters must be actionable at the actual start of that cast.
+            var matching = plan.Order.Select((p, slot) => (p, slot)).Where(row =>
+                row.p.Trip!.Choice == request.Trip!.Choice && row.p.Trip.Map == "Beach").ToArray();
+            check(plan.Order.Length is >= 1 and <= 3 && plan.Order.DistinctBy(p => p.Id).Count() == plan.Order.Length &&
+                matching is [var cast] && (cast.p.Id == request.Id || cast.p.Id == order.Id) &&
+                Windows(fish[^1]).Contains(cast.p.Trip!) && cast.p.Needs is [var counter] && counter.Id == fish[^1].Id &&
+                plan.Arrival[cast.slot] >= cast.p.Trip!.Open &&
+                RouteFacts.Minutes(plan.Arrival[cast.slot]) + 30 <= RouteFacts.Minutes(cast.p.Trip.Close) &&
+                plan.Arrival[cast.slot] >= request.Trip!.Open &&
+                RouteFacts.Minutes(plan.Arrival[cast.slot]) + 30 <= RouteFacts.Minutes(request.Trip.Close),
                 "bounded search can select the final habitat species alongside a matching deadline");
         }
         Console.WriteLine($"Fishing • 641 candidate visits for 82 tasks, median {times.Order().ElementAt(5):F3} ms");

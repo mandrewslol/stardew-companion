@@ -309,8 +309,7 @@ internal sealed partial class Scanner
                     if (recipe.StartsWith("craft:", StringComparison.Ordinal) && GuildRecipes.Known(recipe[6..]))
                         guildRecipes?.Observe(map, key, recipe[6..]);
                     else if (!branch)
-                        UnlockHint(recipe, "Check the scene in " + EventPlace(map) + " (event " + scene +
-                            "). See the linked event for its requirements.", "event:" + scene);
+                        UnlockHint(recipe, "Check the scene in " + EventPlace(map) + " (event " + scene + ").", "event:" + scene);
                 }
         }
     }

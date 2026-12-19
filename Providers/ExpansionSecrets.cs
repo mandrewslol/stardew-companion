@@ -39,7 +39,7 @@ internal sealed partial class Scanner
             Pages.Add(pages);
         yield return 0;
 
-        if (prefs.SecretsEnabled && ExpandedRoutesInstalled())
+        if (ExpandedRoutesInstalled())
         {
             Try("Highlands key",ReadHighlandKey);
             yield return 0;

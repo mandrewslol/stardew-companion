@@ -22,19 +22,16 @@ internal static class RoutineChecks
         Page Site(Requirement[]? request) => new("site:Farm:12,15", Subject.Farm, "Pond", "", State.Now,
             History.Incomplete, Action: request == null ? "Collect the output" : "Bring the offering", Needs: request,
             GuideOnly: !WorldCompletion.SiteRequest(0, request));
-        var guide = new Index(chores.Append(Site(null)), false);
+        var guide = new Index(chores.Append(Site(null)));
         board.Sync(guide);
         check(board.Upcoming.Length == 0 && guide.Pages.Count == chores.Length + 1,
             "routine jobs, dated chores, seasonal planting and pond pickups remain in the guide only");
         prefs.TaskIds.Add(chores[0].Id);
-        board.Sync(new Index(chores.Append(Site(needs)), false));
-        check(board.Active.Single().Directions().Contains("Visit the coop.") && board.Upcoming.Single().Page.Needs == needs,
-            "tracked chores keep their steps while the live pond request is offered");
+        board.Sync(new Index(chores.Append(Site(needs))));
+        check(board.Active.Length == 0 && board.Upcoming.Single().Page.Needs == needs,
+            "a legacy chore cannot displace a live pond request");
         check(!WorldCompletion.SiteRequest(1, needs) && !WorldCompletion.SiteRequest(0, Array.Empty<Requirement>()),
             "unfinished sites and empty requests do not create deliveries");
-        board.Switch(true);
-        check(board.Untrack(chores[0].Id) && board.Active.Length == 0 && board.Upcoming.Single().Id == Site(needs).Id,
-            "untracking a routine job does not put it back in Upcoming");
 
         const string pack = "FlashShifter.StardewValleyExpandedCP_";
         const string wine = "!BUILDINGS_CONSTRUCTED All FlashShifter.StardewValleyExpandedCP_Winery 1 10 true, PLAYER_HAS_SEEN_EVENT Any 8402752";

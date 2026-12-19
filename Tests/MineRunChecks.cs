@@ -114,16 +114,16 @@ internal static class MineRunChecks
     {
         Page shortRun = Example("20"), longRun = Example("QiChallenge5", 99);
         var shop = JournalRow("quest:shop", "Buy supplies") with { Trip = new("Desert", Minutes: 20) };
-        var effort = new TaskEffort(new Index(new[] { shop, shortRun, longRun }, false), new());
+        var effort = new TaskEffort(new Index(new[] { shop, shortRun, longRun }));
         check(effort.Estimate(shop).Tier < effort.Estimate(shortRun).Tier &&
             effort.Estimate(shortRun).Work < effort.Estimate(longRun).Work &&
             effort.Estimate(longRun).Work == effort.Estimate(Example("QiChallenge5")).Work,
             "Upcoming compares fresh attempts independently of the previous best");
         var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
-        board.Publish(new Index(new[] { shortRun }, false), Desert);
-        board.Publish(new Index(new[] { shortRun, shop }, false), Desert with { Time = 810 });
-        check(board.Rows.Select(r => r.Id).SequenceEqual(new[] { shop.Id, shortRun.Id }),
-            "insert newly available errands before an already published descent");
+        board.Publish(new Index(new[] { shortRun }), Desert);
+        board.Publish(new Index(new[] { shortRun, shop }), Desert with { Time = 810 });
+        check(board.Rows.Single().Id == shortRun.Id,
+            "a newly available shop errand leaves the current descent alone");
         check(RoutePlanner.Plan(Desert, new[] { longRun, shop }, true) == null &&
             RoutePlanner.Plan(Desert, new[] { longRun, shop })?.Path.Order.Last() == longRun &&
             RoutePlanner.Plan(Desert, new[] { longRun, shortRun }) == null &&
@@ -165,27 +165,25 @@ internal static class MineRunChecks
         var daily = Example("DesertFestivalMarlon2");
         var longRun = Example("QiChallenge5");
         void Publish(TravelState state, params Page[] jobs) =>
-            board.Publish(new Index(jobs, false, dayOfMonth: state.Day, here: state.Origin), state);
+            board.Publish(new Index(jobs, dayOfMonth: state.Day, here: state.Origin), state);
         bool Shows(string title) => board.Rows.SelectMany(r => r.Directions()).Any(line => line.Contains(title));
-        Publish(Desert, shortRun, secret);
+        Publish(Desert, shortRun, secret with { Locked = "Missing clue" });
         check(board.Rows.Single().Id == shortRun.Id && !Shows(secret.Title) && !Shows("100") && Shows("No eating"),
-            "a secret cannot lengthen the short trip or leak through shared directions, team restrictions still apply");
-        Publish(Desert, shortRun, daily, longRun, secret);
+            "a missing clue cannot lengthen a short trip and team restrictions still apply");
+        Publish(Desert, shortRun, daily, longRun);
         check(board.Rows.Single().Id == longRun.Id && board.Rows.Single().Together == 1 && Shows(daily.Title) &&
             Shows(shortRun.Title) && !Shows(secret.Title), "share the daily descent and ordinary journal within a longer run");
-        board.ToggleSubject(Subject.Secrets);
-        check(Shows(secret.Title), "reveal the note objective only after explicit opt-in");
-        board.ToggleSubject(Subject.Journal);
-        check(!board.HasTrip && !Shows(secret.Title), "revealing clues does not bypass disabled quests");
-        board.ToggleSubject(Subject.Journal);
-        board.ToggleSubject(Subject.Secrets);
-        check(!Shows(secret.Title), "revoke the reveal while the group is active");
-        prefs.Dismissed.Add(daily.Id);
         Publish(Desert, shortRun, daily, longRun, secret);
-        check(!Shows(daily.Title), "no dismissed deadline in the active group");
-        prefs.Dismissed.Clear();
+        check(Shows(secret.Title) && Shows(daily.Title), "a confirmed note objective shares the existing long descent");
+        board.ToggleSubject(Subject.Journal);
+        check(!board.HasTrip && !Shows(secret.Title), "the note objective respects disabled quests");
+        board.ToggleSubject(Subject.Journal);
+        check(Shows(secret.Title), "restoring the journal resumes the verified note objective");
+        Publish(Desert, shortRun, longRun, secret);
+        check(!Shows(daily.Title) && Shows(shortRun.Title), "a withdrawn deadline leaves the ordinary descent intact");
         Publish(Desert, shortRun, daily, longRun, secret);
-        check(board.SkipStop(longRun.Id) && !board.HasTrip, "skip one group without resurrecting shorter versions");
+        check(board.Rows is [var descent] && descent.Page.Mine?.Goal == 100 && board.SkipStop(descent.Id) && !board.HasTrip,
+            "skip one group without resurrecting shorter versions");
         Publish(Desert, shortRun, daily, Example("QiChallenge5", 1), secret);
         check(!board.HasTrip, "a deliberate skip survives a changing counter");
         var next = Desert with { Day = 16 };

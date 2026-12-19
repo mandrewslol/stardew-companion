@@ -30,7 +30,6 @@ internal sealed class Session : IDisposable
     private bool earlyRows, reportedRows;
     private int startupTicks;
     private bool full, indexed;
-    private bool lastWalkthrough;
     private bool modeChanged;
     private int checkedRevision = -1;
     private volatile bool invalidated;
@@ -42,20 +41,17 @@ internal sealed class Session : IDisposable
     private (bool Daily, int Boards, int Offers, int Quests) lastBoards;
     private (int Year, string Season, int Day, int Time, string Map, int Scenes, int Mail, int Orders, int? Gold) lastProgress;
     private bool loggedFull;
-    private int visibilityRevision;
-    private Page[] pages = Array.Empty<Page>();
+    private int pageCount;
     private bool readOnly, writing;
     public bool Closed { get; private set; }
     public Preferences Prefs { get; private set; } = new();
-    public Index Book { get; private set; } = new(Array.Empty<Page>(), false);
-    public bool Revealed { get; private set; }
-    public Subject? Only { get; private set; }
+    public Index Book { get; private set; } = new(Array.Empty<Page>());
     public bool Current => !Closed && ModEntry.Live && !Game1.eventUp && Context.ScreenId == screen &&
         ReferenceEquals(player, Game1.player) && farm == Game1.uniqueIDForThisGame && farmerId == player.UniqueMultiplayerID;
     public string Here => Game1.currentLocation?.Name ?? "";
     public bool Partial { get; private set; }
     public bool Indexed => indexed;
-    public bool RouteReady => (indexed || !full && Board.Walkthrough) && published &&
+    public bool RouteReady => (indexed || !full) && published &&
         !RouteOutdated && !WaitingForStorage && !job.Running && Current;
     private bool outdated = true;
     // During the debounce an unrelated chest change should not keep a
@@ -63,9 +59,10 @@ internal sealed class Session : IDisposable
     private bool WaitingForStorage => storageQueued && !storageRetry;
     public bool RouteOutdated => (outdated && !earlyRows) || invalidated || dirty || modeChanged ||
         WaitingForStorage && (Board.CurrentPrep != null || Board.CurrentTrip is { } trip &&
-            (trip.Path.Pickups.Length != 0 || Array.Exists(trip.Path.Order, p => p.CartFor.Length > 0 || p.Harvest != null)));
-    public string Notice => readOnly ? "Preferences in memory only" : full && !indexed ? "Reading the full guide..." : Partial ? "Partial coverage" :
-        pages.Length == 0 ? "Reading your farm..." : job.Running ? "Refreshing..." : "";
+            (trip.Path.Pickups.Length != 0 ||
+                Array.Exists(trip.Path.Order, p => p.CartFor.Length > 0 || p.Harvest != null || p.Search != null)));
+    public string Notice => readOnly ? "Preferences in memory only" : full && !indexed ? "Checking your progress..." : Partial ? "Partial coverage" :
+        pageCount == 0 ? "Reading your farm..." : job.Running ? "Refreshing..." : "";
     public TaskBoard Board { get; }
     public PanelDrag Drag { get; }
     public TaskOverlay Overlay { get; }
@@ -85,16 +82,15 @@ internal sealed class Session : IDisposable
                 else
                 {
                     Prefs = value;
-                    Prefs.TaskIds = Prefs.TaskIds.Distinct(StringComparer.Ordinal).ToList();
                 }
             }
         }
         catch { readOnly = true; }
+        Prefs.StartAutomaticPanel();
         Prefs.PanelRows = Math.Clamp(Prefs.PanelRows, PanelLayout.MinRows, PanelLayout.MaxSavedRows);
         Prefs.ForecastDays = Math.Clamp(Prefs.ForecastDays, 1, 7);
         Drag = new PanelDrag(Prefs, helper.ModRegistry.IsLoaded("spacechase0.ExperienceBars"));
-        Board = new TaskBoard(Prefs, Persist);
-        lastWalkthrough = Board.Walkthrough;
+        Board = new TaskBoard(Prefs);
         full = ScanScope.Full(Board);
         log.Log($"World frame drawn and player control available. Starting {(full ? "guide" : "panel")} scan.", LogLevel.Trace);
         Overlay = new TaskOverlay(this);
@@ -148,8 +144,6 @@ internal sealed class Session : IDisposable
         if (Closed) return;
         Closed = true;
         Suspend();
-        Revealed = false;
-        Only = null;
         eventCache.Clear();
         storyCache.Clear();
     }
@@ -160,20 +154,11 @@ internal sealed class Session : IDisposable
         Board.InterruptGuide(day);
         if (day) baseline = true;
     }
-    public void Reveal(bool show, Subject? only = null)
-    {
-        visibilityRevision++;
-        if (!show) Prefs.SecretsEnabled = false;
-        Revealed = show;
-        Only = show ? only : null;
-        Book = new Index(pages, show, Book, Only, visibilityChange: true, dayOfMonth: Book.DayOfMonth, here: Book.Here);
-        Board.Sync(Book);
-    }
     public void CycleHud()
     {
         Drag.Cancel();
         Prefs.Collapsed = !Prefs.Collapsed;
-        if (!Prefs.Collapsed || !Board.CommitSnoozes()) SaveLayout();
+        SaveLayout();
     }
     public void Save()
     {
@@ -188,14 +173,6 @@ internal sealed class Session : IDisposable
         if (rescan)
         {
             Refresh();
-            if (lastWalkthrough != Board.Walkthrough)
-            {
-                // Switching modes changes which providers are needed. Don't
-                // wait for the inventory debounce or publish an old scan.
-                lastWalkthrough = Board.Walkthrough;
-                modeChanged = true;
-                lastScan = 0;
-            }
             if (!full && ScanScope.Full(Board)) OpenSettings();
         }
         if (readOnly || !Current) return;
@@ -390,6 +367,8 @@ internal sealed class Session : IDisposable
             stamp.Add(quest.completed.Value);
             stamp.Add(quest.destroy.Value);
             stamp.Add(quest.daysLeft.Value);
+            stamp.Add(quest.dailyQuest.Value);
+            stamp.Add(quest.dayQuestAccepted.Value);
             if (quest.id.Value == "20") stamp.Add(player.hasOrWillReceiveMail("QiChallengeComplete"));
             if (quest.id.Value == "30")
             {
@@ -399,7 +378,12 @@ internal sealed class Session : IDisposable
             switch (quest)
             {
                 case FishingQuest fish: stamp.Add(fish.numberFished.Value); break;
-                case ResourceCollectionQuest resource: stamp.Add(resource.numberCollected.Value); break;
+                case ResourceCollectionQuest resource:
+                    stamp.Add(resource.ItemId.Value);
+                    stamp.Add(resource.number.Value);
+                    stamp.Add(resource.numberCollected.Value);
+                    stamp.Add(resource.target.Value);
+                    break;
                 case SlayMonsterQuest slay:
                     stamp.Add(slay.monsterName.Value);
                     stamp.Add(slay.numberToKill.Value);
@@ -534,7 +518,7 @@ internal sealed class Session : IDisposable
     }
     private void Advance(uint tick)
     {
-        bool guide = Game1.activeClickableMenu is CompanionConfig or JournalMenu;
+        bool guide = Game1.activeClickableMenu is CompanionConfig;
         if (guide && !full) OpenSettings();
         if (full && !guide && checkedRevision != Board.Revision)
         {
@@ -552,7 +536,6 @@ internal sealed class Session : IDisposable
             StopScan();
             modeChanged = false;
         }
-        if (!guide && !Prefs.PanelVisible && !Board.Walkthrough && !job.Running) return;
         try
         {
             if (Prefs.CartAlerts && cart.Observe(tick))
@@ -586,11 +569,9 @@ internal sealed class Session : IDisposable
             // Repeated changes during a scan can otherwise restart the same
             // expensive providers every frame. Retry the first one immediately.
             if (!guide && unchecked(tick - discardedAt) < discardDelay) return;
-            // A paused single-player menu with a published snapshot can wait for
-            // a real change. Multiplayer may still be advancing on another screen.
-            // A routing failure needs another observation even in a paused
-            // menu. Use the ordinary periodic interval, never a retry per frame.
-            bool paused = guide && !Context.IsMultiplayer && !(retryRouting && Board.Walkthrough);
+            // A paused menu can wait for a real change unless a routing
+            // failure needs another observation at the usual interval.
+            bool paused = guide && !retryRouting;
             if (!ScanScope.Due(tick, lastScan, dirty || storageQueued, paused, indexed)) return;
             if (!checkJournal) dirty |= JournalChanged();
             checkedJournalAt = tick;
@@ -601,7 +582,7 @@ internal sealed class Session : IDisposable
         }
         // Spend a little more of an update on the first panel. A paused
         // single-player menu can use more without advancing the world.
-        double budget = guide && !Context.IsMultiplayer ? 6.0 : traces == 0 ? 4.0 : 1.6;
+        double budget = guide ? 6.0 : traces == 0 ? 4.0 : 1.6;
         if (!reportedRows) startupTicks++;
         bool complete = job.Advance(budget);
         if (!reportedRows && (earlyRows || published) && Board.Rows.Length != 0)
@@ -627,7 +608,7 @@ internal sealed class Session : IDisposable
                 loggedFull |= indexed;
                 log.Log($"Scan {traces} ({(indexed ? "guide" : "panel")}) published across {job.Slices} updates. " +
                     $"Work {job.TotalMs:F1} ms, longest update {job.LongestMs:F1} ms, " +
-                    $"rows={pages.Length}, event assets={eventCache.Count}, partial={Partial}.", LogLevel.Trace);
+                    $"rows={pageCount}, event assets={eventCache.Count}, partial={Partial}.", LogLevel.Trace);
             }
         }
     }
@@ -639,12 +620,6 @@ internal sealed class Session : IDisposable
         if (Stale()) yield break;
         var scanner = new Scanner(helper, player, eventCache, Warn, Prefs, full, cart, storyCache);
         bool AllowEarlyRows() => traces == 0 && !earlyRows && Prefs.PanelVisible && Board.Enabled(Subject.Journal) &&
-            !(Prefs.Walkthrough && Prefs.SecretsEnabled && Board.Enabled(Subject.Events) && Board.Enabled(Subject.People) &&
-                (Prefs.FocusedPeople.Contains("Victor") || Prefs.FocusedPeople.Contains("Olivia") ||
-                 Prefs.FocusedPeople.Contains("Claire") ||
-                 player.eventsSeen.Contains(ExpandedFish.Election) && player.eventsSeen.Contains("6665293") &&
-                 !player.eventsSeen.Contains(Emporium.Meeting) && (Prefs.FocusedPeople.Contains("Pierre") ||
-                 Prefs.FocusedPeople.Contains("Caroline") || Prefs.FocusedPeople.Contains("Abigail")))) &&
             Game1.activeClickableMenu == null;
         scanner.FirstPanel = AllowEarlyRows();
         using (var steps = scanner.Run().GetEnumerator())
@@ -664,12 +639,11 @@ internal sealed class Session : IDisposable
         var snapshot = scanner.Pages.ToArray();
         yield return 0;
         if (Stale()) yield break;
-        int revision = visibilityRevision;
-        Index PrepareIndex() => new(snapshot, Revealed, baseline || scanner.Partial || scanner.SkippedRecords ? null : Book,
-            Only, dayOfMonth: Game1.dayOfMonth, here: Here);
+        Index PrepareIndex() => new(snapshot, baseline || scanner.Partial || scanner.SkippedRecords ? null : Book,
+            dayOfMonth: Game1.dayOfMonth, here: Here);
         var next = PrepareIndex();
         yield return 0;
-        if (Stale() || revision != visibilityRevision) yield break;
+        if (Stale()) yield break;
         if (scanner.HarvestChanged() || scanner.GuildChanged() || scanner.RidgePathsChanged() ||
             scanner.EmporiumChanged() || scanner.VineyardChanged() || scanner.StoreChanged() || scanner.LedgerChanged() ||
             scanner.StarfruitChanged() || scanner.ApplesChanged() || scanner.VictorChanged() ||
@@ -681,20 +655,20 @@ internal sealed class Session : IDisposable
         // A recipient can leave between the provider pass and this last
         // update. Reindex only if the final observations changed a row.
         if (scanner.ReviewMeetings(snapshot)) next = PrepareIndex();
-        if (Stale() || revision != visibilityRevision) yield break;
+        if (Stale()) yield break;
         var travel = scanner.Travel(next.Here);
-        if (Stale() || revision != visibilityRevision || InputsChanged()) yield break;
+        if (Stale() || InputsChanged()) yield break;
         if (DonationsChanged(scanner.StoreDonations))
         {
             dirty = true;
             yield break;
         }
-        if (Stale() || revision != visibilityRevision) yield break;
+        if (Stale()) yield break;
         // Storage changed again during the retry. Keep ordinary visits and
         // backpack deliveries, then recheck storage on the next refresh.
         if (storageQueued) travel.Items.DropStored();
         storageRetry = storageQueued;
-        pages = snapshot;
+        pageCount = snapshot.Length;
         storeDonations = scanner.StoreDonations;
         indexed = full;
         retryRouting = travel.Partial;

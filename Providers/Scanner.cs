@@ -7,14 +7,11 @@ internal sealed partial class Scanner
 {
     private readonly IModHelper helper;
     private readonly Farmer p;
-    private readonly HashSet<string> tracked;
     private readonly bool full;
     private HashSet<string> requiredItems = new(StringComparer.Ordinal);
-    private bool Tracked(string id) => tracked.Contains(id);
     // Farmer.Money calls FarmerTeam.GetMoney, which may create a multiplayer wallet.
     private readonly int? funds;
     private readonly Dictionary<string, string[]> eventCache;
-    private bool vineyardEvening;
     private readonly StoryCache storyCache;
     private readonly Action<string, Exception> warn;
     private readonly List<GameLocation> locations = new();
@@ -34,7 +31,6 @@ internal sealed partial class Scanner
         prefs = preferences;
         storyCache = stories;
         cart = cartStock;
-        tracked = prefs.TaskIds.ToHashSet(StringComparer.Ordinal);
         this.helper = helper;
         this.p = p;
         funds = Wallet(p);
@@ -122,9 +118,9 @@ internal sealed partial class Scanner
     public TravelState Travel(string origin)
     {
         stock.Detach();
-        var access = full || prefs.Walkthrough ? ReadTravelAccess() : default;
+        var access = ReadTravelAccess();
         return new(RouteFacts.Origin(origin), time, day, stock, funds, Mod("FlashShifter.StardewValleyExpandedCP"),
-            Partial, access, season, Game1.year) { GuildTally = guildTally, Community = communityBranch, ObservedRisk = storyRisk,
+            Partial, access, season, Game1.year) { GuildTally = guildTally, Community = communityBranch,
                 FreeSlots = Math.Max(0, p.MaxItems - p.Items.Count(i => i != null)) };
     }
     internal bool FirstPanel { get; set; }
@@ -173,16 +169,6 @@ internal sealed partial class Scanner
             catch (Exception ex) { stock.Complete = false; Error("interiors", ex); }
             if (i % 32 == 31) yield return 0;
         }
-        IEnumerable<int> PanelUnlocks()
-        {
-            Milestones();
-            yield return 0;
-        }
-        IEnumerable<int> PanelRoutes()
-        {
-            if (prefs.Walkthrough)
-                foreach (int step in Routes()) yield return step;
-        }
         IEnumerable<int> ResolveEntries()
         {
             if (journalEntries == null) yield break;
@@ -201,8 +187,6 @@ internal sealed partial class Scanner
             bool layoutUnlocked = host.eventsSeen.Contains(ExpandedFish.Election);
             Func<string, bool> seen = p.eventsSeen.Contains;
             Func<string, bool> mail = Has;
-            bool protect = Vineyard.Protect(Context.IsMainPlayer, seen, mail, vineyardEvening,
-                prefs.Dismissed.Contains(Vineyard.NightPage) || prefs.Snoozed.Contains(Vineyard.NightPage));
             string vineyardOrder = journalOrders.GetValueOrDefault(Vineyard.Order, Vineyard.OrderPage);
             bool starfruit = ExpandedStoryInstalled();
             var morris = communityBranch == CommunityBranch.Joja ? ReadMorrisProjects() : null;
@@ -231,7 +215,7 @@ internal sealed partial class Scanner
                     if (morris != null) page = morris.Guide(page, communityBranch, seen, communityRepairs, changedMorris);
                     if (firstYear is { } year && confirmedMorrisShop && page.Id == MorrisStory.ShopPage)
                         page = MorrisStory.Review(page, promotion, seen(FirstYear.Promotion), year.Morris, !year.SocialClosed);
-                    page = Vineyard.Guide(page, communityBranch, !path.Farmhand, seen, mail, protect, vineyardOrder);
+                    page = Vineyard.Guide(page, communityBranch, !path.Farmhand, seen, mail, vineyardOrder);
                     if (applesScan is { } apples)
                         page = ApplesStory.Guide(page, communityBranch, apples, seen);
                     if (victorPoints is { } points)
@@ -242,11 +226,15 @@ internal sealed partial class Scanner
                         applesReward, applesOrder, applesDone) : page;
                 }
         }
+        // The compact item index starts from live requirements, including
+        // boat repairs, puzzle supplies and island projects.
         var providers = full
             ? new Func<IEnumerable<int>>[] { World, Journal, Calendar, People, Bundles, Buildings, Collections, Recipes,
                 Events, ResolveEntries, Progress, ExpansionSecrets, Secrets, StoryCatalogue, PackGoals, Walnuts, WorldGoals, Perfection,
                 AchievementPages, ReviewExpandedPaths, TravelingCart, ApplySeasons, FieldVisits, SeedVisits, CavernVisits, Routes }
-            : new Func<IEnumerable<int>>[] { World, Journal, Bundles, PanelUnlocks, Collections, Recipes, Events, ResolveEntries, TravelingCart, ApplySeasons, FieldVisits, SeedVisits, CavernVisits, PanelRoutes };
+            : new Func<IEnumerable<int>>[] { World, Journal, Calendar, Bundles, Buildings, Events, ResolveEntries,
+                Progress, ExpansionSecrets, Secrets, StoryCatalogue, WorldGoals, Collections, Recipes,
+                ReviewExpandedPaths, TravelingCart, ApplySeasons, FieldVisits, SeedVisits, CavernVisits, Routes };
         foreach (var provider in providers)
         {
             IEnumerator<int> work;

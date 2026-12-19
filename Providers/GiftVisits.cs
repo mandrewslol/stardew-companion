@@ -13,8 +13,7 @@ internal sealed partial class Scanner
 
     private void ObserveGifts(string key, string name, NPC npc, string map, int close, bool birthday, string tastes)
     {
-        if (giftQuest < 0 && giftOrder < 0 || prefs.HiddenSubjects.Contains(nameof(Subject.People)) ||
-            !prefs.FocusedPeople.Contains(key) || prefs.Dismissed.Contains("person:" + key) ||
+        if (giftQuest < 0 && giftOrder < 0 || !prefs.FocusedPeople.Contains(key) ||
             JournalFestival || LocalWeather(map).Green != false || npc.SimpleNonVillagerNPC || npc.controller != null ||
             key == "Dwarf" && !Game1.MasterPlayer.mailReceived.Contains("HasDwarvishTranslationGuide"))
             return;

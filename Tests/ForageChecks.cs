@@ -54,7 +54,7 @@ internal static class ForageChecks
             NoMap(task with { Days = 1 }) && NoMap(task with { Seasonal = new(1, 1, "Summer", true) }) &&
             NoMap(task with { Needs = new[] { bloom with { Quality = 2 } } }) &&
             NoMap(task with { Needs = new[] { bloom with { LotLabel = "Particular variety" } } }),
-            "no spoiler, preview, quality or variant assumptions");
+            "no inferred forage maps for special tasks, future dates, quality or variant constraints");
         var recipe = new Page("cook:sample", Subject.Cooking, "Soup", "", Item: "(O)Soup",
             Needs: new[] { bloom });
         var soup = bloom with { Id = recipe.Item, Label = recipe.Title, Quantity = 1 };
@@ -67,7 +67,7 @@ internal static class ForageChecks
         var prefs = new Preferences { Walkthrough = true };
         var board = new TaskBoard(prefs);
         var travel = new TravelState("Mountain", 800, 7, new(), 500);
-        void Observe(params Page[] input) => board.Publish(new(input, false), travel);
+        void Observe(params Page[] input) => board.Publish(new(input), travel);
         var flowers = Gather(task with { Id = "flower", Title = "Flower request", Needs = new[] { bloom } });
         var roots = Gather(task with { Id = "roots", Subject = Subject.Bundles, Title = "Root bundle", Options = 1,
             Needs = new[] { herb with { Fresh = false }, bloom with { Id = "(O)Extra", Label = "Other option" } } });
@@ -107,16 +107,16 @@ internal static class ForageChecks
         var appointment = task with { Id = "visit", Action = "Greet", Trip = new("Forest", 1010, 1030),
             Days = 0, Needs = null };
         var waiting = new TaskBoard(new Preferences { Walkthrough = true });
-        waiting.Publish(new Index(new[] { appointment, flowers, roots, coast }, false), travel);
+        waiting.Publish(new Index(new[] { appointment, flowers, roots, coast }), travel);
         check(waiting.CurrentTrip?.Ids.Single() == "visit" && waiting.Rows.Single().Directions()
-            .Any(line => line.Contains("While waiting") && line.Contains("Bloom") && line.Contains("Herb") &&
-                !line.Contains("Other option") && line.Contains("10:00 am")),
-            "a last-day window survives a long wait and suggests local forage with a stopping time");
+            .Any(line => line.Contains("10:10 am") && line.Contains("10:30 am")) &&
+            !waiting.Rows.Single().Directions().Any(line => line.Contains("While waiting") || line.Contains("Bloom")),
+            "give the last-day window and leave the intervening time to the player");
         waiting.Publish(new Index(new[] { appointment, flowers with { Hidden = true },
-            roots with { Uncertain = "Access" }, coast }, false), travel);
+            roots with { Uncertain = "Access" }, coast }), travel);
         check(!waiting.Rows.Single().Directions().Any(line => line.Contains("While waiting")),
             "remote, hidden and uncertain items never appear alongside a scheduled visit");
-        waiting.Publish(new Index(new[] { appointment, flowers }, false), travel with { Time = 950 });
+        waiting.Publish(new Index(new[] { appointment, flowers }), travel with { Time = 950 });
         check(!waiting.Rows.Single().Directions().Any(line => line.Contains("While waiting")),
             "the optional gathering hint disappears before the appointment");
         var deferred = new TaskBoard(new Preferences { Walkthrough = true });
@@ -124,7 +124,7 @@ internal static class ForageChecks
         check(deferred.ShowFirst(new[] { early }, 7, "Farm") && deferred.SkipStop(early.Id) && deferred.Rows.Length == 0,
             "an early route step can be skipped before planning");
         deferred.InterruptGuide(false);
-        deferred.Sync(new(Array.Empty<Page>(), false));
+        deferred.Sync(new(Array.Empty<Page>()));
         deferred.ShowFirst(new[] { early }, 7, "Farm");
         check(deferred.Rows.Length == 0, "an interrupted scan does not undo a same-day skip");
         deferred.InterruptGuide(true);

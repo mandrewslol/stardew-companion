@@ -103,7 +103,7 @@ internal static class SeedChecks
         var run=new SeedRun(engine.Best!,false,4,7,FieldHunt.Deadline(Highlands.Field,state.Access));
         Trip? Permit(Trip t)=>RouteFacts.Access(t,true,false,true,false,false,true,14,true,Id);
         var page=run.Plan(state,Permit)!;
-        check(Valid(page) && !RoutePlanner.Candidate(page,false) && RoutePlanner.Candidate(page,true) &&
+        check(Valid(page) && RoutePlanner.Candidate(page) &&
             run.Plan(state with { Partial=true },Permit)==null && run.Plan(state,_=>null)==null &&
             (run with { Slots=2 }).Plan(state,Permit)==null && !Valid(page with { Hidden=false }) &&
             page.Steps!.Count(s=>s.StartsWith("Search "))==3 && page.Body.Contains(Note) &&
@@ -128,16 +128,16 @@ internal static class SeedChecks
         check(extras.Length==2 && extras.Any(s=>s.Contains("Slime Seed")) && extras.Any(s=>s.Contains("Stalk Seed")) &&
             extras.All(s=>!s.Contains("Fungus")) && Alongside(lead,page,run.Deadline).Length==0 &&
             RoutePlanner.Plan(state,[lead,page])==null,"two along the path, no detour or second trip");
-        var prefs=new Preferences { Walkthrough=true,CategoriesConfigured=true,SecretsEnabled=true };
+        var prefs=new Preferences { Walkthrough=true,CategoriesConfigured=true };
         var board=new TaskBoard(prefs);
-        board.Publish(new Index([page,lead],false,dayOfMonth:14,here:state.Origin),state);
+        board.Publish(new Index([page,lead],dayOfMonth:14,here:state.Origin),state);
         string Notes()=>string.Join(" ",board.Rows.SelectMany(r=>r.Directions()));
         check(board.Rows.Length==1 && board.Rows[0].Id==lead.Id && board.Rows[0].Together==1 &&
             Notes().Contains("Slime Seed") && Notes().Contains("Stalk Seed") && !Notes().Contains("Fungus Seed") &&
             Notes().Contains(Note) && !Notes().Contains(available[0].Tile.ToString()),
             "shared hunt in the walkthrough");
-        board.ToggleSubject(Subject.Secrets);
+        board.Publish(new Index([lead],dayOfMonth:14,here:state.Origin),state);
         check(!Notes().Contains("Slime Seed") && !Notes().Contains("Stalk Seed") && Notes().Contains("Gold Slime Egg"),
-            "hide optional sources instantly");
+            "an unavailable seed run leaves the primary hunt intact");
     }
 }

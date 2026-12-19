@@ -303,6 +303,12 @@ internal sealed partial class Scanner
                 links.AddRange(ItemLinks(f.ItemId.Value));
                 break;
             case ResourceCollectionQuest r:
+                if (r.number.Value <= 0 || r.numberCollected.Value < 0 || string.IsNullOrWhiteSpace(r.ItemId.Value) ||
+                    string.IsNullOrWhiteSpace(r.target.Value) || r.target.Value == "null")
+                {
+                    uncertain = "Collection terms unconfirmed.";
+                    break;
+                }
                 remaining = Math.Max(0, (long)r.number.Value - r.numberCollected.Value);
                 if (r.numberCollected.Value < r.number.Value) collect = r.ItemId.Value;
                 target = r.target.Value ?? "";
@@ -600,6 +606,19 @@ internal sealed partial class Scanner
             mineRuns[key] = descent;
             steps = descent.Steps().ToList();
         }
+        // Keep the exact accepted requirement. A posting may reuse its ID,
+        // and a fresh pickup must use the outstanding journal counter.
+        if (!board && !q.completed.Value && !q.destroy.Value && locked == "" && uncertain == "" &&
+            q.daysLeft.Value != 1 && !string.IsNullOrWhiteSpace(target) && target != "null")
+        {
+            if (q is ResourceCollectionQuest r && q.GetType() == typeof(ResourceCollectionQuest) &&
+                r.numberCollected.Value >= 0 && r.numberCollected.Value < r.number.Value &&
+                materials is { Length: 1 } && need == null)
+                mineRequests.Add(materials[0]);
+            else if (q is ItemDeliveryQuest d && q.GetType() == typeof(ItemDeliveryQuest) &&
+                need is { Missing: > 0 } && d.number.Value == need.Quantity && Rules.ObjectId(d.ItemId.Value) == need.Id)
+                mineRequests.Add(need);
+        }
         bool noteQuest = !board && id == "30";
         Add(key, noteQuest ? Subject.Secrets : Subject.Journal, title, detail, state, q.completed.Value ? History.Complete : History.Incomplete,
             place, links: links.ToArray(), item: item.Length > 0 ? Rules.ObjectId(item) : "", source: pack, hidden: noteQuest,
@@ -813,7 +832,7 @@ internal sealed partial class Scanner
         bool changed = !done && !failed && (!ChoicesAgree() || vineyard && !MatchesDeed(order, data));
         bool linked = key == RidgePond.Order && !changed && !done && !failed && !timed;
         bool starfruit = key == StarfruitOrder.Key && !board && !changed && !done && !failed && !timed;
-        if (!board && key == StarfruitOrder.Key && prefs.SecretsEnabled) links.Add("event:" + StarfruitStory.Return);
+        if (!board && key == StarfruitOrder.Key) links.Add("event:" + StarfruitStory.Return);
         if (linked) links.UnionWith(LinkedPages());
         bool kitchen = key == FreshOrder.Key && !changed && !done && !failed &&
             order.questState.Value == SpecialOrderStatus.InProgress && data?.OrderType == type &&
@@ -873,7 +892,7 @@ internal sealed partial class Scanner
             journalOrders[key] = taskId;
             int position = Pages.Count;
             Pages.Add(record);
-            if (prefs.SecretsEnabled && !changed && !timed)
+            if (!changed && !timed)
                 Try("forest order", () => Pages[position] = ReadDaia(record, order, data));
             return;
         }
@@ -1225,8 +1244,8 @@ internal sealed partial class Scanner
             Add(taskId, Subject.Journal, title ?? "Special order", text, State.Check, History.Incomplete,
                 source: pack, links: new[] { SpiritRoute.Guide }, guideOnly: true, pack: pack, catalogue: !optional,
                 current: count, target: valid ? 5 : null,
-                goalSteps: count is >= 0 and < 5 && prefs.SecretsEnabled ? new[] { SpiritRoute.Guide } : null);
-            if (count is >= 0 and < 5 && prefs.SecretsEnabled)
+                goalSteps: count is >= 0 and < 5 ? new[] { SpiritRoute.Guide } : null);
+            if (count is >= 0 and < 5)
                 Try("realm route", () => ReadFlames(taskId, count.Value));
             return;
         }

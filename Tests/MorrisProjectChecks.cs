@@ -88,8 +88,8 @@ internal static class MorrisProjectChecks
             foreach (var branch in Enum.GetValues<CommunityBranch>())
                 if (branch != joja) check(Guide(host, id, branch).GoalSteps == null, "no Morris shortcut on " + branch + id);
             check(Guide(host, id, changed: ["event:" + id]).GoalSteps == null, "changed Morris page " + id);
-            check(!MorrisProjects.Reference(Scene(id) with { Hidden = false }) && !MorrisProjects.Reference(Scene(id)),
-                "never retain ordinary or unreviewed scenes " + id);
+            check(Scene(id).GoalSteps == null && Scene(id).Trip == null,
+                "an unreviewed scene cannot offer its own route " + id);
         }
         var early = host with { ProjectsDone = false };
         var dormant = Scene(start) with { Body = "Guide\n\n" + Townhouse.Advice(start) };
@@ -130,11 +130,11 @@ internal static class MorrisProjectChecks
                 !MorrisProjects.Counter("MorrisTod", "item_iron_bar", null, n, 60) &&
                 !MorrisProjects.Counter("MorrisTod", "item_iron_bar", "(O)335", n, 61), "exact bar counter " + n);
 
-        // Include the later chain and a tempting, unrelated trip. Follow must
-        // find the real journal generation even from an Unlocks-only search.
+        // An unrelated farm errand can be the current trip, but it cannot
+        // satisfy a prerequisite of the later Morris scenes.
         var lights = new HashSet<string> { "908072", "908073", "908074", "908076", "908078", "908090" };
         var nexus = PackGoals.Nexus(joja, true, lights.Contains, new(lights.Contains, _ => true, _ => false));
-        TaskBoard Board(MorrisProjects story, string? live, string? task = null, bool reveal = true, bool scoped = false)
+        TaskBoard Board(MorrisProjects story, string? live, string? task = null, bool farmErrand = true)
         {
             var chain = new[] { "5553214", "5553210", "6665297", "6665296", "6665295", "6665294", "6665293",
                 "6665292", election, desk, update, start, offer, news }.Select(id =>
@@ -144,9 +144,10 @@ internal static class MorrisProjectChecks
             chain.Add(new(person, Subject.People, "Morris", "", History: History.Incomplete));
             if (task != null) chain.Add(new(task, task.StartsWith("order:") ? Subject.Journal : Subject.Bundles,
                 task, "", State.Today, History.Incomplete, "Town", Action: "Visit", Trip: new("Town")));
-            chain.Add(new("extra", Subject.Journal, "Other", "", State.Now, History.Incomplete, "Farm", Action: "Other", Trip: new("Farm")));
-            var board = new TaskBoard(new() { CategoriesConfigured = true, SecretsEnabled = reveal, FocusedPeople = { "MorrisTod" } });
-            board.Publish(new Index(chain, reveal, only: scoped ? Subject.Unlocks : null, dayOfMonth: 3),
+            if (farmErrand)
+                chain.Add(new("extra", Subject.Journal, "Other", "", State.Now, History.Incomplete, "Farm", Action: "Other", Trip: new("Farm")));
+            var board = new TaskBoard(new() { CategoriesConfigured = true, FocusedPeople = { "MorrisTod" } });
+            board.Publish(new Index(chain, dayOfMonth: 3),
                 new TravelState("Farm", 950, 3, new(), 600000, Season: "spring") { Community = joja });
             return board;
         }
@@ -168,17 +169,17 @@ internal static class MorrisProjectChecks
         check(Board(theater, start).NextStep(goal).StepId == "event:" + start &&
             Steps(theater with { Host = false }, update, "event:" + start), "personal shop visit after own invitation");
         seen.Add(start);
-        var scoped = Board(team, null, attempt, scoped: true);
+        var scoped = Board(team, null, attempt);
         var next = scoped.NextStep(nexus.Id);
-        check(next.StepId == attempt, "scoped Follow reaches the exact participating journal generation " + next);
-        check(scoped.FollowGoal(nexus.Id) && scoped.CurrentTrip?.Path.Order.Any(p => p.Id == attempt) == true,
-            "scoped Follow keeps the exact journal generation on the trip");
+        check(next.StepId == attempt, "the prerequisite matches the accepted journal generation " + next);
+        check(scoped.Rows.Concat(scoped.Upcoming).Count(p => p.Id == attempt) == 1 &&
+            Board(team, null, attempt, farmErrand: false).Rows.Single().Id == attempt,
+            "the accepted journal generation stays eligible and is recommended when the farm errand is absent");
         scoped.TogglePerson("MorrisTod");
         check(scoped.NextStep(nexus.Id).StepId == null, "Morris focus respected");
         scoped.TogglePerson("MorrisTod");
         scoped.ToggleSubject(Subject.Journal);
-        check(scoped.NextStep(nexus.Id).StepId == null && Board(team, null, attempt, false).NextStep(goal).StepId == null,
-            "journal and secret filters respected");
+        check(scoped.NextStep(nexus.Id).StepId == null, "the accepted order respects the journal filter");
         check(Board(team with { Attempt = null }, null, attempt).NextStep(goal).Explanation.Contains("participation") &&
             Board(team with { TeamActive = false, Attempt = null }, null, attempt).NextStep(goal).Explanation.Contains("already started") &&
             Board(team with { Completed = true }, null, attempt).NextStep(goal).Explanation.Contains("silently"),

@@ -96,7 +96,7 @@ internal static class FieldHuntChecks
             check(job!=null && Valid(job) && job.Current==0 && job.Trip!.Minutes==fight[i]+40 &&
                 job.Steps!.Any(m=>m.Contains(target.ToString())) && job.Needs==null &&
                 job.Steps!.Any(m=>m.Contains(LegendaryTrio.Drops[i].Name)) &&
-                RoutePlanner.Candidate(job,false),"verified hunt "+i);
+                RoutePlanner.Candidate(job),"verified hunt "+i);
             var visit=job!.Trip!;
             int home=RouteTravel.TravelMinutes(r.Map,"Farm",start.Access);
             for (int j=0;j<120;j++)
@@ -121,7 +121,7 @@ internal static class FieldHuntChecks
                 RoutePlanner.Search(start,[nearby,job])?.Ids.SequenceEqual([nearby.Id,id])==true,
                 "finish the approach errand first "+i);
             var board=new TaskBoard(new Preferences { Walkthrough=true,CategoriesConfigured=true });
-            board.Publish(new Index([job,nearby],false,dayOfMonth:14,here:entrance[i]),start);
+            board.Publish(new Index([job,nearby],dayOfMonth:14,here:entrance[i]),start);
             check(board.Rows.Length==2 && board.Rows[1].Id==id &&
                 board.Rows[1].Directions().Any(d=>d.Contains(target.ToString())) &&
                 board.Rows[1].Directions().Any(d=>d.Contains(LegendaryTrio.Drops[i].Name)) &&

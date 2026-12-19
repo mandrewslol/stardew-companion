@@ -109,9 +109,9 @@ internal static class WizardChecks
         var stalled = new GuideProgress();
         var first = Search(jelly, 55);
         stalled.Follow(Here, RoutePlanner.Plan(Here, new[] { first }), null);
-        stalled.Check(new Index(new[] { first }, false), Here with { Time = 2000 });
+        stalled.Check(new Index(new[] { first }), Here with { Time = 2000 });
         check(stalled.Deferred(jelly.Id), "let a failed search rest");
-        stalled.Check(new Index(new[] { Search(killed, 55) }, false), Here with { Time = 2010 });
+        stalled.Check(new Index(new[] { Search(killed, 55) }), Here with { Time = 2010 });
         check(!stalled.Deferred(jelly.Id), "actual slay credit allows a fresh attempt");
     }
 }

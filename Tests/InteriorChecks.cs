@@ -102,6 +102,6 @@ internal static class InteriorChecks
             EventRules.Suggest(facts, "719926", scene, true, true, false, false) &&
             !EventRules.Suggest(facts, "719926", scene, false, true, false, false) &&
             Sunroom(facts with { Points = _ => 499 }).Locked != "" && Sunroom(facts with { Day = 3 }).Locked != "",
-            "sunroom event keeps the spoiler and focus gates, requires the actual door, even in winter");
+            "the sunroom event requires Caroline's friendship and door access even in winter");
     }
 }

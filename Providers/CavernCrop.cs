@@ -17,7 +17,7 @@ internal sealed partial class Scanner
     private static bool ShrineActive() => Game1.netWorldState.Value.hasWorldStateID(CavernCrop.Betrayal);
     private bool FriendlyShadows() => Mod("FlashShifter.SVECode") && CavernCrop.Friendly(TruceSeen(),ShrineActive());
 
-    private bool CavernAccess() => cavernNeeds.Root && prefs.SecretsEnabled && !JournalFestival &&
+    private bool CavernAccess() => cavernNeeds.Root && !JournalFestival &&
         FieldSpawns() && helper.ModRegistry.Get("FlashShifter.SVECode")?.Manifest.Version.ToString()=="1.15.11" &&
         JournalVisited(Highlands.Cave) && InteriorAccess(Highlands.Cave) && Armed();
 

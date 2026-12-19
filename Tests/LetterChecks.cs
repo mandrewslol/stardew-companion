@@ -135,12 +135,12 @@ internal static class LetterChecks
             new SharedActions().Attach(claim,900,queuePages,_=>true)?.Single()==second &&
             new SharedActions().Attach(claim,900,queuePages,p=>p.Id!=second.Id)==null,
             "separate entry, house and mailbox stops");
-        var board=new TaskBoard(new Preferences {Walkthrough=true,CategoriesConfigured=true,SecretsEnabled=true});
-        void Show(params Page[] pages)=>board.Publish(new Index(pages,false,dayOfMonth:1,here:origin.Origin),origin);
+        var board=new TaskBoard(new Preferences {Walkthrough=true,CategoriesConfigured=true});
+        void Show(params Page[] pages)=>board.Publish(new Index(pages,dayOfMonth:1,here:origin.Origin),origin);
         string Notes()=>string.Join(" ",board.Rows.SelectMany(row=>row.Directions()).Concat(board.Rows.Select(r=>r.Title)));
         Show(visit,other,Visit("1337001"));
         check(board.Rows.Length==1 && board.Rows[0].Together==1 && Notes().Contains(visit.Title) &&
-            Notes().Contains(other.Title) && !Notes().Contains("Marlon"),"group opt-in mail visits "+Notes());
+            Notes().Contains(other.Title) && !Notes().Contains("Marlon"),"group eligible mail visits "+Notes());
         var home=Visit("1105729");
         var follow=new Page("test:ship",Subject.Farm,"Return","",State.Today,History.Incomplete,"Farm",
             Action:"Visit",Trip:new("Farm"));
@@ -170,8 +170,7 @@ internal static class LetterChecks
         Show(claim,second);
         check(board.Rows.Length==1 && board.Rows[0].Together==1 && Notes().Contains(claim.Title),
             "confirmed delivery rejoins the mailbox on refresh");
-        board.ToggleSubject(Subject.Secrets);
-        Show(claim,second);
-        check(board.Rows.Length==0,"no letter leakage");
+        Show();
+        check(board.Rows.Length==0,"an empty mailbox clears the shared instructions");
     }
 }

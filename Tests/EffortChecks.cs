@@ -12,7 +12,7 @@ internal static class EffortChecks
         Page Item(string id, Supply supply) => new("item:(O)" + id, Subject.Items, id, "", Item: "(O)" + id, Supply: supply);
         string First(params Page[] pages)
         {
-            board.Sync(new Index(pages, false, here: "Town"));
+            board.Sync(new Index(pages, here: "Town"));
             return board.Upcoming.First().Id;
         }
         var large = Goal("bulk", Need("388", 40));
@@ -47,25 +47,25 @@ internal static class EffortChecks
         var recipe = new Page("craft:wire", Subject.Crafting, "Wire", "", History: History.Complete,
             Item: "(O)wire", Needs: new[] { Need("ore", 10) with { Bag = 40 } }, Yield: 5);
         var wire = Item("wire", new()) with { Links = new[] { recipe.Id } };
-        var snapshot = new Index(new[] { wire, recipe, order }, false);
-        var estimate = new TaskEffort(snapshot, prefs).Estimate(order);
+        var snapshot = new Index(new[] { wire, recipe, order });
+        var estimate = new TaskEffort(snapshot).Estimate(order);
         check(estimate is { Missing: 0, Batches: 4 } && First(order, recipe, wire, rare) == order.Id,
             "a learned five-output recipe covers twenty with four batches");
-        check(ProgressPaths.Steps(snapshot, order, prefs).Any(step => step.Contains("x40")),
+        check(ProgressPaths.Steps(snapshot, order).Any(step => step.Contains("x40")),
             "the displayed collection steps agree with the full batch estimate");
         var sub = recipe with { Id = "craft:ore", Item = "(O)ore", Yield = 2, Needs = new[] { Need("rock", 3) } };
         var noStock = recipe with { Needs = new[] { Need("ore", 10) } };
-        var nested = new TaskEffort(new Index(new[] { sub, noStock }, false), prefs).Estimate(order);
+        var nested = new TaskEffort(new Index(new[] { sub, noStock })).Estimate(order);
         check(nested is { Missing: 60, Batches: 24 }, "nested recipe multipliers reach the actual leaf shortage");
         var back = sub with { Needs = new[] { Need("wire", 1) } };
-        check(new TaskEffort(new Index(new[] { back, noStock }, false), prefs).Estimate(order).Missing > 0,
+        check(new TaskEffort(new Index(new[] { back, noStock })).Estimate(order).Missing > 0,
             "cyclic craft data terminates and gives no free materials");
         var shared = Goal("shared", Need("sample", 4) with { Bag = 5 }, Need("sample", 3) with { Bag = 5 });
-        check(new TaskEffort(snapshot, prefs).Estimate(shared).Missing == 2, "a repeated ingredient cannot spend the same stack twice");
-        check(new TaskEffort(snapshot, prefs).Estimate(Goal("new", Need("wire", 20) with { Fresh = true, Bag = 50 }))
+        check(new TaskEffort(snapshot).Estimate(shared).Missing == 2, "a repeated ingredient cannot spend the same stack twice");
+        check(new TaskEffort(snapshot).Estimate(Goal("new", Need("wire", 20) with { Fresh = true, Bag = 50 }))
             is { Missing: 20, Batches: 0 }, "fresh collection cannot use an old stack or recipe");
         var hidden = recipe with { Hidden = true };
-        check(new TaskEffort(new Index(new[] { hidden }, false), prefs).Estimate(order).Missing == 20,
+        check(new TaskEffort(new Index(new[] { hidden })).Estimate(order).Missing == 20,
             "hidden recipes do not reduce acquisition effort");
         int calls = 0;
         string Localize(string key) { calls++; return "safe"; }

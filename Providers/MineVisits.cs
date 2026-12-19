@@ -9,7 +9,32 @@ namespace StardewCompanion;
 internal sealed partial class Scanner
 {
     private readonly Dictionary<string, MineRun> mineRuns = new(StringComparer.Ordinal);
+    private readonly HashSet<Requirement> mineRequests = new(ReferenceEqualityComparer.Instance);
     private MineAccess? mineAccess;
+
+    // Only the typed quest reader or a live single-item pond request can
+    // nominate a shortage. The museum lists a missing entry without a load.
+    private (Requirement Need, int Category)? MineSupply(Page page)
+    {
+        if (page.Subject is not (Subject.Journal or Subject.Farm or Subject.Museum) ||
+            page.History != History.Incomplete || page.GuideOnly || page.PriorCompletion || page.Posting ||
+            page.Uncertain != "" || page.Locked != "" || page.Days != null || page.DueIn is <= 0 ||
+            page.Seasonal is { Wait: > 0 } || page.Trip != null || page.Options != 0) return null;
+        Requirement need;
+        if (page.Subject == Subject.Museum && page.State == State.Reference && page.Needs == null &&
+            page.Place == TownVisit.Museum && page.Current == 0 && page.Target == 1)
+            need = new(page.Item, page.Title, 1, 0, 0, "");
+        else if (page.Needs is { Length: 1 } needs &&
+            (page.Subject == Subject.Journal && mineRequests.Contains(needs[0]) ||
+             page.Subject == Subject.Farm && page.Id.StartsWith("site:", StringComparison.Ordinal) &&
+             page.Place is "Farm" or "IslandWest" or "Custom_Ridgeside_SummitFarm"))
+            need = needs[0];
+        else return null;
+        if (MineSources.Find(need) is not { } source ||
+            !need.Fresh && readyOutputs.GetValueOrDefault(need.Id) >= need.Missing)
+            return null;
+        return (need, source.Category);
+    }
 
     private bool Armed() => p.Items.OfType<MeleeWeapon>().Any(w => w.GetType() == typeof(MeleeWeapon) &&
         ExistingId(w) is { } id && id.StartsWith("(W)", StringComparison.Ordinal) &&

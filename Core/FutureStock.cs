@@ -8,7 +8,7 @@ internal sealed partial class TaskBoard
 {
     private Dictionary<Lot, FutureUse>? PlanSupplies(TravelState state)
     {
-        if (!Walkthrough || !OutlookReady || firstView) return null;
+        if (!OutlookReady || firstView) return null;
         int horizon = Math.Clamp(prefs.ForecastDays, 1, 7);
         var later = new List<(Requirement Need, int End, string Task)>();
         foreach (Page p in VisibleTasks)

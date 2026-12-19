@@ -66,7 +66,7 @@ internal static class FestivalChecks
             RoutePlanner.Plan(state, new[] { farm, peer }, preserveOrder: true) == null, "bus ends the valley leg");
         var prefs = new Preferences { CategoriesConfigured = true, Walkthrough = true };
         var board = new TaskBoard(prefs);
-        void Show(params Page[] list) => board.Publish(new Index(list, false, dayOfMonth: 15, here: "Farm"), state);
+        void Show(params Page[] list) => board.Publish(new Index(list, dayOfMonth: 15, here: "Farm"), state);
         Show(farm, second);
         check(board.Rows.Length == 1 && board.Rows[0].Together == 0 &&
             board.Rows[0].Directions().Contains(FestivalBoard.Decide) &&

@@ -164,7 +164,7 @@ internal static class EventEligibilityChecks
         var prefs = new Preferences();
         var board = new TaskBoard(prefs);
         board.ToggleSubject(Subject.Events);
-        var index = new Index(pages, true, dayOfMonth: 28);
+        var index = new Index(pages, dayOfMonth: 28);
         board.Sync(index);
         check(index.Pages.Count == 3 && board.Upcoming.Select(x => x.Id).SequenceEqual(new[] { "event:three" }),
             "A guide-only event remains searchable even when it has today's or tomorrow's date");

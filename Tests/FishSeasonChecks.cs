@@ -77,7 +77,7 @@ internal static class FishSeasonChecks
         TaskBoard Board(TravelState clock, params Page[] pages)
         {
             var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
-            board.Publish(new Index([goal, .. pages], false, dayOfMonth: clock.Day, here: clock.Origin), clock);
+            board.Publish(new Index([goal, .. pages], dayOfMonth: clock.Day, here: clock.Origin), clock);
             return board;
         }
         string Text(TaskBoard board) => string.Join(" ", board.Rows.SelectMany(r => r.Directions()));
@@ -87,42 +87,58 @@ internal static class FishSeasonChecks
         var ranked = Board(state, here, last);
         var crowded = Enumerable.Range(0, 65).Select(i => Fish("Local" + i, "Town", null, "600 1230")).Append(last).ToArray();
         var largeGoal = goal with { Links = crowded.Select(p => p.Id).ToArray() };
-        var large = new TaskBoard(new Preferences { CategoriesConfigured = true });
-        large.Publish(new Index([largeGoal, .. crowded], false, dayOfMonth: 28, here: "Town"), state);
-        check(large.Upcoming.Last().Id == last.Id, "the seasonal example is last by manual effort");
-        check(large.NextStep(goal.Id).StepId == last.Id,
-            "F8 considers a seasonal catch below the first 64 by manual effort");
-        large.Publish(new Index([largeGoal, .. crowded.Select(p => p.Id == last.Id ? p :
-            p with { Trip = p.Trip! with { Close = 1300 } })], false, dayOfMonth: 28, here: "Town"), state);
-        check(large.NextStep(goal.Id).StepId?.StartsWith("fish:Local") == true,
-            "a seasonal tie preference cannot displace two feasible goals");
+        TaskBoard LargeBoard(Page[] choices)
+        {
+            var board = new TaskBoard(new Preferences { CategoriesConfigured = true });
+            board.SelectCategory(GuideCategory.Perfection);
+            board.Publish(new Index([largeGoal, .. choices], dayOfMonth: 28, here: "Town"), state);
+            return board;
+        }
+        var large = LargeBoard(crowded);
+        check(large.CurrentTrip?.Ids.Single() == last.Id && large.NextStep(goal.Id).StepId == last.Id,
+            "the fishing goal considers a seasonal catch after 65 local alternatives");
+        var extended = crowded.Select(p => p.Id == last.Id ? p :
+            p with { Trip = p.Trip! with { Close = 1300 } }).ToArray();
+        var competing = LargeBoard(extended);
+        check(RoutePlanner.Plan(state, [extended[0], extended[1]])?.Path.Finish == 1300 &&
+            competing.CurrentTrip?.Ids.Single() == last.Id && competing.NextStep(goal.Id).StepId == last.Id &&
+            Text(competing).Contains(CatchSeason.Note),
+            "the final seasonal window takes priority even when two local catches would fit");
         check(ranked.CurrentTrip?.Ids.Single() == last.Id && ranked.NextStep(goal.Id).StepId == last.Id &&
             ranked.NextStep(goal.Id).Explanation.Contains(CatchSeason.Note) && Text(ranked).Contains(CatchSeason.Note),
-            "last ordinary fishing day wins a competing first catch in Routes and F8");
-        var manual = new TaskBoard(new Preferences { CategoriesConfigured = true });
-        manual.Publish(new Index([goal, last, here], false, dayOfMonth: 28, here: "Town"), state);
-        check(manual.Upcoming.First().Id == here.Id && manual.NextStep(goal.Id).StepId == last.Id &&
-            !manual.Walkthrough && manual.FollowGoal(goal.Id) && manual.CurrentTrip?.Ids.Single() == last.Id,
-            "manual effort order stays local, following Fishing uses the seasonal cast");
+            "the last ordinary fishing day wins a competing first catch and explains why");
+        var early = state with { Day = 3 };
+        var seasonal = Fish("Seasonal", "Beach", CatchSeason.Observe(fish, 1, early.Day, 1, [summer], false));
+        var preferred = Board(early, here, seasonal);
+        check(preferred.CurrentTrip?.Ids.Single() == seasonal.Id && Text(preferred).Contains(CatchSeason.SeasonNote) &&
+            !Text(preferred).Contains(CatchSeason.Note) && !RoutePlanner.Due(seasonal),
+            "an early summer opportunity wins a tie without claiming a deadline");
+        var tomorrow = Board(early with { Day = 4 }, here, seasonal);
+        check(tomorrow.CurrentTrip?.Ids.Single() == here.Id && !Text(tomorrow).Contains(CatchSeason.SeasonNote) &&
+            !Text(tomorrow).Contains(CatchSeason.Note), "yesterday's summer observation cannot break a new tie");
+        check(Board(state, last, here).CurrentTrip?.Ids.Single() == last.Id,
+            "reversing the input order preserves the seasonal choice");
         var urgent = new Page("quest:due", Subject.Journal, "Delivery", "", State.Today, History.Incomplete,
             Action: "Deliver", Days: 0, Trip: new("Town", Close: 1230));
         check(Board(state, last, urgent).CurrentTrip?.Ids.Single() == urgent.Id,
             "a real deadline outranks the seasonal opportunity");
+        check(Board(early, seasonal, urgent).CurrentTrip?.Ids.Single() == urgent.Id,
+            "an early-season preference also yields to a real deadline");
         var midday = Fish("Anytime", "Town", null, "600 1230");
         var afternoon = Fish("Seasonal", "Beach", cutoff, "1300 1800");
         var both = Board(state, afternoon, midday);
-        check(both.CurrentTrip?.Ids.SequenceEqual([midday.Id, afternoon.Id]) == true &&
-            both.NextStep(goal.Id).StepId == midday.Id && Text(both).Contains(CatchSeason.Note),
-            "take a closing local window before the seasonal cast if that makes both fit");
+        check(both.CurrentTrip?.Ids.Single() == afternoon.Id &&
+            both.NextStep(goal.Id).StepId == afternoon.Id && Text(both).Contains(CatchSeason.Note),
+            "the checklist keeps a midday cast separate from a later seasonal window");
         var evening = Fish("Seasonal", "Beach", cutoff, "2000 2300");
         var wait = Board(state, evening, here);
-        check(wait.CurrentTrip?.Ids.First() == here.Id && wait.NextStep(goal.Id).StepId == here.Id &&
-            Board(state, evening).NextStep(goal.Id).StepId == last.Id,
-            "no departure eight hours ahead when a local cast fits now");
+        check(wait.CurrentTrip?.Ids.Single() == evening.Id && wait.NextStep(goal.Id).StepId == evening.Id &&
+            Text(wait).Contains(CatchSeason.Note) && Board(state, evening).NextStep(goal.Id).StepId == evening.Id,
+            "a seasonal evening catch is listed separately from a midday catch");
         var secondWindow = Fish("Anytime", "Town", null, "600 1230 1330 1500");
         var later = Board(state, secondWindow, last);
-        check(later.CurrentTrip?.Ids.SequenceEqual([last.Id, secondWindow.Id]) == true &&
-            later.NextStep(goal.Id).StepId == last.Id, "use an alternate window after a last-day cast");
+        check(later.CurrentTrip?.Ids.Single() == last.Id &&
+            later.NextStep(goal.Id).StepId == last.Id, "a later alternate window cannot extend the current group");
         var request = urgent with { Id = "quest:fish", Title = "Sample", Action = "Go fishing", Trip = last.Trip,
             Needs = [new Requirement(fish, "Example", 2, 0, 0, "", Fresh: true)] };
         var same = Board(state, request, last);
@@ -130,23 +146,22 @@ internal static class FishSeasonChecks
             Text(same).Split(CatchSeason.Note).Length == 2, "one note when a due journal catch leads the shared visit");
         same.ToggleSubject(Subject.Fishing);
         check(same.CurrentTrip?.Ids.Single() == request.Id && !Text(same).Contains(CatchSeason.Note) &&
-            !Text(Board(state, request, last with { Hidden = true })).Contains(CatchSeason.Note) &&
+            !Text(Board(state, request, last with { Locked = "Water closed" })).Contains(CatchSeason.Note) &&
             !Text(Board(state, request, last with { Trip = last.Trip! with { FishArea = "Lake" } })).Contains(CatchSeason.Note),
-            "an unrelated, filtered or concealed catch cannot supply a seasonal warning");
+            "an unrelated, filtered or locked catch cannot supply a seasonal warning");
         var late = Board(state with { Time = 1210 }, here, last);
         check(late.CurrentTrip?.Ids.Single() == here.Id && late.NextStep(goal.Id).StepId == here.Id &&
             !Text(late).Contains(CatchSeason.Note), "no preference after the final feasible departure");
         var stale = Board(state with { Day = 27 }, here, last);
         check(stale.CurrentTrip?.Ids.Single() == here.Id && stale.NextStep(goal.Id).StepId == here.Id &&
             !Text(stale).Contains(CatchSeason.Note), "no stale cutoff on a different day");
-        ranked.Publish(new Index([goal, here, last with { History = History.Complete, Current = 1 }],
-            false, dayOfMonth: 28, here: "Town"), state);
+        ranked.Publish(new Index([goal, here, last with { History = History.Complete, Current = 1 }], dayOfMonth: 28, here: "Town"), state);
         check(ranked.CurrentTrip?.Ids.Single() == here.Id && ranked.NextStep(goal.Id).StepId == here.Id &&
             !Text(ranked).Contains(CatchSeason.Note), "an observed catch retires its own preference");
-        var concealed = Board(state, here, last with { Hidden = true });
-        check(concealed.CurrentTrip?.Ids.Single() == here.Id && concealed.NextStep(goal.Id).StepId == here.Id &&
-            !Text(concealed).Contains(last.Title) && !Text(concealed).Contains(CatchSeason.Note),
-            "unrevealed species cannot influence the plan");
+        var unavailable = Board(state, here, last with { GuideOnly = true });
+        check(unavailable.CurrentTrip?.Ids.Single() == here.Id && unavailable.NextStep(goal.Id).StepId == here.Id &&
+            !Text(unavailable).Contains(last.Title) && !Text(unavailable).Contains(CatchSeason.Note),
+            "a reference without a live catch opportunity cannot influence the plan");
         var filtered = Board(state, last);
         filtered.ToggleSubject(Subject.Fishing);
         check(filtered.CurrentTrip == null && filtered.NextStep(goal.Id).StepId == null &&
@@ -156,16 +171,20 @@ internal static class FishSeasonChecks
         for (int day = 1; day <= 28; day++)
         for (int mask = 0; mask < 16; mask++)
         {
-            bool expected = day == 28 && (mask & (1 << season)) != 0 && (mask & (1 << ((season + 1) % 4))) == 0;
+            bool expected = (mask & (1 << season)) != 0 && (mask & (1 << ((season + 1) % 4))) == 0;
             check((CatchSeason.Observe(fish, season, day, 1, [new(mask, true)], false) != null) == expected,
                 "ordinary catch across the calendar " + season + "/" + day + "/" + mask);
         }
+        check(CatchSeason.Observe(fish, 1, 0, 1, [summer], false) == null &&
+            CatchSeason.Observe(fish, 1, 29, 1, [summer], false) == null,
+            "out-of-range dates cannot supply a seasonal preference");
         foreach (var alternative in new FishSeasons[] { new(4, true), new(15, true), new(2, false), new(0, true),
             new(18, true), default, summer.WithRod(null),
             FishSeasons.Route(null, "SEASON summer, UNCHECKED query", true, true, false, fields, false, 0, 3),
             FishSeasons.Route(null, "LOCATION_SEASON Here summer", false, true, false, fields, false, 0, 3),
             FishSeasons.Route(null, "", true, true, true, fields, false, 0, 3) })
-            check(CatchSeason.Observe(fish, 1, 28, 2, [summer, alternative], false) == null,
+            check(CatchSeason.Observe(fish, 1, early.Day, 2, [summer, alternative], false) == null &&
+                CatchSeason.Observe(fish, 1, 28, 2, [summer, alternative], false) == null,
                 "next season and ambiguous alternatives veto the preference " + alternative);
         check(CatchSeason.Observe(fish, 1, 28, 2, [summer, new(8, true)], false) != null &&
             CatchSeason.Observe(fish, 1, 28, 2, [summer], false) == null &&
@@ -180,7 +199,9 @@ internal static class FishSeasonChecks
             "the same incomplete species, ordinary rod attempt and complete scan are required");
         var bait = new Stock();
         bait.Observe(new object(), new Lot(CatchSeason.Bait, 1, 0, -21, "Bait", "Farm", "Chest", false));
-        check(!cutoff.Matches(last, state with { Items = bait }), "stored Magic Bait can change the window");
+        check(!cutoff.Matches(last, state with { Items = bait }) &&
+            !seasonal.CatchSeason!.Matches(seasonal, early with { Items = bait }),
+            "stored Magic Bait can change the window throughout the season");
         check(CatalogRules.Fishing(fields, null, 0, "", false, false, "summer", "summer", 1200, 3,
             false, "Sun").State == State.Blocked, "a season closing today cannot substitute for rain");
     }

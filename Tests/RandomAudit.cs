@@ -105,7 +105,7 @@ internal static partial class JournalRouteAudit
             {
                 // Possession cannot satisfy a fresh counter.
                 var manual = new TaskBoard(new Preferences());
-                manual.Sync(new Index([page], false));
+                manual.Sync(new Index([page]));
                 if (manual.Upcoming.Single().Id != page.Id ||
                     RouteFacts.Candidate(page with { Trip = new("Farm"), Needs = [fresh with { Bag = choice.Count }] }))
                     throw new InvalidOperationException(page.Id + " collection credited from old stock");

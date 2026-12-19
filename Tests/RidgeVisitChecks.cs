@@ -98,12 +98,10 @@ internal static class RidgeVisitChecks
                 var person = new Page("person:"+name, Subject.People, "Test", "");
                 var before = new Page("quest:near",Subject.Journal,"Outside","",State.Today,History.Incomplete,
                     Place:parent,Action:"Walk",Trip:new(parent));
-                var book = new Index([task,person,before],false,dayOfMonth:1,here:parent);
+                var book = new Index([task,person,before],dayOfMonth:1,here:parent);
                 var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true };
                 var board = new TaskBoard(prefs);
                 board.Publish(book,state);
-                check(board.Rows.All(r => r.Id != task.Id), "private event " + id);
-                board.ToggleSubject(Subject.Secrets);
                 if (name != null)
                 {
                     check(board.Rows.All(r => r.Id != task.Id), "focus required " + id);

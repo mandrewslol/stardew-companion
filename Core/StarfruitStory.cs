@@ -55,10 +55,6 @@ internal static class StarfruitStory
         skipped || variants.Count != (id == Start ? 2 : 1) || variants.Any(v => v.Uncertain == Unknown)
             ? Hold(best, Unknown) : best;
 
-    internal static bool Reference(Page page) => page.GuideOnly &&
-        page.Id is "event:77759254" or "event:77759294" or "event:7775926" or "event:7775925" or "event:7775927" &&
-        (page.GoalSteps is { Length: > 0 } || page.Locked is Refresh or WaitReward or WaitHost);
-
     internal static Page Guide(Page page, CommunityBranch branch, bool host, Func<string, bool> seen,
         bool reward, string orderPage, bool completed)
     {

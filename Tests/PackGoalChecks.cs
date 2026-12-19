@@ -66,8 +66,8 @@ internal static class PackGoalChecks
 
         var pages = new[] { shrine, Upgrade(0), Upgrade(1), Upgrade(2), Upgrade(3), grove, seeds! };
         check(pages.All(p => p.Catalogue && p.GuideOnly && p.Hidden && p.Weight == null && p.Action.Length == 0) &&
-            !new Index(pages, false).Pages.Any() && new Index(pages, true).Pages.Count == pages.Length,
-            "all pack goals are distinct opt-in catalogue references and never official score rows");
+            pages.Select(p => p.Id).Distinct().Count() == pages.Length,
+            "all pack goals are distinct catalogue references and never official score rows");
         NexusBranches(check);
         Paths(check);
     }
@@ -130,11 +130,11 @@ internal static class PackGoalChecks
         var orders = new Dictionary<string, string>();
         var ridge = new PackGoals.Ridge(true, seen.Contains, key => orders.GetValueOrDefault(key), false);
         var travel = new TravelState("Town", 900, 7, new(), 1000, Season: "spring");
-        var prefs = new Preferences { CategoriesConfigured = true, SecretsEnabled = true };
+        var prefs = new Preferences { CategoriesConfigured = true };
         var board = new TaskBoard(prefs);
         Page Trip(string id, Subject subject = Subject.Events) => new(id, subject, id, "", State.Today,
             History.Incomplete, "Town", Hidden: true, Action: "Visit", Trip: new("Town"));
-        void Show(params Page[] pages) => board.Publish(new Index(pages, true, dayOfMonth: 7), travel);
+        void Show(params Page[] pages) => board.Publish(new Index(pages, dayOfMonth: 7), travel);
         Page Grove(bool joja = false) => PackGoals.Nexus(joja ? CommunityBranch.Joja : CommunityBranch.Open, joja, seen.Contains, player);
         bool Steps(Page p, params string[] ids) => p.GoalSteps != null && ids.ToHashSet().SetEquals(p.GoalSteps);
 
@@ -145,12 +145,12 @@ internal static class PackGoalChecks
         mail.Add("galaxySword");
         var grove = Grove();
         Show(grove, Trip("event:908070"), Trip("event:908071"));
-        check(board.NextStep(grove.Id).StepId == "event:908070" && board.FollowGoal(grove.Id),
+        check(board.NextStep(grove.Id).StepId == "event:908070",
             "only the introduction is a directed grove step");
         seen.Add("908070");
         Show(Grove(), Trip("event:908071"));
-        check(board.FollowedGoalId == grove.Id && board.CurrentTrip?.Ids.Contains("event:908071") == true,
-            "follow advances to the tower after the invitation");
+        check(board.NextStep(grove.Id).StepId == "event:908071" && board.CurrentTrip?.Ids.Contains("event:908071") == true,
+            "the tower visit becomes available after the invitation");
         seen.Add("908071");
         check(Steps(Grove(), "event:908072"), "Backwoods scene follows tower");
         seen.UnionWith(["908072", "908073", "908074", "908078", "191393"]);
@@ -160,8 +160,7 @@ internal static class PackGoalChecks
         check(Steps(Grove(), "event:908076", "event:908077"), "alternative vineyard light and first visits respected");
         seen.UnionWith(["908076", "908077"]);
         Show(Grove(), Trip("event:908090"));
-        check(board.FollowedGoalId == null && Grove().GoalSteps == null, "all seven lights retire the followed milestone");
-        board.SetWalkthrough(false);
+        check(!board.NextStep(grove.Id).CanFollow && Grove().GoalSteps == null, "all seven lights retire the milestone");
         seen.ExceptWith(["908077", "7776012", "191393"]);
         check(Steps(Grove(true)), "farm membership alone does not establish a personal Joja route");
         var pending = PackGoals.Nexus(CommunityBranch.Joining, false, seen.Contains, player);
@@ -216,15 +215,16 @@ internal static class PackGoalChecks
         check(Steps(Renovate(0, ridge)) && Steps(Renovate(0, ridge with { OddJobsWaiting = true }), "letter:OddJobsNotice"),
             "the host's actual inbox distinguishes a mailbox trip from waiting");
         mail.Add("OddJobsNotice");
-        Show(Renovate(0, ridge), Trip("person:Ian", Subject.People));
-        check(board.NextStep(house.Id) is { StepId:null, CanFollow:false } manual && manual.Explanation.Contains("staffed"),
+        var counter = Renovate(0, ridge);
+        Show(counter, Trip("person:Ian", Subject.People));
+        check(counter.Hint.Contains("staffed") && counter.GoalSteps is { Length: 0 } &&
+            board.NextStep(house.Id) is { StepId:null, CanFollow:false },
             "unverified counter staffing cannot start unrelated automatic routes");
 
         Page Seeds(bool slime, bool unlocked = false) => PackGoals.GuildSeeds(slime ? "supert_SlimeHeartSeeds" :
             "supert_ZinniaSeeds", slime ? "PLAYER_HAS_MAIL Any slimeSeeds" : "PLAYER_HAS_MAIL Any zinniaSeeds",
             unlocked, 100, player)!;
-        check(CompletionCatalogue.Optional(Seeds(true)) && CompletionCatalogue.Optional(Seeds(false)) &&
-            CompletionCatalogue.Optional(Seeds(true, true)) &&
+        check(Seeds(true).OptionalGoal && Seeds(false).OptionalGoal && Seeds(true, true).OptionalGoal &&
             Steps(Seeds(true)) && Steps(Seeds(false)), "guild unlocks stay optional without choosing a story or marriage");
         mail.Add("choseGabriel");
         seen.Add("9280016");
@@ -238,18 +238,21 @@ internal static class PackGoalChecks
         Show(slime, person, job, Trip("event:9280017"));
         check(board.NextStep(slime.Id).StepId == null, "a suppressed journal duplicate cannot bypass relationship focus");
         board.TogglePerson("Silly");
-        check(board.NextStep(slime.Id).StepId == job.Id && board.FollowGoal(slime.Id), "active guild handoff owns the step");
+        check(board.NextStep(slime.Id).StepId == job.Id, "active guild handoff owns the step");
         seen.Add("9280017");
         Show(Seeds(true), job);
         check(Seeds(true).History == History.Incomplete && board.NextStep(slime.Id).StepId == null,
             "a personal scene never proves the shared shop reward");
         Show(Seeds(true, true));
-        check(board.FollowedGoalId == null, "shared shop marker retires the goal");
+        check(!board.NextStep(slime.Id).CanFollow, "shared shop marker retires the goal");
         seen.Add("8280008");
         check(Steps(Seeds(false), "event:8280009"), "Zinnia follows the flower handoff independently of Silly");
-        board.ToggleSubject(Subject.Secrets);
-        Show(Seeds(false), Trip("event:8280009"));
-        check(!board.NextStep(Seeds(false).Id).CanFollow && !board.NextStep(Seeds(false).Id).Explanation.Contains("Zinnia"),
-            "revealing the guide alone cannot expose a secret route");
+        var zinnia = new Page("person:Zinnia", Subject.People, "Zinnia", "");
+        var farmVisit = Trip("event:8280009") with { Relationships = ["Zinnia"], Place = "Farm", Trip = new("Farm") };
+        Show(Seeds(false), zinnia, farmVisit);
+        check(board.NextStep(Seeds(false).Id).StepId == null, "Silly's selection cannot enable Zinnia's visit");
+        board.TogglePerson("Zinnia");
+        check(board.NextStep(Seeds(false).Id).StepId == farmVisit.Id,
+            "the verified visit for the selected person advances the seed unlock");
     }
 }

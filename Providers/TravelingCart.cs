@@ -124,16 +124,15 @@ internal sealed partial class Scanner
         var rows = cart.Read(helper, p).ToArray();
         if (rows.Length == 0) yield break;
         yield return 0;
-        bool Enabled(Subject s) => !prefs.HiddenSubjects.Contains(s.ToString());
-        var goals = Pages.Where(g => g.Needs?.Length > 0 && Enabled(g.Subject) && !g.Hidden && g.Relationships == null)
+        var goals = Pages.Where(g => g.Needs?.Length > 0 && prefs.Includes(g) && !g.Hidden && g.Relationships == null)
             .Select(g => shopping.GetValueOrDefault(g.Id, g))
-            .OrderByDescending(g => Tracked(g.Id)).ThenBy(g => limits.GetValueOrDefault(g.Id, int.MaxValue))
+            .OrderBy(g => limits.GetValueOrDefault(g.Id, int.MaxValue))
             .ToLookup(g => offerIds.Contains(g.Id));
         var recipes = Pages.Where(g => g.Subject is Subject.Cooking or Subject.Crafting && g.Needs?.Length > 0)
             .ToLookup(g => g.Item, StringComparer.Ordinal);
         var people = Pages.Where(g => g.Subject == Subject.People && g.Id.StartsWith("person:") && !g.Hidden &&
-            g.Locked == "" && g.History == History.Incomplete && g.Id.Length > 7 && prefs.FocusedPeople.Contains(g.Id[7..]) &&
-            !prefs.Dismissed.Contains(g.Id)).DistinctBy(g => g.Id).ToDictionary(g => g.Id[7..], StringComparer.Ordinal);
+            g.Locked == "" && g.History == History.Incomplete && g.Id.Length > 7 && prefs.FocusedPeople.Contains(g.Id[7..]))
+            .DistinctBy(g => g.Id).ToDictionary(g => g.Id[7..], StringComparer.Ordinal);
         foreach (var row in rows.DistinctBy(r => r.Item))
         {
             if (row.Price <= 0 || row.Units <= 0 || !row.Item.StartsWith("(O)") || row.Item.Length <= 3) continue;
@@ -156,7 +155,7 @@ internal sealed partial class Scanner
                 Pages.Add(CartRules.Alert(visit, row, (int)p.stats.DaysPlayed, time, Name(key), reason,
                     subject, link, quantity, funds, person, offerIds.Contains(link)));
             CartMatch? Match(bool posted) => CartRules.Match(goals[posted], row.Item, obj.Category, harvest,
-                prefs.Dismissed.Contains, id => limits.GetValueOrDefault(id), days, recipes);
+                id => limits.GetValueOrDefault(id), days, recipes);
             var match = Match(false) ?? Match(true);
             if (match != null)
             {
@@ -165,10 +164,10 @@ internal sealed partial class Scanner
                     match.IngredientFor != "" ? $"Make {match.IngredientFor} for " : "") + match.Goal.Title;
                 Alert(reason, match.Goal.Subject, match.Goal.Id, match.Need.Missing);
             }
-            else if (owned == 0 && obj.CanBeGivenAsGift && Enabled(Subject.People) &&
+            else if (owned == 0 && obj.CanBeGivenAsGift && prefs.Uses(Subject.People) &&
                 lovedBy.TryGetValue(row.Item, out var fans) && fans.FirstOrDefault(people.ContainsKey) is string person)
                 Alert("Loved gift for " + people[person].Title, Subject.People, "person:" + person, 1, person);
-            else if (owned == 0 && Enabled(Subject.Unlocks) && key is "347" or "433" or "485")
+            else if (owned == 0 && prefs.Uses(Subject.Unlocks) && key is "347" or "433" or "485")
             {
                 string output = key == "347" ? "417" : key == "485" ? "266" : "433";
                 if (!p.basicShipped.ContainsKey(output) && stock.Count(output) == 0 && stock.Queued(output) == 0)

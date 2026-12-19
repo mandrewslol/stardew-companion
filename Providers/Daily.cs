@@ -39,7 +39,7 @@ internal sealed partial class Scanner
         string weather = Game1.netWorldState.Value.LocationWeather.TryGetValue("Default", out var w) ? w.Weather : "Unknown";
         Add("calendar:today", Subject.Calendar, "Today on the farm",
             $"{Game1.season} {day}, Year {Game1.year}. {Rules.Time(time)}.\nValley weather • {weather}\nDaily luck • {p.DailyLuck:+0.000;-0.000;0}. Funds • {Balance}.\n" +
-            $"{28 - day} more nights before the last day of the season.\n\nUse Today for available tasks, or Here to look up your current location.",
+            $"{28 - day} more nights before the last day of the season.",
             State.Today, place: "Farm");
         foreach (var (date, title) in Strings("Festivals/FestivalDates").ToArray())
         {
@@ -48,7 +48,7 @@ internal sealed partial class Scanner
             if (!Enum.TryParse<Season>(date[..split], true, out var festivalSeason) ||
                 !int.TryParse(date[split..], out int when) || when is < 1 or > 28) continue;
             int? until = EventRules.DaysUntil((int)Game1.season, day, (int)festivalSeason, when);
-            if (festivalSeason != Game1.season && until == null && !Tracked("festival:" + date)) continue;
+            if (festivalSeason != Game1.season && until == null) continue;
             Try("festivals", () =>
             {
                 var fields = Strings("Festivals/" + date).GetValueOrDefault("conditions", "").Split('/');
@@ -77,7 +77,7 @@ internal sealed partial class Scanner
             // data hiding them on the wall calendar. Keep other hidden entries out.
             if (!f.ShowOnCalendar && key is not ("TroutDerby" or "SquidFest")) continue;
             int? until = EventRules.DaysUntil((int)Game1.season, day, (int)f.Season, f.StartDay);
-            if (f.Season != Game1.season && until == null && !Tracked("passive:" + key)) continue;
+            if (f.Season != Game1.season && until == null) continue;
             bool active = f.Season == Game1.season && day >= f.StartDay && day <= f.EndDay;
             // Game1.isLocationAccessible("Desert") tests the host's received
             // mail. Do not execute a patched condition to infer availability.
@@ -139,26 +139,21 @@ internal sealed partial class Scanner
         // A mod can replace the bookseller schedule. Check this year's live
         // result against the installed rules before projecting other seasons.
         bool predictable = dates.SequenceEqual(Forecast(current, Game1.year));
-        void Visit(string id, int target, int when, bool reminder = false, bool nextYear = false)
+        void Visit(string id, int target, int when)
         {
             if (!emitted.Add(id)) return;
             string label = $"{(Season)target} {when}";
-            bool today = !nextYear && target == current && day == when;
+            bool today = target == current && day == when;
             int? until = EventRules.DaysUntil(current, day, target, when);
-            string note = reminder ? "The tracked date has passed or changed. Check the next visit on the calendar. " :
-                target != current ? "Projected visit. Confirm on the new season's calendar. " : "";
-            var schedule = nextYear
-                ? new SeasonWindow(112 + when - day, 112 + when - day, label, false)
-                : EventRules.CalendarWindow(current, day, target, when, preview: !reminder);
+            string note = target != current ? "Projected visit. Confirm on the new season's calendar. " : "";
             Add(id, Subject.Calendar, $"Bookseller • {label}",
                 note + "Visit the clearing above the store on the east side of town.",
-                today && !reminder ? State.Today : State.Reference, place: "Town",
-                action: "Visit the bookseller", hint: "East side of town", days: reminder ? null : until,
+                today ? State.Today : State.Reference, place: "Town",
+                action: "Visit the bookseller", hint: "East side of town", days: until,
                 steps: new[] { label, "Go east across town", "Climb to the clearing" },
-                seasonal: target == current && when < day && !reminder ? null : schedule);
+                seasonal: target == current && when < day ? null : EventRules.CalendarWindow(current, day, target, when));
         }
-        foreach (int d in dates)
-            if (d >= day || !Tracked($"books:{season}:{d}")) Visit($"books:{season}:{d}", current, d);
+        foreach (int d in dates) Visit($"books:{season}:{d}", current, d);
 
         if (predictable && day >= 22)
         {
@@ -166,37 +161,11 @@ internal sealed partial class Scanner
             foreach (int d in Forecast(next, Game1.year + (next == 0 ? 1 : 0)))
                 if (28 - day + d <= 7) Visit($"books:{((Season)next).ToString().ToLowerInvariant()}:{d}", next, d);
         }
-        // Bookseller dates can move each year. Retain the old task ID, pointing to
-        // the next real visit in its season rather than promising the old date.
-        foreach (string id in tracked)
-        {
-            if (string.IsNullOrEmpty(id) || emitted.Contains(id) || !id.StartsWith("books:", StringComparison.Ordinal)) continue;
-            string[] parts = id.Split(':');
-            if (parts.Length != 3 || !Enum.TryParse<Season>(parts[1], true, out var value) ||
-                (int)value is < 0 or > 3 || !int.TryParse(parts[2], out int original) || original is < 1 or > 28) continue;
-            int target = (int)value;
-            bool nextYear = target == current && !dates.Any(d => d >= day);
-            if (!predictable && (nextYear || target != current))
-            {
-                Add(id, Subject.Calendar, $"Bookseller • {value}",
-                    "The visit schedule has changed. Check the calendar when the season begins.",
-                    State.Check, place: "Town", action: "Check the bookseller dates",
-                    seasonal: SeasonWindow.FromMask(1 << target, current, day, preview: false));
-                continue;
-            }
-            int[] visits = target == current && !nextYear ? dates.Where(d => d >= day).ToArray() :
-                Forecast(target, Game1.year + (target <= current ? 1 : 0));
-            Visit(id, target, visits.Contains(original) ? original : visits[0], true, nextYear);
-        }
     }
 
     private IEnumerable<int> People()
     {
-        if (full && ShrineInstalled())
-        {
-            kiarraScan = ReadKiarra();
-            kiwiScan = ReadKiwi();
-        }
+        if (full && ShrineInstalled()) kiarraScan = ReadKiarra();
         bool mapMarkers = Mod("Bouhm.NPCMapLocations");
         var farmers = Game1.getAllFarmers().ToArray();
         bool AnySeen(string id) => farmers.Any(farmer => farmer.eventsSeen.Contains(id));
@@ -311,7 +280,7 @@ internal sealed partial class Scanner
                     current: met ? points : null, target: meter.Recheck ? null : meter.Target);
                 if (data.BirthSeason is not { } born || data.BirthDay is < 1 or > 28) return;
                 int? until = EventRules.DaysUntil((int)Game1.season, day, (int)born, data.BirthDay);
-                if (born != Game1.season && until == null && !Tracked("birthday:" + key)) return;
+                if (born != Game1.season && until == null) return;
                 bool giftable = birthday ? canGive : acceptsGifts && f?.IsDivorced() != true;
                 bool done = birthday && (f?.GiftsToday > 0 || !giftable && talk);
                 string birthdayAction = giftable ? $"Give {title} a birthday gift" : $"Visit {title} on their birthday";

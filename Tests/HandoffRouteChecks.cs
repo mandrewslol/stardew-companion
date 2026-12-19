@@ -76,15 +76,15 @@ internal static class HandoffRouteChecks
         var three = Delivery("quest:bulk", new("Town"), a, b, c);
         var others = Enumerable.Range(0, 4).Select(i => courier with { Id = "quest:job" + i, Days = null, Needs = null });
         var busy = RoutePlanner.Search(state, [full, three, .. others]);
-        check(HandoffSet.Variants(full).Count() == 31 && busy is { Ids.Length: 5 } &&
+        check(HandoffSet.Variants(full).Count() == 31 && busy is { Ids.Length: 2 } &&
             busy.Ids.Contains(three.Id) && busy.Path.Order.SingleOrDefault(p => p.Id == full.Id)?.Needs is
                 [var fourth, var fifth] && fourth == goods[3] && fifth == goods[4],
             "sixteen oversubscribed larger loads cannot starve a useful two-counter delivery on a busy day");
         var longDay = Enumerable.Range(0, 11).Select(i => courier with
             { Id = "quest:day" + i, Days = null, Needs = null, Trip = new("Town", Close: 1700) });
-        check(RoutePlanner.Search(state, [full, .. longDay]) is { DayOrder: true, Ids.Length: 5 } day &&
-            day.Ids.Distinct().Count() == 5 && day.Path.Order.All(p => p.HandoffIndex == 0),
-            "thirty-one options for a single order cannot displace the full-day comparison when all tasks fit");
+        check(RoutePlanner.Search(state, [full, .. longDay]) is { Ids.Length: 3 } day &&
+            day.Ids.Distinct().Count() == 3 && day.Path.Order.All(p => p.HandoffIndex == 0),
+            "thirty-one options for a single order cannot crowd out distinct tasks");
         var divided = OrderVisits.Choose(Order("Separate.16", goods[..5]),
             [Box(a, until: 920), .. goods[1..5].Select(n => Box(n, "Beach"))], state, t => t)!;
         check(RoutePlanner.Search(state, [divided])?.Path.Order is [var single] &&
@@ -106,14 +106,14 @@ internal static class HandoffRouteChecks
             var repeated = RoutePlanner.Search(state, [Load("Many.15", goods[..5]), three, .. others]);
             times[i] = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             check(repeated != null && repeated.Ids.SequenceEqual(busy!.Ids) &&
-                repeated.Path.Order.Sum(p => p.Counters) == 6, "repeatable crowded route with a smaller load");
+                repeated.Path.Order.Sum(p => p.Counters) == 3, "both ready hand-ins repeat without an unrelated third task");
         }
         long bytes = (GC.GetAllocatedBytesForCurrentThread() - startBytes) / times.Length;
         Array.Sort(times);
         Console.WriteLine($"Five-counter order and five competing errands • median {times[5]:F3} ms, mean {bytes:N0} bytes");
 
         var board = new TaskBoard(new Preferences { Walkthrough = true });
-        void Publish(params Page[] rows) => board.Publish(new Index(rows, false, dayOfMonth: 5), state);
+        void Publish(params Page[] rows) => board.Publish(new Index(rows, dayOfMonth: 5), state);
         Publish(first, courier);
         check(board.SkipStop(courier.Id) && board.CurrentTrip?.Path.Order is [var larger] && larger.Counters == 2,
             "skipping a competing delivery frees the other items immediately");
@@ -126,9 +126,8 @@ internal static class HandoffRouteChecks
         var appointment = courier with { Trip = new("Town", 910, 920) };
         Publish(appointment);
         Publish(appointment, first);
-        check(board.CurrentTrip?.Path is { Finish: 920, Order: [var before, var timed] } &&
-            before.Id == first.Id && before.Needs is [var spare] && spare == b && timed.Id == appointment.Id,
-            "a newly available smaller load can fit in a short wait without delaying the existing handoff");
+        check(board.CurrentTrip?.Ids.Single() == appointment.Id,
+            "a newly available smaller load does not interrupt an active handoff");
         MovingRecipients(check, state, a, b);
     }
 
@@ -144,20 +143,20 @@ internal static class HandoffRouteChecks
             State.Today, History.Incomplete, Action: "Visit", Trip: At(x).Attach(new("Town", open, 1030), 900));
         var board = new TaskBoard(new Preferences { Walkthrough = true });
         void Publish(Page load, Page partner) =>
-            board.Publish(new Index([load, partner], false, dayOfMonth: state.Day), state);
+            board.Publish(new Index([load, partner], dayOfMonth: state.Day), state);
 
         // Both directions finish the standalone order at 9:50. The second
         // appointment moves to the other end of the map, equally far from us.
-        Publish(Load(90, 950), Partner(90, 950));
+        Publish(Load(90, 950), Partner(90, 940));
         check(board.CurrentTrip?.Path is { Finish: 1000, Order: [{ HandoffIndex: 0, Needs: [var left, var right] }, _] }
             && left == a && right == b, "the primary pair ends beside the follow-up meeting");
-        Publish(Load(90, 950), Partner(10, 950));
-        check(board.CurrentTrip?.Path is { Finish: 1000, Order: [{ Needs: [var first, var last] }, _] } &&
-            first == b && last == a && board.ActiveRows is [var visit, _] && visit.Page.Needs![0] == b,
-            "a moved partner reverses the displayed pair instead of walking back for twenty minutes");
+        Publish(Load(90, 950), Partner(10, 940));
+        check(board.CurrentTrip?.Path is { Order: [{ Needs: [var first, var last] }, _] } &&
+            first == a && last == b && board.Rows is [var visit, _] && visit.Page.Needs![0] == a,
+            "a moved partner does not reverse a still valid delivery pair");
         int revision = board.GuideSequence;
-        Publish(Load(90, 950), Partner(10, 950));
-        check(board.GuideSequence == revision && board.CurrentTrip?.Path.Finish == 1000,
+        Publish(Load(90, 950), Partner(10, 940));
+        check(board.GuideSequence == revision && board.CurrentTrip?.Path.Order[0].Needs![0] == a,
             "identical fresh observations keep the chosen direction stable");
 
         // The earlier deadline permits only one handoff. The selected stop
@@ -165,7 +164,7 @@ internal static class HandoffRouteChecks
         board = new TaskBoard(new Preferences { Walkthrough = true });
         var before = Load(0, 930);
         var after = Load(120, 930);
-        var appointment = Partner(120, 930);
+        var appointment = Partner(120, 920);
         Publish(before, appointment);
         check(before.Trip == after.Trip && before.Needs is [var primary] && primary == a &&
             after.Needs is [var same] && same == a && HandoffSet.Variants(before).Count() == 2 &&
@@ -173,9 +172,9 @@ internal static class HandoffRouteChecks
                 { Finish: 1000, Order: [{ HandoffIndex: 0 }, _] },
             "the nearest single handoff remains the standalone winner in both snapshots");
         Publish(after, appointment);
-        check(board.CurrentTrip?.Path is { Finish: 940, Order: [{ Needs: [var chosen], Current: 0 }, _] } &&
-            chosen == b && board.ActiveRows is [var row, _] && row.Page.Needs!.Single() == b &&
-            row.Page.Steps is { } steps && steps.Any(s => s.Contains("Bran")) && !steps.Any(s => s.Contains("Alma")),
-            "a moved alternate can save twenty minutes without taking credit for the other delivery");
+        check(board.CurrentTrip?.Path is { Order: [{ Needs: [var chosen], Current: 0 }, _] } &&
+            chosen == a && board.Rows is [var row, _] && row.Page.Needs!.Single() == a &&
+            row.Page.Steps is { } steps && steps.Any(s => s.Contains("Alma")) && !steps.Any(s => s.Contains("Bran")),
+            "a closer alternative does not take over or receive credit for a valid delivery");
     }
 }

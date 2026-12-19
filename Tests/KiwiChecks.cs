@@ -45,9 +45,9 @@ internal static class KiwiChecks
                 !Confirmed(id, map + "2", 1, false, [key]), "only one unchanged entrance for " + id);
             if (Find(id) == null) continue;
             check(Tip(id, changed: id) is { Hint: Changed, GoalSteps: null, History: History.Unknown } &&
-                Reference(Tip(id)) && !Reference(Tip(id) with { Hidden = false }) &&
+                Tip(id).GuideOnly && new Index([Tip(id)]).Pages.ContainsKey(Tip(id).Id) &&
                 (id == Intro ? Tip(id).Relationships == null : Tip(id).Relationships is ["Kiwi"]),
-                "only eligible, concealed references for " + id);
+                "only recognized Kiwi references for " + id);
         }
         foreach (var path in Enum.GetValues<CommunityBranch>())
         {
@@ -127,17 +127,17 @@ internal static class KiwiChecks
     {
         var p = new Progress(0, false, true, false, false);
         Page Visit(string id) => Guide(Ref(id), id, p, _ => true, _ => false, false, "community:next", null);
-        var prefs = new Preferences { CategoriesConfigured = true, SecretsEnabled = true, FocusedPeople = { "Kiwi" } };
+        var prefs = new Preferences { CategoriesConfigured = true, FocusedPeople = { "Kiwi" } };
         var board = new TaskBoard(prefs);
         var wizard = new Page("community:next", Subject.Bundles, "Read the scroll", "", State.Today,
             History.Incomplete, "CommunityCenter", Action: "Read", Trip: new("CommunityCenter"));
-        var index = new Index([new("person:Kiwi", Subject.People, "Kiwi", ""), wizard, .. Personal.Select(Visit)], false);
+        var index = new Index([new("person:Kiwi", Subject.People, "Kiwi", ""), wizard, .. Personal.Select(Visit)]);
         board.Publish(index, new("Town", 830, 10, new(), 0));
-        check(board.NextStep("event:" + Eight).StepId == wizard.Id && board.FollowGoal("event:" + Eight) &&
-            board.CurrentTrip?.Ids is ["community:next"], "follow eight hearts through the real personal scroll task");
+        check(board.NextStep("event:" + Eight).StepId == wizard.Id &&
+            board.CurrentTrip?.Ids is ["community:next"], "the eight-heart chain starts with the farmer's own scroll task");
         board.TogglePerson("Kiwi");
-        check(board.NextStep("event:" + Eight).StepId == null && board.NextStep("event:" + Intro).StepId == wizard.Id &&
-            !index.ForTasks(false).Pages.ContainsKey("event:" + Intro), "friend focus and secrets are independent");
+        check(board.NextStep("event:" + Eight).StepId == null && board.NextStep("event:" + Intro).StepId == wizard.Id,
+            "deselecting Kiwi removes friendship visits while keeping the introduction's prerequisite");
 
         var intro = Visit(Intro) with { GuideOnly = false, GoalSteps = null, State = State.Today, History = History.Incomplete,
             Action = "Enter the cliff", Place = RidgeCalendar.Cliff, Trip = new(RidgeCalendar.Cliff, 600, 2600,
@@ -149,21 +149,17 @@ internal static class KiwiChecks
             Friendship(p, 2500, intro with { OptionalGoal = true }) == null &&
             Friendship(p, 2500, intro with { History = History.Complete }) == null && Friendship(p, 2500, null) == null,
             "only an unmet friendship gate points to the introduction");
-        foreach (bool secrets in new[] { true, false })
-        {
-            var guide = new TaskBoard(new() { CategoriesConfigured = true, SecretsEnabled = secrets });
-            guide.Publish(new Index([friendship, intro, new("person:Kiwi", Subject.People, "Kiwi", "", Hidden: true)], false),
-                new("BusStop", 930, 8, new(), 0, Access: new(CableCar: true)));
-            var result = guide.NextStep(friendship.Id);
-            check(secrets ? result.StepId == intro.Id : result.StepId == null && !result.Explanation.Contains("cliff"),
-                "the social introduction is an Events task even before the first meeting and stays hidden by default");
-        }
+        var guide = new TaskBoard(new() { CategoriesConfigured = true });
+        guide.Publish(new Index([friendship, intro, new("person:Kiwi", Subject.People, "Kiwi", "", Hidden: true)]),
+            new("BusStop", 930, 8, new(), 0, Access: new(CableCar: true)));
+        check(guide.NextStep(friendship.Id).StepId == intro.Id && guide.People.Length == 0,
+            "the cliff introduction is available while an unmet Kiwi stays out of the people list");
         var closed = Guide(Ref(Two), Two, new(500, true, true, true, true), _ => true,
             _ => false, false, null, "event:" + NinjaHouse.Reopen);
         board.TogglePerson("Kiwi");
-        board.Publish(new Index([new("person:Kiwi", Subject.People, "Kiwi", ""), closed], false),
+        board.Publish(new Index([new("person:Kiwi", Subject.People, "Kiwi", ""), closed]),
             new("Town", 830, 10, new(), 0));
         check(board.NextStep(closed.Id) is { StepId: null } hold && hold.Explanation.Contains("dry night"),
-            "Follow explains reopening the door even on a day with no dry Ridge trip");
+            "the prerequisite explains reopening the door even on a day with no dry Ridge trip");
     }
 }

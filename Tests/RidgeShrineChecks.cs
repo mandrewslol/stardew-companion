@@ -96,7 +96,7 @@ internal static class RidgeShrineChecks
             var state = At(site.Map);
             var task = Search(site, state)!;
             check(task?.Trip != null && task.Id == site.Key && task.Hidden && task.Steps!.Contains(site.Source) &&
-                new Index(new[] { task }, false).Pages.Count == 0, "opt-in source " + site.Flag);
+                new Index(new[] { task }).Pages.ContainsKey(site.Key), "accessible offering source " + site.Flag);
             var slot = Slots(0)[i];
             check(Search(site, At(site.Map, 1 << i)) == null &&
                 RidgeShrine.Search(site, "x", slot, state, true, true, true, t => t) == null &&

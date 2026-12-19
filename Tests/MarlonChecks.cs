@@ -48,11 +48,11 @@ internal static class MarlonChecks
             tally.Alongside(first with {History=History.Complete},null)==null &&
             new MarlonSupplies(312,1000).Alongside(first,null)==null &&
             new MarlonSupplies(312,0).Alongside(first,null)==null,"no unverified or completed combat");
-        var prefs=new Preferences {Walkthrough=true,CategoriesConfigured=true,SecretsEnabled=true};
+        var prefs=new Preferences {Walkthrough=true,CategoriesConfigured=true};
         var board=new TaskBoard(prefs);
         string Show(TravelState visit)
         {
-            board.Publish(new Index([first,second],false,dayOfMonth:15,here:"Mine"),visit);
+            board.Publish(new Index([first,second],dayOfMonth:15,here:"Mine"),visit);
             return string.Join(" ",board.Rows.SelectMany(s=>s.Directions()));
         }
         string notes=Show(state);
@@ -60,13 +60,11 @@ internal static class MarlonChecks
             notes.Contains("689/1,000") && notes.Split("Marlon's request").Length==2,
             "show the larger milestone once during two compatible hunts "+notes);
         check(!Show(state with {GuildTally=null}).Contains("Marlon's request"),"clear absent milestone");
-        prefs.Dismissed.Add(Id);
-        check(!Show(state).Contains("Marlon's request"),"respect dismissed milestone");
-        prefs.Dismissed.Remove(Id);
+        check(!Show(state with { GuildTally = new(312, 1000) }).Contains("Marlon's request") &&
+            board.Rows.Single().Together == 1, "the completed milestone leaves both hunts available");
         board.ToggleSubject(Subject.Events);
         check(!Show(state).Contains("Marlon's request"),"respect disabled event category");
         board.ToggleSubject(Subject.Events);
-        board.ToggleSubject(Subject.Secrets);
-        check(!Show(state).Contains("Marlon's request"),"no hidden milestone in public hunt");
+        check(Show(state).Contains("Marlon's request"),"the verified milestone returns with event guidance");
     }
 }

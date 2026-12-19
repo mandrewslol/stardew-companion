@@ -54,40 +54,26 @@ internal static class ExpandedPathChecks
             !farmhand.Review(Scene("1056732")).OptionalGoal,
             "guests can record a broadcast but only the host can trigger these scenes");
         Page[] pages = [done, cc.Review(Scene("1056732") with { History = History.Unknown }), woods];
-        check(done.History == History.Complete && CompletionCatalogue.Rows(new Index(pages, true), "SVE")[0] is
-            { Total: 1, Done: 0, Optional: 2, Review: 0 } && !new Index(pages, false).Ordered.Any(),
-            "the optional filter retains real history and hidden alternatives never inflate missing or review counts");
-        var board = new TaskBoard(new Preferences { CategoriesConfigured = true, SecretsEnabled = true });
+        check(done is { History: History.Complete, OptionalGoal: true } &&
+            pages.Single(p => !p.OptionalGoal).Id == woods.Id &&
+            pages[1] is { Id: "event:1056732", History: History.Unknown, Excluded: true },
+            "alternatives preserve their recorded history and branch status");
+        var board = new TaskBoard(new Preferences { CategoriesConfigured = true });
         var quest = new Page("quest:active", Subject.Journal, "Quest", "", State.Today, History.Incomplete,
             "Town", Action: "Visit", Trip: new("Town"));
-        board.Publish(new Index([offRoute, quest], true, dayOfMonth: 7),
+        board.Publish(new Index([offRoute, quest], dayOfMonth: 7),
             new TravelState("Town", 900, 7, new(), 1000, Season: "spring"));
-        check(board.Upcoming.Any(task => task.Id == quest.Id) && board.Upcoming.All(task => task.Id != woods.Id) &&
-            board.NextStep(woods.Id) is { StepId: null, CanFollow: false } result && result.Explanation == offRoute.Locked,
-            "even a full reveal cannot follow an excluded event back through its old prerequisites");
-        var prefs = new Preferences { CategoriesConfigured = true, SecretsEnabled = true, Pins = [quest.Id], TaskIds = [quest.Id] };
-        var follow = new TaskBoard(prefs);
-        var state = new TravelState("Town", 900, 7, new(), 1000, Season: "spring");
-        follow.Publish(new Index([woods, quest], true, dayOfMonth: 7), state);
-        check(follow.FollowGoal(woods.Id), "follow a visible path before the decision");
-        prefs.SecretsEnabled = false;
-        follow.Publish(new Index([woods, quest], false, dayOfMonth: 7), state);
-        check(follow.FollowedGoalId == woods.Id, "concealment alone cannot retire a goal");
-        var concealed = new Index([offRoute, quest], false, dayOfMonth: 7);
-        follow.Publish(concealed, state with { Partial = true });
-        check(follow.FollowedGoalId == woods.Id, "a partial scan cannot retire a concealed goal");
-        follow.Publish(concealed, state);
-        check(follow.FollowedGoalId == null && !concealed.Pages.ContainsKey(woods.Id) &&
-            prefs.Pins.SetEquals([quest.Id]) && prefs.TaskIds.SequenceEqual([quest.Id]),
-            "withdraw excluded focus on publication without revealing the goal or changing pins");
+        check(board.Rows.Single().Id == quest.Id && board.Upcoming.All(task => task.Id != woods.Id) &&
+            board.NextStep(woods.Id) is { StepId: null, CanFollow: false } && offRoute.Locked.Length > 0,
+            "an excluded event cannot lead back through its old prerequisites");
+        check(offRoute.Excluded && !woods.Excluded, "reviewing an alternative preserves the original event");
         string[] choices = ["10", "15", "38", "43", "54", "233104", "384882", "911526", "528052", "7771191",
             "1590166", "897405", "3219876", "65360195", "8185296", "65360194", "2000004", "528013",
             "75160140", "75160208", "75160200"];
         foreach (string id in choices)
-            check(CompletionCatalogue.Optional(Scene(id)) && CompletionCatalogue.Optional(Scene(id) with { History = History.Complete }),
-                "an optional relationship or pet choice stays optional in both states " + id);
+            check(StorySources.Events[id].Optional, "optional relationship or pet choice " + id);
         check(StorySources.Events["3219876"] is { Person: "Claire", After: "3219875" } &&
-            !CompletionCatalogue.Optional(Scene("8959199")) && !CompletionCatalogue.Optional(Scene("1000016")),
+            !StorySources.Events["8959199"].Optional && !StorySources.Events["1000016"].Optional,
             "a friendship threshold on an ordinary villager does not imply romance");
     }
 }

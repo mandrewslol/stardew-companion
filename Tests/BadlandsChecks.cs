@@ -106,14 +106,23 @@ internal static class BadlandsChecks
             int count = Math.Min(drops.Count,slots);
             check(stops.Length==drops.Count && stops.Count(p=>p.Trip!=null)==count,"backpack space " + mask + "/" + slots);
             var board = new TaskBoard(new Preferences { Walkthrough=true, CategoriesConfigured=true });
-            var book = new Index([..stops,railway,cave],false,dayOfMonth:14,here:"Farm");
+            var book = new Index([..stops,railway,cave],dayOfMonth:14,here:"Farm");
             board.Publish(book,start);
-            check(board.Rows.Length==0,"conceal all directions and loot");
-            board.ToggleSubject(Subject.Secrets);
-            board.Publish(book,start);
-            check(board.Rows.Length==count+2 && board.Rows[^1].Id==cave.Id && board.Rows[^1].Together==0 &&
-                board.Rows[count].Id==railway.Id && (count==0 || board.Rows.Take(count+1).All(r=>r.Together==1)),
+            int displayed = Math.Min(3, count + 2);
+            check(board.Rows.Length == displayed && board.Rows.Take(count).All(row => stops.Any(s => s.Id == row.Id)) &&
+                (count >= 2 || board.Rows[^1].Id == cave.Id && board.Rows[^1].Together == 0) &&
+                (count >= 3 || board.Rows[count].Id == railway.Id) &&
+                (count == 0 || board.Rows.Take(count+1).All(r=>r.Together==1)),
                 "pickups before railway and combat leg " + mask + "/" + slots + " " + string.Join(",",board.Rows.Select(r=>r.Id)));
+            if (count >= 2)
+            {
+                var rest = new Index([railway, cave], dayOfMonth: 14, here: "Farm");
+                board.Publish(rest, start);
+                check(board.Rows.Select(row => row.Id).SequenceEqual(count == 2 ? [railway.Id] : new[] { railway.Id, cave.Id }),
+                    "keep the railway if already displayed or show both legs after a full group of pickups");
+                board.Publish(new Index([cave], dayOfMonth: 14, here: "Farm"), start);
+                check(board.Rows.Single().Id == cave.Id, "the combat leg is still eligible after the railway");
+            }
         }
     }
 }

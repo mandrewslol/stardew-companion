@@ -28,14 +28,14 @@ internal sealed partial class Scanner
     private bool SeedTargets(SeedRun run)
     {
         if (run.Source!=CavernSource.None) return CavernTarget(run);
-        if (!prefs.SecretsEnabled || !HuntingAccess(1)) return false;
+        if (!HuntingAccess(1)) return false;
         var current=SeedMonsters(firstLocation[Highlands.Field]);
         return run.Loop.Stops.All(t=>current.Any(m=>m.Kind==t.Kind && m.Tile.Distance(t.Tile)<=4));
     }
 
     private IEnumerable<int> SeedVisits()
     {
-        if (seedMask==0 || !prefs.SecretsEnabled || Partial || !stock.Complete || JournalFestival ||
+        if (seedMask==0 || Partial || !stock.Complete || JournalFestival ||
             !FieldSpawns() || !HuntingAccess(1)) yield break;
         int slots=p.MaxItems-p.Items.Count(item=>item!=null);
         string here=RouteFacts.Origin(Game1.currentLocation?.Name ?? "");

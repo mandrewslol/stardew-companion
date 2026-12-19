@@ -28,7 +28,7 @@ internal static class CropPlanChecks
             "guidance distinguishes missing produce from seed count and preserves handoff instructions");
         var prefs = new Preferences { Walkthrough = true, ForecastDays = 7 };
         var board = new TaskBoard(prefs);
-        board.Publish(new Index([plan], false, dayOfMonth: 24),
+        board.Publish(new Index([plan], dayOfMonth: 24),
             new("Farm", 900, 24, new Stock(), 0, Season: "spring"));
         string outlook = string.Join("\n", board.Rows.SelectMany(r => r.Directions()));
         check(outlook.Contains("Last start today") && outlook.Contains("Spring 26, Year 1 • Last start") &&
@@ -40,7 +40,7 @@ internal static class CropPlanChecks
         TaskBoard WithWood(Page delivery, params Page[] extras)
         {
             var result = new TaskBoard(prefs);
-            result.Publish(new Index(new[] { delivery, another }.Concat(extras), false, dayOfMonth: 24),
+            result.Publish(new Index(new[] { delivery, another }.Concat(extras), dayOfMonth: 24),
                 new("Farm", 900, 24, new Stock(), 0, Season: "spring"));
             return result;
         }
@@ -59,9 +59,9 @@ internal static class CropPlanChecks
         {
             var result = new TaskBoard(prefs);
             var location = home with { Origin = origin };
-            result.Publish(new Index([stop], false, dayOfMonth: 24), location);
+            result.Publish(new Index([stop], dayOfMonth: 24), location);
             check(result.CurrentTrip?.Ids.Single() == stop.Id, "the first scan establishes a trip before new preparation appears");
-            result.Publish(new Index(additions.Prepend(stop), false, dayOfMonth: 24), location);
+            result.Publish(new Index(additions.Prepend(stop), dayOfMonth: 24), location);
             return result;
         }
         var refreshed = Refresh("Farm", flexible, plan, another);
@@ -69,7 +69,7 @@ internal static class CropPlanChecks
             Refresh("FarmHouse", flexible, plan).CurrentPrep?.CropItem == root.Id,
             "a later scan at home catches a newly available last planting day before leaving on an existing errand");
         bool skipped = refreshed.SkipStop(plan.Id);
-        refreshed.Publish(new Index([flexible, plan, another], false, dayOfMonth: 24), home);
+        refreshed.Publish(new Index([flexible, plan, another], dayOfMonth: 24), home);
         check(skipped && refreshed.CurrentTrip?.Ids.Single() == flexible.Id && refreshed.CurrentPrep == null,
             "skipping the last-day crop keeps it out of the next refresh");
         var early = another with { Id = "quest:early", DueIn = 1 };
@@ -78,11 +78,11 @@ internal static class CropPlanChecks
             Refresh("Farm", flexible, early).CurrentTrip != null &&
             Refresh("Farm", flexible, tomorrow, another).CurrentTrip != null,
             "only a due request or compatible near-term batch interrupts a flexible departure on refresh");
-        check(Refresh("Town", flexible, plan).CurrentTrip != null &&
+        check(Refresh("Town", flexible, plan).CurrentPrep?.CropItem == root.Id &&
             Refresh("Farm", flexible with { Days = 0 }, plan).CurrentTrip != null &&
-            Refresh("Farm", flexible with { Trip = new("Town", Close: 1400) }, plan).CurrentTrip != null &&
+            Refresh("Farm", flexible with { Trip = new("Town", Close: 1400) }, plan).CurrentPrep?.CropItem == root.Id &&
             Refresh("Farm", flexible, plan with { Locked = "closed" }).CurrentTrip != null,
-            "the interrupt respects distance, existing deadlines, closing times and access");
+            "a first-year planting cutoff yields to real deadlines and requires access even away from home");
         var tight = gate.Apply(request, false, 7, out _);
         check(MaterialGate.Sowings(tight).Count(s => s.Latest == 0) == 2 &&
             gate.Apply(request, false, 6, out _) is { GatherToday: null, PlantingStarts: null, State: State.Check } &&

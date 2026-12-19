@@ -81,9 +81,9 @@ internal static class RidgeCalendarChecks
             var state=travel with {Access=new(CableCar:true,RidgeCarts:carts)};
             var first=RoutePlanner.Plan(state,[bus])!;
             int minutes=carts?40:70;
-            var board=new TaskBoard(new Preferences{Walkthrough=true,CategoriesConfigured=true,SecretsEnabled=true});
-            board.Publish(new Index([welcome,bus],false,dayOfMonth:1,here:"Farm"),state);
-            check(RoutePlanner.Reconsider(state,first,welcome) && board.CurrentTrip is {Ids.Length:2} trip &&
+            var board=new TaskBoard(new Preferences{Walkthrough=true,CategoriesConfigured=true});
+            board.Publish(new Index([welcome,bus],dayOfMonth:1,here:"Farm"),state);
+            check(board.CurrentTrip is {Ids.Length:2} trip &&
                 trip.Ids[0]==bus.Id && trip.Path.TravelMinutes==minutes+20 && board.Rows.All(s=>s.Together==1) &&
                 !Trip.SameOuting(bus.Trip!,hint,minutes+30,state.Access),"bus and welcome with carts "+carts);
         }

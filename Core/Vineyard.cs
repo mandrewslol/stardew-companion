@@ -12,11 +12,9 @@ internal static class Vineyard
     internal const string Original = "Custom_AuroraVineyard", Restored = Original + "Refurbished";
     internal const string Ledger = "FlashShifter.StardewValleyExpandedCP_AuroraLedger";
     internal const string Deed = "FlashShifter.StardewValleyExpandedCP_Aurora_Vineyard_Property_Deed";
-    internal const string NightPage = "event:" + Night;
     internal const string OrderPage = "order-guide:" + Order;
     private const string Unknown = "Confirm the installed vineyard scene and its location.";
     private const string NoChoice = "The offer alone cannot confirm your answer. Check the decision before continuing.";
-    private const string Preserve = "Enter the farmhouse from 10 pm first. Entering the restored vineyard can close this evening scene.";
     private const string Missed = "The visit inside the vineyard has closed this evening scene.";
 
     internal static bool Listing(string shop, string? item) =>
@@ -109,16 +107,8 @@ internal static class Vineyard
         skipped || variants.Count != (id is Night or Late ? 2 : 1) || variants.Any(v => v.Uncertain == Unknown)
             ? Hold(best, Unknown) : best;
 
-    internal static bool Protect(bool host, Func<string, bool> seen, Func<string, bool> mail,
-        bool verified, bool dismissed) =>
-        host && !dismissed && seen(ExpandedFollowUp.Deed) && mail(Repair) && !seen(Night) && !seen(Inside) &&
-        verified;
-
-    internal static bool Reference(Page p) => p.GuideOnly && p.Id is "event:7776011" or "event:746153082" or "event:746153083" or
-        "event:746153086" or "event:908090" && (p.GoalSteps is { Length: > 0 } || p.Locked == NoChoice);
-
     internal static Page Guide(Page page, CommunityBranch branch, bool host, Func<string, bool> seen,
-        Func<string, bool> mail, bool protect, string orderPage)
+        Func<string, bool> mail, string orderPage)
     {
         if (page is not { Subject: Subject.Events, Pack: "SVE", Hidden: true, Excluded: false } ||
             page.History == History.Complete || page.Uncertain == Unknown) return page;
@@ -150,8 +140,6 @@ internal static class Vineyard
             case Town:
                 links.Add("event:" + Emporium.Offer);
                 tip = mail(Consent) ? "Enter Town after agreeing to the offer. This visit can be silent. Recheck the JojaMart visit afterward." : NoChoice;
-                if (host && mail(Consent) && seen(ExpandedFish.Election) && !seen(Emporium.Meeting))
-                    tip += " " + Emporium.Warning;
                 break;
             case Start:
                 links.Add(orderPage);
@@ -166,26 +154,19 @@ internal static class Vineyard
                 if (orderPage != OrderPage) links.Remove(OrderPage);
                 links.Add(orderPage);
                 if (!mail(Reward) && mail(Consent)) next.Add(orderPage);
-                tip = "After the host's morning visit, check the farmhouse from 10 pm before entering the restored vineyard.";
+                tip = "Check the restored vineyard after the host's morning visit.";
                 break;
             case Night:
                 if (seen(Inside)) return page with { GuideOnly = true, Excluded = true, OptionalGoal = true,
                     State = State.Blocked, Body = Missed, Locked = Missed, Uncertain = "", Action = "", Steps = null,
                     Links = null, GoalSteps = null, RequiresEvent = null, Trip = null, EntryBlocks = null, Days = null };
                 if (mail(Reward)) Prior(ExpandedFollowUp.Deed);
-                tip = Preserve;
+                tip = "Enter the farmhouse from 10 pm.";
                 break;
             case Inside:
             case Connection:
                 if (id == Connection && mail(CommunityProgress.Membership)) Prior("908072");
-                if (protect)
-                {
-                    Prior(Night);
-                    page = page with { GuideOnly = true, Locked = Preserve, Uncertain = "", Action = "", Steps = null,
-                        State = State.Blocked, Trip = null, EntryBlocks = null, Days = null, RequiresEvent = null };
-                    tip = Preserve;
-                }
-                else tip = "This visit needs the shared restored building. After the host's optional purchase and morning visit, check the door in Forest West at [58,17]. Only one deed is needed for the farm.";
+                tip = "This visit needs the shared restored building. After the host's optional purchase and morning visit, check the door in Forest West at [58,17]. Only one deed is needed for the farm.";
                 break;
             case Late:
                 tip = "This optional visit depends on Expanded's mature events setting and your visit inside the restored vineyard. Enter Forest West from 8 pm.";

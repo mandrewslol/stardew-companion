@@ -11,6 +11,24 @@ internal static class StoryOrderChecks
         var open = new StoryOrders(true, true, CommunityBranch.Open,
             scene => host.Contains(scene) || guest.Contains(scene), host.Contains, mail.Contains);
         const string sve = MonsterCrops.Type;
+        foreach (var (key, tags, end) in new[]
+        {
+            ("Andy", "event_5000005, !event_5407915", "5407915"),
+            ("Olivia", "!season_winter, !event_5407916", "5407916"),
+            ("Susan", "!season_winter, !event_5407917", "5407917"),
+            ("MarlonFay", "!event_5407921, event_5555295", "5407921")
+        })
+        {
+            bool Closed(bool active = false, bool repeatable = false) =>
+                open.BoardClosed(key, key, "", tags, null, "", repeatable, active);
+            check(!Closed(), "a seasonal wait alone cannot retire " + key);
+            host.Add(end);
+            check(Closed() && !Closed(active: true) && !Closed(repeatable: true) &&
+                !open.BoardClosed(key, key, "", tags + ", extra", null, "", false, false) &&
+                !open.BoardClosed(key, key, "", tags, "changed", "", false, false),
+                "only the verified permanent gate retires a future board roll for " + key);
+            host.Clear();
+        }
         var joja = open with { Branch = CommunityBranch.Joja };
         host.Add(Emporium.Offer);
         guest.Add(Vineyard.Town);
@@ -148,13 +166,12 @@ internal static class StoryOrderChecks
 
         var target = new Page(guide, Subject.Journal, "Request", "", State.Reference, History.Unknown,
             Hidden: true, GuideOnly: true, Pack: "SVE") { GoalSteps = ["event:7775926"] };
-        var scope = new Index([target, Scene("7775926"), Scene("77759294"), Scene("77759254", true)],
-            true, only: Subject.Journal, dayOfMonth: 27);
-        var board = new TaskBoard(new() { CategoriesConfigured = true, SecretsEnabled = true });
+        var scope = new Index([target, Scene("7775926"), Scene("77759294"), Scene("77759254", true)], dayOfMonth: 27);
+        var board = new TaskBoard(new() { CategoriesConfigured = true });
         board.Publish(scope, new TravelState("Farm", 1000, 27, new(), 0) { Community = open });
-        check(scope.Pages.Count == 1 && board.NextStep(guide).StepId == "event:77759254" &&
-            !scope.ForTasks(false).Pages.ContainsKey("event:7775926"),
-            "journal-only F8 follows the hidden request backwards to its first available visit after opt-in");
+        check(scope.Pages.Count == 4 && board.NextStep(guide).StepId == "event:77759254" &&
+            board.Rows is [{ Id: "event:77759254" }],
+            "the request follows its prerequisites back to the first available visit");
         board.ToggleSubject(Subject.Events);
         check(board.NextStep(guide).StepId == null && Scene("77759294", host: false) is
             { OptionalGoal: true, GoalSteps: null }, "event filters and farmhands never start the host chain");
@@ -182,7 +199,7 @@ internal static class StoryOrderChecks
             Scene("7775925", order: accepted).GoalSteps is [accepted] &&
             Scene("7775925", order: "finished:Apples", done: true) is { GoalSteps: null, Locked.Length: > 0 } &&
             Scene("7775927").GoalSteps is ["event:7775925"],
-            "team history, Hidden review and stale keys cannot substitute for the host's reward");
+            "team history and stale keys cannot substitute for the host's reward");
         mail.Add("ApplesNowHappy");
         check(Can("7775925", Visit("FarmHouse", later)) &&
             Scene("7775925", done: true) is { GuideOnly: true, GoalSteps: null, Trip: null, Locked.Length: > 0 } &&

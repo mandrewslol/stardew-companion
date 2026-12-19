@@ -92,7 +92,7 @@ internal static class MonsterCropChecks
             p.Action==(items.Length==1 ? "Bring 1 monster crop to Lance" : $"Bring {items.Length} monster crops to Lance")),
             "smaller Lance loads retain sailing, outpost entry and individual handoff instructions");
         var board=new TaskBoard(new Preferences { Walkthrough=true, CategoriesConfigured=true });
-        board.Publish(new Index([arrival,handoff],false,dayOfMonth:14,here:start.Origin),start);
+        board.Publish(new Index([arrival,handoff],dayOfMonth:14,here:start.Origin),start);
         check(board.Rows.Length==2 && board.Rows[0].Id==arrival.Id && board.Rows.All(s=>s.Together==1) &&
             board.Rows[1].Directions().Count(s=>s.StartsWith("Bring "))==4 &&
             !board.Rows[1].Directions().Contains(Highlands.Sail),"arrival before the outpost supplies");

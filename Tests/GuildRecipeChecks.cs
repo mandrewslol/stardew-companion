@@ -118,15 +118,11 @@ internal static class GuildRecipeChecks
             var prefs = new Preferences { CategoriesConfigured = true };
             var board = new TaskBoard(prefs);
             var state = new TravelState("Town", 800, 7, new(), 0, Year: 2);
-            board.Publish(new Index([recipePage, visit], false), state);
-            check(!board.NextStep(recipePage.Id).CanFollow && board.Upcoming.Length == 0,
-                "no secret disclosure on the initial panel");
-            board.Publish(new Index([recipePage, visit], true), state);
-            check(!board.NextStep(recipePage.Id).CanFollow, "guide reveal cannot authorize a secret route");
-            board.ToggleSubject(Subject.Secrets);
-            check(board.NextStep(recipePage.Id).StepId == visit.Id, "follow only the confirmed recovery visit");
+            board.Publish(new Index([recipePage, visit]), state);
+            check(hint.GoalStep == visit.Id && board.Rows is [var row] && row.Id == visit.Id &&
+                board.NextStep(recipePage.Id).StepId == visit.Id, "offer the confirmed recovery visit before the recipe is learned");
             board.ToggleSubject(Subject.Events);
-            check(board.NextStep(recipePage.Id).StepId == null, "the events category still governs the trip");
+            check(!board.HasTrip && board.NextStep(recipePage.Id).StepId == null, "the events category still governs the trip");
             seen.Add(reward);
             check(!Ready(Book()) && recipes.All(r => Hint(Book(), r) is { GoalStep: null } missing &&
                 missing.Text.Contains("missing")), "a spent recovery with no recipe needs review");

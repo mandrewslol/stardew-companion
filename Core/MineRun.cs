@@ -198,7 +198,7 @@ internal sealed record MineRun
         if (other.Mine == null)
             return lead.Mine is { NeedsReturn: true } returning && lead.Id != other.Id &&
                 returning.Visit is { Choice: "mine:descent" } reserved &&
-                other.Trip is { Choice: "mine:descent" } floor && reserved.Note == floor.Note &&
+                other.Trip is { Choice: "mine:descent" } floor && reserved.Area != null && reserved.Area == floor.Area &&
                 reserved.Open >= floor.Open && reserved.Close <= floor.Close && reserved.Minutes == floor.Minutes &&
                 Verified(lead) && SharedActions.Supported(other) && RouteFacts.Candidate(other);
         if (lead.Id == other.Id || other.Mine is not { } b || lead.Trip is not { } trip ||
@@ -209,19 +209,18 @@ internal sealed record MineRun
         if (b.NeedsReturn || trip.Close > b.Visit.Close) return false;
         if (trip.Choice == ForestHunt.Choice)
             return b.Combat != null && b.Forest != null && lead.Mine?.Forest == b.Forest && Verified(lead);
-        if (trip.Note != b.Visit.Note)
+        if (trip.Choice == "mine:descent")
         {
-            // The elevator used by the lead must serve every target.
-            if (trip.Choice != "mine:descent" || lead.Mine is not { } job || !Verified(lead)) return false;
-            int start = job.Combat?.Checkpoint(job.Depth) ?? job.Minerals?.Lift(job.Depth) ?? -1;
-            return b.Combat?.Overlaps(start, b.Depth) ?? b.Minerals?.Overlaps(start, b.Depth) ?? false;
+            // Every counter must be possible at the actual start. Never
+            // infer access from a match between two instruction strings.
+            if (trip.Area is not { } area || area.First != area.Last ||
+                !(b.Combat?.Overlaps(area.First, b.Depth) ?? b.Minerals?.Overlaps(area.First, b.Depth) ?? false))
+                return false;
+            return lead.Mine != null ? Verified(lead) : SharedActions.Supported(lead) &&
+                RouteFacts.Candidate(lead) && trip.Open == b.Visit.Open && trip.Close == b.Visit.Close;
         }
-        if (b.Combat != null || b.Minerals != null)
-        {
-            if (lead.Mine != null) return Verified(lead);
-            return trip.Choice == "mine:descent" && SharedActions.Supported(lead) && RouteFacts.Candidate(lead) &&
-                trip.Open == b.Visit.Open && trip.Close == b.Visit.Close;
-        }
+        if (trip.Note != b.Visit.Note) return false;
+        if (b.Combat != null || b.Minerals != null) return lead.Mine != null && Verified(lead);
         return lead.Mine is { IsCavern: true, Combat: null, Minerals: null } a && b.IsCavern &&
             a.Key != b.Key && a.Goal >= b.Goal && Verified(lead);
     }

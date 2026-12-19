@@ -63,14 +63,14 @@ internal static class CartRules
     }
 
     public static CartMatch? Match(IEnumerable<Page> pages, string item, int category, string? harvest,
-        Func<string, bool> dismissed, Func<string, int> deadline, int growDays, ILookup<string, Page>? recipes = null)
+        Func<string, int> deadline, int growDays, ILookup<string, Page>? recipes = null)
     {
         bool Matches(string id) => id == item || category < 0 && id == category.ToString() ||
             id == "-777" && item is "(O)495" or "(O)496" or "(O)497" or "(O)498";
         foreach (var page in pages)
         {
             if (page.Hidden || page.GuideOnly || page.History != History.Incomplete || page.PriorCompletion ||
-                page.Locked != "" || page.Uncertain != "" || page.Needs == null || dismissed(page.Id) ||
+                page.Locked != "" || page.Uncertain != "" || page.Needs == null ||
                 page.Subject is not (Subject.Journal or Subject.Bundles or Subject.Unlocks or Subject.Cooking or Subject.Crafting)) continue;
             if (page.Options > 0 && page.Needs.Count(n => n.Missing == 0) >= page.Options) continue;
             // A hand-in and its fresh collection counter may use different
@@ -93,7 +93,7 @@ internal static class CartRules
                 {
                     if (recipe.Subject is not (Subject.Cooking or Subject.Crafting) ||
                         recipe.Hidden || !recipe.RecipeAccess || recipe.GuideOnly || recipe.Needs == null ||
-                        recipe.Locked != "" || recipe.Uncertain != "" || dismissed(recipe.Id)) continue;
+                        recipe.Locked != "" || recipe.Uncertain != "") continue;
                     int batches = 1 + (need.Missing - 1) / Math.Max(1, recipe.Yield);
                     foreach (var part in recipe.Needs)
                     {
@@ -104,7 +104,7 @@ internal static class CartRules
                     }
                 }
             }
-            // Pages are already ordered by tracking and deadline. Prefer a
+            // Pages are already ordered by deadline. Prefer a
             // direct purchase within a goal, without displacing an earlier goal.
             if (best != null) return best;
         }
@@ -118,7 +118,7 @@ internal static class CartRules
             return new($"cart:{day}:{row.Item}:{link}", subject, "Traveling Cart", "Verify price and stock at the cart.",
                 State.Check, GuideOnly: true, Uncertain: "Invalid price or stock.", CartFor: link);
         int units = Math.Min(Math.Min(row.Units, wanted), int.MaxValue / row.Price);
-        // Retain the one-item price for the Hidden explanation when even one
+        // Retain the one-item price for the cost warning when even one
         // is out of reach. Otherwise never recommend exceeding the wallet.
         if (gold.HasValue) units = Math.Min(units, Math.Max(1, gold.Value / row.Price));
         int cost = units * row.Price;

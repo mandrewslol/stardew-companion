@@ -87,7 +87,7 @@ internal sealed partial class Scanner
             bool complete = count >= goal.Count;
             Track("Monster goals", complete);
             var targets = kills.Select(x => $"{x.Name} • {x.Count}");
-            var guild = Hunt.Guild(key, goal.Targets, goal.Count, count, checkedBoard, prefs.SecretsEnabled);
+            var guild = Hunt.Guild(key, goal.Targets, goal.Count, count, checkedBoard);
             string check = "";
             var mine = guild != null ? ReadHunt(guild, out check) : null;
             if (mine != null) mineRuns[mine.Key] = mine;
@@ -116,8 +116,7 @@ internal sealed partial class Scanner
                 hidden: true, links: new[] { access, "slay:" + key }, guideOnly: true);
         }
         yield return 0;
-        // Numeric IDs can overlap other packs. Keep unverified records in
-        // the hidden guide without treating them as required Guild pages.
+        // Numeric IDs can overlap other packs. Unverified records are optional.
         var notes = DataLoader.SecretNotes(Game1.content);
         bool guildBook = ExpansionSecretRules.GuildBook(
             helper.ModRegistry.Get("supert.adventureguildexpanded")?.Manifest.Version.ToString(),
@@ -265,7 +264,7 @@ internal sealed partial class Scanner
             p.eventsSeen.Contains("1090502") ? null : p.eventsSeen.Contains("1000034") ? "event:1090501" :
             Has("guildMember") ? "event:1000034" : "unlock:guild";
         Goal("sewer", "Sewer access", p.hasRustyKey, expanded ?
-            "See Marlon's introduction in the guild. Return to Adventurer Summit with five hearts with Marlon, or from Year 2 after clearing the Mines. Some festival days exclude the scene. Check the current event guide for the loaded route." :
+            "See Marlon's introduction in the guild. Return to Adventurer Summit with five hearts with Marlon, or from Year 2 after clearing the Mines. Some festival days exclude the scene." :
             "Donate 60 items to the museum and check for a visit from Gunther.", "Sewer", true,
             expanded ? new[] { "event:1000034", "event:1090501", "person:MarlonFay", "unlock:mines" } : new[] { "achievement:28" },
             nextStep: sewerStep);

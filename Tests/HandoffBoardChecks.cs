@@ -24,7 +24,7 @@ internal static class HandoffBoardChecks
             [new("Town", "Pip", "", 1800, "", [a]), new("Town", "Fox", "", 1800, "", [b])],
             morning, t => t)!;
         static void Publish(TaskBoard board, TravelState state, params Page[] rows) =>
-            board.Publish(new Index(rows, false, dayOfMonth: state.Day, here: state.Origin), state);
+            board.Publish(new Index(rows, dayOfMonth: state.Day, here: state.Origin), state);
         static bool Shows(Suggestion row, string text) => row.Directions().Any(step => step.Contains(text));
         static bool Gives(TaskBoard board, Requirement item, string who, string excluded) =>
             board.CurrentTrip is { Ids.Length: 2 } trip && trip.Ids.Distinct().Count() == 2 &&
@@ -33,8 +33,7 @@ internal static class HandoffBoardChecks
             selected.Id == item.Id && !row.Title.Contains("2 handoffs") && Shows(row, who) && !Shows(row, excluded);
 
         var prefs = new Preferences { Walkthrough = true, TaskIds = [OrderId] };
-        int writes = 0;
-        var board = new TaskBoard(prefs, () => writes++);
+        var board = new TaskBoard(prefs);
         var primary = Visit();
         Publish(board, morning, primary, Courier(a));
         check(Gives(board, b, "Fox", "Pip") && board.Expand(OrderId) &&
@@ -47,13 +46,8 @@ internal static class HandoffBoardChecks
         Publish(board, morning, Visit(), Courier(b));
         check(Gives(board, a, "Pip", "Fox") && (board.Expanded == null || !Shows(board.Expanded, "Fox")),
             "changing the courier load updates recipients even at identical IDs, map and times");
-        check(writes == 0 && prefs.TaskIds is [OrderId] && primary.Needs?.Length == 2 &&
+        check(prefs.TaskIds is [OrderId] && primary.Needs?.Length == 2 &&
             stock.Count(A) == 1 && stock.Count(B) == 1, "planning leaves pins, original page and supplies untouched");
-        board.SetWalkthrough(false);
-        board.Switch(true);
-        check(board.Rows is [var manual] && manual.Id == OrderId && manual.Page.Needs?.Length == 2 &&
-            Shows(manual, "Pip") && Shows(manual, "Fox") && !Shows(manual, "Stop 1 of") && !Shows(manual, "Stop 2 of") &&
-            prefs.TaskIds is [OrderId] && writes == 1, "manual mode restores the full pinned order without route steps");
 
         board = new TaskBoard(new Preferences { Walkthrough = true });
         Publish(board, morning, Visit(), Courier(a));
@@ -71,17 +65,13 @@ internal static class HandoffBoardChecks
         Publish(board, morning with { Day = 5 }, Visit(), Courier(b));
         check(board.Rows.All(row => row.Id != OrderId), "observed completion blocks a stale alternate visit");
 
-        var secret = Visit() with { Hidden = true };
+        var order = Visit() with { Hidden = true };
         board = new TaskBoard(new Preferences { Walkthrough = true });
-        board.Publish(new Index([secret], true, only: Subject.Journal), morning);
-        check(!board.HasTrip && board.Rows.Length == 0 && board.Upcoming.Length == 0,
-            "a journal reveal cannot enable a hidden order or any alternate");
-        board.ToggleSubject(Subject.Secrets);
-        Publish(board, morning, secret, Courier(a));
-        check(Gives(board, b, "Fox", "Pip") && board.Expand(OrderId), "an explicit task reveal permits the eligible alternate");
-        board.ToggleSubject(Subject.Secrets);
+        Publish(board, morning, order, Courier(a));
+        check(Gives(board, b, "Fox", "Pip") && board.Expand(OrderId), "the accepted order can use its eligible alternate");
+        Publish(board, morning, order with { Locked = "Closed" }, Courier(a));
         check(board.Expanded == null && board.Rows.All(row => row.Id != OrderId) && !board.Contains(OrderId),
-            "revoking the reveal removes the alternate and its open instructions immediately");
+            "losing access removes the alternate and its open instructions immediately");
         foreach (var blocked in new[] { primary with { Locked = "Closed" }, primary with { Uncertain = "Check access" },
             primary with { GuideOnly = true }, primary with { PriorCompletion = true }, primary with { Days = 1 } })
         {
@@ -90,10 +80,11 @@ internal static class HandoffBoardChecks
             check(board.Rows is [var sole] && sole.Id == "quest:courier",
                 "an alternate cannot bypass the current order's eligibility");
         }
-        board = new TaskBoard(new Preferences { Walkthrough = true, Dismissed = [OrderId] });
+        board = new TaskBoard(new Preferences { Walkthrough = true });
         Publish(board, morning, Visit(), Courier(a));
-        check(board.Rows is [var courier] && courier.Id == "quest:courier" && board.Hidden.Any(r => r.Id == OrderId),
-            "dismissing the seeded order removes every handoff combination from Routes");
+        Publish(board, morning, Courier(a));
+        check(board.Rows is [var courier] && courier.Id == "quest:courier" && !board.Contains(OrderId),
+            "when the seeded order disappears all its handoff alternatives leave the checklist");
         board = new TaskBoard(new Preferences { Walkthrough = true });
         Publish(board, morning, Visit(), Courier(b));
         board.ToggleSubject(Subject.Journal);

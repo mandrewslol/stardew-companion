@@ -27,9 +27,6 @@ internal static class KiwiStory
     };
     internal static readonly string[] Personal = Visits.Keys.ToArray();
     internal static Scene? Find(string id) => Visits.GetValueOrDefault(id);
-    internal static bool Reference(Page page) => page is { Hidden: true, GuideOnly: true, Pack: "RSV", Subject: Subject.Events }
-        && page.Id.StartsWith("event:", StringComparison.Ordinal) && Find(page.Id[6..]) != null;
-
     internal static bool Confirmed(string id, string map, int count, bool unparsed, string[]? keys)
     {
         if (count != 1 || unparsed) return false;

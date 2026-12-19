@@ -1,9 +1,3 @@
-using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
-using StardewModdingAPI;
-using StardewValley;
-
 namespace StardewCompanion;
 
 internal static class WalkthroughChecks
@@ -17,24 +11,21 @@ internal static class WalkthroughChecks
         Page a = Errand("A"), b = Errand("B"), c = Errand("C");
         var future = Errand("future") with { Seasonal = new(1, 1, "Summer", true) };
         var prefs = new Preferences();
-        int writes = 0;
-        var board = new TaskBoard(prefs, () => writes++);
-        void Publish(params Page[] rows) => board.Publish(new Index(rows, false, dayOfMonth: travel.Day), travel);
+        var board = new TaskBoard(prefs);
+        void Publish(params Page[] rows) => board.Publish(new Index(rows, dayOfMonth: travel.Day), travel);
         Publish(a, b, future);
-        check(!ScanScope.Full(board) && !board.Walkthrough && board.Active.Length == 0, "manual by default");
-        check(board.Add(a.Id) && board.Active.Single().Id == a.Id && board.Upcoming.Any(r => r.Id == b.Id),
-            "one manual pin and another available task");
-        board.SetWalkthrough(true);
-        check(!ScanScope.Full(board) && board.InActive && board.Rows.Length == 2 && board.Upcoming.Single().Id == future.Id
-            && prefs.TaskIds.SequenceEqual(new[] { a.Id }) && writes == 1, "one opt-in, forecasts stay out");
+        var automatic = new Preferences();
+        automatic.StartAutomaticPanel();
+        check(!ScanScope.Full(new TaskBoard(automatic)) && board.Rows.Length == 2 && board.Upcoming.Single().Id == future.Id
+            && prefs.TaskIds.Count == 0, "the automatic checklist leaves forecasts out");
         int first = board.GuideSequence;
         Publish(a, b, c);
-        check(board.GuideSequence == first && board.CurrentTrip!.Ids.Length == 2 && writes == 1, "stable in progress");
+        check(board.GuideSequence == first && board.CurrentTrip!.Ids.Length == 2, "stable in progress");
         Publish(a with { History = History.Complete }, b, c);
-        check(board.CurrentTrip!.Ids.SequenceEqual(new[] { b.Id }) && board.Contains(a.Id), "finish remaining stop before next group");
+        check(board.CurrentTrip!.Ids.SequenceEqual(new[] { b.Id }) && !board.Contains(a.Id), "finish remaining stop before next group");
         Publish(a with { History = History.Complete }, b with { History = History.Complete }, c);
         check(board.CurrentTrip!.Ids.Single() == c.Id && board.GuideSequence == first + 1 &&
-            !board.Contains(b.Id) && writes == 1, "auto continuation to one last stop without saving a route");
+            !board.Contains(b.Id), "auto continuation to one last stop without saving a route");
         travel = travel with { Partial = true };
         Publish();
         check(board.HasTrip && board.CurrentTrip == null && board.Contains(c.Id), "incomplete snapshots pause guide");
@@ -51,37 +42,31 @@ internal static class WalkthroughChecks
         check(!board.HasTrip, "skips and confirmed completion excluded from automatic loop");
         travel = travel with { Season = "summer" };
         Publish(c);
-        check(board.CurrentTrip!.Ids.Single() == c.Id && board.Untrack(c.Id), "same day different season resets skip");
+        check(board.CurrentTrip!.Ids.Single() == c.Id && board.SkipStop(c.Id), "same day different season resets skip");
         Publish(c);
         check(!board.HasTrip, "filled dot is respected");
         travel = travel with { Year = 2 };
         Publish(c);
-        check(board.HasTrip && prefs.TaskIds.Count == 1, "new year resets skip");
+        check(board.HasTrip && prefs.TaskIds.Count == 0, "new year resets skip");
         travel = travel with { Day = 1 };
         Publish(future with { Seasonal = null }, c with { Seasonal = new(27, 27, "Fall", false) });
         check(board.CurrentTrip!.Ids.Single() == future.Id, "day transition retires expired stop and promotes newly in-season task");
-        board.SetWalkthrough(false);
-        check(!board.HasTrip && prefs.TaskIds.SequenceEqual(new[] { a.Id }) && writes == 2, "stop preserves manual choices");
-        Publish(a, b);
-        check(board.Add(b.Id) && !board.Add(a.Id) && prefs.TaskIds.SequenceEqual(new[] { a.Id, b.Id }),
-            "manual pins can be added once after the guide stops");
-        var secret = Errand("concealed") with { Hidden = true, Subject = Subject.Secrets };
+        var secret = Errand("note") with { Hidden = true, Subject = Subject.Secrets };
+        var locked = secret with { Locked = "Find the note first" };
         var uncertain = Errand("unverified") with { Uncertain = "Requires access" };
-        prefs.ShownChecks.Add(uncertain.Id);
-        board.SetWalkthrough(true);
-        Publish(secret, uncertain, a with { Locked = "Key" }, b with { GuideOnly = true });
-        check(!board.HasTrip && board.Rows.Length == 0 && board.Upcoming.Single().Id == uncertain.Id,
-            "secrets, locks, references and restored checks never slip into guide");
-        board.ToggleSubject(Subject.Secrets);
+        Publish(locked, uncertain, a with { Locked = "Key" }, b with { GuideOnly = true });
+        check(!board.HasTrip && board.Rows.Length == 0 && board.Candidates.Length == 0,
+            "locks, references and restored checks never slip into the guide");
         Publish(secret);
-        check(board.CurrentTrip?.Ids.Single() == secret.Id, "explicit secret opt-in");
-        board.ToggleSubject(Subject.Secrets);
-        check(!board.HasTrip && !board.Active.Any() && !prefs.TaskIds.Contains(secret.Id), "revoke secret visibility immediately");
+        check(board.CurrentTrip?.Ids.Single() == secret.Id, "an unlocked task appears on the next observation");
+        Publish(locked);
+        check(!board.HasTrip && !board.Active.Any() && !prefs.TaskIds.Contains(secret.Id), "withdraw a newly inaccessible task");
         var later = Errand("later") with { Trip = new("Town", 1800, 1900) };
         Publish(later);
         check(board.CurrentTrip!.Ids.Single() == later.Id, "remaining late appointment");
         Publish(later, c);
-        check(board.CurrentTrip!.Ids.Single() == c.Id, "new near stop fills a long wait");
+        check(board.CurrentTrip!.Ids.Single() == later.Id && !board.Rows[0].Cue.Contains('~'),
+            "a new flexible errand leaves the selected window alone");
         var urgent = Errand("now") with { Days = 0, Trip = new("Town", Close: 910) };
         Publish(urgent, c);
         check(board.CurrentTrip!.Ids[0] == urgent.Id, "new time-critical stop inserted before a flexible one");
@@ -106,35 +91,30 @@ internal static class WalkthroughChecks
         var large = Enumerable.Range(0, 300).Select(i => Errand($"task {i:000}")).ToArray();
         large[^1] = large[^1] with { Days = 0, Trip = new("Town", Close: 930) };
         Publish(large);
-        check(board.CurrentTrip is { Ids.Length: 5 } grouped && grouped.Ids[0] == large[^1].Id,
+        check(board.CurrentTrip is { Ids.Length: 3 } grouped && grouped.Ids[0] == large[^1].Id,
             "an urgent task at the end of a large pool is grouped before its deadline");
-        board.SetWalkthrough(false);
         var fast = Errand("fast") with { Trip = new("Town", Choice: "choose") };
         var linked = Errand("linked") with { Trip = new("Town", Minutes: 20, Choice: "choose") };
         var goal = new Page("perfection:shipping", Subject.Perfection, "Shipping", "Remaining",
             History: History.Incomplete, Links: new[] { linked.Id, secret.Id }, GuideOnly: true);
-        Publish(fast, linked, goal, secret);
-        board.SetWalkthrough(true);
+        Publish(fast, linked, goal, locked);
         check(board.CurrentTrip?.Ids.Single() == fast.Id, "disabled completion category cannot influence routing");
-        board.SetWalkthrough(false);
         board.ToggleSubject(Subject.Perfection);
-        board.SetWalkthrough(true);
         check(board.CurrentTrip?.Ids.Single() == linked.Id && board.Rows.Single().Id == linked.Id,
-            "completion links break ties without inserting the summary or hidden tasks");
+            "completion links break ties without inserting the summary or locked tasks");
         board.ToggleSubject(Subject.Journal);
-        Publish(fast, linked, goal, secret);
+        Publish(fast, linked, goal, locked);
         check(!board.HasTrip && board.Rows.Length == 0, "progress links cannot bypass disabled categories");
         board.ToggleSubject(Subject.Journal);
         Publish(large.Select(p => p with { Trip = new("Town", Choice: "board:today") }).ToArray());
         check(board.CurrentTrip?.Ids.Length == 1, "large mutually exclusive board permits only one review");
         var restored = new TaskBoard(new Preferences { Walkthrough = true });
-        restored.Publish(new Index(new[] { a, b }, false), travel);
-        check(restored.InActive && restored.Rows.Length == 2, "saved opt-in works on first publication");
+        restored.Publish(new Index(new[] { a, b }), travel);
+        check(restored.Rows.Length == 2, "legacy preferences work on first publication");
         var expensive = a with { Trip = new("Town", Cost: 200) };
-        restored.Publish(new Index(new[] { expensive, b }, false), travel with { Gold = 0 });
+        restored.Publish(new Index(new[] { expensive, b }), travel with { Gold = 0 });
         check(restored.CurrentTrip!.Ids.Single() == b.Id, "wallet change removes unaffordable task");
         Compare(check, travel);
-        Menu(check, a, b);
     }
 
     // Independent enumeration over a hand-measured four-location test graph.
@@ -153,87 +133,40 @@ internal static class WalkthroughChecks
                 Choice:random.Next(4) == 0)).ToArray();
             var pages = stops.Select((s, i) => Errand("oracle" + i) with { Days = s.Due ? 0 : null,
                 Trip = new(locations[s.Map], Clock(s.Open), Clock(s.Close), s.Duration, s.Choice ? "offer" : "", s.Cost) }).ToArray();
-            var best = (0, 0, 0, 0);
-            void Visit(int from, int time, int mask, int count, int wallet, int travel, int due, bool used)
+            // These four maps share one town area. Count exact shared
+            // destinations first among equally useful choices, then origin
+            // and closing time. All selected windows must overlap.
+            var best = (0, 0, 0, 0, 0);
+            int[] visits = new int[locations.Length];
+            void Visit(int from, int time, int mask, int count, int wallet, int due, bool used,
+                int open, int close, int together)
             {
                 if (count > 0)
                 {
-                    var score = (-due, -count, Clock(time), travel);
-                    if (score.CompareTo(best) < 0) best = score;
+                    var score = (due, count, together, visits[0] > 0 ? 1 : 0, -close);
+                    if (score.CompareTo(best) > 0) best = score;
                 }
+                if (count == 3) return;
                 for (int j = 0; j < stops.Length; j++)
                 {
                     var s = stops[j];
-                    if ((mask & 1 << j) != 0 || s.Cost > wallet || used && s.Choice) continue;
+                    if ((mask & 1 << j) != 0 || s.Cost > wallet || used && s.Choice ||
+                        open >= s.Close || s.Open >= close) continue;
                     int leg = walk[from, s.Map], finish = Math.Max(time + leg, s.Open) + s.Duration;
-                    if (finish <= s.Close) Visit(s.Map, finish, mask | (1 << j), count + 1, wallet - s.Cost,
-                        travel + leg, due + (s.Due ? 1 : 0), used || s.Choice);
+                    if (finish > s.Close) continue;
+                    visits[s.Map]++;
+                    Visit(s.Map, finish, mask | (1 << j), count + 1, wallet - s.Cost, due + (s.Due ? 1 : 0),
+                        used || s.Choice, Math.Max(open, s.Open), Math.Min(close, s.Close), together + visits[s.Map] - 1);
+                    visits[s.Map]--;
                 }
             }
-            Visit(0, 540, 0, 0, 200, 0, 0, false);
+            Visit(0, 540, 0, 0, 200, 0, false, 0, int.MaxValue, 0);
             var result = RoutePlanner.Search(state with { Time = 900 }, pages)?.Path;
-            var actual = result == null ? (0,0,0,0) : (-result.Order.Count(p => p.Days == 0), -result.Order.Length,
-                result.Finish, result.TravelMinutes);
-            check(actual == best, $"independent trip optimum {sample} expected {best} got {actual}");
+            var shown = result?.Order.Select(p => stops[Array.IndexOf(pages, p)]).ToArray();
+            var actual = shown == null ? (0,0,0,0,0) : (shown.Count(s => s.Due), shown.Length,
+                shown.GroupBy(s => s.Map).Sum(group => group.Count() * (group.Count() - 1) / 2),
+                shown.Any(s => s.Map == 0) ? 1 : 0, -shown.Min(s => s.Close));
+            check(actual == best, $"independent checklist optimum {sample} expected {best} got {actual}");
         }
-    }
-
-    private static void Menu(Action<bool,string> check, Page a, Page b)
-    {
-        var original = Game1.uiViewport;
-        try
-        {
-            foreach (var size in new[] { (520, 440), (1280, 720) })
-            {
-                Game1.uiViewport = size;
-                var session = new Session(new[] { a, b });
-                session.Board.Publish(session.Book, new("Town", 900, 2, new(), 50));
-                var menu = new CompanionConfig(session, SButton.F8);
-                Game1.activeClickableMenu = menu;
-                var frame = new SpriteBatch();
-                void Click(string text)
-                {
-                    frame = new();
-                    menu.update(new GameTime());
-                    menu.draw(frame);
-                    check(frame.Rectangles.All(r => r.X >= 0 && r.Y >= 0 && r.Right <= size.Item1 &&
-                        r.Bottom <= size.Item2) && frame.Shows(text), "guide menu visible " + text);
-                    var at = frame.Labels.First(l => l.Text == text).At;
-                    menu.receiveLeftClick((int)at.X + 3, (int)at.Y + 5);
-                }
-                Click("Routes");
-                check(session.Board.InActive && session.Board.Walkthrough && session.Prefs.TaskIds.Count == 0 &&
-                    session.Writes == 1 && Game1.activeClickableMenu == menu && frame.Shows("Done") &&
-                    !frame.Shows("Retry"), "one click starts Routes without a picker or unnecessary retry option");
-                Click("Routes");
-                check(!session.Board.Walkthrough && !session.Board.HasTrip && session.Writes == 2,
-                    "the same F8 checkbox stops Routes");
-                Click("Routes");
-                session.Board.Publish(session.Book, new("Town", 1000, 2, new(), 50));
-                check(session.Board.CanRetry && session.Board.Rows.Length == 1, "one timed out, other stop retained");
-                session.RouteReady = false;
-                Click("Retry");
-                check(session.Board.Walkthrough && session.Board.CanRetry && session.Writes == 3,
-                    "disabled retry never toggles Routes or resets progress while refreshing");
-                session.RouteReady = true;
-                Click("Retry");
-                check(!session.Board.CanRetry && session.Board.Rows.Length == 2 && session.Writes == 3,
-                    "F8 retry restores guidance without changing preferences");
-                menu.receiveKeyPress(Keys.Escape);
-                check(Game1.activeClickableMenu == null && session.Board.Walkthrough, "close settings while keeping Routes on");
-                session.Board.Publish(session.Book, new("Town", 1100, 2, new(), 50));
-                session.Board.Publish(session.Book, new("Town", 1200, 2, new(), 50));
-                var overlay = session.Overlay;
-                frame = new();
-                overlay.Draw(frame, new Settings(), default);
-                check(frame.Shows("Review steps") && !session.Board.HasTrip,
-                    "panel offers review when every step is deferred");
-                session.Board.Publish(session.Book, new("Town", 1210, 2, new(), 50, Partial: true));
-                frame = new();
-                overlay.Draw(frame, new Settings(), default);
-                check(frame.Shows("Guide paused") && !frame.Shows("Review steps"), "a partial scan supersedes the retry hint");
-            }
-        }
-        finally { Game1.uiViewport = original; Game1.activeClickableMenu = null; }
     }
 }

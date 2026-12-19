@@ -88,6 +88,7 @@ internal static class ExpandedFish
         return new Page(Attempt, Subject.Fishing, "Razor Trout for Willy", "Carry one Razor Trout to the Beach after catching it.",
             State.Today, History.Incomplete, Hidden: true, Item: Trout, Pack: "SVE", Source: "SVE",
             Action: "Fish for a Razor Trout", Steps: new[] { "Fish in the river at the suggested location.",
-                "Keep one in your backpack. Recheck the Beach visit before leaving." }) { OptionalGoal = true };
+                "Keep one in your backpack. Recheck the Beach visit before leaving." })
+            { OptionalGoal = true, ForEvent = beach.Id };
     }
 }

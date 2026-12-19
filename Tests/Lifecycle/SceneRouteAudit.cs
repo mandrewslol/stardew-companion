@@ -183,7 +183,14 @@ internal static class SceneRouteAudit
         }
         if (RoutePlanner.Search(state, new[] { entry }) == null) return "NoSolo";
         if (partner.Trip == null) return "NoPartner";
-        var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true, SecretsEnabled = partner.Hidden || entry.Hidden };
+        var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true };
+#if BASELINE_PICKER
+        // Reproduce the eligible task set in the pinned 1.x comparison build.
+        prefs.SecretsEnabled = partner.Hidden || entry.Hidden;
+        Index Snapshot(Page[] rows) => new(rows, false, dayOfMonth: 1, here: origin);
+#else
+        Index Snapshot(Page[] rows) => new(rows, dayOfMonth: 1, here: origin);
+#endif
         var pages=new[]{partner,entry};
 #if STARTUP || LANDING
         if (landing!=null)
@@ -193,7 +200,7 @@ internal static class SceneRouteAudit
         }
 #endif
         var board = new TaskBoard(prefs);
-        board.Publish(new Index(pages, false, dayOfMonth: 1, here: origin), state);
+        board.Publish(Snapshot(pages), state);
         if (board.CurrentTrip is not { Ids.Length: 2 } trip || board.Rows.Length != 2 ||
             !trip.Ids.Contains(entry.Id) || !trip.Ids.Contains(partner.Id)) return "NoPair";
         if (map == delivery && trip.Ids[0] != entry.Id) return "EntryOrder";
@@ -202,10 +209,9 @@ internal static class SceneRouteAudit
         if (!board.Rows.All(row => row.Together == (grouped ? 1 : 0))) return "NoBracket";
         if (RoutePlanner.Plan(state, new[] { entry, entry with { Id = "event:other" } }) != null)
             throw new InvalidOperationException("Cannot assume two scenes on one entry. " + id);
-        if (partner.Hidden || entry.Hidden) board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
-        board.Publish(new Index(new[] { partner, entry with { Hidden = true } }, false), state);
+        board.Publish(Snapshot([partner, entry with { Locked = "Entrance closed" }]), state);
         if (board.Rows.Any(row => row.Id == entry.Id || row.Together != 0))
-            throw new InvalidOperationException("A concealed visit remained in the group. " + id);
+            throw new InvalidOperationException("An inaccessible visit remained in the group. " + id);
         return grouped ? "Grouped" : "Linked";
     }
 }

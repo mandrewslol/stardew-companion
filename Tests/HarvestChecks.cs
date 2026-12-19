@@ -181,7 +181,7 @@ internal static class HarvestChecks
                 Steps.Length: > 0, GatherToday: null } && page.Needs[0] == crop &&
             page.Steps.Any(s => s.Contains("[11, 18]")) && page.Steps.Any(s => s.Contains("40")) &&
             page.Body == order.Body && order.Needs!.Length == 2 && order.Trip == null &&
-            ProgressPaths.Steps(new Index(new[] { page }, false), page, new()).SequenceEqual(page.Steps),
+            ProgressPaths.Steps(new Index(new[] { page }), page).SequenceEqual(page.Steps),
             "the selected spot preserves the full counter and original order without repeating generic gathering steps");
 
         var quest = Visit(Quest(crop), crop, Field, state)!;
@@ -255,9 +255,8 @@ internal static class HarvestChecks
             HarvestRoute.Choose(Order(tag), new[] { tag }, choices.Reverse(), state, false, false, t => t)?.Harvest == Nest,
             "prefer the pickup that satisfies both counters when different eggs are available");
         var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true };
-        prefs.TaskIds.Add(order.Id);
         var board = new TaskBoard(prefs);
-        void Publish(params Page[] rows) => board.Publish(new Index(rows, false, dayOfMonth: state.Day), state);
+        void Publish(params Page[] rows) => board.Publish(new Index(rows, dayOfMonth: state.Day), state);
         bool Shows(string term) => board.Rows.SelectMany(r => r.Directions()).Any(s => s.Contains(term));
         Publish(quest, order);
         check(board.CurrentTrip is { Packing.Length: 0, Path.Finish: 810 } && board.Rows.Length == 1 &&
@@ -271,17 +270,11 @@ internal static class HarvestChecks
                 "distinct tiles and different coops cannot share a pickup");
         }
         Publish(quest, order with { Hidden = true });
-        check(!Shows(order.Title) && board.Rows.Single().Together == 0, "a manual pin cannot reveal a concealed peer");
-        board.Publish(new Index(new[] { quest, order with { Hidden = true } }, true, dayOfMonth: state.Day), state);
-        check(!Shows(order.Title), "opening a spoiler in the guide does not consent to a shared panel title");
-        board.ToggleSubject(Subject.Secrets);
-        check(Shows(order.Title), "an explicit reveal includes the eligible peer");
-        board.ToggleSubject(Subject.Secrets);
-        check(!Shows(order.Title), "revoking the reveal immediately removes the peer");
-        prefs.Dismissed.Add(order.Id);
-        Publish(quest, order);
-        check(!Shows(order.Title), "dismissal excludes secondary harvest goals");
-        prefs.Dismissed.Clear();
+        check(Shows(order.Title) && board.Rows.Single().Together == 1,
+            "a verified order automatically shares the same egg pickup");
+        Publish(quest, order with { Locked = "Pickup unavailable" });
+        check(board.Rows.Single().Id == quest.Id && !Shows(order.Title),
+            "a locked secondary harvest leaves the original pickup available");
         Publish(quest, order);
         check(board.SkipStop(quest.Id) && !board.HasTrip, "skipping a shared pickup suppresses both labels");
         var alternate = Nest with { X = 8, Item = "(O)180" };
@@ -293,9 +286,7 @@ internal static class HarvestChecks
         Publish(quest with { History = History.Complete }, order);
         check(board.Rows.Single().Id == order.Id && board.Rows.Single().Together == 0,
             "the quest's completion cannot finish an independent order");
-        board.SetWalkthrough(false);
-        check(prefs.TaskIds.SequenceEqual(new[] { order.Id }) && board.Active.Single().Id == order.Id,
-            "manual tracking survives automatic selection, skipping and completion");
+        check(board.Active.Single().Id == order.Id, "only the unfinished order remains eligible");
     }
 
     private static void Progress(Action<bool, string> check)
@@ -305,7 +296,7 @@ internal static class HarvestChecks
         var first = Visit(Order(tag), tag, Nest, state)!;
         var second = Nest with { Item = "(O)180", X = 8, Building = "Coop (7, 8)" };
         var board = new TaskBoard(new() { Walkthrough = true, CategoriesConfigured = true });
-        void Publish(Page page) => board.Publish(new Index(new[] { page }, false, dayOfMonth: state.Day), state);
+        void Publish(Page page) => board.Publish(new Index(new[] { page }, dayOfMonth: state.Day), state);
         Publish(first);
         check(board.HasTrip, "a ready egg starts a monitored pickup");
         state = state with { Time = 1000 };

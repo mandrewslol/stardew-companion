@@ -54,7 +54,7 @@ internal static class HomeVisitChecks
             var f=facts with {Spouse=id=="4324303"?"Penny":"Elliott",PetChoice=id=="897405"?"dog":"CAT"};
             var route=Read(f,id);
             check(route.State==State.Now && Can(f,id) && !Can(f with {Seen=_=>true},id) && !Can(f with {Festival=true},id) &&
-                visit.Map==StorySources.Events[id].Map && !route.Safe,id+" eligible with spoiler protection");
+                visit.Map==StorySources.Events[id].Map && !route.Safe,id+" verified personal visit");
             var clauses=StoryCache.Tokenize(Conditions(id).Split('/'));
             var trip=GroupHints.Scene(route,clauses,(_,_,end)=>Math.Min(end,900),_=>0,out _);
             check(trip!=null && trip.Entry && (!route.RequiresPresence ||
@@ -64,7 +64,7 @@ internal static class HomeVisitChecks
             var handoff=new Page("quest:partner",Subject.Journal,"Partner","",State.Now,History.Incomplete,visit.Map,
                 Trip:new(visit.Map),Action:"Deliver");
             var start=new TravelState(visit.Map=="Farm"?"FarmHouse":visit.Map=="Beach"?"Town":"Farm",700,3,new(),0);
-            check(!RoutePlanner.Candidate(task,false) && RoutePlanner.Search(start,[task,handoff]) is {Ids.Length:2} plan &&
+            check(RoutePlanner.Candidate(task) && RoutePlanner.Search(start,[task,handoff]) is {Ids.Length:2} plan &&
                 plan.Ids[0]==task.Id,id+" entry before handoff");
         }
         for (int d=1;d<=28;d++)

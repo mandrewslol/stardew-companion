@@ -54,9 +54,11 @@ internal static class SecretChecks
         {
             new("quest:2", Subject.Secrets, "Hidden handoff", "Hidden clue", State.Check,
                 History.Incomplete, Hidden: true, Action: "Earn a reward"),
-            new("item:sample", Subject.Items, "Sample", "", Links: new[] { "quest:2" })
+            new("item:sample", Subject.Items, "Sample", "", Links: new[] { "quest:2", "quest:missing" })
         };
-        var concealed = new Index(sample, false);
+        var index = new Index(sample);
+        check(index.Pages.ContainsKey("quest:2") && index.Pages["item:sample"].Links is ["quest:2"],
+            "item links retain the known handoff and discard missing targets");
         var pages = new[] { 16, 1004, 1006, 1010, -75160, 928 }.Select(n =>
             new Page("note:" + n, Subject.Secrets, "Clue", "", History: History.Incomplete, Hidden: true)).ToArray();
         check(SecretRules.NoteSearch(false, false, 0, pages) == null &&
@@ -74,8 +76,5 @@ internal static class SecretChecks
             check(Eligible() && !Eligible(false) && !Eligible(read: false) && !Eligible(visited: false) && !Eligible(done: true),
                 $"journal scrap {dig.Note} needs tool, clue and accessible map, retires with queued reward");
         }
-        check(!concealed.Pages.ContainsKey("quest:2") && !concealed.Neighbors("item:sample", new()).Any() &&
-            !new Index(sample, true, only: Subject.Events).Pages.ContainsKey("quest:2"),
-            "Unrelated reveals and item links cannot disclose a secret handoff");
     }
 }

@@ -86,8 +86,8 @@ internal static class TownhouseChecks
             RouteFacts.Access(t,true,false,false,false,false,true,14,gate,id);
         check(Permit(trip)==trip && Permit(trip,false)==null && Permit(trip,true,"event:other")==null &&
             Permit(trip with { Choice="" })==null && Permit(trip with { Cost=1 })==null &&
-            !RoutePlanner.Candidate(page,false) && RoutePlanner.Candidate(page,true) &&
-            !Matches(Map,Visit+"/J/q 10") && !Matches("Town",Visit+"/J"),"exact visit and visibility");
+            RoutePlanner.Candidate(page) &&
+            !Matches(Map,Visit+"/J/q 10") && !Matches("Town",Visit+"/J"),"exact visit and access");
         foreach (string from in new[]{"Town","JojaMart",Map})
         for (int i=0;i<120;i++)
         {
@@ -102,13 +102,13 @@ internal static class TownhouseChecks
             var state=new TravelState(via,1300,14,new(),0);
             var task=new Page("quest:test",Subject.Journal,"Deliver","",State.Now,History.Incomplete,
                 Place:via,Action:"Deliver",Trip:new(via));
-            var board=new TaskBoard(new Preferences{ Walkthrough=true, CategoriesConfigured=true, SecretsEnabled=true });
-            board.Publish(new Index([task,page],false,dayOfMonth:14,here:via),state);
+            var board=new TaskBoard(new Preferences{ Walkthrough=true, CategoriesConfigured=true });
+            board.Publish(new Index([task,page],dayOfMonth:14,here:via),state);
             check(board.Rows.Length==2 && board.Rows[0].Id==task.Id && board.Rows.All(r=>r.Together==1) &&
                 !Trip.SameOuting(task.Trip!,trip,40),"approach visit "+via);
-            board.ToggleSubject(Subject.Secrets);
+            board.Publish(new Index([task,page with { Locked="Door closed" }],dayOfMonth:14,here:via),state);
             check(board.Rows.Length==1 && board.Rows[0].Id==task.Id && board.Rows[0].Together==0,
-                "hidden townhouse "+via);
+                "a closed townhouse leaves the delivery available via "+via);
         }
         for (int n=1;n<=60;n++)
         {

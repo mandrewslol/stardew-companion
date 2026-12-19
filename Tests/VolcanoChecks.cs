@@ -55,10 +55,10 @@ internal static class VolcanoChecks
             RoutePlanner.Plan(island with { Partial=true },[climb])==null &&
             RoutePlanner.Plan(island,[climb with { Trip=Ascent with { Minutes=20 } }])==null &&
             RoutePlanner.Plan(island,[climb with { Hidden=false }])==null &&
-            !RoutePlanner.Candidate(climb,false) && RoutePlanner.Candidate(climb,true) &&
+            RoutePlanner.Candidate(climb) &&
             !Valid(hunt with { Current=0 }) && Valid(hunt with { Current=0,Hidden=true }) &&
             !Valid(hunt with { Current=150 }) && !Valid(hunt with { Target=149 }),
-            "reject false shortcuts, missing counters, altered budget or spoilers");
+            "reject false shortcuts, missing counters or altered budget");
         foreach (var job in new[]{gate,climb,hunt})
         {
             var t=job.Trip!;
@@ -93,8 +93,8 @@ internal static class VolcanoChecks
             !Covers(localClimb,hunt) && RoutePlanner.Plan(localStart,[climb])==null &&
             RoutePlanner.Search(localStart,[localClimb,localHunt,localRings])?.Path.TravelMinutes==0,
             "no return to Island North from inside the volcano");
-        var board=new TaskBoard(new Preferences {Walkthrough=true,CategoriesConfigured=true,SecretsEnabled=true});
-        void Show(params Page[] pages)=>board.Publish(new Index(pages,false,dayOfMonth:10,here:island.Origin),island);
+        var board=new TaskBoard(new Preferences {Walkthrough=true,CategoriesConfigured=true});
+        void Show(params Page[] pages)=>board.Publish(new Index(pages,dayOfMonth:10,here:island.Origin),island);
         string Notes()=>string.Join(" ",board.Rows.SelectMany(r=>r.Directions()));
         Show(climb,hunt,rings);
         check(board.Rows.Length==1 && board.Rows[0].Id==Id && board.Rows[0].Together==1 &&
@@ -109,9 +109,8 @@ internal static class VolcanoChecks
         board.ToggleSubject(Subject.Journal);
         Show(climb,hunt,rings);
         check(board.Rows.Length==1 && board.Rows[0].Together==0 && !Notes().Contains("donated"),"disabled ring search");
-        board.ToggleSubject(Subject.Secrets);
-        Show(climb,hunt,rings);
-        check(board.Rows.Length==0,"hidden summit");
+        Show(climb with { Locked="Summit inaccessible" },hunt,rings);
+        check(board.Rows.Length==0,"an inaccessible summit cannot restore disabled companion tasks");
         Switches(check);
         int[] budgets=[330,300,260,230,190,160,120,90,50];
         for (int i=1;i<=9;i++)
@@ -139,8 +138,8 @@ internal static class VolcanoChecks
             }
             check(!Covers(up,hunt) && Covers(up,ring) && Covers(up,combat) &&
                 RoutePlanner.Search(local,[combat,ring,up])?.Ids.Single()==Id,"shared climb "+i);
-            var panel=new TaskBoard(new Preferences {Walkthrough=true,CategoriesConfigured=true,SecretsEnabled=true});
-            panel.Publish(new Index([ring,up,combat],false,dayOfMonth:10,here:here),local);
+            var panel=new TaskBoard(new Preferences {Walkthrough=true,CategoriesConfigured=true});
+            panel.Publish(new Index([ring,up,combat],dayOfMonth:10,here:here),local);
             string notes=string.Join(" ",panel.Rows.SelectMany(r=>r.Directions()));
             check(panel.Rows.Length==1 && panel.Rows[0].Together==1 && notes.Contains("7/150") &&
                 notes.Contains("1/4 donated") && notes.Contains("Volcano floor "+i+" of 9") &&
@@ -157,15 +156,15 @@ internal static class VolcanoChecks
             }
             var watch=new GuideProgress();
             watch.Follow(local,RoutePlanner.Plan(local,[up]),null);
-            watch.Check(new Index([up],true),local with {Time=1200});
+            watch.Check(new Index([up]),local with {Time=1200});
             check(watch.Deferred(Id),"stalled climb "+i);
             var back=climb with {Trip=Start(Ascent,VolcanoFloor.Name(i-1)),VolcanoSteps=i*4-1};
-            watch.Check(new Index([back],true),local with {Time=1210,Origin=back.Trip!.Map});
-            watch.Check(new Index([up],true),local with {Time=1220});
+            watch.Check(new Index([back]),local with {Time=1210,Origin=back.Trip!.Map});
+            watch.Check(new Index([up]),local with {Time=1220});
             check(watch.Deferred(Id),"backtracking is not progress "+i);
             var opened=VolcanoFloor.Read(i,new(5,6),new(0,0),true,1,[(new(10,10),true)])!;
             var progress=opened.Guide(up);
-            watch.Check(new Index([progress],true),local with {Time=1230});
+            watch.Check(new Index([progress]),local with {Time=1230});
             check(!watch.Deferred(Id) && !floor.Same(opened) && !progress.Steps!.Any(s=>s.Contains("[10, 10]")),
                 "opening a gate resumes the climb "+i);
         }

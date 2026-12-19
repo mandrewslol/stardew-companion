@@ -7,10 +7,10 @@ internal static class AcquisitionChoices
     internal static bool Standard(Requirement need) => !need.Fresh && need.Quality == 0 &&
         need.Pool == null && need.LotLabel.Length == 0 && need.Habitat == null;
 
-    internal static bool Learned(Page p, Preferences prefs) =>
+    internal static bool Learned(Page p) =>
         p.Subject is Subject.Crafting or Subject.Cooking && p.Item != "" && p.RecipeAccess && !p.GuideOnly &&
         !p.Hidden && p.Locked == "" && p.Uncertain == "" && p.Needs is { Length: > 0 and <= 64 } &&
-        p.Yield > 0 && !prefs.Dismissed.Contains(p.Id) && !prefs.Snoozed.Contains(p.Id);
+        p.Yield > 0;
 
     internal static int Batches(int count, Page method) => 1 + (count - 1) / method.Yield;
 
@@ -46,11 +46,11 @@ internal static class AcquisitionChoices
         return best;
     }
 
-    internal static IEnumerable<Page> Methods(Index index, Page item, string id, Preferences prefs)
+    internal static IEnumerable<Page> Methods(Index index, Page item, string id)
     {
-        if (item.Links == null || item.Hidden || prefs.Dismissed.Contains(item.Id)) yield break;
+        if (item.Links == null || item.Hidden) yield break;
         foreach (var key in item.Links)
-            if (index.Pages.TryGetValue(key, out var method) && method.Item == id && Learned(method, prefs))
+            if (index.Pages.TryGetValue(key, out var method) && method.Item == id && Learned(method))
                 yield return method;
     }
 }
@@ -68,7 +68,7 @@ internal sealed partial class TaskBoard
             !AcquisitionChoices.Standard(original[0]) || original[0].Id != need.Id ||
             original[0].Missing != need.Missing || need.ForageMaps is { Length: > 0 } ||
             !book.Pages.TryGetValue("item:" + need.Id, out var item) || item.Supply is { Ready: > 0 }) return null;
-        var recipe = AcquisitionChoices.Best(AcquisitionChoices.Methods(book, item, need.Id, prefs),
+        var recipe = AcquisitionChoices.Best(AcquisitionChoices.Methods(book, item, need.Id),
             need.Missing, out bool stocked);
         if (!stocked || recipe is not { Subject: Subject.Crafting } ||
             skipped.Contains(recipe.Id) || progress.Deferred(recipe.Id)) return null;
@@ -99,7 +99,7 @@ internal sealed partial class TaskBoard
             return prep with { Reason = $"Plant for {need.Missing} more {need.Label}" };
         if (prep.Order.Length != 1 || !AcquisitionChoices.Standard(need) ||
             book == null || !book.Pages.TryGetValue("item:" + need.Id, out var item) ||
-            item.Hidden || prefs.Dismissed.Contains(item.Id)) return prep;
+            item.Hidden) return prep;
         if (item.Supply is { Ready: > 0 } stock && stock.Ready >= need.Missing)
             return prep with { Reason = $"Collect {need.Missing} ready {need.Label}" };
         if (CarriedCraft(prep.Order[0], need) is { } make)

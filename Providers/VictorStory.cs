@@ -2,7 +2,6 @@ namespace StardewCompanion;
 
 internal sealed partial class Scanner
 {
-    private StoryRisk storyRisk;
     private (int? Victor, int? Olivia)? victorPoints;
     private bool? observedBridge, observedHouse;
 

@@ -41,19 +41,21 @@ internal static class AcquisitionGuideChecks
         var recipe = new Page(AcquisitionGuide.SusanRecipe, Subject.Cooking, "Example recipe", "",
             State.Blocked, History.Incomplete, Hidden: true, GuideOnly: true) { GoalSteps = new[] { letter.Id } };
         var travel = new TravelState("Town", 800, 1, new(), 100, Access: new());
-        GoalStep Next(bool inbox, bool sent, bool read)
+        void Show(bool inbox, bool sent, bool read)
         {
             var mail = letter.Observe(true, inbox, sent, read, true, true)!;
-            board.Publish(new Index(new[] { recipe, mail, susan }, true, dayOfMonth: 1, here: travel.Origin), travel);
-            return board.NextStep(recipe.Id);
+            board.Publish(new Index(new[] { recipe, mail, susan }, dayOfMonth: 1, here: travel.Origin), travel);
         }
-        check(!Next(true, false, false).CanFollow, "recipe links respect spoiler protection");
-        preferences.SecretsEnabled = true;
-        check(Next(true, false, false).StepId == null, "recipe links respect selected villagers");
-        preferences.FocusedPeople.Add("Susan");
-        check(Next(false, true, false).StepId == null && Next(true, false, false).StepId == letter.Id &&
-            Next(false, false, true) is { StepId: null, CanFollow: true },
-            "only the observed inbox offers a route and reading a letter does not prove cooking");
+        Show(true, false, false);
+        check(!board.HasTrip && board.NextStep(recipe.Id).StepId == null, "recipe letters respect selected villagers");
+        board.TogglePerson("Susan");
+        check(board.Rows is [var row] && row.Id == letter.Id && board.NextStep(recipe.Id).StepId == letter.Id,
+            "the observed inbox offers Susan's recipe letter");
+        Show(false, true, false);
+        check(!board.HasTrip, "a queued letter is not available today");
+        Show(false, false, true);
+        check(!board.HasTrip && board.NextStep(recipe.Id) is { StepId: null, CanFollow: true },
+            "reading a letter does not prove cooking");
         foreach (var (name, suffix) in new[] { ("Springtime_Primetime", "Spring"),
             ("Summer_Mountain_Blessing", "Summer"), ("Autumnal_Serenity", "Fall"), ("Winter_Night_Feast", "Winter") })
         {

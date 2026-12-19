@@ -9,8 +9,8 @@ internal static class TaskAccessChecks
         var prefs = new Preferences();
         var board = new TaskBoard(prefs);
         bool Defaults(TaskBoard b) => TaskBoard.Categories.Where(b.Enabled).ToHashSet().SetEquals(
-            new[] { Subject.Journal, Subject.Bundles, Subject.Unlocks });
-        check(Defaults(board), "only Quests, Community and Unlocks on first use");
+            new[] { Subject.Journal, Subject.Bundles, Subject.Unlocks, Subject.Secrets });
+        check(Defaults(board), "the default legacy mask includes all progression sources");
         var legacy = JsonSerializer.Deserialize<Preferences>("{\"HiddenSubjects\":[],\"TaskIds\":[\"old\"]}")!;
         check(Defaults(new TaskBoard(legacy)) && legacy.TaskIds.Single() == "old", "unfiltered legacy farm keeps its tracked IDs");
         var custom = new TaskBoard(new Preferences { HiddenSubjects = new() { "Journal", "People" } });
@@ -19,8 +19,7 @@ internal static class TaskAccessChecks
         board.SetAll(true);
         TaskBoard Reload() => new(JsonSerializer.Deserialize<Preferences>(JsonSerializer.Serialize(prefs))!);
         var reloaded = Reload();
-        check(TaskBoard.Categories.All(s => reloaded.Enabled(s) == (s != Subject.Secrets)),
-            "deliberate All survives reload without enabling secrets");
+        check(TaskBoard.Categories.All(reloaded.Enabled), "a legacy selection of all sources survives reload");
         var friend = new Page("person:One", Subject.People, "Zed", "", State.Today);
         var other = friend with { Id = "person:Pack.Two", Title = "Ana" };
         var stranger = friend with { Id = "person:Unknown", Hidden = true };
@@ -30,39 +29,37 @@ internal static class TaskAccessChecks
         var quest = new Page("quest:100", Subject.Journal, "A delivery", "", State.Today,
             Links: new[] { "person:One" });
         var set = new[] { friend, other, stranger, birthday, heart, group, quest };
-        var index = new Index(set, true);
+        var index = new Index(set);
         board.Sync(index);
         bool ContainsOnly(params string[] ids) => board.Upcoming.Select(t => t.Id).ToHashSet().SetEquals(ids);
         check(ContainsOnly(quest.Id) && board.People.Select(t => t.Key).SequenceEqual(new[] { "Pack.Two", "One" }),
-            "category All and guide reveal cannot opt in to social tasks or disclose strangers");
+            "enabling all sources cannot choose people or disclose strangers");
         board.TogglePerson("Unknown");
         check(prefs.FocusedPeople.Count == 0, "unmet people cannot be selected");
         board.TogglePerson("One");
         check(ContainsOnly(quest.Id, friend.Id, birthday.Id, heart.Id), "one person's social rows with no group disclosure");
-        board.Sync(new Index(set.Append(birthday with { Days = 0 }), false));
+        board.Sync(new Index(set.Append(birthday with { Days = 0 })));
         check(ContainsOnly(quest.Id, birthday.Id, heart.Id), "a birthday today replaces the redundant ordinary reminder");
         board.Sync(index);
-        check(board.Add(friend.Id), "focused person can be tracked");
         board.TogglePerson("One");
-        check(board.Active.Length == 0 && board.Contains(friend.Id) && ContainsOnly(quest.Id), "unfollow hides both tabs and keeps IDs");
+        check(!board.Contains(friend.Id) && ContainsOnly(quest.Id), "deselecting a person removes their reminders");
         board.SetAllPeople(true);
-        check(prefs.FocusedPeople.SetEquals(new[] { "One", "Pack.Two" }) && board.Active.Single().Id == friend.Id &&
-            ContainsOnly(quest.Id, other.Id, birthday.Id, heart.Id, group.Id), "focus all known people across content packs");
+        check(prefs.FocusedPeople.SetEquals(new[] { "One", "Pack.Two" }) &&
+            ContainsOnly(quest.Id, friend.Id, other.Id, birthday.Id, heart.Id, group.Id), "focus all known people across content packs");
         var third = friend with { Id = "person:Three", Title = "Third" };
         reloaded = Reload();
-        reloaded.Sync(new Index(set.Append(third), false));
-        check(reloaded.Active.Single().Id == friend.Id && !reloaded.Upcoming.Any(t => t.Id == third.Id),
+        reloaded.Sync(new Index(set.Append(third)));
+        check(reloaded.Upcoming.Any(t => t.Id == friend.Id) && !reloaded.Upcoming.Any(t => t.Id == third.Id),
             "later introductions require a separate opt-in");
         board.ToggleSubject(Subject.People);
         check(ContainsOnly(quest.Id) && board.Active.Length == 0, "master filter covers social events and birthdays");
         board.SetAllPeople(false);
         board.SetAll(true);
         check(ContainsOnly(quest.Id) && prefs.FocusedPeople.Count == 0, "Enable all categories cannot undo Disable all people");
-        board.ToggleSubject(Subject.Secrets);
         board.ResetCategories();
-        check(Defaults(board) && ContainsOnly(quest.Id) && board.Contains(friend.Id), "category reset keeps tracking and conceals secrets");
+        check(Defaults(board) && ContainsOnly(quest.Id) && !board.Contains(friend.Id), "reset restores the default sources");
         board.TogglePerson("One");
-        check(board.Enabled(Subject.People) && board.Active.Single().Id == friend.Id && ContainsOnly(quest.Id),
+        check(board.Enabled(Subject.People) && ContainsOnly(quest.Id, friend.Id),
             "choosing a person enables Relationships alone");
 
         var gate = new Page("gate", Subject.Bundles, "Locked", "", State.Now, History.Incomplete, GuideOnly: true);
@@ -70,10 +67,10 @@ internal static class TaskAccessChecks
             gate with { Id = "day" + state, State = state, Days = 0 },
             gate with { Id = "next" + state, State = state, Seasonal = new SeasonWindow(1, 1, "Spring", true) }
         });
-        var reference = new Index(checks, true, dayOfMonth: 28);
+        var reference = new Index(checks, dayOfMonth: 28);
         board.Sync(reference);
         check(board.Upcoming.Length == 0 && reference.Ordered.Length == 10,
-            "access check runs before every state, spoiler, date and seasonal shortcut");
+            "access check runs before every state, date and seasonal shortcut");
         check(TaskAccess.Journal(true, "26") && !TaskAccess.Journal(false, "26") && !TaskAccess.Journal(false, "1") &&
             TaskAccess.Journal(false, "9280006"), "only the Community tracker suggests the two intro quests");
         check(!TaskAccess.CanCook(0, 0, false, false) && TaskAccess.CanCook(1, 0, false, false) &&
@@ -91,9 +88,9 @@ internal static class TaskAccessChecks
         var ingredients = new[] { new Requirement("(O)1", "Example", 1, 1, 0, "") };
         var dish = new Page("cook:dish", Subject.Cooking, "Dish", "", State.Today, Item: "(O)2", Needs: ingredients, GuideOnly: true);
         var handoff = quest with { Needs = new[] { new Requirement("(O)2", "Dish", 1, 0, 0, "") } };
-        var catalog = new Index(new[] { dish, handoff, new Page("item:(O)2", Subject.Items, "Dish", "", Links: new[] { dish.Id }) }, false);
-        check(new TaskEffort(catalog, prefs).Estimate(handoff).Missing == 1 &&
-            ProgressPaths.Steps(catalog, handoff, prefs).All(step => !step.StartsWith("Cook ")),
+        var catalog = new Index(new[] { dish, handoff, new Page("item:(O)2", Subject.Items, "Dish", "", Links: new[] { dish.Id }) });
+        check(new TaskEffort(catalog).Estimate(handoff).Missing == 1 &&
+            ProgressPaths.Steps(catalog, handoff).All(step => !step.StartsWith("Cook ")),
             "inaccessible kitchen cannot produce a recipe shortcut through delivery advice");
     }
 }

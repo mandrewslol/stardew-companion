@@ -259,7 +259,7 @@ internal sealed partial class Scanner
                 if (present.TryGetValue(key, out int index))
                 {
                     // JournalVisits and the secret trail own live actions. Preserve
-                    // their spoiler, access and timing gates, including true alternatives.
+                    // their access and timing gates, including true alternatives.
                     Page live = Pages[index];
                     Pages[index] = live with
                     {
@@ -404,7 +404,14 @@ internal sealed partial class Scanner
                 if (string.IsNullOrWhiteSpace(title) || title.Contains('{') || title.Contains('['))
                     title = (string.IsNullOrWhiteSpace(data.Requester) ? "" : Place(data.Requester) + " • ") + Place(key);
                 bool standard = string.IsNullOrWhiteSpace(data.Condition) && StoryRules.OrderTags(key) == (data.RequiredTags ?? "");
-                if (standard && hooks.Closed(key, type, data.Repeatable, recorded) is { } closed)
+                string? closed = standard ? hooks.Closed(key, type, data.Repeatable, recorded) : null;
+                // A posting can outlive the event that blocks future rolls,
+                // even when this scanner couldn't verify the board visit.
+                if (closed == null && hooks.BoardClosed(key, data.Requester, data.OrderType, data.RequiredTags,
+                    data.Condition, data.SpecialRule, data.Repeatable, recorded) &&
+                    !p.team.availableSpecialOrders.Any(o => o != null && o.questKey.Value == key && !o.readyForRemoval.Value))
+                    closed = StoryOrders.Past;
+                if (closed != null)
                 {
                     Pages.Add(new Page("order-guide:" + key, Subject.Journal, "Order • " + Clean(title), closed,
                         State.Blocked, History.Unknown, Hidden: true, Source: pack, Pack: pack, Locked: closed,
@@ -494,7 +501,7 @@ internal sealed partial class Scanner
                 steps.Add("Check Marlon's requests at the Desert Festival.");
                 break;
             default:
-                steps.Add("No standard board assignment has been confirmed. Check the expansion's story journal.");
+                steps.Add("No standard board assignment has been confirmed. Check your quest journal for this order.");
                 break;
         }
         var conditions = (tags ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -502,7 +509,7 @@ internal sealed partial class Scanner
         if (key == Vineyard.Order && type == MonsterCrops.Type && ExpandedRoutesInstalled() &&
             tags == StoryRules.OrderTags(key) && string.IsNullOrWhiteSpace(condition))
         {
-            steps.Add("The host decides whether to pursue this purchase. Agreeing to the offer enables a quiet Town visit before JojaMart. Check the live journal for the order.");
+            steps.Add("The host decides whether to pursue this purchase. Agreeing to the offer enables a quiet Town visit before JojaMart. Check your quest journal for the order.");
             if (communityBranch == CommunityBranch.Joja && Game1.MasterPlayer.mailReceived.Contains(Vineyard.Consent))
             {
                 Scene(Vineyard.Town, "Town visit after agreeing");

@@ -39,7 +39,7 @@ internal static class StoryEntranceChecks
             string here=id switch { mine=>StoryEntrance.Summit,room=>"IslandWest",boat=>"FishShop",
                 _=>v.Map=="FarmHouse"?"Farm":"FarmHouse" };
             var state=new TravelState(here,1100,14,new(),200,Access:new());
-            check(!RoutePlanner.Candidate(page,false) && RoutePlanner.Search(state,[after,page]) is {Ids.Length:2} plan &&
+            check(RoutePlanner.Candidate(page) && RoutePlanner.Search(state,[after,page]) is {Ids.Length:2} plan &&
                 plan.Ids[0]==page.Id && RoutePlanner.Plan(state,[after,page],true)==null,
                 "enter before handoff "+id);
             if (!first)
@@ -51,7 +51,6 @@ internal static class StoryEntranceChecks
             int walk=id==room ? 30 : 10;
             check(Trip.SameOuting(approach.Trip!,accepted!,walk) && !Trip.SameOuting(approach.Trip!,accepted!,walk+20) &&
                 RoutePlanner.Plan(state,[approach,page],true) is { Ids.Length:2 } pair &&
-                RoutePlanner.Reconsider(state,RoutePlanner.Plan(state,[approach])!,page) &&
                 pair.Path.TravelMinutes==walk,"extend an outing from the entrance "+id);
         }
         check(!Can(mine,facts with {Played=4}) && Can(mine,facts with {Played=5}) &&

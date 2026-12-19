@@ -125,7 +125,7 @@ internal static class RidgePondChecks
             firstStop == scene && RouteTravel.Plan(ridge, 800, [cast, scene], [], open, true) == null &&
             RouteTravel.Plan(ridge, 800, [scene], [pond], new(FallsBridge: true)) == null &&
             RouteTravel.Plan(falls, 800, [scene], []) == null, "a pond detour cannot skip or invent a Falls arrival");
-        check(!new Index([scene, cast], false).Pages.ContainsKey(scene.Id) && !RoutePlanner.Candidate(scene, false),
-            "the bare introduction remains hidden by default");
+        check(new Index([scene, cast]).Pages.ContainsKey(scene.Id) && RoutePlanner.Candidate(scene),
+            "an available introduction needs no separate opt-in");
     }
 }

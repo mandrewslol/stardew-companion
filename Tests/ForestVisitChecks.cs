@@ -69,11 +69,9 @@ internal static class ForestVisitChecks
                 check((RoutePlanner.Plan(state with { Time = time },[visit]) != null) == fit, "departure " + id + "/" + time);
             }
             var book = new Index([visit,nearby,new("person:Apples",Subject.People,"Apples",""),
-                new("person:Abigail",Subject.People,"Abigail","")],false,dayOfMonth:14,here:parent);
+                new("person:Abigail",Subject.People,"Abigail","")],dayOfMonth:14,here:parent);
             var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
             board.Publish(book,state);
-            check(board.Rows.All(r=>r.Id != visit.Id), "forest visit concealed " + id);
-            board.ToggleSubject(Subject.Secrets);
             if (id is "7776008" or "1000007")
             {
                 check(board.Rows.All(r=>r.Id != visit.Id), "focus required " + id);

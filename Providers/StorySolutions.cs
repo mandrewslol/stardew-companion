@@ -2,8 +2,7 @@ namespace StardewCompanion;
 
 internal sealed partial class Scanner
 {
-    // Keep puzzle solutions outside the ordinary live journal page. The
-    // filtered guide drops these links until the player opts into spoilers.
+    // Link puzzle solutions to the corresponding live journal page.
     private void StorySolution(string id, bool done)
     {
         var links = new List<string> { "quest:" + id };

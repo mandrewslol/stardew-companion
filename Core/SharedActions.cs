@@ -32,7 +32,7 @@ internal sealed class SharedActions
                 if (RoutePlanner.Plan(state, trial, preserveOrder: true) is not { } combined ||
                     combined.Path.Finish > plan.Path.Finish || combined.Path.TravelMinutes > plan.Path.TravelMinutes ||
                     !combined.Path.Arrival.SequenceEqual(plan.Path.Arrival)) continue;
-                plan = combined with { DayOrder = plan.DayOrder };
+                plan = combined with { PreserveOrder = plan.PreserveOrder };
                 break;
             }
         }

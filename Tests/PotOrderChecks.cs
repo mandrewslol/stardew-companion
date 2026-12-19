@@ -80,7 +80,7 @@ internal static class PotOrderChecks
                 RoutePlanner.Plan(Here, new[] { bad }) == null, "no counter credit from an invalid source " + bad.Id);
         var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true };
         var board = new TaskBoard(prefs);
-        void Show(params Page[] rows) => board.Publish(new Index(rows, false, dayOfMonth: 8, here: Here.Origin), Here);
+        void Show(params Page[] rows) => board.Publish(new Index(rows, dayOfMonth: 8, here: Here.Origin), Here);
         Show(first, second);
         var main = board.Rows.Single();
         var notes = string.Join(" ", main.Directions());
@@ -93,10 +93,9 @@ internal static class PotOrderChecks
         Show(first with { History = History.Complete }, later);
         check(board.Rows.Single().Id == later.Id && board.Rows.Single().Directions().Any(s => s.Contains("[9, 10]")),
             "one finished counter cannot hide the next pickup for the other order");
-        prefs.Dismissed.Add(first.Id);
-        Show(first, second);
+        Show(second);
         check(board.Rows.Single().Id == second.Id && !board.Rows.Single().Directions().Any(s => s.Contains("Linus")),
-            "dismissed pot tasks stay out of shared directions");
+            "a withdrawn pot request stays out of the remaining order's directions");
         var outside = Pickup(Row("Linus"), 20, 3, Pot("170") with { X = 50 })!;
         check(new SharedActions().Attach(outside, 800, new[] { second }, _ => true) == null,
             "the same product on another tile does not count twice");

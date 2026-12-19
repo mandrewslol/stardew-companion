@@ -58,10 +58,8 @@ internal static class MovieSharedChecks
 
             var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true };
             var board = new TaskBoard(prefs);
-            void Publish() => board.Publish(new Index(pair, false, dayOfMonth: state.Day), state);
+            void Publish() => board.Publish(new Index(pair, dayOfMonth: state.Day), state);
             Publish();
-            check(board.Rows.Length == 0, "theater tasks start concealed " + source);
-            board.ToggleSubject(Subject.Secrets);
             check(board.Rows is [{ Together: > 0 }] && board.Rows[0].Cue.Contains("2 goals") &&
                 board.Rows[0].Directions().Any(line => line.Contains("One Movie Ticket")) &&
                 board.CurrentTrip?.Path.Pickups.Length == (source == "chest" ? 1 : 0) &&
@@ -70,7 +68,7 @@ internal static class MovieSharedChecks
             board.ToggleSubject(Subject.Events);
             check(board.Rows is [{ Id: Award, Together: 0 }] &&
                 !board.Rows[0].Directions().Any(line => line.Contains("Private")),
-                "the personal visit does not reveal a disabled scene " + source);
+                "the personal visit excludes a disabled scene " + source);
             board.ToggleSubject(Subject.Events);
             check(board.Rows is [{ Together: > 0 }] && board.SkipStop(board.Rows[0].Id) && !board.HasTrip,
                 "skipping one visit holds both names " + source);
@@ -79,10 +77,12 @@ internal static class MovieSharedChecks
             state = state with { Day = 9 };
             Publish();
             check(board.Rows is [{ Together: > 0 }], "a skip does not earn either record " + source);
-            board.Publish(new Index([award, scene with { History = History.Complete, Trip = null }], false), state);
+            board.Publish(new Index([award, scene with { History = History.Complete, Trip = null }]), state);
             check(board.Rows is [{ Id: Award, Together: 0 }], "the scene alone cannot earn the award " + source);
-            board.ToggleSubject(Subject.Secrets);
-            check(board.Rows.Length == 0, "turning off spoilers removes the last movie task " + source);
+            board.SelectCategory(GuideCategory.Progress);
+            check(board.Rows.Length == 0, "Progress excludes the remaining personal award " + source);
+            board.SelectCategory(GuideCategory.Perfection);
+            check(board.Rows is [{ Id: Award, Together: 0 }], "Perfection retains the personal award " + source);
         }
     }
 }

@@ -172,13 +172,10 @@ internal static class FarmOrderChecks
             Hidden: true, Action: "Visit", Pack: "SVE", Days: 0);
         var prefs = new Preferences { CategoriesConfigured = true };
         var board = new TaskBoard(prefs);
-        board.Sync(new Index([page], false));
-        check(board.Upcoming.Length == 0, "secret off " + id);
-        board.ToggleSubject(Subject.Secrets);
-        check(board.Upcoming.SingleOrDefault()?.Id == page.Id && board.TrackUpcoming(page.Id), "explicit panel choice " + id);
-        board.ToggleSubject(Subject.Secrets);
-        board.Sync(new Index([page with { GuideOnly = true }], true, only: Subject.Events));
-        check(board.Active.Length == 0 && board.Upcoming.Length == 0, "stale reference pin " + id);
+        board.Sync(new Index([page]));
+        check(board.Upcoming.SingleOrDefault()?.Id == page.Id, "active farm visit " + id);
+        board.Sync(new Index([page with { GuideOnly = true }]));
+        check(board.Active.Length == 0 && board.Upcoming.Length == 0, "a reference cannot start a farm visit " + id);
     }
 
     private static void HandIn(Action<bool,string> check, FarmOrder farm)

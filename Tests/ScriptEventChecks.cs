@@ -31,18 +31,16 @@ internal static class ScriptEventChecks
                 page.Pack == StorySources.Events[page.Id[6..]].Pack &&
                 page.History == (seen && page.Id is ("event:75160256" or "event:75160263") ? History.Complete : History.Unknown)),
                 "repeated transitions, silent markers and scripted scenes cannot become ordinary trips or missing goals");
-            var concealed = new Index(pages, false);
-            var revealed = new Index(pages, true);
-            check(concealed.Ordered.Length == 0 && concealed.ForTasks(true).Ordered.Length == 0 &&
-                revealed.Ordered.Length == 19, "guide references only appear after a guide reveal");
+            var index = new Index(pages);
+            check(index.Ordered.Length == 0, "raw scripts have no independently actionable step");
             foreach (bool walkthrough in new[] { false, true })
             {
-                var prefs = new Preferences { Walkthrough = walkthrough, CategoriesConfigured = true, SecretsEnabled = true };
+                var prefs = new Preferences { Walkthrough = walkthrough, CategoriesConfigured = true };
                 prefs.ShownChecks.UnionWith(pages.Select(page => page.Id));
                 var board = new TaskBoard(prefs);
-                board.Publish(revealed, travel);
-                check(board.CurrentTrip == null && board.Upcoming.Length == 0 && board.Rows.Length == 0 &&
-                    board.Hidden.Length == 0, "even revealed and restored scripts stay off the task board");
+                board.Publish(index, travel);
+                check(board.CurrentTrip == null && board.Upcoming.Length == 0 && board.Rows.Length == 0,
+                    "even restored scripts stay off the task board");
             }
         }
         check(ScriptEvents.Reference(Highlands.Marker, true)!.Links!.Contains(HighlandKey.Register) &&
@@ -72,12 +70,12 @@ internal static class ScriptEventChecks
         var boardAfter = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
         Page before = new("quest:" + quest, Subject.Journal, "Sample", "", State.Now, History.Incomplete,
             Action: "Visit", Trip: new("Farm", Minutes: 10));
-        boardAfter.Publish(new Index([before], false), travel);
+        boardAfter.Publish(new Index([before]), travel);
         check(boardAfter.CurrentTrip != null, "the ordinary active quest can start a route");
         foreach (bool repaired in new[] { false, true })
         {
             var entry = ScriptEvents.GuildJournal(quest, "Sample", true, id => id == end || repaired && id == marker)!;
-            boardAfter.Publish(new Index([entry], false), travel);
+            boardAfter.Publish(new Index([entry]), travel);
             check(entry is { GuideOnly: true, History: History.Unknown, PriorCompletion: true, State: State.Check,
                     Action: "", Trip: null } && boardAfter.CurrentTrip == null && boardAfter.Upcoming.Length == 0 &&
                 boardAfter.Rows.Length == 0, "an already seen conversation leaves the walkthrough even with a stale journal");

@@ -52,17 +52,16 @@ internal static class DayLetterChecks
                 need.Description.Contains(l.Advice) && (l.Person=="" || need.Relationships?.Contains(l.Person)==true),
                 "invitation prerequisite "+key);
         }
-        var prefs=new Preferences {Walkthrough=true,CategoriesConfigured=true,SecretsEnabled=true};
+        var prefs=new Preferences {Walkthrough=true,CategoriesConfigured=true};
         var board=new TaskBoard(prefs);
         var sean=new Page("person:Sean",Subject.People,"Sean","");
-        void Show(params Page[] pages)=>board.Publish(new Index(pages,false,dayOfMonth:1,here:origin.Origin),origin);
+        void Show(params Page[] pages)=>board.Publish(new Index(pages,dayOfMonth:1,here:origin.Origin),origin);
         Show(Inbox("SeanLetter"),sean);
         check(board.Rows.Length==0,"no unselected invitations");
         prefs.FocusedPeople.Add("Sean");
         Show(Inbox("SeanLetter"),sean);
         check(board.Rows.Single().Id=="letter:SeanLetter","selected invitation");
-        board.ToggleSubject(Subject.Secrets);
-        Show(Inbox("GH1Letter"),Inbox("SeanLetter"),sean);
-        check(board.Rows.Length==0,"secret invitation and reward protection");
+        Show(Inbox("GH1Letter"));
+        check(board.Rows.Single().Id=="letter:GH1Letter","an available reward letter needs no friendship focus");
     }
 }

@@ -34,10 +34,10 @@ internal static class RouteModeChecks
         var delivery = Visit("quest:parcel", "Deliver the parcel\nto the stall with the unusually long painted sign", "Town");
         var errand = Visit("quest:fruit", "Collect fruit", "Town");
         var manual = Visit("quest:manual", "Read the letter", "Town") with { Trip = null };
-        var secret = Visit("secret:covered", "Hidden surprise", "Town") with { Subject = Subject.Secrets, Hidden = true };
-        var session = new Session(new[] { delivery, errand, manual, secret });
+        var blocked = Visit("secret:covered", "Locked task", "Town") with { Subject = Subject.Secrets, Locked = "Missing key" };
+        var session = new Session(new[] { delivery, errand, manual, blocked });
         var board = session.Board;
-        var travel = new TravelState("Town", 900, 4, new(), 500);
+        var travel = new TravelState("Town", 900, 4, new(), 500, Season: "spring");
         var settings = new Settings();
         var layout = session.Drag.Layout(width, height, settings.HudX, settings.HudY, false);
         var overlay = new TaskOverlay(session, () => 1000);
@@ -51,8 +51,8 @@ internal static class RouteModeChecks
                     if (c.Text == null) return true;
                     var size = Game1.smallFont.MeasureString(c.Text) * c.Scale;
                     return c.Bounds.X >= 0 && c.Bounds.Y >= 0 && c.Bounds.X + size.X <= width &&
-                        c.Bounds.Y + size.Y <= height && !c.Text.Contains('\n') && !c.Text.Contains("Hidden surprise");
-                }), $"route drawing stays in bounds and respects spoiler settings at {width}x{height}");
+                        c.Bounds.Y + size.Y <= height && !c.Text.Contains('\n') && !c.Text.Contains("Locked task");
+                }), $"route drawing stays in bounds and excludes locked tasks at {width}x{height}");
             return frame;
         }
         SpriteBatch Click(Box area)
@@ -60,18 +60,17 @@ internal static class RouteModeChecks
             overlay.Click(Center(area));
             return Draw();
         }
+        session.Prefs.TaskIds.AddRange(new[] { manual.Id, delivery.Id });
         board.Publish(session.Book, travel);
-        check(board.Add(manual.Id) && board.Add(delivery.Id), "track one independent task and one routable errand");
-        session.Prefs.Pin(delivery.Id);
+        session.Prefs.Pins.Add(delivery.Id);
         var saved = session.Prefs.TaskIds.ToArray();
         bool Preserved() => session.Prefs.TaskIds.SequenceEqual(saved) &&
             session.Prefs.Pins.SetEquals(new[] { delivery.Id }) && session.Prefs.Dismissed.Count == 0;
-        check(Draw().Shows("Upcoming") && Click(layout.Active).Shows(manual.Action), "manual tabs before Routes");
-        var route = Click(layout.Caption);
-        check(board.Walkthrough && board.InActive && session.Writes == 1 && route.Shows("Routes  On") &&
-            route.Shows("Active  2") && !route.Shows("Upcoming") && !route.Shows(manual.Action) &&
+        var route = Draw();
+        check(session.Writes == 0 && route.Shows("Spring") &&
+            route.Shows("Next up  2") && !route.Shows("Upcoming") && !route.Shows(manual.Action) &&
             board.Rows.Select(r => r.Id).ToHashSet().SetEquals(new[] { delivery.Id, errand.Id }) && Preserved(),
-            "one HUD click shows only the planned stops and keeps both manual selections");
+            "the initial HUD shows only planned stops without rewriting prior selections");
         check(route.Labels.Count(l => l.Text.StartsWith("Together / ")) == 2 &&
             board.Rows.All(r => r.Together == 1 && r.Cue.Contains("Pelican Town")) &&
             route.Rectangles.Any(r => r.X == layout.List.X + 4 && r.Width == 4 && r.Bottom == layout.Row(1).Y) &&
@@ -82,8 +81,8 @@ internal static class RouteModeChecks
         check(title.Text != null && title.Text.EndsWith("...") &&
             title.Bounds.X + Game1.smallFont.MeasureString(title.Text).X * title.Scale < layout.Dot(slot).X,
             "the multiline task title is shortened before the skip target");
-        check(!Click(layout.Upcoming).Shows("Upcoming") && board.InActive,
-            "the former Upcoming hit area is inert during Routes");
+        check(Click(layout.Heading).Shows("Next up  2") && board.Expanded == null && Preserved() && session.Writes == 0,
+            "the checklist heading is inert");
 
         session.RouteOutdated = true;
         var pending = Click(layout.Row(slot));
@@ -103,7 +102,7 @@ internal static class RouteModeChecks
             details = Click(layout.Next);
         }
         string text = string.Join(" ", instructions);
-        check(text.Contains("Do stops 1 to 2 in one visit") && text.Contains("Find the cart. Check the wooden sign.") &&
+        check(text.Contains("goals 1 to 2 in one visit") && text.Contains("Find the cart. Check the wooden sign.") &&
             text.EndsWith("Ask for a receipt."), "shared instructions and the final line are reachable across detail pages");
         check(Draw(Center(layout.Dot(0))).Shows("Skip for today"), "the expanded dot explains the temporary skip");
         session.RouteOutdated = true;
@@ -117,7 +116,7 @@ internal static class RouteModeChecks
             board.Rows.Length == 2, "only the refreshed frame re-enables input and restores the expanded page");
         var remaining = Click(layout.Dot(0));
         check(board.Expanded == null && board.Rows.Single().Id == errand.Id &&
-            !remaining.Labels.Any(l => l.Text.StartsWith("Together")) && Preserved() && session.Writes == 1,
+            !remaining.Labels.Any(l => l.Text.StartsWith("Together")) && Preserved() && session.Writes == 0,
             "skip drops the selected step and removes the shared cue without changing pins");
         Click(layout.Dot(0));
         check(board.Rows.Single().Id == errand.Id, "a double-click cannot skip the task that slid under the cursor");
@@ -125,29 +124,28 @@ internal static class RouteModeChecks
         Draw();
         check(board.Rows.Single().Id == errand.Id, "the skipped step stays out after a refresh");
         var restored = Click(layout.Caption);
-        check(!board.Walkthrough && board.InActive && restored.Shows("Upcoming") && restored.Shows("Routes  Off") &&
-            restored.Shows(manual.Action) && board.Rows.Select(r => r.Id).SequenceEqual(saved) &&
-            Preserved() && session.Writes == 2, "switching Routes off restores the manual tab and its original task order");
+        check(restored.Shows("Next up  1") && !restored.Shows(manual.Action) &&
+            Preserved() && session.Writes == 0, "the page caption cannot change modes or revive old tasks");
 
-        // The same two stops now lie on opposite sides of the trip. Moving the
-        // starting point must change the visible order without moving a pin.
+        // Separate unrelated errands even when both could fit in one day.
         var forest = errand with { Place = "Forest", Trip = new("Forest", 800, 1800) };
-        var next = new Index(new[] { delivery, forest, manual }, false);
+        var next = new Index(new[] { delivery, forest, manual });
         var tomorrow = travel with { Day = 5 };
         board.Publish(next, tomorrow);
         Draw();
-        Click(layout.Upcoming);
-        Click(layout.Caption);
-        check(board.Rows.Select(r => r.Id).SequenceEqual(new[] { delivery.Id, forest.Id }) &&
+        check(board.Rows.Length == 1 && board.Rows[0].Id == delivery.Id &&
             board.Rows.All(r => r.Together == 0), "a new day restores the skipped task and separates distinct locations");
         board.Publish(next, tomorrow with { Origin = "Forest", Time = 910 });
+        check(board.Rows.Single().Id == delivery.Id, "walking through another area keeps a valid delivery on screen");
+        board.Publish(new Index(new[] { delivery with { History = History.Complete }, forest, manual }),
+            tomorrow with { Origin = "Forest", Time = 920 });
         overlay.Click(Center(layout.Dot(0)));
         var reversed = Draw();
-        check(board.Rows.Select(r => r.Id).SequenceEqual(new[] { forest.Id, delivery.Id }) &&
-            reversed.Shows("1. Collect fruit") && Preserved(), "a stale click cannot skip the new nearest stop after a warp");
+        check(board.Rows.Length == 1 && board.Rows[0].Id == forest.Id &&
+            reversed.Shows("1. Collect fruit") && Preserved(), "a stale click cannot skip the next task after a delivery");
         Click(layout.Row(0));
-        var upcoming = Click(layout.Caption);
-        check(!board.Walkthrough && !board.InActive && board.Expanded == null && upcoming.Shows(forest.Action) &&
-            Preserved() && session.Writes == 4, "leaving an expanded route restores the original Upcoming tab");
+        var detailsAgain = Click(layout.Caption);
+        check(board.Expanded?.Id == forest.Id && detailsAgain.Shows("Steps") &&
+            Preserved() && session.Writes == 0, "the caption remains inert when the directions are open");
     }
 }

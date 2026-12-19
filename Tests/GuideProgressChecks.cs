@@ -9,10 +9,9 @@ internal static class GuideProgressChecks
         var morning = new TravelState("Town", 900, 2, new Stock(), 500, Season: "spring");
         var state = morning;
         var prefs = new Preferences { Walkthrough = true };
-        int writes = 0;
-        var board = new TaskBoard(prefs, () => writes++);
+        var board = new TaskBoard(prefs);
         void Show(int time, params Page[] pages) =>
-            board.Publish(new Index(pages, false, dayOfMonth: state.Day), state with { Time = time });
+            board.Publish(new Index(pages, dayOfMonth: state.Day), state with { Time = time });
         string? Lead() => board.CurrentTrip?.Ids[0] ?? board.CurrentPrep?.Order[0].Id;
         void Reset()
         {
@@ -21,14 +20,13 @@ internal static class GuideProgressChecks
         }
         var offer = Job("board:42") with { Trip = new("Town", Choice: "board:daily") };
         var delivery = Job(offer.Id);
-        prefs.TaskIds.Add(offer.Id);
         for (int i = 0; i < 50; i++) Show(900, offer);
         Show(920, offer);
         check(Lead() == offer.Id && !board.CanRetry, "frozen time and short reviews keep a posting");
         state = state with { Gold = 520 };
         Show(930, offer);
-        check(Lead() == null && board.CanRetry && board.Active.Single().Id == offer.Id && writes == 0,
-            "a wallet change cannot extend an ignored offer or remove a manual selection");
+        check(Lead() == null && board.CanRetry && board.Active.Length == 0,
+            "a wallet change cannot extend an ignored offer or keep a stale selection");
         Show(940);
         Show(950, offer);
         check(board.CanRetry && !board.HasTrip, "reappearing unchanged posting stays set aside");
@@ -36,13 +34,14 @@ internal static class GuideProgressChecks
         check(Lead() == offer.Id && !board.CanRetry, "acceptance makes the same id a real task");
         Show(1100, delivery);
         board.RetryGuide();
-        check(Lead() == offer.Id && !board.CanRetry && prefs.TaskIds.Single() == offer.Id && writes == 0,
-            "explicit retry keeps manual ids and never writes status");
+        check(Lead() == offer.Id && !board.CanRetry && prefs.TaskIds.Count == 0,
+            "explicit retry never persists checklist tasks");
         board.SkipStop(offer.Id);
         var other = Job("new");
         Show(1110, delivery, other);
         Show(1210, delivery, other);
-        check(board.CanRetry && board.Upcoming.Single().Id == other.Id, "set-aside step returns to Upcoming");
+        check(board.CanRetry && board.Upcoming.Any(t => t.Id == other.Id) && board.Rows.Length == 0,
+            "a deferred step remains eligible for retry without resurfacing the skipped task");
         board.RetryGuide();
         check(Lead() == other.Id && !board.CurrentTrip!.Ids.Contains(offer.Id), "retry keeps an explicit skip");
         state = state with { Day = 3 };
@@ -108,10 +107,10 @@ internal static class GuideProgressChecks
         Reset();
         var evening = Job("evening") with { Trip = new("Town", 1800, 2100) };
         Show(900, evening, Gather(1));
-        check(Lead() == "gather", "use a long gap for gathering");
+        check(Lead() == evening.Id, "a long wait alone doesn't trigger a gathering detour");
         Show(1000, evening, Gather(2));
         Show(1600, evening, Gather(3));
-        check(Lead() == evening.Id, "return to the scheduled visit when departure approaches");
+        check(Lead() == evening.Id, "the window stays visible as the afternoon passes");
         Reset();
         Show(900, evening);
         Show(1800, evening);
@@ -153,7 +152,7 @@ internal static class GuideProgressChecks
         var closing = Job("appointment") with { Trip = new("Town", Close: 950) };
         Show(900, longJob);
         Show(910, longJob, closing);
-        check(Lead() == closing.Id, "a newly closing window interrupts a long visit even without a date");
+        check(Lead() == longJob.Id, "an ordinary opening window leaves an existing visit in place");
         Reset();
         var scene = Job("scene") with { Subject = Subject.Events, Days = 0, Trip = new("Town", Choice: "one") };
         var due = Job("due") with { Days = 0, Trip = new("Town", Choice: "one", Minutes: 20) };

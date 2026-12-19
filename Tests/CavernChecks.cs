@@ -49,7 +49,7 @@ internal static class CavernChecks
         var page=run.Plan(state,Permit);
         check(page!=null && page.Trip!.Minutes==40 && page.Body.Contains("Pick up the Void Root") &&
             !page.Body.Contains("Shadow") && page.Body.Contains(Highlands.ToCave) &&
-            page.Body.Contains("[120,149]") && !RoutePlanner.Candidate(page,false) && RoutePlanner.Candidate(page,true),
+            page.Body.Contains("[120,149]") && RoutePlanner.Candidate(page),
             "reachable pickup with a reserved return");
         var stop=page!.Trip!;
         check(run.Plan(state with { Partial=true },Permit)==null && run.Plan(state with { Time=2400 },Permit)==null &&
@@ -74,15 +74,16 @@ internal static class CavernChecks
             HuntChecks.Quest(id,8));
         check(Counter(job) && !Counter(job with { Remaining=0 }) && !Counter(job with { Id="quest:15" }),
             "single kill opportunity");
-        var prefs=new Preferences { Walkthrough=true,CategoriesConfigured=true,SecretsEnabled=true };
+        var prefs=new Preferences { Walkthrough=true,CategoriesConfigured=true };
         var board=new TaskBoard(prefs);
         var local=state with { Origin=Highlands.Cave };
         var close=(run with { Source=Brute, Local=true }).Plan(local,Permit)!;
-        board.Publish(new Index([close,job],false,dayOfMonth:14,here:local.Origin),local);
+        board.Publish(new Index([close,job],dayOfMonth:14,here:local.Origin),local);
         check(board.Rows.Length==1 && board.Rows[0].Id==Id && board.Rows[0].Together==1 &&
             board.Rows[0].Directions().Any(t=>t.Contains(job.Mine!.Combat!.Counter)) && job.Remaining==2,
             "cavern kill shares Freddie counter");
-        board.ToggleSubject(Subject.Secrets);
-        check(board.Rows.All(r=>r.Id!=Id && r.Directions().All(t=>!t.Contains("Void Seed"))),"hide on toggle");
+        board.Publish(new Index([job],dayOfMonth:14,here:local.Origin),local);
+        check(board.Rows.All(r=>r.Id!=Id && r.Directions().All(t=>!t.Contains("Void Seed"))),
+            "an unavailable seed search leaves no stale instructions");
     }
 }

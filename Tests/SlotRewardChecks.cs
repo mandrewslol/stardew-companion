@@ -54,7 +54,7 @@ internal static class SlotRewardChecks
         check(held is { State: State.Check, ReserveSlot: false, HasProgressGate: false } &&
             !held.Uncertain.Contains("Leah") && !held.Uncertain.Contains("Bean") &&
             !EventRules.Suggest(morning, "8185290", held with { State = State.Now, Uncertain = "", Days = 0 }, true, true, true, true),
-            "a hidden Town pickup protects the final slot without leaking the story or allowing a reveal to bypass");
+            "a possible Town pickup protects the final slot even if the destination appears ready");
         foreach (string origin in new[] { "Forest", "Town", "Farm", "Custom_SophiaHouse", ExpandedFish.River })
             check(SlotRewards.Protect(sophia, [garden!], 1, origin, 800, default) == sophia, "no Town crossing from " + origin);
         check(SlotRewards.Protect(sophia, [garden!], 2, "JojaMart", 800, default) == sophia &&

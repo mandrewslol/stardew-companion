@@ -14,38 +14,45 @@ internal static class FishingScheduleChecks
         internal Trip Cast => Visit with { Choice = "cast:" + Fish, Note = "Try a few casts in " + Map };
     }
 
-    private static (int Due, int Count, int Finish, int Walk) Best(
+    private static (int Due, int Count, bool Local, int Closing) Best(
         Window[] casts, Window delivery, Window talk, int due, bool chest)
     {
-        var best = (0, 0, int.MinValue, int.MinValue);
+        var best = (0, 0, false, int.MinValue);
         foreach (var cast in casts)
         {
             Window[] jobs = [cast, delivery, talk];
             for (int mask = 1; mask < 8; mask++)
             {
-                // Try every subset and every order. The three bits represent
-                // the fishing task, delivery and conversation respectively.
+                // There is only one cast and one delivery. Neither can link
+                // the two outdoor maps, even if there is time to walk between
+                // them. All the selected windows must share some open time.
+                var selected = jobs.Where((_, i) => (mask & (1 << i)) != 0).ToArray();
+                if (selected.Any(job => job.Map != selected[0].Map)) continue;
+                int closing = selected.Min(job => job.Close);
+                if (selected.Max(job => job.Open) >= closing) continue;
                 int deadlines = System.Numerics.BitOperations.PopCount((uint)(mask & due));
-                int count = System.Numerics.BitOperations.PopCount((uint)mask);
-                void Visit(int left, string here, int now, int walked, bool pickup)
+                // Enumerate every order and pickup placement for feasibility.
+                // Equal-sized groups with the same deadlines prefer Town,
+                // then the earliest closing window. Walking still costs time.
+                void Visit(int left, string here, int now, bool pickup)
                 {
                     if (left == 0)
                     {
-                        var score = (deadlines, count, -Clock(now), -walked);
+                        var score = (deadlines, selected.Length, here == "Town", -Clock(closing));
                         if (score.CompareTo(best) > 0) best = score;
                         return;
                     }
-                    if (pickup) Visit(left, here, now + 10, walked, false);
+                    if (pickup) Visit(left, here, now + 10, false);
                     for (int i = 0; i < jobs.Length; i++)
                     {
                         var job = jobs[i];
                         if ((left & (1 << i)) == 0 || pickup && (i == 1 || job.Map != "Town")) continue;
                         int leg = here == job.Map ? 0 : 30;
                         int end = Math.Max(now + leg, job.Open) + 30;
-                        if (end <= job.Close) Visit(left ^ (1 << i), job.Map, end, walked + leg, pickup);
+                        if (end <= job.Close) Visit(left ^ (1 << i), job.Map, end, pickup);
                     }
                 }
-                Visit(mask, "Town", 0, 0, chest && (mask & 2) != 0);
+                Visit(mask, "Town", 0, chest && (mask & 2) != 0);
             }
         }
         return best;
@@ -85,7 +92,10 @@ internal static class FishingScheduleChecks
             check(request.Trip == primary.Cast && path != null, "standalone cast and combined trip for " + sample);
             if (path == null) continue;
             var best = Best(casts, delivery, talk, due, chest);
-            var actual = (path.Order.Count(p => p.Days == 0), path.Order.Length, -path.Finish, -path.TravelMinutes);
+            int close = path.Order.Min(p => p.Trip!.Close);
+            check(path.Order.All(p => p.Trip!.Map == path.Order[0].Trip!.Map && p.Trip.Open < close),
+                "a single cast and unrelated errands share a destination and overlapping hours for " + sample);
+            var actual = (path.Order.Count(p => p.Days == 0), path.Order.Length, path.Order[0].Trip!.Map == "Town", -close);
             check(actual == best, $"exhaustive fishing comparison for {sample}, expected {best}, got {actual}");
             bool collect = chest && path.Order.Any(p => p.Id == drop.Id);
             check(path.Order.DistinctBy(p => p.Id).Count() == path.Order.Length &&

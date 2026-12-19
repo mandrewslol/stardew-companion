@@ -97,18 +97,17 @@ internal static class OfferChecks
                     pages.Add(new($"{type}.{slot}", Subject.Journal, "Offer", "", State.Today, History.Incomplete));
             if (accepted.Contains("RSVTownSO"))
                 pages.Add(new("RSVTownSO.1", Subject.Journal, "Accepted", "", State.Today, History.Incomplete));
-            board.Sync(new Index(pages, false));
+            board.Sync(new Index(pages));
         }
         Refresh();
-        check(board.Upcoming.Length == 8 && board.Add("RSVTownSO.0") && board.Add("RSVTownSO.1"),
-            "all eight available offers can appear together");
+        check(board.Upcoming.Length == 8, "eight eligible offers across the available boards");
         accepted.Add("RSVTownSO");
         Refresh();
-        check(board.Upcoming.Length == 6 && board.Active.Length == 1 && board.Active[0].Page.Title == "Accepted",
-            "accepted order survives while the disabled alternative leaves Active and other boards stay available");
+        check(board.Upcoming.Length == 7 && board.Upcoming.Count(s => s.Page.Title == "Accepted") == 1,
+            "acceptance removes the other offer while leaving the remaining boards available");
         accepted.Clear();
         Refresh();
-        check(board.Active.Length == 2 && board.Upcoming.Length == 6,
+        check(board.Upcoming.Length == 8,
             "a temporarily unavailable offer returns if the same posting reopens");
     }
 
@@ -164,6 +163,6 @@ internal static class OfferChecks
             Next("8280018").Items.Single() == "458", "wizard branch and hand-in materials use the active quest");
         check(Next("928000111") is { Puzzle: true, Items.Length: 4 } &&
             JournalRoutes.Next("72860003", seen.Contains, mail.Contains) == null,
-            "the four-item puzzle requires reveal and the script-only portal has no speculative visit");
+            "the four-item puzzle keeps its item requirements and the scripted portal has no speculative visit");
     }
 }

@@ -1,7 +1,7 @@
 namespace StardewCompanion;
 
-// Only the reviewed event-created orders. Rotation, timeouts and accepted
-// generations are handled by the journal, independently of this catalogue.
+// Rotation, timeouts and accepted generations are handled by the journal,
+// independently of these verified story cutoffs.
 internal sealed record StoryOrders(bool Expanded, bool Ridge, CommunityBranch Branch,
     Func<string, bool> AnySeen, Func<string, bool> HostSeen, Func<string, bool> HostMail)
 {
@@ -30,6 +30,24 @@ internal sealed record StoryOrders(bool Expanded, bool Ridge, CommunityBranch Br
         SpiritRoute.Order => type == "QF:RSVNonexistent",
         _ => type == "RSVNonexistent" && Reward(key) != null
     };
+
+    // These four town requests use the ordinary board. SpecialOrder.CheckTag
+    // tests the master's eventsSeen for event_ tags. A negative tag stops
+    // future postings after that event, but cannot prove order completion.
+    internal bool BoardClosed(string key, string? requester, string? type, string? tags,
+        string? condition, string? rule, bool repeatable, bool recorded)
+    {
+        if (!Expanded || recorded || repeatable || type != "" || requester != key ||
+            !string.IsNullOrEmpty(condition) || !string.IsNullOrEmpty(rule)) return false;
+        return (key, tags) switch
+        {
+            ("Andy", "event_5000005, !event_5407915") => HostSeen("5407915"),
+            ("Olivia", "!season_winter, !event_5407916") => HostSeen(ExpandedFollowUp.Reception),
+            ("Susan", "!season_winter, !event_5407917") => HostSeen(ExpandedFollowUp.Fertilizer),
+            ("MarlonFay", "!event_5407921, event_5555295") => HostSeen(MarlonSupplies.End),
+            _ => false
+        };
+    }
 
     // Completed, posted or active records take precedence, even on a farm
     // with conflicting flags. No inferred closure grants completion.

@@ -37,10 +37,9 @@ internal sealed record Hunt
         _ => null
     };
 
-    internal static Hunt? Guild(string key, IReadOnlyCollection<string> targets, int total, int killed,
-        bool board, bool reveal)
+    internal static Hunt? Guild(string key, IReadOnlyCollection<string> targets, int total, int killed, bool board)
     {
-        if (!board || killed < 0 || killed >= total || killed == 0 && !reveal ||
+        if (!board || killed < 0 || killed >= total ||
             GuildTarget(key) is not { } monster || targets.Any(string.IsNullOrWhiteSpace) ||
             targets.Distinct(StringComparer.Ordinal).Count() != targets.Count) return null;
         bool Has(string name) => targets.Contains(name, StringComparer.Ordinal);

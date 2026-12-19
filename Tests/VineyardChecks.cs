@@ -86,10 +86,6 @@ internal static class VineyardChecks
             !Vineyard.Verify(dry, Vineyard.Night, [dry], false).HasProgressGate &&
             !Vineyard.Verify(dry, Vineyard.Night, [dry,wet,changed], false).HasProgressGate &&
             !Vineyard.Verify(dry, Vineyard.Night, [dry,wet], true).HasProgressGate, "unverified variants cannot hold the route");
-        bool Protect(bool host = true, bool dismissed = false, bool verified = true) =>
-            Vineyard.Protect(host, seen.Contains, mail.Contains, verified, dismissed);
-        check(Protect() && !Protect(false) && !Protect(dismissed: true) && !Protect(verified: false),
-            "honor a host's optional evening while a genuine trip is available");
         check(!Can(facts, room, inside) && !Can(facts, west, late), "membership and optional night gates");
         mail.Add(CommunityProgress.Membership);
         seen.Add("908072");
@@ -97,34 +93,35 @@ internal static class VineyardChecks
             Can(guest with { Seen = id => id == "908072", Mail = id => id == CommunityProgress.Membership }, room, link) &&
             !Can(guest, Vineyard.Original, link) && !Can(facts, room, link, community),
             "a guest can make the connection without owning the deed or seeing the host's visit");
-        Page Guide(string id, string place = room, bool host = true, bool skip = false) =>
+        Page Guide(string id, string place = room, bool host = true) =>
             Vineyard.Guide(new("event:" + id, Subject.Events, id, "guide", State.Today, History.Unknown, place,
                 Hidden: true, Action: "Visit", Trip: new(place, Minutes: 20, Choice: "event:" + place),
-                Pack: "SVE", Catalogue: true), joja, host, seen.Contains, mail.Contains, Protect(host,skip), "actual-order");
-        var protectedRoom = Guide(Vineyard.Inside);
-        var protectedLink = Guide(Vineyard.Connection);
-        check(protectedRoom is { GuideOnly: true, Trip: null, GoalSteps: [Vineyard.NightPage] } &&
-            protectedLink is { GuideOnly: true, Trip: null, GoalSteps: [Vineyard.NightPage] } &&
-            Guide(Vineyard.Connection, host: false).Trip != null && Guide(Vineyard.Inside, skip: true).Trip != null,
-            "delay either route to the same door, not another farmer");
+                Pack: "SVE", Catalogue: true), joja, host, seen.Contains, mail.Contains, "actual-order");
+        var insideVisit = Guide(Vineyard.Inside);
+        var connection = Guide(Vineyard.Connection);
+        check(insideVisit is { GuideOnly: false, Trip: not null, GoalSteps: null } &&
+            connection is { GuideOnly: false, Trip: not null, GoalSteps: null } &&
+            Guide(Vineyard.Connection, host: false).Trip != null,
+            "an optional evening scene is never a required step for either entrance");
         var night = Guide(Vineyard.Night, "FarmHouse");
-        var board = new TaskBoard(new() { CategoriesConfigured = true, SecretsEnabled = true });
-        var book = new Index([protectedRoom, protectedLink, night], true, only: Subject.Unlocks, dayOfMonth: 2);
-        board.Publish(book, new TravelState("Farm", 1000, 2, new(), 100) { Community = joja });
-        foreach (var page in new[] { protectedRoom, protectedLink })
-        {
-            var step = board.NextStep(page.Id);
-            check(step.StepId == night.Id, "F8 directs " + page.Id + " to the evening visit " + step.Explanation);
-            check(!book.ForTasks(false).Pages.ContainsKey(page.Id), "scoped F8 does not leak " + page.Id);
-        }
+        night = night with { Trip = night.Trip! with { Open = 2200 } };
+        var prefs = new Preferences();
+        prefs.StartAutomaticPanel();
+        var board = new TaskBoard(prefs);
+        var book = new Index([insideVisit, connection, night], dayOfMonth: 2);
+        board.Publish(book, new TravelState("Farm", 2150, 2, new(), 100) { Community = joja });
+        var eligible = board.Candidates.Select(p => p.Id).Concat(board.Rows.Select(row => row.Id)).ToHashSet();
+        check(eligible.SetEquals([night.Id, insideVisit.Id, connection.Id]), "the evening visit leaves both entrances eligible");
+        board.SelectCategory(GuideCategory.Perfection);
+        check(board.Rows.Length == 0, "Perfection does not pick up optional story visits");
         seen.Add(Vineyard.Inside);
-        check(!Protect() && !Can(facts, "FarmHouse", sun) && Can(facts, west, late) &&
+        check(!Can(facts, "FarmHouse", sun) && Can(facts, west, late) &&
             Guide(Vineyard.Night, "FarmHouse") is { Excluded: true, Trip: null, History: History.Unknown },
             "entering first closes the evening visit without credit and permits the optional late scene");
         seen.Remove(Vineyard.Inside);
         seen.Add(Vineyard.Night);
-        check(!Protect() && Guide(Vineyard.Inside).Trip != null && !Can(facts, west, late),
-            "the evening visit clears the warning, not the building visit");
+        check(Guide(Vineyard.Inside).Trip != null && !Can(facts, west, late),
+            "the evening visit leaves the building visit available");
         seen.Clear();
         mail.Remove(Vineyard.Reward);
         check(Guide(ExpandedFollowUp.Deed, "Farm") is { GoalSteps: ["actual-order"] } &&

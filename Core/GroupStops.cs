@@ -22,7 +22,8 @@ internal static class GroupStops
         int next = Math.Min(ProgressPaths.NextFloor(deepest), target);
         string start = next == 5 ? "Start at the entrance." : $"Check the elevator for floor {next - 5}.";
         return new("Mine", Minutes: 120, Choice: "mine:descent",
-            Note: $"{start} Aim for floor {next}. Allow extra time for ladders and turn back if needed.");
+            Note: $"{start} Aim for floor {next}. Allow extra time for ladders and turn back if needed.")
+            { Area = new(next - 5, next - 5) };
     }
 
     internal static bool FreshAttempt(Page page) => CatchAttempt(page) || HarvestRoute.Attempt(page);

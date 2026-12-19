@@ -60,7 +60,7 @@ static bool MenuOperation(MethodReference method) => method.DeclaringType.Namesp
         ("IClickableMenu", ".ctor" or "update" or "cleanupBeforeExit" or "drawTextureBox" or "drawMouse" or "exitThisMenu") or
         ("TextBox", ".ctor" or "set_Selected" or "set_Text");
 static bool MenuStore(MethodDefinition caller, FieldReference field) =>
-    caller.DeclaringType.Name is "JournalMenu" or "CompanionConfig" && field.DeclaringType.Namespace == "StardewValley.Menus" &&
+    caller.DeclaringType.Name == "CompanionConfig" && field.DeclaringType.Namespace == "StardewValley.Menus" &&
     (field.DeclaringType.Name, field.Name) is
         ("IClickableMenu", "height" or "width" or "xPositionOnScreen" or "yPositionOnScreen") or
         ("TextBox", "textLimit" or "limitWidth");
@@ -208,12 +208,12 @@ foreach (var (caller, instruction) in ops)
     {
         menuWrites++;
         if (instruction.Previous?.OpCode.Code != Code.Newobj ||
-            instruction.Previous.Operand is not MethodReference { DeclaringType.Name: "CompanionConfig" or "JournalMenu" })
+            instruction.Previous.Operand is not MethodReference { DeclaringType.Name: "CompanionConfig" })
             violations.Add("Unreviewed menu replacement in " + owner);
     }
 }
 if (jsonWrites != 1 || pathWrites != 1 || prefReads != 1 || configReads != 1 || privateReads.Count != 3 ||
-    menuWrites != 3 || !subscriptions.SetEquals(events) || types.SelectMany(t => t.Methods).Any(m => m.IsPInvokeImpl))
+    menuWrites != 1 || !subscriptions.SetEquals(events) || types.SelectMany(t => t.Methods).Any(m => m.IsPInvokeImpl))
     violations.Add("Unexpected read, write, reflection, menu or native API surface");
 foreach (string violation in violations) Console.WriteLine("Unexpected boundary: " + violation);
 bool Reader(MethodReference m) => Game(m.DeclaringType) && !MenuOperation(m) && m.Name != "set_activeClickableMenu";

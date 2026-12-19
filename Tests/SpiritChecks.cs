@@ -37,8 +37,8 @@ internal static class SpiritChecks
             false, null, t => t).GuideOnly && SpiritRoute.Visit(guide, SpiritRoute.Map, false, null,
             t => t).GuideOnly, "pending portal patch stops at Falls and an unknown island stays off the route");
         var page = SpiritRoute.Visit(guide, RidgeShrine.Falls, true, null, t => Permit(t, guide.Id));
-        check(!RoutePlanner.Candidate(page, false) && RoutePlanner.Candidate(page, true) &&
-            !new Index(new[] { page }, false).Pages.ContainsKey(guide.Id), "conceal the solution");
+        check(RoutePlanner.Candidate(page) && new Index(new[] { page }).Pages.ContainsKey(guide.Id),
+            "a confirmed portal makes the next island step available");
         check(RoutePlanner.Plan(new(RidgeShrine.Falls, 2340, 8, new(), 0), new[] { page }) == null &&
             RoutePlanner.Plan(new("Farm", 700, 8, new(), 0), new[] { page }) == null, "travel time and cable car matter");
         var progress = new GuideProgress();
@@ -46,9 +46,9 @@ internal static class SpiritChecks
         check(RoutePlanner.Plan(at with { Access = default }, new[] { waiting }) == null,
             "a closed Ridge bridge blocks even a pending portal approach");
         progress.Follow(at, RoutePlanner.Plan(at, new[] { waiting }), null);
-        progress.Check(new Index(new[] { waiting }, true), at with { Time = 1300 });
+        progress.Check(new Index(new[] { waiting }), at with { Time = 1300 });
         check(progress.Deferred(guide.Id), "pause stale approach");
-        progress.Check(new Index(new[] { page }, true), at with { Time = 1310 });
+        progress.Check(new Index(new[] { page }), at with { Time = 1310 });
         check(!progress.Deferred(guide.Id), "portal observation releases the approach");
         var local = page with { Trip = page.Trip! with { Choice = SpiritRoute.Local } };
         var inside = at with { Origin = SpiritRoute.Map };
@@ -57,9 +57,9 @@ internal static class SpiritChecks
             RoutePlanner.Plan(inside, new[] { local, waiting with { Id = "other" } }) == null,
             "leaving invalidates the local directions");
         progress.Follow(inside, RoutePlanner.Plan(inside, new[] { local }), null);
-        progress.Check(new Index(new[] { local }, true), inside with { Time = 1300 });
+        progress.Check(new Index(new[] { local }), inside with { Time = 1300 });
         check(progress.Deferred(guide.Id), "a stalled search yields");
-        progress.Check(new Index(new[] { local with { Current = 1 } }, true), inside with { Time = 1310 });
+        progress.Check(new Index(new[] { local with { Current = 1 } }), inside with { Time = 1310 });
         check(!progress.Deferred(guide.Id), "the next observed flame releases the search");
         var map = SpiritPath.Gates.ToDictionary(g => g.Pad, g =>
             $"RSVTeleport {SpiritRoute.Map} {g.Landing % 100} {g.Landing / 100}");

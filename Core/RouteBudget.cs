@@ -59,7 +59,7 @@ internal sealed class RouteBudget
         {
             var page = pages[i];
             var trip = page.Trip!;
-            if (page.Harvest != null || trip.Choice.StartsWith("cast:", StringComparison.Ordinal) ||
+            if (page.Search != null || page.Harvest != null || trip.Choice.StartsWith("cast:", StringComparison.Ordinal) ||
                 page.CartFor != "" || ExpandedFollowUp.ReservesSlot(page.Id) || FreshOrder.Cooking(page) ||
                 page.Subject == Subject.Cooking || trip.Choice.StartsWith("craft:", StringComparison.Ordinal) ||
                 trip == Cinema.Buy || trip == StoryLetter.Box)
@@ -73,7 +73,8 @@ internal sealed class RouteBudget
     // legal pickup areas (see Usable). Read all claims once, then compare
     // the backpack alone and the feasible singletons and pairs.
     internal static Journey? PlanTrip(TravelState state, IReadOnlyList<Page> pages, int pickupCapacity,
-        bool preserveOrder, out string[] packing, out int[] pickupLines, SharedGoals? timingGoals = null)
+        bool preserveOrder, out string[] packing, out int[] pickupLines, SharedGoals? timingGoals = null,
+        bool canMakeRoom = false)
     {
         packing = Array.Empty<string>();
         pickupLines = Array.Empty<int>();
@@ -86,7 +87,7 @@ internal sealed class RouteBudget
         {
             if (!budget.Select(0, out var carried)) return null;
             var direct = RouteTravel.Plan(state.Origin, state.Time, pages, Array.Empty<string>(), state.Access, preserveOrder,
-                timing: timingGoals, guard: state.Guard);
+                timing: timingGoals);
             if (direct != null)
             {
                 budget.AddExtras(ref carried);
@@ -167,7 +168,7 @@ internal sealed class RouteBudget
             }
             bool flexible = firstUse.Used != firstUse.Required || secondUse.Used != secondUse.Required;
             var path = RouteTravel.Plan(state.Origin, state.Time, pages, sitesForTrip, state.Access, preserveOrder,
-                firstUse.Required, secondUse.Required, flexible || initial != null ? Reserve : null, timingGoals, state.Guard);
+                firstUse.Required, secondUse.Required, flexible || initial != null ? Reserve : null, timingGoals);
             if (path == null || protectUntil is int limit && RouteFacts.Minutes(path.Finish) > limit) return true;
             int priority = best == null || timingGoals == null ? 0 :
                 timingGoals.Missed(path).CompareTo(timingGoals.Missed(best));
@@ -194,7 +195,13 @@ internal sealed class RouteBudget
                 // delivery even when a later chest covers everything.
                 if (several || (sufficient & ((1 << i) | (1 << j))) == 0) TryAreas(sites[i], sites[j]);
         }
-        if (!TryAreas(null, null)) TryPickups();
+        if (!TryAreas(null, null))
+        {
+            // Use the bag alone whenever possible. Only a required pickup
+            // can call for making room. Reserve every stack and visit as usual.
+            if (canMakeRoom) budget.pickupSlots = int.MaxValue;
+            TryPickups();
+        }
         // A successful backpack plan can still consume the only stack for a
         // later delivery. Compare nearby alternatives without risking today's
         // visits. A fixed prefix may have other appointments just after it.
@@ -220,11 +227,11 @@ internal sealed class RouteBudget
             {
                 var actual = a == 0 && b == 0 ? Array.Empty<string>() : new[] { best.Pickups[a == 0 ? 1 : 0] };
                 best = RouteTravel.Plan(state.Origin, state.Time, pages, actual, state.Access, preserveOrder, a | b,
-                    timing: timingGoals, guard: state.Guard);
+                    timing: timingGoals);
                 if (best == null) return null;
             }
         }
-        budget.Describe(bestUsed, best.Pickups, out packing, out pickupLines);
+        budget.Describe(bestUsed, best.Pickups, out packing, out pickupLines, canMakeRoom);
         return best;
     }
 
@@ -564,11 +571,14 @@ internal sealed class RouteBudget
         return fits || crowded && !bulk && pickupSlots > 0 && Assign(out used, allowed, timing, bulk: true);
     }
 
-    private void Describe(int[,] used, string[] itinerary, out string[] packing, out int[] pickupLines)
+    private void Describe(int[,] used, string[] itinerary, out string[] packing, out int[] pickupLines,
+        bool canMakeRoom = false)
     {
         var lines = new List<string>();
         var stops = itinerary.Length == 0 ? Array.Empty<List<string>>() : new List<string>[itinerary.Length];
         if (cost > 0) lines.Add($"Budget {cost:N0}g");
+        if (canMakeRoom && itinerary.Length > 0)
+            lines.Add("Make room in your backpack before collecting the items from storage.");
         void Pack(Lot lot, int quantity, string title)
         {
             string place = lot.Carried ? "Backpack" : lot.Container;

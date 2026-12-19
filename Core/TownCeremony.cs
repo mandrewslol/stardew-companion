@@ -45,10 +45,6 @@ internal static class TownCeremony
         Trip = null, Body = Unknown, EntryBlocks = null
     };
 
-    internal static bool Reference(Page page) => page is
-        { Subject: Subject.Events, Hidden: true, GuideOnly: true, Pack: "Base", OptionalGoal: true,
-            Id: "event:" + Center or "event:" + Joja };
-
     internal static Page Guide(Page page, CommunityBranch branch, bool host, bool sawCenter, bool sawJoja, bool validTask)
     {
         if (page is not { Subject: Subject.Events, Hidden: true, Pack: "Base", Id: "event:" + Center or "event:" + Joja } ||

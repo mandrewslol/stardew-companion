@@ -48,10 +48,6 @@ internal sealed record MorrisProjects(bool Host, bool ProjectsDone, bool Theater
         return EventEntry.Window(row, origin, facts.Time, access);
     }
 
-    internal static bool Reference(Page page) => page is { GuideOnly: true, Hidden: true, Subject: Subject.Events,
-        Pack: "SVE", Excluded: false, OptionalGoal: true, Hint.Length: > 0 } &&
-        page.Id.StartsWith("event:", StringComparison.Ordinal) && Known(page.Id[6..]);
-
     internal static bool Counter(string? target, string? tag, string? item, int current, int maximum) =>
         target == "MorrisTod" && tag == "item_iron_bar" && item == "(O)335" && maximum == 60 && current is >= 0 and <= 60;
 

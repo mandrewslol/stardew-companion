@@ -13,7 +13,7 @@ internal static class ExpansionWalkthroughChecks
         Pack: pack, Trip: new(map));
     private static Page Done(Page visit) => visit with { History = History.Complete, State = State.Reference, Trip = null };
     private static void Publish(TaskBoard board, TravelState state, params Page[] pages) =>
-        board.Publish(new Index(pages, false, dayOfMonth: state.Day, here: state.Origin), state);
+        board.Publish(new Index(pages, dayOfMonth: state.Day, here: state.Origin), state);
 
     public static void Run(Action<bool, string> check)
     {
@@ -24,16 +24,13 @@ internal static class ExpansionWalkthroughChecks
         Crowded(check);
     }
 
-    // Start at the hub, then follow each first stop and publish the observed
-    // completion. All four branches meet at the hub. An optimal open trip
-    // traverses every branch twice except for the longest one. This check uses
-    // no production pathfinding or time conversion to compute the answer.
+    // Simulate a full year of taking one task at a time across packs.
+    // The schedule of the player's subsequent trips is up to them.
     private static void Year(Action<bool, string> check)
     {
         string[] seasons = { "spring", "summer", "fall", "winter" };
         var prefs = new Preferences { Walkthrough = true };
-        int writes = 0;
-        var board = new TaskBoard(prefs, () => writes++);
+        var board = new TaskBoard(prefs);
         static int Clock(int minutes) => minutes / 60 * 100 + minutes % 60;
         for (int d = 0; d <= 112; d++)
         {
@@ -53,7 +50,6 @@ internal static class ExpansionWalkthroughChecks
                 Visit("delivery", "Base", "Farm"), Visit("crossing", "SVE", Bridge),
                 Visit("village", "RSV", Village), Visit("research", "AGE", Trapdoor)
             }.Select(p => p with { Days = 0 }).ToArray();
-            int minimum = rows.Sum(p => 2 * Branch(p.Place)) - rows.Max(p => Branch(p.Place));
             var finished = new HashSet<string>();
             Publish(board, state, rows);
             bool valid = true;
@@ -65,17 +61,20 @@ internal static class ExpansionWalkthroughChecks
                 int row = Array.FindIndex(rows, p => p.Id == first.Id);
                 if (row < 0 || !finished.Add(first.Id)) { valid = false; break; }
                 now += Branch(state.Origin) + Branch(first.Place);
-                valid &= plan.Path.Arrival[0] == Clock(now) && board.Active[0].Id == first.Id;
+                valid &= board.Active[0].Id == first.Id && plan.Ids.Length <= 3 &&
+                    (plan.Ids.Length == 1 || plan.Path.Order.All(p => p.Place is "Farm" or Trapdoor)) &&
+                    board.Rows.All(r => !r.Cue.Contains('~')) &&
+                    board.SeasonLabel.Equals(state.Season, StringComparison.OrdinalIgnoreCase);
                 now += 10;
                 state = state with { Time = Clock(now), Origin = first.Place };
                 rows[row] = Done(first);
                 Publish(board, state, rows);
             }
-            check(valid && finished.Count == 4 && now == 540 + minimum + 40 && !board.HasTrip &&
+            check(valid && finished.Count == 4 && !board.HasTrip &&
                 board.Active.Length == 0 && board.Upcoming.Length == 0,
-                $"mixed-pack optimal trip and no repeated stop, day {d + 1}");
+                $"mixed-pack checklist follows the season and never repeats a completion, day {d + 1}");
         }
-        check(writes == 0 && prefs.TaskIds.Count == 0, "113 simulated dates and 452 visits without manual selections or preference writes");
+        check(prefs.TaskIds.Count == 0, "113 simulated dates and 452 visits without manual selections or preference writes");
     }
 
     private static void Handoffs(Action<bool, string> check)
@@ -116,28 +115,27 @@ internal static class ExpansionWalkthroughChecks
         var heart = Visit("event:sample", "RSV", Village) with
             { Subject = Subject.Events, Relationships = new[] { "Example" }, Hidden = true };
         var secret = Visit("secret:sample", "AGE", Trapdoor) with { Subject = Subject.Secrets, Hidden = true };
-        var hidden = Visit("dismissed", "SVE", Bridge);
-        var manual = Visit("manual", "Base", Hub) with { Locked = "Waiting for a key" };
-        var prefs = new Preferences { Walkthrough = true, TaskIds = new() { manual.Id }, Dismissed = new() { hidden.Id } };
+        var excluded = Visit("other-path", "SVE", Bridge) with { Excluded = true };
+        var locked = Visit("locked", "Base", Hub) with { Locked = "Waiting for a key" };
+        var prefs = new Preferences { SelectedCategory = GuideCategory.Relationships };
+        prefs.StartAutomaticPanel();
         var board = new TaskBoard(prefs);
         var state = new TravelState(Village, 920, 8, new(), 200, Access: new(CableCar: true));
-        var rows = new[] { manual, friend, heart, secret, hidden };
-        board.SetAll(true);
+        var rows = new[] { locked, friend, heart, secret, excluded };
         Publish(board, state, rows);
-        check(!board.HasTrip && board.Active.Single().Id == manual.Id, "All respects dismissal, consent and relationship focus");
+        check(!board.HasTrip && board.Active.Length == 0, "Relationships needs a selected person");
         board.TogglePerson("Example");
-        Publish(board, state, rows);
-        check(board.CurrentTrip?.Ids.Single() == friend.Id, "selected villagers do not imply consent to secret scenes");
-        board.ToggleSubject(Subject.Secrets);
-        Publish(board, state, manual, Done(friend), heart, secret, hidden);
-        check(board.CurrentTrip?.Ids.Contains(heart.Id) == true, "revealed relationship scene advances after the social step");
+        check(board.CurrentTrip?.Ids.ToHashSet().SetEquals([friend.Id, heart.Id]) == true,
+            "selecting a villager makes both the visit and the eligible heart scene available");
+        Publish(board, state, locked, Done(friend), heart, secret, excluded);
+        check(board.CurrentTrip?.Ids is [var next] && next == heart.Id, "the heart scene remains after the social step");
         board.SetAllPeople(false);
-        Publish(board, state, rows);
-        check(board.CurrentTrip?.Ids.Single() == secret.Id, "clearing selected villagers cancels the related scene");
-        board.ToggleSubject(Subject.Secrets);
-        Publish(board, state, rows);
-        check(!board.HasTrip && board.Active.Single().Id == manual.Id && prefs.TaskIds.SequenceEqual(new[] { manual.Id }),
-            "turning off reveals restores the original manual list");
+        check(!board.HasTrip, "clearing selected villagers cancels the related scene");
+        board.SelectCategory(GuideCategory.Progress);
+        check(board.CurrentTrip?.Ids.Single() == secret.Id, "an eligible exploration task appears in Progress");
+        Publish(board, state, locked, excluded, Done(secret));
+        check(!board.HasTrip && board.Rows.Length == 0 && board.Upcoming.Length == 0,
+            "locked and excluded tasks stay out after the available task is complete");
     }
 
     private static void Supplies(Action<bool, string> check)
@@ -155,6 +153,11 @@ internal static class ExpansionWalkthroughChecks
         var handoff = order with { Needs = new[] { Acquisition.FromStock(bag, "24", "Parsnip", 2, 2) } };
         Publish(board, state with { Items = bag }, handoff);
         check(board.CurrentTrip?.Ids.Single() == order.Id && board.CurrentPrep == null, "same ID advances to a real handoff when ready");
+        Publish(board, state with { Items = bag, Partial = true }, handoff);
+        check(board.GuidePaused && board.CurrentTrip == null && board.Rows.Length == 0,
+            "a partial scan cannot keep an earlier handoff on the checklist");
+        Publish(board, state with { Items = bag }, handoff);
+        check(board.CurrentTrip?.Ids.Single() == order.Id, "a complete stock check restores the handoff");
         var alternate = Visit("fee", "SVE", Bridge) with { Trip = new(Bridge, Cost: 50) };
         Publish(board, state, handoff, alternate);
         check(board.CurrentTrip?.Ids.Single() == alternate.Id, "depleted stock invalidates a stale reservation");
@@ -197,53 +200,71 @@ internal static class ExpansionWalkthroughChecks
         check(pair?.Ids.Length == 2 && pair.Path.Pickups.SequenceEqual(new[] { "Farm" }),
             "two tasks individually covered by the backpack share an additional pickup");
 
-        var crowd = Enumerable.Range(0, 12).Select(i => Visit("local" + i, "Base", Hub));
+        var hub = state with { Origin = Hub };
+        var crowd = Enumerable.Range(0, 12).Select(i => Visit("local" + i, "Base", Hub)).ToArray();
         var shortVisit = Visit("appointment", "AGE", Trapdoor) with { Trip = new(Trapdoor, Close: 1020) };
-        var busy = RoutePlanner.Search(state with { Origin = Hub }, crowd.Append(shortVisit));
-        check(busy?.Ids[0] == shortVisit.Id && busy.Ids.Length == 5,
-            "a closing branch is not lost behind a full screen of interchangeable errands");
+        check(RoutePlanner.Plan(hub, [shortVisit, crowd[0], crowd[1]], preserveOrder: true)?.Path.Arrival[0] == 1010 &&
+            RoutePlanner.Plan(hub, [crowd[0], shortVisit], preserveOrder: true) == null,
+            "only an immediate departure reaches the trapdoor before closing");
+        var busy = RoutePlanner.Search(hub, crowd.Append(shortVisit with { Days = 0 }));
+        check(busy?.Ids is ["appointment", _, _] && busy.Path.Order.Skip(1).All(p => p.Place == Hub),
+            "a last-day appointment leads two nearby errands despite a crowded list");
 
         var longJob = Visit("long", "SVE", Bridge) with { Trip = new(Bridge, Minutes: 120) };
         var later = Visit("last-day", "Base", Hub) with { Days = 0, Trip = new(Hub, Open: 1230, Close: 1250) };
-        var urgent = RoutePlanner.Search(state with { Origin = Hub }, new[] { longJob, later });
-        check(urgent?.Ids.SequenceEqual(new[] { later.Id, longJob.Id }) == true,
-            "do not strand a last-day appointment beyond the two-hour departure horizon");
+        check(RoutePlanner.Plan(hub, [longJob, later], preserveOrder: true) == null &&
+            RoutePlanner.Plan(hub, [later, longJob], preserveOrder: true)?.Path.Arrival[0] == 1230,
+            "a long bridge visit would strand the last-day appointment if attempted first");
+        var urgent = RoutePlanner.Search(hub, [longJob, later]);
+        check(urgent?.Ids is ["last-day"] && RoutePlanner.IdleBefore(urgent, hub, 0) > 120,
+            "the appointment keeps priority through a long wait without adding an unrelated bridge visit");
 
         var spending = Enumerable.Range(0, 25).Select(i => Visit("fee:" + i, "Base", Hub) with
             { Trip = new(Hub, Cost: i < 20 ? 100 : 20) }).ToArray();
-        var cheap = RoutePlanner.Search(state with { Origin = Hub }, spending);
-        check(cheap?.Ids.Length == 5 && cheap.Path.Order.Sum(p => p.Trip!.Cost) == 100,
-            "a cluster of expensive options cannot hide five short stops within budget");
+        check(RoutePlanner.Plan(hub, spending[20..]) != null &&
+            RoutePlanner.Plan(hub with { Gold = 99 }, spending[20..]) == null,
+            "five fees fit the exact wallet but cannot overdraw it by one gold");
+        var cheap = RoutePlanner.Search(hub, spending);
+        check(cheap?.Ids.Length == 3 && cheap.Path.Order.Sum(p => p.Trip!.Cost) == 60,
+            "expensive options cannot hide a full group of affordable stops");
         var scarce = new Stock();
         scarce.Add(new("(O)24", 5, 0, -75, "Parsnip", "", "Backpack", true));
         var deliveries = spending.Select((p, i) => p with { Trip = new(Hub),
             Needs = new[] { Acquisition.FromStock(scarce, "24", "Parsnip", i < 20 ? 5 : 1) } }).ToArray();
-        var split = RoutePlanner.Search(state with { Origin = Hub, Items = scarce }, deliveries);
-        check(split?.Ids.Length == 5 && split.Packing.Length == 5 && scarce.Count("24") == 5,
-            "five deliveries can share one physical stack without consuming it in the scanner");
+        var carriedStock = hub with { Items = scarce };
+        check(RoutePlanner.Plan(carriedStock, deliveries[20..])?.Packing.Length == 5 &&
+            RoutePlanner.Plan(carriedStock, [deliveries[0], deliveries[20]]) == null,
+            "five single deliveries fit one stack but a full-stack claim leaves nothing for a second delivery");
+        var split = RoutePlanner.Search(carriedStock, deliveries);
+        check(split?.Ids.Length == 3 && split.Packing.Length == 3 && scarce.Count("24") == 5,
+            "the checklist packs three separate deliveries without consuming stock");
         spending[0] = spending[0] with { Days = 0 };
-        check(RoutePlanner.Search(state with { Origin = Hub }, spending)?.Ids.Single() ==
+        check(RoutePlanner.Search(hub, spending)?.Ids.Single() ==
             spending[0].Id, "the low-cost search cannot override an actual last-day job");
         var appointments = spending.Take(5).Select((p, i) => p with { Days = null,
             Trip = i < 3 ? new("Farm", Minutes: 60) : new("Farm", 1130, 1230, 20),
             Needs = i == 0 ? new[] { shared with { Quantity = 2 } } : null }).ToArray();
-        var together = RoutePlanner.Search(state with { Origin = "Farm", Time = 900, Items = stock },
-            appointments);
-        check(together?.Ids.Length == 5 && together.Path.Pickups.Single() == "Farm" &&
-            together.Path.Finish == 1310, "later appointments compete even on an itinerary with a chest pickup");
+        var farm = state with { Origin = "Farm", Time = 900, Items = stock };
+        var schedule = RoutePlanner.Plan(farm, appointments);
+        check(schedule?.Ids.Length == 5 && schedule.Path.Pickups.Single() == "Farm" && schedule.Path.Finish == 1310,
+            "the full schedule accounts for the chest pickup and both later appointments");
+        var together = RoutePlanner.Search(farm, appointments);
+        check(together?.Ids.Length == 3 && together.Path.Order.Any(p => p.Trip!.Close == 1230) &&
+            together.Path.Pickups.Length == (together.Ids.Contains(appointments[0].Id) ? 1 : 0),
+            "the selected group respects the earlier closing window and packs only its own supplies");
 
         var large = Enumerable.Range(0, 900).Select(i => Visit("stop:" + i, "Base", Hub))
-            .Append(shortVisit).ToArray();
+            .Append(shortVisit with { Days = 0 }).ToArray();
         var planner = new TaskBoard(new Preferences { Walkthrough = true });
-        var book = new Index(large, false, dayOfMonth: 3);
+        var book = new Index(large, dayOfMonth: 3);
         var timer = System.Diagnostics.Stopwatch.StartNew();
         planner.Publish(book, state with { Origin = Hub });
         double first = timer.Elapsed.TotalMilliseconds;
         timer.Restart();
         for (int i = 0; i < 20; i++) planner.Publish(book, state with { Origin = Hub });
         timer.Stop();
-        check(planner.GuideSequence == 1 && planner.Active.Length == 5 && planner.Active[0].Id == shortVisit.Id &&
-            planner.Upcoming.Length == 896, "a busy day keeps a valid urgent group stable through repeated observations");
+        check(planner.GuideSequence == 1 && planner.Active.Length == 3 && planner.Active[0].Id == shortVisit.Id &&
+            planner.Upcoming.Length == large.Length - 3, "a busy day keeps a valid urgent group stable through repeated observations");
         Console.WriteLine($"Walkthrough • 901 candidates, first publication {first:F2} ms, 20 unchanged publications {timer.Elapsed.TotalMilliseconds:F2} ms");
     }
 }

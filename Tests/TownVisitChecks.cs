@@ -39,14 +39,14 @@ internal static class TownVisitChecks
             RoutePlanner.Plan(state, new[] { task, collection }) == null, "one placement cannot be scheduled twice");
         var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true };
         var board = new TaskBoard(prefs);
-        board.Publish(new Index(new[] { task, collection }, false, dayOfMonth: 4), state);
+        board.Publish(new Index(new[] { task, collection }, dayOfMonth: 4), state);
         check(board.CurrentTrip is { Path.Order.Length: 1 } && board.Rows.Single().Together == 1 &&
             board.Rows.Single().Directions().Any(s => s.Contains("museum collection and your journal")) &&
             bag.Count(id) == 1, "one display action can advance both objectives without a second reservation");
         board.ToggleSubject(Subject.Museum);
         check(board.Rows.Single().Id == task.Id && board.Rows[0].Together == 0,
             "museum opt-out preserves the independent quest");
-        board.Publish(new Index(new[] { task with { History = History.Complete }, collection }, false), state);
+        board.Publish(new Index(new[] { task with { History = History.Complete }, collection }), state);
         check(board.Rows.Length == 0, "completed archaeology does not loop");
         check(RoutePlanner.Plan(state with { Time = 1730 }, new[] { task })?.Path.Finish == 1800 &&
             RoutePlanner.Plan(state with { Time = 1740 }, new[] { task }) == null, "museum closing boundary from Town");

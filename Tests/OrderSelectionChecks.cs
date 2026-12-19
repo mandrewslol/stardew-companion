@@ -33,7 +33,7 @@ internal static class OrderSelectionChecks
             check(retired is { Id: old, History: History.Unknown, Excluded: true, Hidden: true,
                     GuideOnly: true, Active: false, Trip: null, Needs: null, Pack: "RSV" } &&
                 retired.Locked.Contains(failed ? "failed" : "deadline") &&
-                !CompletionCatalogue.Goal(retired) && !RouteFacts.Candidate(retired),
+                !retired.Catalogue && !RouteFacts.Candidate(retired),
                 "a historical attempt cannot spend supplies or award credit");
             records[key] = old;
             check(!attempts.Records(records).Any(), "live same-generation evidence wins");
@@ -42,23 +42,22 @@ internal static class OrderSelectionChecks
                 "a team record cannot prove success for a failed generation");
 
             var replacement = task with { Id = next };
-            var book = new Index([retired, replacement], false, dayOfMonth: 7);
-            check(book.Excludes(old) && !book.Pages.ContainsKey(old) && book.Ordered.Single().Id == next,
-                "a concealed exclusion retains only the old attempt ID");
-            var prefs = new Preferences { CategoriesConfigured = true, TaskIds = [old] };
+            var book = new Index([retired, replacement], dayOfMonth: 7);
+            check(retired.Excluded && !book.Pages.ContainsKey(old) && book.Ordered.Single().Id == next,
+                "a concealed old attempt stays out of the replacement snapshot");
+            var prefs = new Preferences { CategoriesConfigured = true };
             var board = new TaskBoard(prefs);
-            board.Publish(new Index([task], false, dayOfMonth: 7), state);
-            check(board.FollowGoal(old), "follow a participant's exact generation");
+            board.Publish(new Index([task], dayOfMonth: 7), state);
+            check(board.Rows.Single().Id == old, "the current order carries its exact generation");
             board.Publish(book, state with { Partial = true });
-            check(board.FollowedGoalId == old, "a partial result cannot terminate a Follow");
+            check(board.GuidePaused && board.Rows.Length == 0, "a partial result pauses the order recommendation");
             board.Publish(book, state);
-            check(board.FollowedGoalId == null && !board.NextStep(old).CanFollow &&
+            check(!board.NextStep(old).CanFollow &&
                 board.NextStep("order-guide:" + key).StepId == next,
-                "a failed or expired generation releases Follow without transferring it");
-            board.SetWalkthrough(false);
-            board.Publish(new Index([retired, replacement], true, dayOfMonth: 7), state);
-            check(board.Active.All(page => page.Id != old) && board.Upcoming.Single().Id == next &&
-                prefs.TaskIds.Contains(old), "keep the manual selection without displaying a terminal task");
+                "a failed or expired attempt does not count as a new generation");
+            board.Publish(new Index([retired, replacement], dayOfMonth: 7), state);
+            check(board.Rows.Single().Id == next && !board.Upcoming.Any(page => page.Id == old),
+                "only the replacement generation is recommended");
         }
     }
 }

@@ -99,10 +99,8 @@ internal static class PondwoodChecks
                 "pickup and fare " + g);
         }
         var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
-        var book = new Index([arrival,meeting,new("person:Scarlett",Subject.People,"Scarlett","")],false,dayOfMonth:14,here:"Railroad");
+        var book = new Index([arrival,meeting,new("person:Scarlett",Subject.People,"Scarlett","")],dayOfMonth:14,here:"Railroad");
         board.Publish(book,state);
-        check(board.Rows.Length == 0,"train privacy");
-        board.ToggleSubject(Subject.Secrets);
         check(board.Rows.Length == 1 && board.Rows[0].Id == arrival.Id, "private character needs focus");
         board.TogglePerson("Scarlett");
         board.Publish(book,state);
@@ -114,7 +112,7 @@ internal static class PondwoodChecks
             board.Rows[1].Directions().Contains("Enter "+Village) &&
             Suggestion.From(meeting).Directions().Any(s=>s.Contains("[38,40]")),
             "expanded rows show only one boarding and retain manual, local and event instructions");
-        board.Publish(new Index([village,new("person:Scarlett",Subject.People,"Scarlett","")],false,dayOfMonth:14,here:Station),local);
+        board.Publish(new Index([village,new("person:Scarlett",Subject.People,"Scarlett","")],dayOfMonth:14,here:Station),local);
         check(board.Rows.Length == 1 && board.Rows[0].Id == village.Id && board.CurrentTrip?.Packing.Length == 0 &&
             !board.Rows[0].Directions().Any(s=>s.Contains("[38,40]")),
             "arrival drops ticket after boarding");

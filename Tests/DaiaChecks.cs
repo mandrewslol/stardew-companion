@@ -106,12 +106,9 @@ internal static class DaiaChecks
             Plan(full, 0, 0, sights, page: Record with { PriorCompletion = true }).Page.Trip == null &&
             Plan(full, 0, 0, sights, page: Record with { Hidden = false }).Page.Trip == null, "unsafe journal state");
         var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
-        board.Publish(new Index([walk.Page], false, dayOfMonth: 9, here: empty.Origin), empty);
-        check(board.Rows.Length == 0 && board.CurrentTrip == null, "private forest order hidden by default");
-        var revealed = new Index([walk.Page], true, dayOfMonth: 9, here: empty.Origin);
-        board.Publish(revealed, empty);
-        check(board.Rows.Length == 0 && board.CurrentTrip == null && !revealed.ForTasks(false).Pages.ContainsKey(Record.Id),
-            "guide reveal does not opt into private order tasks");
+        board.Publish(new Index([walk.Page], dayOfMonth: 9, here: empty.Origin), empty);
+        check(board.Rows.Single().Id == Record.Id && board.CurrentTrip != null,
+            "the active forest order is available on the first scan");
         check(DaiaOrder.BoxGate(false, (map, x, y, _) => (map, x, y) switch
             {
                 (DaiaOrder.Map, 13, 4) => "DropBox RSVNinja",
@@ -177,27 +174,26 @@ internal static class DaiaChecks
             check(next.Remaining == 50 - killed && MineRun.Covers(relics, next) &&
                 next.Steps!.Any(s => s.Contains((50-killed) + " left")), "forest hunt counter " + killed);
         }
-        var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true, SecretsEnabled = true };
+        var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true };
         var board = new TaskBoard(prefs);
-        void Show(params Page[] pages) => board.Publish(new Index(pages, false, dayOfMonth: 9, here: state.Origin), state);
+        void Show(params Page[] pages) => board.Publish(new Index(pages, dayOfMonth: 9, here: state.Origin), state);
         string Notes() => string.Join(" ", board.Rows.SelectMany(r => r.Directions()));
         Show(first, order, relics);
         check(board.Rows.Single().Id == relics.Id && board.Rows[0].Together == 1 &&
             Notes().Contains("31 left") && Notes().Contains("Freddie") && Notes().Contains("Silver Fish Bones") &&
             Notes().Contains("Ring") && !Notes().Contains("pickaxe") && !Notes().Contains("Cavern"),
             "two hunts and two possible drops share one timed walk");
-        board.ToggleSubject(Subject.Secrets);
-        Show(order, first, relics);
+        Show(order, first);
         check(board.Rows.Length == 1 && !Notes().Contains("Ring") && Notes().Contains("31 left") &&
-            Notes().Contains("1 left") && Notes().Contains("[76,120]"), "private order off, both hunts remain");
+            Notes().Contains("1 left") && Notes().Contains("[76,120]"), "both hunts remain after the relic order leaves");
         Show(first with { History = History.Complete }, Fight(Order(20)), relics);
         check(Notes().Contains("30 left") && !Notes().Contains("Freddie"), "journal counters retire independently");
         var progress = new GuideProgress();
         progress.Follow(state, RoutePlanner.Plan(state, [first]), null);
-        progress.Check(new Index([first], false), state with { Time = 1300 });
-        progress.Check(new Index([cave], false), state with { Time = 1310 });
+        progress.Check(new Index([first]), state with { Time = 1300 });
+        progress.Check(new Index([cave]), state with { Time = 1310 });
         check(progress.Deferred(first.Id), "an alternate search alone does not clear a stalled hunt");
-        progress.Check(new Index([Job(hunt) with { Remaining = 0, Trip = new("Town") }], false), state with { Time = 1320 });
+        progress.Check(new Index([Job(hunt) with { Remaining = 0, Trip = new("Town") }]), state with { Time = 1320 });
         check(!progress.Deferred(first.Id), "ready report releases the hunt");
         var sharing = new SharedActions();
         sharing.Attach(first, 900, [order], _ => true);

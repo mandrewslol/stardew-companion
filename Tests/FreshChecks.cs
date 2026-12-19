@@ -69,7 +69,7 @@ internal static class FreshChecks
             var batch = reversed ? At(Dish,premium) : At(premium,Dish);
             var page = Load(batch)!;
             var tracker = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
-            tracker.Publish(new Index([page],false,dayOfMonth:8,here:batch.Origin),batch);
+            tracker.Publish(new Index([page],dayOfMonth:8,here:batch.Origin),batch);
             check(page.Needs is {Length:2} && page.Needs.Sum(n=>n.Quantity)==Dish.Number+premium.Number &&
                 tracker.Rows.Length==1 && tracker.Rows[0].Id==page.Id && tracker.CurrentTrip!=null,
                 "route search and visible rows retain independent pools for one dish");
@@ -136,11 +136,11 @@ internal static class FreshChecks
         foreach (var entries in new[] { new[] { recipe, prep }, new[] { prep, recipe } })
         {
             var board = new TaskBoard(new Preferences { Walkthrough = true, CategoriesConfigured = true });
-            board.Publish(new Index(entries, false, dayOfMonth: 8, here: pantry.Origin), pantry);
+            board.Publish(new Index(entries, dayOfMonth: 8, here: pantry.Origin), pantry);
             check(board.CurrentTrip?.Ids.Single() == prep.Id && board.Rows.Single().Together == 1 &&
                 board.Rows.Single().Directions().Any(d => d.Contains("first batch")), "show the full batch and a first cook together");
             board.Publish(new Index(new[] { recipe with { History = History.Complete, State = State.Reference },
-                Load(mixed)! }, false, dayOfMonth: 8, here: pantry.Origin), mixed);
+                Load(mixed)! }, dayOfMonth: 8, here: pantry.Origin), mixed);
             check(board.Rows.Single().Page.Trip?.Choice == FreshOrder.Ship &&
                 !board.Rows.Single().Directions().Any(d => d.Contains("first batch")), "retire first cook but retain shipping");
         }
@@ -153,9 +153,9 @@ internal static class FreshChecks
             "no unrelated or complete cooking record");
         var watch = new GuideProgress();
         watch.Follow(pantry, RoutePlanner.Plan(pantry, new[] { prep }), null);
-        watch.Check(new Index(new[] { prep }, false), pantry with { Time = 1400 });
+        watch.Check(new Index(new[] { prep }), pantry with { Time = 1400 });
         check(watch.Deferred(prep.Id), "stalled kitchen releases the route");
-        watch.Check(new Index(new[] { Load(mixed)! }, false), mixed with { Time = 1410 });
+        watch.Check(new Index(new[] { Load(mixed)! }), mixed with { Time = 1410 });
         check(!watch.Deferred(prep.Id), "observed fresh food releases the shipping phase");
     }
 }

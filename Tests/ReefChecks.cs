@@ -83,11 +83,11 @@ internal static class ReefChecks
                 RouteTravel.TravelMinutes(Map,start,access)>=RouteTravel.Unreachable &&
                 RouteTravel.TravelMinutes(start,Map)>=RouteTravel.Unreachable &&
                 RouteTravel.TravelMinutes(start,Room,access)==walk+50,"directed reef trip "+start);
-            check(RoutePlanner.Search(state,[day,night])?.Ids.SequenceEqual([LateId])==true &&
-                RoutePlanner.Search(state,[night,day])?.Ids.SequenceEqual([LateId])==true &&
+            check(RoutePlanner.Search(state,[day,night])?.Ids.SequenceEqual([DayId])==true &&
+                RoutePlanner.Search(state,[night,day])?.Ids.SequenceEqual([DayId])==true &&
                 RoutePlanner.Search(state,[day])?.Ids.Single()==DayId &&
-                RoutePlanner.Search(state,[night,day,chore])?.Ids.Contains(DayId)==false &&
-                RoutePlanner.Reconsider(state,RoutePlanner.Plan(state,[day])!,night),"keep the evening option "+start);
+                RoutePlanner.Search(state with { Time = 1900 }, [night,day])?.Ids.Single()==LateId,
+                "the evening option does not suppress a daytime visit "+start);
             check(RoutePlanner.Plan(state,[chore,day],true)?.Ids.Last()==DayId &&
                 RoutePlanner.Plan(state,[day,chore],true)==null && RoutePlanner.Plan(state,[day,guest])==null &&
                 RoutePlanner.Plan(state,[night,day])==null && RoutePlanner.Plan(state,[chore,guest])?.Ids.Last()==GuestId &&
@@ -98,7 +98,7 @@ internal static class ReefChecks
                 RoutePlanner.Plan(state with { Origin=start==west?tower:west },[day])==null &&
                 RoutePlanner.Plan(state,[night with { Trip=day.Trip }])==null &&
                 RoutePlanner.Plan(state,[day with { Hidden=false }])==null &&
-                !RoutePlanner.Candidate(day,false) && RoutePlanner.Candidate(day,true),"reject changed access "+start);
+                RoutePlanner.Candidate(day),"reject changed access "+start);
             for (int tick=0;tick<120;tick++)
             {
                 int clock=600+tick/6*100+tick%6*10;

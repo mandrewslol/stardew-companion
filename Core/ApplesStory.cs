@@ -84,10 +84,6 @@ internal static class ApplesStory
         return !access ? Hold(best, best.Map == Vineyard.Original ? Closed : "Confirm access to this location.") : best;
     }
 
-    internal static bool Reference(Page page) => page.GuideOnly &&
-        (page.Id == "event:" + Portal || page.Id.StartsWith("event:77760", StringComparison.Ordinal))
-        && Known(page.Id[6..]) && (page.GoalSteps is { Length: > 0 } || page.Locked.Length > 0 || page.Uncertain.Length > 0);
-
     internal static Page Guide(Page page, CommunityBranch branch, Progress progress, Func<string, bool> seen)
     {
         if (page is not { Subject: Subject.Events, Pack: "SVE", Hidden: true, Excluded: false } ||

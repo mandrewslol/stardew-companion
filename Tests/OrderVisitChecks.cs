@@ -197,9 +197,10 @@ internal static class OrderVisitChecks
         var partner = new Page("quest:local", Subject.Journal, "Meet", "", State.Today, History.Incomplete,
             "Town", Action: "Meet", Trip: left.Attach(new("Town", Open: 950, Close: 1000), 900));
         check(tied.Needs![0] == a && RoutePlanner.Plan(state, [tied, partner], preserveOrder: true) == null &&
-            RoutePlanner.Search(state, [tied, partner])?.Path is { Finish: 1000, Order: [var reverse, var last] } &&
-            reverse.Id == tied.Id && reverse.Counters == 2 && reverse.Needs![0] == b && last.Id == partner.Id,
-            "reverse an equally fast delivery pair to finish at the next appointment");
+            HandoffSet.Variants(tied).Any(reverse => reverse.Counters == 2 && reverse.Needs![0] == b &&
+                RoutePlanner.Plan(state, [reverse, partner], preserveOrder: true)?.Path.Finish == 1000) &&
+            RoutePlanner.Search(state, [tied, partner])?.Ids.Single() == tied.Id,
+            "a reverse handoff can reach the next appointment but their hours do not overlap");
 
         var room = state with { Origin = "FishShop", Time = 1640 };
         var order = Order(a, b);
@@ -245,9 +246,9 @@ internal static class OrderVisitChecks
         progress.Follow(state, RoutePlanner.Plan(state, new[] { selected! }), null);
         var follow = state with { Time = 1100 };
         var other = OrderVisits.Habitat(order, group.Id, new[] { late }, Cast, follow)!;
-        progress.Check(new Index(new[] { other }, false), follow);
+        progress.Check(new Index(new[] { other }), follow);
         check(progress.Deferred(order.Id), "choosing a new species cannot repeatedly restart the same habitat counter");
-        progress.Check(new Index(new[] { other with { Needs = new[] { other.Needs![0] with { Quantity = 7 } } } }, false), follow);
+        progress.Check(new Index(new[] { other with { Needs = new[] { other.Needs![0] with { Quantity = 7 } } } }), follow);
         check(!progress.Deferred(order.Id), "observed catches release the habitat counter even after a species change");
     }
 
@@ -290,14 +291,14 @@ internal static class OrderVisitChecks
         var held = ready with { GuideOnly = true, State = State.Blocked, Days = null, Action = "",
             Needs = null, Steps = new[] { Orders.AwaitCredit } };
         var manual = new TaskBoard(new Preferences());
-        manual.Publish(new Index(new[] { held }, false), bin);
+        manual.Publish(new Index(new[] { held }), bin);
         check(manual.Upcoming.Length == 0 && held.History == History.Incomplete,
             "waiting for overnight processing never re-promotes a due journal task or awards completion");
-        manual.Publish(new Index(new[] { ready }, false), state);
-        check(manual.Add(ready.Id), "withdrawal restores a pending task under its original ID");
-        manual.Publish(new Index(new[] { held }, false), bin);
-        check(manual.Active.Single().Directions().Contains(Orders.AwaitCredit),
-            "a manual pin explains why a queued order is waiting");
+        manual.Publish(new Index(new[] { part! }), state);
+        check(manual.Rows.Single().Id == ready.Id, "withdrawal restores a pending task under its original ID");
+        manual.Publish(new Index(new[] { held }), bin);
+        check(manual.Rows.Length == 0 && held.Steps.Contains(Orders.AwaitCredit),
+            "queued orders have an explanation and leave the checklist");
         var mixed = Snapshot(Item(B));
         mixed.Items.Shipping(new object(), A, 20);
         var remaining = Need(mixed, B);
@@ -315,9 +316,9 @@ internal static class OrderVisitChecks
         var initial = Snapshot(Item(A, 10)) with { Origin = "Farm" };
         var reduced = Snapshot(Item(A, 9)) with { Origin = "Farm", Time = 1100 };
         watch.Follow(initial, RoutePlanner.Plan(initial, new[] { Load(initial, 20) }), null);
-        watch.Check(new Index(new[] { Load(reduced, 20) }, false), reduced);
+        watch.Check(new Index(new[] { Load(reduced, 20) }), reduced);
         check(watch.Deferred(ready.Id), "losing an item does not restart a stalled partial shipment");
-        watch.Check(new Index(new[] { Load(initial, 17) }, false), initial with { Time = 1110 });
+        watch.Check(new Index(new[] { Load(initial, 17) }), initial with { Time = 1110 });
         check(!watch.Deferred(ready.Id), "bin progress releases the hold even when the next load size is unchanged");
 
         // Compare capacity-based pruning with trying every integer load.
@@ -363,7 +364,7 @@ internal static class OrderVisitChecks
         if (first != null && second != null)
         {
             var board = new TaskBoard(new Preferences { Walkthrough = true });
-            void Publish(Page p, TravelState at) => board.Publish(new Index(new[] { p }, false), at);
+            void Publish(Page p, TravelState at) => board.Publish(new Index(new[] { p }), at);
             Publish(first, state);
             check(board.CurrentTrip?.Path.Order.Single().Trip?.Map == "Town", "the guide shows the first recipient");
             Publish(first, state with { Time = 1000 });

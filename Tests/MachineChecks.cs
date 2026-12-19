@@ -54,10 +54,10 @@ internal static class MachineChecks
         var progress = new GuideProgress();
         progress.Follow(here, RoutePlanner.Plan(here, [first]), null);
         var moved = Pick(job, machine with { Units = 1, X = 10 })!;
-        progress.Check(new Index([moved], false), here with { Time = 1100 });
+        progress.Check(new Index([moved]), here with { Time = 1100 });
         check(progress.Deferred(first.Id), "a different machine alone cannot reset a stalled route");
         var advanced = Pick(job with { Needs = [stone with { Quantity = 3 }] }, machine)!;
-        progress.Check(new Index([advanced], false), here with { Time = 1110 });
+        progress.Check(new Index([advanced]), here with { Time = 1110 });
         check(!progress.Deferred(first.Id), "journal progress reopens the collection task");
         var festival = job with { Id = "order:DesertFestivalMarlon3.1", Needs = [stone with { Id = "(O)749" }] };
         var statue = machine with { Machine = "(BC)127", Item = "(O)749", Category = 0, Units = 1 };
@@ -78,16 +78,20 @@ internal static class MachineChecks
         var book = Flower("DaiaQuest", 10, 23);
         var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true };
         var board = new TaskBoard(prefs);
-        void Show(Page second) => board.Publish(new Index([greenhouse, second], false, here: flower.Map, dayOfMonth: 8), forest);
+        void Show(Page second) => board.Publish(new Index([greenhouse, second], here: flower.Map, dayOfMonth: 8), forest);
         Show(book);
         string notes = string.Join(" ", board.Rows.Single().Directions());
         check(notes.Contains("17 Flower") && notes.Contains("23 Flower") && board.Rows.Single().Together == 1,
             "share one flower location while retaining separate counters");
         Show(book with { Hidden = true });
-        check(!board.Rows.Single().Directions().Any(s => s.Contains("DaiaQuest")), "private flower order stays hidden");
-        prefs.Dismissed.Add(book.Id);
-        Show(book);
-        check(!board.Rows.Single().Directions().Any(s => s.Contains("DaiaQuest")), "dismissed flower order stays hidden");
+        check(board.Rows.Single().Together == 1 && board.Rows.Single().Directions().Any(s => s.Contains("23 Flower")),
+            "the accepted forest order shares a confirmed pickup with the greenhouse order");
+        Show(book with { Hidden = true, Locked = "Forest closed" });
+        check(board.Rows.Single().Id == greenhouse.Id && board.Rows.Single().Together == 0,
+            "an inaccessible forest order cannot borrow the greenhouse pickup");
+        Show(book with { History = History.Complete, Trip = null });
+        check(board.Rows.Single().Id == greenhouse.Id && !board.Rows.Single().Directions().Any(s => s.Contains("DaiaQuest")),
+            "a completed flower order leaves the greenhouse counter available");
         Trip? Door(string map, bool hereNow) => RouteFacts.Access(new(map, Choice: flower.Choice),
             true, false, false, hereNow, false, false, 8, false);
         check(Door(flower.Map, false) == null && Door("Custom_Ridgeside_AguarCave", false) == null &&

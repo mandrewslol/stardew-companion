@@ -22,9 +22,11 @@ internal static class WalnutChecks
         check(WalnutRules.Read(fishing, true, 3, false) == (3, History.Incomplete), "counter beats single flag");
         var pages = rows.Select(r => new Page(r.Id, Subject.Secrets, r.Title, r.Directions, Hidden: true,
             Catalogue: true, History: History.Incomplete, GuideOnly: true)).ToArray();
-        check(CompletionCatalogue.Rows(new Index(pages, false), "").Length == 0 &&
-            CompletionCatalogue.Rows(new Index(pages, true), "Base").First().Total == rows.Length,
-            "walnut pages require spoiler consent");
+        var index = new Index(pages);
+        var prefs = new Preferences { SelectedCategory = GuideCategory.Perfection };
+        check(index.Ordered.Length == rows.Length && index.Ordered.All(p => p.Catalogue &&
+            p.History == History.Incomplete && prefs.Includes(p) && !RoutePlanner.Candidate(p)),
+            "Perfection includes every walnut source but guide-only records cannot start trips");
         Console.WriteLine($"Walnuts • {rows.Length} sources for 130 finds");
     }
 }

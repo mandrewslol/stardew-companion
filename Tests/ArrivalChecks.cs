@@ -30,7 +30,7 @@ internal static class ArrivalChecks
         var rush = job with { Trip = new("Farm", Close: 910), Days = 0 };
         check(RoutePlanner.Plan(farm, [job, scene], preserveOrder: true) == null &&
             RoutePlanner.Plan(farm, [job, scene])?.Path.Arrival is [950, 1100] &&
-            RoutePlanner.Search(farm, [job, scene])?.Ids is ["event:target", "errand"],
+            RoutePlanner.Search(farm, [job, scene])?.Ids is ["errand"],
             "a ten-minute errand loses the only entry slot unless the route moves the scene first");
         var later = Scene(1100, (1000, 1050));
         var grouped = RoutePlanner.Plan(farm, [rush, later], preserveOrder: true);
@@ -44,10 +44,9 @@ internal static class ArrivalChecks
         var longWait = RoutePlanner.Plan(early, [wait]);
         var shorter = RoutePlanner.Plan(next, [wait]);
         check(longWait != null && RoutePlanner.IdleBefore(longWait, early, 0) == 130 &&
-            RoutePlanner.Waiting(longWait, early) && shorter != null && !RoutePlanner.Waiting(shorter, next) &&
-            RoutePlanner.Plan(farm, [wait]) is { } solo &&
-            RoutePlanner.FillWait(farm, solo, [rush])?.Path.Arrival is [900, 1100],
-            "waiting for a higher-priority scene counts as idle time and can fit a real errand");
+            shorter != null && RoutePlanner.IdleBefore(shorter, next, 0) == 120 &&
+            RoutePlanner.Plan(farm, [wait])?.Path.Arrival is [1100],
+            "a higher-priority scene still constrains the safe time to enter");
 
         var storage = new Stock();
         storage.Add(new Lot("(O)Ink", 1, 0, -4, "Ink", "FarmHouse", "Chest", false));
@@ -58,7 +57,7 @@ internal static class ArrivalChecks
         check(RoutePlanner.Plan(farm, [job, afterPickup], preserveOrder: true)?.Path.Arrival is [900, 1000] &&
             pickup?.Path is { PickupBefore: [0], Arrival: [930, 1100], Finish: 1120 } &&
             RoutePlanner.IdleBefore(pickup, chest, 1) == 30 &&
-            RoutePlanner.Search(chest, [drop, afterPickup])?.Path.Arrival is [930, 1100] &&
+            RoutePlanner.Search(chest, [drop, afterPickup])?.Path.Arrival is [930] &&
             RoutePlanner.Plan(chest, [drop, Scene(1050, (1010, 1050))]) == null,
             "the farmhouse detour and pickup move town entry from 10:00 into a blocked interval");
 
@@ -81,13 +80,15 @@ internal static class ArrivalChecks
         var alternate = Scene(1050) with { Id = "event:alternate" };
         var deadlines = Enumerable.Range(0, 10).Select(i => rush with { Id = "rush" + i });
         var choice = RoutePlanner.Search(farm, deadlines.Append(scene).Append(alternate));
-        check(choice?.Ids is [_, "event:alternate"] && choice.Path.Arrival is [900, 1000],
-            "identical direct arrival times cannot merge alternatives with different later entry slots");
+        check(choice?.Ids.Length == 1 && choice.Ids[0].StartsWith("rush") &&
+            RoutePlanner.Plan(farm, [rush, alternate], preserveOrder: true)?.Path.Arrival is [900, 1000] &&
+            RoutePlanner.Plan(farm, [rush, scene], preserveOrder: true) == null,
+            "the urgent farm task stands alone and the two town scenes keep their distinct entry slots");
         var tasks = Enumerable.Range(0, 10).Select(i => job with { Id = "local" + i, Place = "Town", Trip = new("Town") });
         var prefix = RoutePlanner.Search(farm, tasks.Append(rush).Append(later));
-        check(prefix is { DayOrder: true } && prefix.Path.Arrival is [900, 1100, 1120, 1130, 1140] &&
-            prefix.Ids[1] == later.Id,
-            "a long day keeps the urgent first stop and waits outside before the grouped Town visits");
+        check(prefix?.Path.Arrival is [900] && prefix.Ids[0] == rush.Id &&
+            RoutePlanner.Search(farm, tasks.Append(later))?.Ids.Length == 3,
+            "the expiring farm task leads alone and the next group can cover three town stops");
 
         // Independent tick scan over unsorted, nested, adjacent and one-tick windows.
         static int Clock(int minutes) => minutes / 60 * 100 + minutes % 60;

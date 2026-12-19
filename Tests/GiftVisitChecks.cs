@@ -91,7 +91,7 @@ internal static class GiftVisitChecks
         var tasks = new[] { quest, order, person, birthday }.Select(page => Project(gift, page, state)).ToArray();
         var prefs = new Preferences { Walkthrough = true, CategoriesConfigured = true };
         var board = new TaskBoard(prefs);
-        var book = new Index(tasks, false, dayOfMonth: 8, here: state.Origin);
+        var book = new Index(tasks, dayOfMonth: 8, here: state.Origin);
         board.Publish(book, state);
         check(board.Rows.Length == 0, "quest recommendations respect focus");
         board.TogglePerson("Alice");
@@ -112,9 +112,9 @@ internal static class GiftVisitChecks
         var progress = new GuideProgress();
         progress.Follow(state, RoutePlanner.Plan(state, new[] { tasks[1] }), null);
         var other = Project(GiftVisit.Match(new[] { b }, state, true).Single(), order, state);
-        progress.Check(new Index(new[] { other }, false), state with { Time = 1000 });
+        progress.Check(new Index(new[] { other }), state with { Time = 1000 });
         check(progress.Deferred(order.Id), "rotating a recipient alone does not advance the order");
-        progress.Check(new Index(new[] { other with { Current = 1 } }, false), state with { Time = 1010 });
+        progress.Check(new Index(new[] { other with { Current = 1 } }), state with { Time = 1010 });
         check(!progress.Deferred(order.Id), "real order counter releases the stalled step");
     }
 }

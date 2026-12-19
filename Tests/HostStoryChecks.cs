@@ -38,11 +38,12 @@ internal static class HostStoryChecks
         var page = new Page("event:visit", Subject.Events, "Meeting", "", GuideOnly: true,
             Locked: "The host starts this scene.", Catalogue: true) { OptionalGoal = true };
         var board = new TaskBoard(new Preferences { CategoriesConfigured = true, Walkthrough = true });
-        board.Publish(new Index([page], false), new TravelState("Town", 900, 4, new Stock(), 0));
-        check(CompletionCatalogue.Status(page) == "Optional" && board.Rows.Length == 0 &&
+        board.Publish(new Index([page]), new TravelState("Town", 900, 4, new Stock(), 0));
+        check(board.Rows.Length == 0 &&
             !board.NextStep(page.Id).CanFollow && board.NextStep(page.Id).Explanation.Contains(page.Locked),
             "an unrecorded host visit explains the blocker without creating a guest route");
-        check(CompletionCatalogue.Status(page with { History = History.Complete, Locked = "" }) == "Optional, done",
-            "a real personal viewing remains recorded");
+        var seen = new Index([page with { History = History.Complete, Locked = "" }]);
+        check(seen.Pages[page.Id] is { History: History.Complete, OptionalGoal: true, Active: false },
+            "a personal viewing remains recorded without a second visit");
     }
 }
