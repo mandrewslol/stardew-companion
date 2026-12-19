@@ -36,10 +36,11 @@ internal sealed record RoutePlan(Journey Path, string[] Packing, string Origin, 
         {
             if (Path.Order[i].Id == "event:" + FirstYear.Sophia)
                 return "Use the west exit to Cindersap Forest and return to the vineyard in the scene window.";
-            if ((Guard & (StoryRisk.Bridge | StoryRisk.BeforeHouse | StoryRisk.Claire)) != 0)
+            if ((Guard & (StoryRisk.Bridge | StoryRisk.BeforeHouse | StoryRisk.Claire | StoryRisk.Emporium)) != 0)
             {
                 if (from == "Mountain") return "Step into the Backwoods and return in the scene window.";
                 if (from is "Forest" or "BusStop") return "Step onto the farm and return in the scene window.";
+                if (from == "Beach") return "Re-enter the Beach without passing through Town, or wait until Town entry is safe.";
             }
             return RidgeErrand.At(from) is { Search: false }
                 ? "Exit south into Ridge Forest and step back through the opening."
@@ -60,11 +61,15 @@ internal sealed record RoutePlan(Journey Path, string[] Packing, string Origin, 
             if (Path.PickupBefore[k] != i) continue;
             string map = Path.Pickups[k];
             string leg = RouteTravel.WalkFrom(from, map, Summit, Access);
+            if (Path.PickupWaitUntil?[k] is > 0)
+                yield return $"Wait until {Rules.Time(Path.PickupWaitUntil[k])} before leaving for the pickup.";
             yield return "Pick up supplies first • " + (leg == "" ? RouteTravel.Label(map) : leg);
             int end = k + 1 < PickupLines.Length ? PickupLines[k + 1] : Packing.Length;
             for (int line = PickupLines[k]; line < end; line++) yield return Packing[line];
             from = map;
         }
+        if (Path.WaitUntil?[i] is > 0)
+            yield return $"Wait until {Rules.Time(Path.WaitUntil[i])} before leaving for this stop.";
     }
     public string[] Leg(int i)
     {

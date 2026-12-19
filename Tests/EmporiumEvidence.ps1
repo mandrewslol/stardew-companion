@@ -8,7 +8,8 @@ function Assert-Emporium([string]$root) {
         if ([string]$include['Action'] -ne 'Include') { continue }
         foreach ($path in ([string]$include['FromFile']).Split(',')) {
             if ($path.Trim() -notin $files) { continue }
-            Assert-Story ($path.Trim() -eq $files[$index] -and $null -eq $include['When']) 'Expanded Emporium include order'
+            Assert-Story ($path.Trim() -eq $files[$index] -and $null -eq $include['When'] -and
+                $null -eq $include['Enabled'] -and $null -eq $include['Priority']) 'Expanded Emporium include order'
             $index++
         }
     }
@@ -86,12 +87,18 @@ function Assert-Emporium([string]$root) {
                         $parts[2] -cmatch '^farmer [-\d ]+( Morris [-\d ]+)?$' -and
                         $parts[3] -ceq $pause -and $parts[4] -ceq 'end') "silent local marker $id"
                 } elseif ($id -eq '5553213') {
-                    $skip = $body.IndexOf('/skippable/', [StringComparison]::Ordinal)
-                    foreach ($effect in 'addConversationTopic jojaEmporium 14','friendship Pierre -1000',
-                        'friendship Caroline -750','friendship Abigail -250') {
-                        $at = $body.IndexOf("/$effect/", [StringComparison]::Ordinal)
-                        Assert-Story ($at -gt 0 -and $at -lt $skip) "Emporium takeover before skip $effect"
-                    }
+                    Assert-Story ($file -ceq $files[0] -and $null -eq $patch['Update'] -and
+                        $null -eq $patch['Enabled'] -and $null -eq $patch['Priority'] -and
+                        @($patch['Entries'].Properties()).Count -eq 1) "Emporium host patch $key"
+                    # Ignore only staging and speech. Check through the end so
+                    # a second change, a fork or an earlier skip fails either variant.
+                    $parts = $body.Split('/')
+                    $staging = '^(addTemporaryActor|animate|faceDirection|globalFade|pause|playMusic|positionOffset|showFrame|speak|viewport)\b'
+                    $effects = $parts[3..($parts.Length - 1)] -cnotmatch $staging
+                    $ordered = 'broadcastEvent,specificTemporarySprite jojaCeremony,addConversationTopic jojaEmporium 14,' +
+                        'friendship Pierre -1000,friendship Caroline -750,friendship Abigail -250,skippable,' +
+                        'end dialogue MorrisTod "{{i18n:Morris.10hearts5.11}}"'
+                    Assert-Story ($parts[3] -ceq 'broadcastEvent' -and ($effects -join ',') -ceq $ordered) "Emporium ordered effects $key"
                 } elseif ($id -eq '746153081') {
                     $choice = '746153081_PurchasedAuroraVineyard'
                     $grant = '/addMailReceived PlayerWillBuyAuroraVineyard/'

@@ -842,6 +842,7 @@ internal static partial class RouteTravel
         var ordered = new Page[n];
         var times = new int[n];
         int previous = home, cursor = now, saved = 0, done = 0, picked = 0;
+        int[]? waits = null, pickupWaits = null;
         bool afterTask = false;
         // Seven actions fit in seven three-bit indices. Replay just the
         // winning sequence. Separate errands return home after each task,
@@ -852,7 +853,15 @@ internal static partial class RouteTravel
             int target = index < n ? visits[index].Map : index == n ? firstNode : secondNode;
             int walk = index < n ? ApproachStop(previous, visits[index]) : Walk(previous, target);
             if (guard != 0 && previous >= 0)
+            {
+                int ready = cursor;
                 cursor = SafeDeparture(guard, access, cursor, Maps[previous], Maps[target], walk, index < n ? pages[index] : null);
+                if (cursor > ready)
+                {
+                    if (index < n) (waits ??= new int[n])[done] = Clock(cursor);
+                    else (pickupWaits ??= new int[pickups])[picked] = Clock(cursor);
+                }
+            }
             int meetingWalk = walk == 0 && index < n ? LocalWalk(index, i, chosen) : 0;
             if (afterTask)
                 saved += Walk(previous, home) + (index < n ? ApproachStop(home, visits[index]) : Walk(home, target)) - walk;
@@ -871,6 +880,7 @@ internal static partial class RouteTravel
             times[done++] = Clock(cursor);
             cursor += visits[index].Duration;
         }
-        return new(ordered, times, collected, bestWalk, saved, Clock(bestFinish), pickupBefore);
+        return new(ordered, times, collected, bestWalk, saved, Clock(bestFinish), pickupBefore)
+            { WaitUntil = waits, PickupWaitUntil = pickupWaits };
     }
 }

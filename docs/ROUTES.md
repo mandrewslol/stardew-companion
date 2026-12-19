@@ -13,6 +13,12 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 
 When you follow a Ridgeside heart event, the next step can be a previous visit or time with that person. Turn on spoilers, events and the person's name to see those visits. A response can change the heart limit while the day is in progress. If the character data and social meter disagree near the limit, Companion waits before scheduling another gift. A verified point loss can reopen a visit without replaying a completed scene.
 
+### When a Town visit could cost friendship
+
+In Expanded, one optional host scene changes friendship before the game lets you skip. If you enable spoilers, Events and Relationships and focus a villager affected by it, Routes can tell you to wait outside Town until 6:40 pm. Check the wait before leaving for a chest, taking a minecart or walking through Town to another stop. If you are already there, you can still do an errand without leaving.
+
+To see the scene anyway, find the Town visit in **F8 → Completion**, read **Show next step** and choose **Follow in Routes**. It gets a trip of its own. Following a larger goal, skipping the reminder or dismissing it keeps the wait in place. Turn off Routes to plan manually. Companion never stops you from entering Town.
+
 ### One stop, several goals
 
 To follow first-year visits, enable Events. Expanded visits also require Secrets. For friendship stories, enable Relationships and select the people you want in F8. A visit can show its last date and get priority as that day approaches. The guide can point you to an earlier visit or a friendship requirement while there’s still time. You can skip these optional scenes and still reach Perfection.

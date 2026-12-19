@@ -1,4 +1,6 @@
-# Save safety and mod compatibility for 1.3.26
+# Save safety and mod compatibility for 1.3.27
+
+The Expanded crossing warning uses the existing event key scan and the host's observed progress. A direct Follow request changes only the estimate for one visit. It cannot start a scene, skip it, modify friendship, change the farmer's location or affect multiplayer messages. The timing checks use the proposed path and retain no extra save data.
 
 The Ridgeside visit checks compare existing answer IDs, event history, point totals, relationship state, character definitions, doors and warps. Any changed observation at publication discards that scan. The same-day reminder history lives in the task board. No change to a relationship, map, character, answer, shop, item, recipe or save is needed.
 

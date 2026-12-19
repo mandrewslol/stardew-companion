@@ -279,6 +279,13 @@ internal sealed partial class TaskBoard
             if (Protect("Victor", VictorStory.BridgePage)) guard |= travel.ObservedRisk & StoryRisk.Bridge;
             if (Protect("Olivia", VictorStory.OliviaPage)) guard |= travel.ObservedRisk & (StoryRisk.House | StoryRisk.BeforeHouse);
             if (claire) guard |= travel.ObservedRisk & StoryRisk.Claire;
+            // Dismissing a scene with a cost cannot make the entrance safe.
+            // A player may follow this specific visit as a separate trip.
+            bool Watching(string name) => prefs.FocusedPeople.Contains(name) &&
+                source!.Pages.GetValueOrDefault("person:" + name) is { Subject: Subject.People, Hidden: false };
+            if ((travel.ObservedRisk & StoryRisk.Emporium) != 0 && prefs.SecretsEnabled && Enabled(Subject.Events) &&
+                Enabled(Subject.People) && (Watching("Pierre") || Watching("Caroline") || Watching("Abigail")))
+                guard |= StoryRisk.Emporium;
             changedPath |= travel.Guard != guard;
             travel = travel with { Guard = guard };
         }

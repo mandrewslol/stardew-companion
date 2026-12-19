@@ -89,6 +89,17 @@ internal sealed partial class TaskBoard
         return active.Length == 1 ? GoalPage(active[0].Id) : null;
     }
 
+    // The only exception to the Town wait is an explicit request for
+    // this exact live scene. Never pass this snapshot to a group search.
+    private static RoutePlan? MeetingOnly(TravelState state, Page page)
+    {
+        if ((state.Guard & StoryRisk.Emporium) == 0 || state.Partial || state.Community != CommunityBranch.Joja ||
+            page is not { Id: Emporium.MeetingPage, Subject: Subject.Events, Hidden: true, Pack: "SVE",
+                GuideOnly: false, Needs: null, Trip: { Map: "Town", Choice: "event:Town", Minutes: RouteFacts.SceneMinutes,
+                    Open: 600, Close: 1850, Cost: 0, Via: null } }) return null;
+        return RoutePlanner.Search(state with { Guard = state.Guard & ~StoryRisk.Emporium }, new[] { page });
+    }
+
     public GoalStep NextStep(string id)
     {
         if (travel == null || travel.Partial || firstView || source == null || book == null)
@@ -183,7 +194,10 @@ internal sealed partial class TaskBoard
             if (Preparatory(p) && Prepare(new[] { p }) is { } prep)
                 return new(choices[p.Id] + "\n\n" + prep.Reason + "\n" +
                     string.Join("\n", p.GatherToday!.Where(n => n.Missing > 0).Select(n => n.Action).Take(5)), p.Id, true);
-            if (Timed(p) && RoutePlanner.Search(travel, new[] { p }) is { } trip)
+            if (!Timed(p)) continue;
+            bool direct = p.Id == Emporium.MeetingPage && id == p.Id;
+            if ((direct && (travel.Guard & StoryRisk.Emporium) != 0 ? MeetingOnly(travel, p)
+                    : RoutePlanner.Search(travel, new[] { p })) is { } trip)
             {
                 // When two fish compete, let the route planner try both
                 // orders and later windows before favoring the seasonal one.
@@ -202,7 +216,7 @@ internal sealed partial class TaskBoard
                         trip = first;
                 }
                 var stop = trip.Path.Order[0];
-                return new(choices[stop.Id] + "\n\n" + stop.Action + "\n" +
+                return new((direct ? Emporium.Confirm + "\n\n" : "") + choices[stop.Id] + "\n\n" + stop.Action + "\n" +
                     (LastFishingDay(stop) ? CatchSeason.Note + "\n" : "") +
                     string.Join("\n", trip.Leg(0).Concat(trip.PackingFor(0))), stop.Id, true);
             }
@@ -212,6 +226,8 @@ internal sealed partial class TaskBoard
         // A manual shop check, host action or construction wait has no trip
         // to follow. Do not switch on unrelated automatic routes for it.
         if (!hasPath && packHint != null) return new(blocker);
+        if (id == Emporium.MeetingPage && (travel.Guard & StoryRisk.Emporium) != 0)
+            return new(Emporium.Warning + "\n\n" + blocker);
         return new(blocker + "\n\nRoutes can keep checking while you work on other tasks.", null,
             root.History == History.Incomplete || choices.Count > 0 || seen.Count > 1 || wait != null);
     }
@@ -256,6 +272,11 @@ internal sealed partial class TaskBoard
     private void ApplyFocus(Page focus, Page[] pool, ref RoutePlan? plan, ref Preparation? prep)
     {
         if (travel == null || plan?.Ids.Contains(focus.Id) == true) return;
+        if (focus.Id == Emporium.MeetingPage && FollowedGoalId == focus.Id && (travel.Guard & StoryRisk.Emporium) != 0)
+        {
+            if (MeetingOnly(travel, focus) is { } meeting) plan = meeting;
+            return;
+        }
         if (Preparatory(focus))
         {
             if (plan != null && plan.Path.Order.Any(p => p.Trip!.BeforeLeaving ||

@@ -261,6 +261,7 @@ internal sealed class TaskOverlay
             var hold = routing && session.RouteReady ? Board.ProtectedVisits : StoryRisk.None;
             string title = Board.GuidePaused ? "Guide paused" : waiting ? session.Notice : allOff ? "All categories are off" :
                 routing ? Board.CanRetry ? "Review steps" : !session.RouteReady ? "Checking your route..." :
+                    (hold & StoryRisk.Emporium) != 0 ? "Wait outside Town until 6:40 pm" :
                     (hold & StoryRisk.Claire) != 0 ? "Avoid Town entry from 8 pm" :
                     (hold & StoryRisk.Bridge) != 0 ? "Enter Town after 11:50 am" :
                     (hold & StoryRisk.House) != 0 ? "Wait outside Jenkins house" :
@@ -272,6 +273,7 @@ internal sealed class TaskOverlay
                     Board.GuidePaused ? "Waiting for a complete scan." :
                     allOff ? "Use the gear to choose categories." :
                     routing ? Board.CanRetry ? $"Open {settings.OpenGuide} and choose Retry." :
+                        (hold & StoryRisk.Emporium) != 0 ? $"Check Town visits in {settings.OpenGuide}." :
                         (hold & StoryRisk.Claire) != 0 ? $"Check Claire's visits in {settings.OpenGuide}." :
                         (hold & StoryRisk.Bridge) != 0 ? $"See Victor's bridge visit in {settings.OpenGuide}." :
                         hold != 0 ? $"See Olivia's early visit in {settings.OpenGuide}." :

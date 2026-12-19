@@ -382,11 +382,13 @@ foreach (bool fail in new[] { false, true })
 #if STARTUP
 // Claire's protected visit needs a full look at Town before suggesting a route.
 // Include a change that lands between requesting and publishing early rows.
-foreach (string focus in new[] { "Sam", "Claire", "late" })
+foreach (string focus in new[] { "Sam", "Claire", "late", "Pierre", "Caroline", "Abigail" })
 {
     var store = Reset();
     store.Value = new() { Walkthrough = true, CategoriesConfigured = true, SecretsEnabled = true,
-        FocusedPeople = { focus == "Claire" ? "Claire" : "Sam" } };
+        FocusedPeople = { focus == "late" ? "Sam" : focus } };
+    Game1.player.eventsSeen.Add("5553210");
+    Game1.player.eventsSeen.Add("6665293");
     using var session = new Session(store, new());
     bool visible = false;
     Scanner.Early = true;

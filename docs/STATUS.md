@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.26 (`dist/StardewCompanion-1.3.26-4024B862.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `4024B86248ABF8586CB95DF20C03FEB966C28D16CDA784C0D0B5E0912F07F286` |
-| Next action | Continue P34 with 1.3.27. Verify Expanded 5553213 friendship loss before Skip, including unrelated Town crossings, first arrivals, pickups, explicit choices and both town paths. Follow up on the Emporium 6665291 dead end, ceremony redirects and Kiwi access in docs/research/README.md. |
+| Release | Stardew Companion 1.3.27 (`dist/StardewCompanion-1.3.27-BEA2CCA2.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `BEA2CCA2F927D8D4E8EE5734EB0E5D814259AF5792E428FE4E37E6A099434B6B` |
+| Next action | Continue P34 with 1.3.28. Repair Follow before Expanded 6665291. Check personal 6665290, host 6663406, the live MorrisTod2 order, reward and 6663408, including theater timing and guest history. Preserve optional choices. Then check ceremony links, Kiwi and Lola in docs/research/README.md. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.27 • Protect friendship on the way through Town
+
+The [installed Expanded definitions](research/EXPANDED.md#host-town-visits-and-personal-entry) confirm a host entry through 18:30 can change three friendships before Skip. The [walkthrough](ROUTES.md#when-a-town-visit-could-cost-friendship) checks the active keys and protects Town entries for opted-in players. [Follow](../Core/GoalGuide.cs) can still plan the scene on its own after showing the consequences. [Travel](../Core/StoryTravel.cs) covers carts, re-entry, short links and pickups. It shows delayed departures and measures forage time after collecting supplies.
+
+[Verification](TESTS.md#1327-expanded-town-crossings-and-pickup-waits) passed 163,638 offline checks, 854 lifecycle assertions with 22 interrupted scans, 664 event cases, 1,953 paths, installed content and game checks, the read-only audit (237 roots and 364 bodies), both previews and packaging. Corrected one test-compatible list pattern to match the mod's C# 10 compiler and repeated the entire suite. All 1,116 report rows and 845 grouped or linked examples stayed stable. Seven paired runs per profile matched task IDs and order against 1.3.26. Median panel, guide and full times were 83.50 → 83.84, 124.44 → 123.93 and 137.38 → 136.80 ms using a substitute scanner.
+
+No game launch, deployment or live save test. Actual broadcast recipients, friendship changes, modified map crossings and walking times need owner testing. The next confirmed gap is the [earlier Emporium chain](research/README.md#cross-path-cases-found-during-the-1326-review). Follow can stop at 6665291 without identifying the host's outstanding personal Town visit, theater or townhouse steps. Keep ceremony redirection, Kiwi eligibility and Lola's independent checks in the queue.
 
 ## 1.3.26 • Ridgeside friendship on both town paths
 

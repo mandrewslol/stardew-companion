@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.27 Expanded Town crossings and pickup waits
+
+1. Compare both keys and the ordered effects before Skip in the [installed Expanded definitions](../Tests/EmporiumEvidence.ps1). Confirm the host marker and personal predecessor independently. An unreadable variant, guest-only record or changed key must never authorize the special trip.
+2. [Check Town travel](../Tests/EmporiumGuardChecks.cs) from the farm, each nearby map and the minecart. Include the side link, explicit Bus Stop approach, Town re-entry, an errand within Town, a deadline, a second protected event, a competing entrance, the last tick at 18:30 and release at 18:40. Exercise each affected person alone, hidden people, filters, dismissal, direct Follow, Stop, Skip, Retry, a parent goal, an interrupted scan and a new day.
+3. [Check pickup waits](../Tests/GuardedPickupChecks.cs) for both the morning and late-day stories, two chests and a pickup between tasks. The waiting time before a chest cannot fund a break after it. Keep a separate test for whether other activities can fill time before leaving.
+4. Pending owner test only. On a disposable backed-up host farm compare the actual doors, waiting instructions and team notification with a guest. The automated checks do not trigger the loss or measure live effects.
+
 ## 1.3.26 Ridgeside friendship and town choices
 
 1. Compare the installed [response and reward rules](../Tests/KiarraEvidence.ps1), [two square layouts and indoor returns](../Tests/KiarraDoors.ps1) and [game and expansion method branches](../Tests/FriendshipEvidence.ps1). Check both the CP and code versions. Keep the runtime independent of assembly inspection.

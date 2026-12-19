@@ -591,7 +591,10 @@ internal sealed class Session : IDisposable
         bool AllowEarlyRows() => traces == 0 && !earlyRows && Prefs.PanelVisible && Board.Enabled(Subject.Journal) &&
             !(Prefs.Walkthrough && Prefs.SecretsEnabled && Board.Enabled(Subject.Events) && Board.Enabled(Subject.People) &&
                 (Prefs.FocusedPeople.Contains("Victor") || Prefs.FocusedPeople.Contains("Olivia") ||
-                 Prefs.FocusedPeople.Contains("Claire"))) &&
+                 Prefs.FocusedPeople.Contains("Claire") ||
+                 player.eventsSeen.Contains(ExpandedFish.Election) && player.eventsSeen.Contains("6665293") &&
+                 !player.eventsSeen.Contains(Emporium.Meeting) && (Prefs.FocusedPeople.Contains("Pierre") ||
+                 Prefs.FocusedPeople.Contains("Caroline") || Prefs.FocusedPeople.Contains("Abigail")))) &&
             Game1.activeClickableMenu == null;
         scanner.FirstPanel = AllowEarlyRows();
         using (var steps = scanner.Run().GetEnumerator())

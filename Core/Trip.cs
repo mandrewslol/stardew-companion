@@ -125,4 +125,9 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
 // PickupBefore[k] is the first stop after visiting Pickups[k]. All indices
 // are zero based. Pickups are intermediate actions, never completed tasks.
 internal sealed record Journey(Page[] Order, int[] Arrival, string[] Pickups, int TravelMinutes,
-    int SavedMinutes, int Finish, int[] PickupBefore);
+    int SavedMinutes, int Finish, int[] PickupBefore)
+{
+    // Departure delays on the winning path only, including chest visits.
+    internal int[]? WaitUntil { get; init; }
+    internal int[]? PickupWaitUntil { get; init; }
+}

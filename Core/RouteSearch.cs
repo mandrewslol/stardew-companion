@@ -129,26 +129,32 @@ internal static partial class RoutePlanner
         }
         return false;
     }
-    internal static int IdleBefore(RoutePlan plan, TravelState state, int index)
+    internal static int IdleBefore(RoutePlan plan, TravelState state, int index, bool afterPickups = true)
     {
         var path = plan.Path;
         var last = index == 0 ? null : path.Order[index - 1].Trip;
-        int spare = Minutes(path.Arrival[index]) - (last == null ? Minutes(state.Time) :
-            Minutes(path.Arrival[index - 1]) + last.Minutes);
-        if (spare <= 0) return 0;
+        int arrival = Minutes(path.Arrival[index]);
+        int ready = last == null ? Minutes(state.Time) : Minutes(path.Arrival[index - 1]) + last.Minutes;
+        if (ready >= arrival) return 0;
         string from = last?.Map ?? state.Origin;
         for (int i = 0; i < path.Pickups.Length; i++)
         {
             if (path.PickupBefore[i] != index) continue;
             string pickup = path.Pickups[i];
-            spare -= RouteTravel.TravelMinutes(from, pickup, state.Access) + RouteTravel.PickupMinutes;
+            // A forage break starts at the final chest. Time spent waiting
+            // for a safe crossing on the way there has already elapsed.
+            if (afterPickups && path.PickupWaitUntil?[i] is > 0)
+                ready = Math.Max(ready, Minutes(path.PickupWaitUntil[i]));
+            ready += RouteTravel.TravelMinutes(from, pickup, state.Access) + RouteTravel.PickupMinutes;
             from = pickup;
         }
         var stop = path.Order[index].Trip!;
         int local = RouteTravel.LocalApproach(state.Origin, path.Order, index, path);
-        return Math.Max(0, spare - RouteTravel.Approach(from, stop, state.Access) - local);
+        return Math.Max(0, arrival - ready - RouteTravel.Approach(from, stop, state.Access) - local);
     }
-    internal static bool Waiting(RoutePlan plan, TravelState state) => IdleBefore(plan, state, 0) > 120;
+    // The walkthrough can still choose a different errand before a long wait.
+    internal static bool Waiting(RoutePlan plan, TravelState state) =>
+        IdleBefore(plan, state, 0, afterPickups: false) > 120;
     private static IEnumerable<Page> Visits(TravelState state, IEnumerable<Page> tasks)
     {
         foreach (var task in tasks)

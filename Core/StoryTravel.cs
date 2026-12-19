@@ -19,6 +19,7 @@ internal static partial class RouteTravel
         int start = first.Index, end = last.Index;
         int via = page?.Trip?.Via is { } through && Stops.TryGetValue(through, out var door) ? door.Index : end;
         int leave = clock;
+        bool protectTown = (risk & StoryRisk.Emporium) != 0;
         void Enter(string map, int offset, int approach = 0)
         {
             if (map == CellarOrder.House && (risk & StoryRisk.House) != 0)
@@ -47,6 +48,8 @@ internal static partial class RouteTravel
             int delay = (risk & StoryRisk.Bridge) != 0 && earliest < 720 ? 720 - earliest : 0;
             if ((risk & StoryRisk.BeforeHouse) != 0 && arrival + delay >= 600 && earliest < 1030)
                 delay = 1030 - earliest;
+            if (protectTown && earliest + delay < Emporium.SafeMinute)
+                delay = Emporium.SafeMinute - earliest;
             // This visit can trigger all the way to bedtime. Waiting
             // outside for another opening today cannot make it safe.
             if ((risk & StoryRisk.Claire) != 0 && arrival + delay >= 20 * 60)
@@ -59,7 +62,7 @@ internal static partial class RouteTravel
             // supported exit from the bridge returns through Pelican Town.
             if (from == CellarOrder.Map) Enter(CellarOrder.House, 10);
             else if (TownDoor(from)) Enter("Town", leg / 2, leg / 2);
-            Enter(to, leg, to == "Town" ? leg / 2 : 0);
+            Enter(to, leg, to == "Town" ? (protectTown ? leg : leg / 2) : 0);
             return leave;
         }
         int node = start;
@@ -73,7 +76,7 @@ internal static partial class RouteTravel
                 Enter("Town", paths.Cost[start][node], paths.Cost[prior][node]);
             // A player standing at the cart can arrive on the same tick.
             // The allowance for walking by Clint belongs after the ride.
-            bool immediate = Maps[node] == "Town" && (TownDoor(Maps[prior]) ||
+            bool immediate = Maps[node] == "Town" && (protectTown || TownDoor(Maps[prior]) ||
                 access.ValleyCarts && (Maps[prior] == "BusStop" || access.MineCarts && Maps[prior] == "Mine")) ||
                 slotReward != null && (Maps[node] == "Farm" && Maps[prior] is "FarmHouse" or "Greenhouse" or "FarmCave" or "Shed" or "Coop" or "Barn" ||
                     Maps[node] == ExpandedFish.River && Maps[prior] == "Custom_SophiaHouse" ||
@@ -81,7 +84,7 @@ internal static partial class RouteTravel
             Enter(Maps[node], paths.Cost[start][node], immediate ? paths.Cost[prior][node] : 0);
         }
         // Explicit entry via a neighbouring map is a final walking edge.
-        if (via != end) Enter(to, leg);
+        if (via != end) Enter(to, leg, protectTown && to == "Town" ? Walking[via][end] : 0);
         return leave;
     }
 }

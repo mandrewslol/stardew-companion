@@ -201,6 +201,7 @@ internal sealed partial class TaskBoard
             completed.Clear();
             cappedFriends.Clear();
             resumedFriends.Clear();
+            if (FollowedGoalId == Emporium.MeetingPage) FollowedGoalId = null;
             skipped.Clear();
             skippedOffers.Clear();
             progress.Reset();
@@ -389,6 +390,7 @@ internal sealed partial class TaskBoard
         void Skip()
         {
             skipped.Add(id);
+            if (id == Emporium.MeetingPage && FollowedGoalId == id) FollowedGoalId = null;
             if (book!.Pages.TryGetValue(id, out var page) && page.Posting) skippedOffers.Add(id);
         }
         if (Walkthrough && firstView && guided.Any(s => s.Id == id))
@@ -504,7 +506,10 @@ internal sealed partial class TaskBoard
                         .SelectMany(CastSet.Variants).Where(p => choices.Contains(p.Trip!.Choice)).ToArray();
                     if (SharedGoals.Find(peers, GoalLinks()) is { Timed: true } found) timing = found;
                 }
-                if (dayOrder) CurrentTrip = RoutePlanner.Plan(travel, remaining, preserveOrder: true, timing: timing);
+                if (remaining.Length == 1 && remaining[0].Id == Emporium.MeetingPage &&
+                    FollowedGoalId == Emporium.MeetingPage && Consider(remaining[0]))
+                    CurrentTrip = MeetingOnly(travel, remaining[0]);
+                if (dayOrder && CurrentTrip == null) CurrentTrip = RoutePlanner.Plan(travel, remaining, preserveOrder: true, timing: timing);
                 CurrentTrip ??= RoutePlanner.Plan(travel, remaining, timing: timing);
             }
         }

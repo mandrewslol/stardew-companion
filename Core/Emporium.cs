@@ -6,6 +6,12 @@ internal static class Emporium
 {
     internal const string Map = "Custom_JojaEmporium";
     internal const string Meeting = "5553213", Connection = "908091", Offer = "746153081";
+    internal const string MeetingPage = "event:" + Meeting;
+    private const string Dry = Meeting + "/e 6665293/t 600 1830/w sunny/H";
+    private const string Wet = Meeting + "/e 6665293/t 600 1830/w rainy/H";
+    internal const int SafeMinute = 18 * 60 + 40;
+    internal const string Hold = "Wait outside Town until 6:40 pm to protect friendship, including on the way to pickups. To see the scene today, follow the Town visit in Completion.";
+    internal const string Confirm = "This Town visit reduces friendship with Pierre, Caroline and Abigail before you can skip. Follow only if you want to see it today.";
     private const string Door = "LockedDoorWarp 17 27 Custom_JojaEmporium 800 2200";
     private const string WaitHost = "Wait for the host to finish the four Town visits and the new layout to appear.";
     private const string WaitDay = "Check again the next morning for the next Town visit.";
@@ -46,13 +52,22 @@ internal static class Emporium
         "6665293" => map == "Town" && key == "6665293/w sunny/t 800 1700/H",
         "6665294" => map == "Farm" && key == "6665294/w sunny/t 1100 1600/H",
         ExpandedFish.Store => map == Map && key == id,
-        Meeting => map == "Town" && key is "5553213/e 6665293/t 600 1830/w sunny/H" or
-            "5553213/e 6665293/t 600 1830/w rainy/H",
+        Meeting => map == "Town" && key is Dry or Wet,
         Connection => map == "Town" && key == "908091/e 908072/e 5553214",
         Offer => map == "Farm" && key == "746153081/e 6663408/u 2 9 16 23/t 600 1100/w sunny/H",
         ExpandedFish.Request => map == "Town" && key == "1056732/t 900 1400/w sunny",
         _ => Marker(id) && map == "Town" && key == id + "/H"
     };
+
+    // Compute risk before the queue or an estimated walk can rule out a
+    // scene. The player can arrive early or re-enter after another event.
+    internal static bool CanTrigger(EventFacts f, CommunityBranch branch, string key, Route row) =>
+        branch == CommunityBranch.Joja && f.Host && f.Time is >= 600 and <= 1830 &&
+        !f.Seen(Meeting) && f.Seen(ExpandedFish.Election) && f.Seen("6665293") &&
+        Matches(Meeting, row.Map, key) && row.State == State.Now && row.Locked == "" && row.Uncertain == "";
+
+    internal static bool VerifiedPair(string[]? keys, int count, bool unparsed) =>
+        !unparsed && count == 2 && keys != null && keys.Contains(Dry) && keys.Contains(Wet);
 
     // Call after the entry queue observes the key. A row may still occupy
     // the entrance even when we cannot safely direct the player to it.

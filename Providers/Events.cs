@@ -36,6 +36,7 @@ internal sealed partial class Scanner
         bool Visited(string map) => p.locationsVisited.Contains(map) || Game1.currentLocation?.Name == map;
         bool sve = Mod("FlashShifter.StardewValleyExpandedCP");
         bool expandedVisits = full && sve && ExpandedRoutesInstalled();
+        bool meetingToday = false;
         if (full && (Game1.year == 1 || expandedVisits))
             firstYear = ReadFirstYear();
         if (expandedVisits)
@@ -215,6 +216,9 @@ internal sealed partial class Scanner
                             id,route,green,true,rsv,age);
                     }
                     else route = EventEntry.Apply(facts, id, route, green, sve, rsv, age);
+                    if (expandedVisits && id == Emporium.Meeting &&
+                        !Game1.eventsSeenSinceLastLocationChange.Contains(id))
+                        meetingToday |= Emporium.CanTrigger(facts, communityBranch, key, route);
                     if (victorPoints.HasValue && VictorStory.Known(id))
                         storyRisk |= VictorStory.Risk(id, key, route, facts);
                     if (claire != null && ClaireStory.Title(id) != null)
@@ -450,9 +454,15 @@ internal sealed partial class Scanner
                 else if (best.Locked != "" || best.Uncertain != "" || !access(best.Map))
                     best = best with { HasProgressGate = false };
             }
-            if (!seen && sve && Emporium.Known(id) && (unparsed?.Contains(id) == true ||
-                variants.Count != (id == Emporium.Meeting ? 2 : 1) || variants.Any(Emporium.ChangedKey)))
-                best = Emporium.Unverified(best);
+            if (!seen && sve && Emporium.Known(id))
+            {
+                bool skipped = unparsed?.Contains(id) == true;
+                bool valid = id == Emporium.Meeting
+                    ? Emporium.VerifiedPair(eventCache.GetValueOrDefault("Town"), variants.Count, skipped)
+                    : !skipped && variants.Count == 1;
+                if (!valid || variants.Any(Emporium.ChangedKey)) best = Emporium.Unverified(best);
+                else if (id == Emporium.Meeting && meetingToday) storyRisk |= StoryRisk.Emporium;
+            }
             if (!seen && sve && Vineyard.Known(id))
                 best = Vineyard.Verify(best, id, variants, unparsed?.Contains(id) == true);
             if (!seen && sve && StarfruitStory.Known(id))

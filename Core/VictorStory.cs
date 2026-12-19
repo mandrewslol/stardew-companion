@@ -1,7 +1,7 @@
 namespace StardewCompanion;
 
 [Flags]
-internal enum StoryRisk { None = 0, Bridge = 1, House = 2, BeforeHouse = 4, Claire = 8 }
+internal enum StoryRisk { None = 0, Bridge = 1, House = 2, BeforeHouse = 4, Claire = 8, Emporium = 16 }
 
 // Expanded 1.15.11. A negative event condition closes a personal
 // opportunity. It never makes that opportunity a prerequisite.
@@ -40,8 +40,12 @@ internal static class VictorStory
     internal static string Warning(StoryRisk guard)
     {
         var notes = new List<string>(3);
-        if ((guard & StoryRisk.Bridge) != 0) notes.Add(Noon);
-        if ((guard & StoryRisk.BeforeHouse) != 0) notes.Add(Early);
+        if ((guard & StoryRisk.Emporium) != 0) notes.Add(Emporium.Hold);
+        else
+        {
+            if ((guard & StoryRisk.Bridge) != 0) notes.Add(Noon);
+            if ((guard & StoryRisk.BeforeHouse) != 0) notes.Add(Early);
+        }
         if ((guard & StoryRisk.House) != 0) notes.Add(HouseWarning);
         if ((guard & StoryRisk.Claire) != 0) notes.Add(ClaireStory.Warning);
         return string.Join(" ", notes);

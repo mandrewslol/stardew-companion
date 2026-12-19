@@ -1,4 +1,6 @@
-# Coverage of 1.3.26
+# Coverage of 1.3.27
+
+An optional Expanded scene can start on an unrelated trip through Town. The [walkthrough](ROUTES.md#when-a-town-visit-could-cost-friendship) checks the host, both effective event keys, timing and player settings. A protected crossing may delay a chest pickup. Forage suggestions use the time left after that pickup. The guide cannot guarantee exact walking times, unobserved shortcuts or the outcome of a multiplayer broadcast.
 
 Seven Ridgeside friendship scenes now have individual instructions. The planner distinguishes the farmer's dialogue, the host's town ceremony, current friendship and recorded visits. The guide explains a related recipe and a conditional trade. It does not claim a shop is stocked or predict a proposal will succeed. See the [research notes with spoilers](research/RIDGESIDE.md#kiarra-and-the-two-joja-decisions).
 
