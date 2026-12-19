@@ -69,7 +69,7 @@ internal sealed partial class Scanner
                 RidgeCalendar.Visits.TryGetValue(id[6..],out var calendar) && calendar.Map==map => visited || CableVisit(map),
             Cinema.Map => id==Cinema.Id && admission?.Stop!=null && !TheaterChanged(),
             Reef.Map or Reef.Room => Reef.Task(id) && ReefAccess(map),
-            "JojaMart" when id=="event:"+Townhouse.Start => TownhouseStore(),
+            "JojaMart" when id is "event:"+Townhouse.Start or "event:"+Vineyard.Start => TownhouseStore(),
             Townhouse.Map => Utility.hasFinishedJojaRoute() && InteriorAccess(map),
             Emporium.Map => ReadTravelAccess().EmporiumDoor &&
                 (visited || id == "event:" + ExpandedFish.Store && JournalVisited("Town")),

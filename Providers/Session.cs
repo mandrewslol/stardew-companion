@@ -253,6 +253,26 @@ internal sealed class Session : IDisposable
         stamp.Add(player.eventsSeen.Contains(Townhouse.Update));
         stamp.Add(player.mailReceived.Contains(Townhouse.Theater));
         stamp.Add(player.mailReceived.Contains("Island_Resort"));
+        stamp.Add(player.eventsSeen.Contains("908075"));
+        stamp.Add(player.eventsSeen.Contains("7776010"));
+        stamp.Add(player.eventsSeen.Contains(Vineyard.Choice));
+        stamp.Add(player.eventsSeen.Contains(Vineyard.Restore));
+        stamp.Add(player.eventsSeen.Contains(Vineyard.Town));
+        stamp.Add(player.eventsSeen.Contains(Vineyard.Start));
+        stamp.Add(player.eventsSeen.Contains(ExpandedFollowUp.Deed));
+        stamp.Add(player.eventsSeen.Contains(Vineyard.Night));
+        stamp.Add(player.eventsSeen.Contains(Vineyard.Inside));
+        stamp.Add(player.eventsSeen.Contains(Vineyard.Late));
+        stamp.Add(player.eventsSeen.Contains(Vineyard.Connection));
+        stamp.Add(player.mailReceived.Contains(Vineyard.RestoreFlag));
+        stamp.Add(player.mailReceived.Contains(Vineyard.Consent));
+        stamp.Add(player.mailReceived.Contains(Vineyard.Reward));
+        stamp.Add(player.mailReceived.Contains(Vineyard.Repair));
+        stamp.Add(Game1.MasterPlayer.mailReceived.Contains(Vineyard.Consent));
+        stamp.Add(Game1.MasterPlayer.mailReceived.Contains(Vineyard.Reward));
+        stamp.Add(Game1.MasterPlayer.eventsSeen.Contains(Vineyard.Town));
+        stamp.Add(Game1.MasterPlayer.eventsSeen.Contains(Vineyard.Start));
+        stamp.Add(Game1.MasterPlayer.eventsSeen.Contains(ExpandedFollowUp.Deed));
         stamp.Add(Game1.MasterPlayer.eventsSeen.Contains(RidgePond.Bridge));
         stamp.Add(Game1.MasterPlayer.mailReceived.Contains(RidgePond.Letter));
         stamp.Add(player.eventsSeen.Contains(RidgePond.Intro));
@@ -544,7 +564,8 @@ internal sealed class Session : IDisposable
         var next = PrepareIndex();
         yield return 0;
         if (Stale() || revision != visibilityRevision) yield break;
-        if (scanner.HarvestChanged() || scanner.GuildChanged() || scanner.RidgePathsChanged() || scanner.EmporiumChanged())
+        if (scanner.HarvestChanged() || scanner.GuildChanged() || scanner.RidgePathsChanged() ||
+            scanner.EmporiumChanged() || scanner.VineyardChanged())
         {
             dirty = true;
             yield break;

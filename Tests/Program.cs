@@ -198,6 +198,7 @@ IslandTradeChecks.Run(Check);
 RidgeShrineChecks.Run(Check);
 RidgePondChecks.Run(Check);
 EmporiumChecks.Run(Check);
+VineyardChecks.Run(Check);
 LinkedFishChecks.Run(Check);
 SpiritChecks.Run(Check);
 KartChecks.Run(Check);

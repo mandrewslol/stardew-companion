@@ -103,6 +103,22 @@ internal sealed partial class Scanner
         catch (Exception ex) { Error("Emporium entrance", ex); return before; }
     }
 
+    private bool VineyardEntrance(string map) =>
+        ExpandedRoutesInstalled() && UniqueLocation(ForestVisits.West) && UniqueLocation(map) &&
+        JournalVisited(ForestVisits.West) && Vineyard.Door(map, InteriorTile) &&
+        MatchingWarp(map, 14, 23, ForestVisits.West, 58, 18);
+
+    internal bool VineyardChanged()
+    {
+        bool Changed(string map) => entrances.TryGetValue(map, out bool before) && before != VineyardEntrance(map);
+        try { return Changed(Vineyard.Original) || Changed(Vineyard.Restored); }
+        catch (Exception ex)
+        {
+            Error("vineyard entrance", ex);
+            return entrances.GetValueOrDefault(Vineyard.Original) || entrances.GetValueOrDefault(Vineyard.Restored);
+        }
+    }
+
     private bool CableVisit(string map)
     {
         if (!ShrineInstalled() || JournalFestival || !UniqueLocation(map) || !UniqueLocation("BusStop") ||
@@ -158,6 +174,7 @@ internal sealed partial class Scanner
         if (entrances.TryGetValue(map, out bool open)) return open;
         try
         {
+            if (map is Vineyard.Original or Vineyard.Restored) return entrances[map] = VineyardEntrance(map);
             if (map == Highlands.Post) return entrances[map] = InteriorAccess(Highlands.Field);
             if (map==Townhouse.Map)
             {

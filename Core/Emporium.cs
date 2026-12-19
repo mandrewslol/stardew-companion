@@ -13,7 +13,7 @@ internal static class Emporium
     internal static bool ChangedKey(Route route) => route.Uncertain == Changed;
     internal static Route Unverified(Route route) => EventEntry.Check(route with
         { Safe = false, HasProgressGate = false, RequiredScene = null }, Changed);
-    private const string Warning = "Entering Town through 6:30 pm can start a separate scene that reduces friendship with Pierre, Caroline and Abigail before you can skip. To avoid it today, wait until 6:40 pm to enter Town. Earlier tasks may have to wait.";
+    internal const string Warning = "Entering Town through 6:30 pm can start a separate scene that reduces friendship with Pierre, Caroline and Abigail before you can skip. To avoid it today, wait until 6:40 pm to enter Town. Earlier tasks may have to wait.";
 
     internal static bool Layout(string name) =>
         name.Equals("Maps/Town", StringComparison.OrdinalIgnoreCase) ||
@@ -65,6 +65,9 @@ internal static class Emporium
         if (branch != CommunityBranch.Joja) return Hold("Confirm the farm's Joja membership first.");
         if (id == "6665291" && !facts.Mail(Townhouse.Theater)) return Hold("Wait for the Joja theater.");
         if (id == Meeting && !facts.Seen(ExpandedFish.Election)) return Hold("Wait for the host's fourth Town visit.");
+        if (id == Offer && (facts.Mail(Vineyard.Consent) || facts.Seen(Vineyard.Town) || facts.Seen(Vineyard.Start) ||
+            facts.Mail(Vineyard.Reward) || facts.Seen(ExpandedFollowUp.Deed)))
+            return Hold("The vineyard decision has already advanced.");
         if (id == Offer && (!facts.Seen(ExpandedFish.Store) || !facts.Seen("8050109") || !facts.Mail("Island_Resort")))
             return Hold("The offer needs your first Emporium visit, the railroad follow-up at home and the island resort.");
         if (id == ExpandedFish.Store)

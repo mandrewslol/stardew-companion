@@ -1,4 +1,6 @@
-# Save safety and mod compatibility for 1.3.17
+# Save safety and mod compatibility for 1.3.18
+
+Companion reads the existing Forest West door and checks the destination’s return warp before publishing the route. Seeing a prompt does not authorize a purchase. The guide cannot answer the prompt, take an order, reserve stock, spend gold, deliver an item or prevent a visit from closing a scene.
 
 Expanded’s store check reads existing event and mail flags, two loaded map layers and the return warps. It checks the entrance again before publication. The guide never invokes the door action, edits friendship, runs an event or decides a purchase. An in-game visit can still have the usual story consequences.
 

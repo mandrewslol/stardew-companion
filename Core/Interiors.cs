@@ -99,10 +99,9 @@ internal static class Interiors
                     tile(Clearing, 8, 0, true) == "LoadMap BusStop 17 25" &&
                     tile(Clearing, 22, 16, false) == "Warp 15 16 " + map &&
                     tile(map, 15, 17, true) == "LoadMap Custom_GrandpasShedOutside 22 17";
-            case "Custom_AuroraVineyard":
-            case "Custom_AuroraVineyardRefurbished":
-                return visited("Custom_ForestWest") && tile("Custom_ForestWest", 58, 17, false) == "Warp 14 22 " + map &&
-                    warp(map, "Custom_ForestWest");
+            case Vineyard.Original:
+            case Vineyard.Restored:
+                return visited(ForestVisits.West) && Vineyard.Door(map, tile) && warp(map, ForestVisits.West);
             default:
                 return false;
         }

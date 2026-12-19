@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.18 Expanded vineyard decisions
+
+- Compare [installed conditions and map patches](../Tests/VineyardEvidence.ps1), [ledger access](../Tests/VineyardLedgerEvidence.ps1) and the untimed order list. Check all three door actions, both returns and the personal overgrown layout after the earlier order.
+- Run [the decision checks](../Tests/VineyardChecks.cs). Separate the two affirmative flags, earlier personal visits, an unanswered offer, a quiet entry, a journal order and its actual reward. Exercise host and guest routes, weather variants, closing time, a changed key, a competing visit and dismissal. Check F8 both with and without task spoilers.
+- Change each host and personal flag in both directions while keeping collection counts constant. Verify the old route is withdrawn before publication, a stable scan recovers and no preference writes occur.
+- Pending owner test on disposable copies only. Compare the two storylines, a personal visit after a shared layout change and an evening before and after entering the building. Check co-op timing, loaded map changes and other mods that alter shop hours. Never spend gold solely to exercise a test.
+
 ## 1.3.17 Expanded town visits
 
 - Compare [the installed story](../Tests/EmporiumEvidence.ps1) and [both Town layouts](../Tests/EmporiumDoorEvidence.ps1). Check the personal and host conditions, variant order, entry and return tiles, silent transitions and friendship effects. An untimed action with no verified path from the street cannot extend the hours.

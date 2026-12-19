@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.17 (`dist/StardewCompanion-1.3.17-884B349E.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `884B349E2F19414DF7CFBB52B168B723AB898B344351F3E71ED5D972A2ECCA98` |
-| Next action | Continue P34 with 1.3.18. Check the independent vineyard choices, evidence of consent, weather-only and silent visits, the location of the ledger and order timing. Keep purchases and optional endings out of required progress. |
+| Release | Stardew Companion 1.3.18 (`dist/StardewCompanion-1.3.18-F5C4980A.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `F5C4980AF20BEC03519C480B388C54042BF58590FF110818EAAB28C2FDA111B0` |
+| Next action | Continue P34 with 1.3.19. Verify the live vineyard order, avoid duplicate purchases, check storage capacity and earlier Joja Day closing before sending players to deliver. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.18 • Two decisions at one building
+
+The [Expanded review](research/EXPANDED.md#two-decisions-at-the-vineyard) traced both choices. Reproduced a missing dry-day decision and found a third legitimate entrance after the earlier request. [Vineyard](../Core/Vineyard.cs) checks personal consent, host visits, shared entrances and time. The evening opportunity can take priority over both visits that use the same door. A recorded miss grants no credit. The guide leaves each answer to the player and hides the conditional deed from generic shop recommendations.
+
+[Verification](TESTS.md#1318-expanded-vineyard-decisions) passed 160,269 offline checks, 511 lifecycle assertions, 664 event checks, 1,953 paths, the read-only audit (237 roots and 364 bodies), installed evidence, both previews and packaging. Preserved 1,116 records, phases and postings, 430 earlier-scene references and 845 grouped or linked examples. Seven pairs per profile matched 1.3.17 on benchmark task IDs and order. Median panel, guide and full times were 80.89 → 81.03, 121.33 → 122.39 and 134.21 → 134.20 ms.
+
+Independent review found that the live order carries generic delivery guidance while the reference contains the ledger directions. Next verify the active attempt, other players' supplies, a full backpack, store closing times and actual delivery mechanics. No direct purchase route. Live play, co-op and overlapping patch timing remain untested. No installation, game launch, save access or preference changes.
 
 ## 1.3.17 • Host progress and personal visits
 

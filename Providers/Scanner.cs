@@ -14,6 +14,7 @@ internal sealed partial class Scanner
     // Farmer.Money calls FarmerTeam.GetMoney, which may create a multiplayer wallet.
     private readonly int? funds;
     private readonly Dictionary<string, string[]> eventCache;
+    private bool vineyardEvening;
     private readonly StoryCache storyCache;
     private readonly Action<string, Exception> warn;
     private readonly List<GameLocation> locations = new();
@@ -196,6 +197,10 @@ internal sealed partial class Scanner
             bool center = communityBranch == CommunityBranch.Open && Utility.HasAnyPlayerSeenEvent("191393");
             bool layoutUnlocked = host.eventsSeen.Contains(ExpandedFish.Election);
             Func<string, bool> seen = p.eventsSeen.Contains;
+            Func<string, bool> mail = Has;
+            bool protect = Vineyard.Protect(Context.IsMainPlayer, seen, mail, vineyardEvening,
+                prefs.Dismissed.Contains(Vineyard.NightPage) || prefs.Snoozed.Contains(Vineyard.NightPage));
+            string vineyardOrder = journalOrders.GetValueOrDefault(Vineyard.Order, Vineyard.OrderPage);
             var path = new ExpandedPath(center, communityBranch == CommunityBranch.Joja,
                 p.eventsSeen.Contains("191393"),
                 p.eventsSeen.Contains("7775927") || host.eventsSeen.Contains("7775927"),
@@ -204,8 +209,11 @@ internal sealed partial class Scanner
                 !Context.IsMainPlayer, p.mailReceived.Contains(CommunityProgress.Membership));
             for (int i = 0; i < Pages.Count; i++)
                 if (Pages[i].Subject is Subject.Events or Subject.People or Subject.Calendar)
-                    Pages[i] = Emporium.Guide(path.Review(Pages[i]), communityBranch, !path.Farmhand,
+                {
+                    var page = Emporium.Guide(path.Review(Pages[i]), communityBranch, !path.Farmhand,
                         layoutUnlocked, path.PersonalJoja, seen);
+                    Pages[i] = Vineyard.Guide(page, communityBranch, !path.Farmhand, seen, mail, protect, vineyardOrder);
+                }
         }
         var providers = full
             ? new Func<IEnumerable<int>>[] { World, Journal, Calendar, People, Bundles, Buildings, Collections, Recipes,

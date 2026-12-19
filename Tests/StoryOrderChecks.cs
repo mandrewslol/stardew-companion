@@ -11,11 +11,31 @@ internal static class StoryOrderChecks
             scene => host.Contains(scene) || guest.Contains(scene), host.Contains, mail.Contains);
         const string sve = MonsterCrops.Type;
         var joja = open with { Branch = CommunityBranch.Joja };
+        host.Add(Emporium.Offer);
+        guest.Add(Vineyard.Town);
+        check(joja.Start(Vineyard.Order, sve, true) == null, "an offer and another farmer's visit cannot confirm acceptance");
+        host.Add(Vineyard.Town);
+        check(joja.Start(Vineyard.Order, sve, true) == Vineyard.Start, "the host's Town event can stand on its own");
+        host.Clear();
+        guest.Clear();
+        mail.Add(Vineyard.Consent);
+        check(joja.Start(Vineyard.Order, sve, true) == Vineyard.Start && joja.Start(Vineyard.Order, sve, false) == null &&
+            open.Start(Vineyard.Order, sve, true) == null, "an affirmative answer links only the host on the right path");
+        mail.Add(Vineyard.Reward);
+        check(joja.Start(Vineyard.Order, sve, true) == null, "a recorded deed reward prevents a second start");
+        mail.Clear();
+        guest.Add("191393");
+        check(open.Start("Apples", sve, true) == null, "a guest's ceremony does not unlock the host's first Apples event");
+        guest.Clear();
+        host.Add("191393");
+        check(open.Start("Apples", sve, true) == "7775926" && open.Start("Apples", sve, false) == null &&
+            joja.Start("Apples", sve, true) == null, "only the host can start the Apples request on the Community Center path");
+        host.Clear();
         foreach (string key in new[] { "Clint2", "Robin3", "Apples", "MarlonFay2", "MorrisTod2",
                      "MorrisTod3", "Lance", "Krobus", "LegendaryTrio", "HenchmanHouseRepaired" })
         {
             string start = StoryRules.OrderStart(key)!, end = StoryRules.OrderEnd(key)!;
-            check(StoryRules.OrderTags(key) != null && open.Start(key, sve, true) == start &&
+            check(StoryRules.OrderTags(key) != null && open.Start(key, sve, true) == (key is Vineyard.Order or "Apples" ? null : start) &&
                 open.Closed(key, sve, false, false) == null, "open before the creation hook " + key);
             guest.Add(start);
             check(open.Start(key, sve, true) == null && open.Closed(key, sve, false, false) == null,

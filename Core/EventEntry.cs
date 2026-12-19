@@ -34,7 +34,7 @@ internal static class EventEntry
         [ExpandedFish.Election] = new("Morris • Town visit 4 of 4", "6665297"),
         ["7776002"] = new("Apples follow-up", "7776001", Person: "Apples"),
         ["7776010"] = new("Apples story at home", "7776009", Person: "Apples"),
-        ["7776012"] = new("Aurora Vineyard decision", "PlayerWantsAuroraVineyard", true),
+        [Vineyard.Restore] = new("Visit Forest West after the choice", Vineyard.RestoreFlag, true),
         ["8185298"] = new("Sophia follow-up", "8185297", Person: "Sophia")
     };
 
@@ -443,7 +443,7 @@ internal static class EventEntry
                     : $"The entrance requires {door.Required / 250} hearts with {door.Person} outside winter.");
         }
         if (!facts.Mail("HasTownKey") || RidgeVisits.Scene(route.Map) != null || id==StoryEntrance.Boat ||
-            route.Map == Emporium.Map)
+            route.Map == Emporium.Map || id == Vineyard.Start)
         {
             if (route.Map is "SeedShop" or "Sunroom" && target % 7 == 3 && facts.WednesdayShopping != true)
                 return facts.WednesdayShopping == false

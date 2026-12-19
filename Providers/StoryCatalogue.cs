@@ -472,6 +472,16 @@ internal sealed partial class Scanner
         }
         var conditions = (tags ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         string? finish = StoryRules.OrderEnd(key);
+        if (key == Vineyard.Order && type == MonsterCrops.Type && ExpandedRoutesInstalled() &&
+            tags == StoryRules.OrderTags(key) && string.IsNullOrWhiteSpace(condition))
+        {
+            steps.Add("The host decides whether to pursue this purchase. Agreeing to the offer enables a quiet Town visit before JojaMart. Check the live journal for the order.");
+            if (communityBranch == CommunityBranch.Joja && Game1.MasterPlayer.mailReceived.Contains(Vineyard.Consent))
+            {
+                Scene(Vineyard.Town, "Town visit after agreeing");
+                steps.Add(Vineyard.LedgerGuide);
+            }
+        }
         if (key == MonsterCrops.Key && type == MonsterCrops.Type && ExpandedRoutesInstalled())
         {
             links.Add("event:" + ExpandedFollowUp.Wand);

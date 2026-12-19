@@ -68,6 +68,11 @@ internal static class InteriorChecks
                 check(!Enter(map) && !Enter(repaired ? fixedShed : ruined), "inconsistent repair flag and active map");
             }
         }
+        tiles[(forest, 58, 17, false)] = "LockedDoorWarp 14 22 " + original + " 600 2600";
+        check(Enter(original) && !Enter(restored) && !Enter(original, missingExit: "*"),
+            "the overgrown entrance still leads to the original interior");
+        tiles[(forest, 58, 17, false)] = "LockedDoorWarp 14 22 " + original + " 600 2200";
+        check(!Enter(original), "a changed closing time needs another check");
         check(!Enter("Sunroom", 499, "doorUnlockCaroline") && Visit("Sunroom", true, day: 3) == null &&
             Visit("Sunroom", true) is { Open: 910, Close: 2110 }, "sunroom requires friendship and the shop door");
         foreach (var (map, who) in new[] { ("HarveyRoom", "Harvey"), ("SebastianRoom", "Sebastian"), (r + "AguarBasement", "Aguar") })

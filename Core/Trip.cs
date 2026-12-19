@@ -57,6 +57,8 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
     internal static bool SameOuting(Trip first, Trip second, int gap, TravelAccess access=default)
     {
         if ((first.Map == Emporium.Map || second.Map == Emporium.Map) && !access.EmporiumDoor) return false;
+        if (first.Map == ForestVisits.West && second.Map is Vineyard.Original or Vineyard.Restored)
+            return !first.Entry && second.Entry && gap is >= 30 and <= 40;
         if (second.Landing is { } landing) return first.Map==landing.Via && gap is >=20 and <=30;
         if (first.Map == second.Map) return !second.Entry && second.Choice is not (HighlandKey.Choice or FieldHunt.Choice or SeedRun.Choice) &&
             gap is >= 0 and <= 10;

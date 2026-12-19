@@ -57,6 +57,10 @@ internal sealed record StoryOrders(bool Expanded, bool Ridge, CommunityBranch Br
     internal string? Start(string key, string type, bool host)
     {
         if (StoryRules.OrderStart(key) is not { } start) return null;
+        if (key == "Apples" && (!host || Branch != CommunityBranch.Open || !HostSeen("191393"))) return null;
+        if (key == Vineyard.Order && (!host || Branch != CommunityBranch.Joja ||
+            !HostMail(Vineyard.Consent) && !HostSeen(Vineyard.Town) || HostMail(Vineyard.Reward) ||
+            AnySeen(ExpandedFollowUp.Deed))) return null;
         if (key.StartsWith("RSV.", StringComparison.Ordinal))
             return host && Village(key, type) && !HostSeen(start) ? start : null;
         return Expanded && type == MonsterCrops.Type && !AnySeen(start) ? start : null;

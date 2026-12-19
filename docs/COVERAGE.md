@@ -1,4 +1,6 @@
-# Coverage of 1.3.17
+# Coverage of 1.3.18
+
+Expanded’s vineyard guide follows two separate decisions. It checks the current entrance, host and personal progress, the morning reward and a missable evening visit. A short Forest West errand can share a trip with a visit inside. The guide cannot infer a refusal from missing history or verify current shop stock from a price listing.
 
 Expanded’s town route distinguishes host-only visits from personal entry and shared connections. F8 can follow four quiet transitions in sequence when their live events are present. The guide checks the regular entrance and distinguishes a separate scene with friendship consequences. The warning applies to the related story tasks. It does not intercept unrelated trips into Town.
 

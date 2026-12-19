@@ -283,6 +283,9 @@ internal sealed partial class Scanner
                     if (sve && Emporium.Known(id))
                         route = Emporium.Arrival(route, facts, id, key, ExpandedRoutesInstalled(),
                             communityBranch, sceneOrigin, ReadTravelAccess());
+                    if (sve && Vineyard.Known(id))
+                        route = Vineyard.Arrival(route, facts, id, key, ExpandedRoutesInstalled(),
+                            communityBranch, sceneOrigin, ReadTravelAccess());
                     if (route.State is State.Now or State.Today)
                         triggers[route] = viaFarm || entry.HasRouteGate || route.RequiresPresence
                             ? entry.Conditions : Array.Empty<StoryCache.Clause>();
@@ -335,7 +338,7 @@ internal sealed partial class Scanner
                 sve && id==Volcano.Scene ? map=>map==Volcano.Map && (seen || summit!=null) :
                 sve && id==Cinema.Scene ? map=>map==Cinema.Map && (seen || admission?.Stop!=null) :
                 sve && Reef.Place(id)!=null ? map=>map==Reef.Place(id) && (seen || ReefAccess(map)) :
-                sve && id==Townhouse.Start ? map=>map=="JojaMart" && TownhouseStore() :
+                sve && id is Townhouse.Start or Vineyard.Start ? map=>map=="JojaMart" && TownhouseStore() :
                 sve && id == ExpandedFish.Store ? map => map == Emporium.Map &&
                     (seen || Visited("Town") && ReadTravelAccess().EmporiumDoor) :
                 scene is { Script: false } && Interiors.Known(scene.Map) ? FirstVisit(scene.Map) : visited;
@@ -343,6 +346,8 @@ internal sealed partial class Scanner
             if (!seen && sve && Emporium.Known(id) && (unparsed?.Contains(id) == true ||
                 variants.Count != (id == Emporium.Meeting ? 2 : 1) || variants.Any(Emporium.ChangedKey)))
                 best = Emporium.Unverified(best);
+            if (!seen && sve && Vineyard.Known(id))
+                best = Vineyard.Verify(best, id, variants, unparsed?.Contains(id) == true);
             if (sve && id == ExpandedFish.Beach)
                 singleTroutVisit = variants.Count == 1 && best.Map == "Beach" && unparsed?.Contains(id) != true;
             // The pack's town token lives outside the key. Check the same
@@ -367,6 +372,8 @@ internal sealed partial class Scanner
                     ? best with { State = State.Now, Days = 0, Locked = "", Uncertain = "" } : best,
                 review || access(best.Map), sve, rsv, age);
             if (task && JournalRoutes.Duplicates(id, activeQuest)) task = false;
+            if (sve && id == Vineyard.Night)
+                vineyardEvening = task && !review && best.State is State.Now or State.Today;
             var state = seen || hostOnly == true ? State.Reference : best.State;
             var (name, origin) = EventName(id, sve, rsv, age);
             if (farm != null)
@@ -757,6 +764,8 @@ internal sealed partial class Scanner
         Highlands.Prison => "Highlands Prison",
         Townhouse.Map => "Morris's property",
         Emporium.Map => "Joja Emporium",
+        Vineyard.Original => "Aurora Vineyard",
+        Vineyard.Restored => "Restored Aurora Vineyard",
         Cinema.Map => "Movie Theater",
         Reef.Map => "Fable Reef",
         Reef.Room => "First Slash guest room",
@@ -819,6 +828,7 @@ internal sealed partial class Scanner
                 _ => null
             }, "RSV");
         if (!sve) return (null, null);
+        if (Vineyard.Title(id) is { } vineyard) return (vineyard, "SVE");
         if (id == ExpandedFish.Farm) return ("Willy's fishing visit", "SVE");
         if (id == ExpandedFish.Town) return ("A fishing discovery", "SVE");
         if (ExpandedFollowUp.Visits.TryGetValue(id, out var visitData)) return (visitData.Title, "SVE");

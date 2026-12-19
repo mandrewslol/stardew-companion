@@ -177,6 +177,8 @@ function Assert-ScriptModule($data,$pack,$asm,$dir) {
     }
     if ($pack -ceq 'SVE') {
         Assert-WandModule $asm
+        Assert-MethodEvidence ($asm.MainModule.GetType('StardewValleyExpanded.HarmonyPatch_UntimedSpecialOrders')) '.cctor' @(
+            'ldstr Apples','ldstr MorrisTod3','stsfld StardewValleyExpanded.HarmonyPatch_UntimedSpecialOrders::SpecialOrderKeys')
         Assert-MethodEvidence ($asm.MainModule.GetType('StardewValleyExpanded.AddSpecialOrdersAfterEvents')) 'UpdateSpecialOrders' @(
             'callvirt StardewValleyExpanded.AddSpecialOrdersAfterEvents/SpecialOrderConditions::get_HasSeenEvents',
             'callvirt StardewValleyExpanded.AddSpecialOrdersAfterEvents/SpecialOrderConditions::get_HasNotSeenEvents',

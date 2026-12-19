@@ -379,13 +379,14 @@ foreach (bool fail in new[] { false, true })
     Check(session.Board.Upcoming.Single().Id == "test", "fresh observation recovers the list");
 }
 #if STARTUP
-foreach (string gate in new[] { "LinkedFishesLetter", "75160259", "5553210", "191393", "502261" })
+foreach (string gate in new[] { "LinkedFishesLetter", "75160259", "5553210", "191393", "502261",
+    "PlayerWillBuyAuroraVineyard", "746153082", "746153083", "746153084", "AuroraVineyardDeedOfLand" })
 foreach (bool seen in new[] { false, true })
 {
     var store = Reset();
     store.Value = new() { Walkthrough = true };
     Game1.Host = new() { UniqueMultiplayerID = 99 };
-    bool letter = gate == "LinkedFishesLetter";
+    bool letter = gate is "LinkedFishesLetter" or "PlayerWillBuyAuroraVineyard" or "AuroraVineyardDeedOfLand";
     var flags = letter ? Game1.Host.mailReceived : Game1.Host.eventsSeen;
     (letter ? Game1.player.mailReceived : Game1.player.eventsSeen).Add(gate);
     flags.Add(seen ? gate : "other");
@@ -407,13 +408,17 @@ foreach (bool seen in new[] { false, true })
 // of events. A host who has already seen it cannot validate the farmhand.
 foreach (string gate in new[] { "69069247", "1056732", "75160260", "75160264", "6665290", "6665291",
     "6665292", "6665293", "6665294", "6665295", "6665296", "6665297", "5553210", "5553213", "5553214",
-    "746153081", "908091", "8050109", "908072", "6663408", "Island_Resort", "ccMovieTheaterJoja", "191393" })
+    "746153081", "908091", "8050109", "908072", "6663408", "Island_Resort", "ccMovieTheaterJoja", "191393",
+    "908075", "7776010", "7776011", "7776012", "746153082", "746153083", "746153084", "746153085",
+    "746153086", "746153087", "908090", "PlayerWantsAuroraVineyard", "PlayerWillBuyAuroraVineyard",
+    "AuroraVineyardDeedOfLand", "VineyardIsBeingFixedTomorrow" })
 foreach (bool seen in new[] { false, true })
 {
     var store = Reset();
     store.Value = new() { Walkthrough = true };
     Game1.Host = new() { UniqueMultiplayerID = 99 };
-    bool mail = gate is "Island_Resort" or "ccMovieTheaterJoja";
+    bool mail = gate is "Island_Resort" or "ccMovieTheaterJoja" or "PlayerWantsAuroraVineyard" or
+        "PlayerWillBuyAuroraVineyard" or "AuroraVineyardDeedOfLand" or "VineyardIsBeingFixedTomorrow";
     var personal = mail ? Game1.player.mailReceived : Game1.player.eventsSeen;
     (mail ? Game1.Host.mailReceived : Game1.Host.eventsSeen).Add(gate);
     personal.Add(seen ? gate : "example");
@@ -815,6 +820,7 @@ namespace StardewCompanion
         public static bool StalePath;
         public bool RidgePathsChanged() => StalePath;
         public bool EmporiumChanged() => StaleDoor;
+        public bool VineyardChanged() => false;
         public static bool StaleDoor;
         public static bool StaleMeeting;
         public bool ReviewMeetings(Page[] snapshot)

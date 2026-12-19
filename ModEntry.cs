@@ -118,7 +118,7 @@ public sealed partial class ModEntry : Mod
                 if (!checkedNames && !e.NamesWithoutLocale.Any(name =>
                     name.Name.StartsWith("Data/", StringComparison.OrdinalIgnoreCase) ||
                     name.Name.StartsWith("Data\\", StringComparison.OrdinalIgnoreCase) ||
-                    Emporium.Layout(name.Name))) return;
+                    Emporium.Layout(name.Name) || Vineyard.Layout(name.Name))) return;
                 checkedNames = true;
                 screen.Value.Invalidate(false);
             }
