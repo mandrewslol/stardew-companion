@@ -57,8 +57,10 @@ internal static partial class RoutePlanner
                 last.Entry && !trip.Entry && Trip.Approaches(trip.Map,last.Map)))
         {
             int walk = RouteTravel.Approach(last.Map, trip, state.Access);
-            int gap = StartMinute(trip, current.Path.Finish, walk) - Minutes(current.Path.Finish);
-            if (Trip.SameOuting(last, trip, gap, state.Access) && Fits(trip, current.Path.Finish, state.Gold, walk)) return true;
+            int start = other.EntryStart(StartMinute(trip, current.Path.Finish, walk));
+            int gap = start - Minutes(current.Path.Finish);
+            if (start + trip.Minutes <= Math.Min(Minutes(trip.Close), 26 * 60 - 1) &&
+                Trip.SameOuting(last, trip, gap, state.Access) && Fits(trip, current.Path.Finish, state.Gold, walk)) return true;
         }
         // Add a newly observed pickup while still visiting this map.
         if (other.Harvest is { LocalWalk: true } spot && current.Path.Order.Length < 5 &&
@@ -66,7 +68,7 @@ internal static partial class RoutePlanner
                 p.Trip!.Choice != trip.Choice && !HarvestRoute.Conflict(other, p))) return true;
         if (current.Path.Order[^1].Trip!.LastStop && !trip.LastStop) return true;
         int travel = Approach(state, current.Path.Order[^1].Trip!.Map, other);
-        return StartMinute(trip, current.Path.Finish, travel) + trip.Minutes >
+        return other.EntryStart(StartMinute(trip, current.Path.Finish, travel)) + trip.Minutes >
             Math.Min(Minutes(trip.Close), 26 * 60 - 1);
     }
 
@@ -140,14 +142,21 @@ internal static partial class RoutePlanner
         var trip = page.Trip!;
         if (!RouteFacts.Fits(trip, state.Time, state.Gold) || !RidgeLanding.Allowed(state,page)) return int.MaxValue;
         int walk = RouteTravel.Approach(state.Origin, trip, state.Access);
-        int start = StartMinute(trip, state.Time, walk);
+        int start = page.EntryStart(StartMinute(trip, state.Time, walk));
         int end = start + trip.Minutes;
         return end < 26 * 60 && end <= Minutes(trip.Close) ? start : int.MaxValue;
     }
 
-    private static bool Tight(TravelState state, Page p) => Advances(p) &&
-        Minutes(p.Trip!.Close) - Minutes(state.Time) -
-        Approach(state, state.Origin, p) - p.Trip.Minutes <= 60;
+    private static bool Tight(TravelState state, Page p)
+    {
+        if (!Advances(p)) return false;
+        var trip = p.Trip!;
+        int limit = Minutes(state.Time) + Approach(state, state.Origin, p) + 60;
+        if (p.EntryBlocks == null) return limit + trip.Minutes >= Minutes(trip.Close);
+        // A nominally late close needn't leave a legal entry after this hour.
+        int later = p.EntryStart(Math.Max(Minutes(trip.Open), (limit / 10 + 1) * 10));
+        return later + trip.Minutes > Math.Min(Minutes(trip.Close), 26 * 60 - 1);
+    }
 
     internal static RoutePlan? Search(TravelState state, IEnumerable<Page> tasks, HashSet<string>? linked = null)
     {
@@ -247,10 +256,14 @@ internal static partial class RoutePlanner
             // Several short appointments can compete for that slot
             // even when each one fits on its own after the last stop.
             var path = immediate.Path;
-            bool NearFinish(Trip trip) => Minutes(trip.Open) <= Minutes(path.Finish) + 120 +
-                RouteTravel.Approach(path.Order[^1].Trip!.Map, trip, state.Access);
+            bool NearFinish(Page page)
+            {
+                var trip = page.Trip!;
+                int arrival = Minutes(path.Finish) + RouteTravel.Approach(path.Order[^1].Trip!.Map, trip, state.Access);
+                return page.EntryStart(Math.Max(Minutes(trip.Open), arrival)) <= arrival + 120;
+            }
             var expanded = ready.Where(x => Soon(x.Page, x.Earliest) ||
-                Advances(x.Page) && NearFinish(x.Page.Trip!)).ToArray();
+                Advances(x.Page) && NearFinish(x.Page)).ToArray();
             if (expanded.Length == soon.Length) return immediate;
             var revised = Solve(expanded.Select(x => x.Page).ToArray());
             return revised != null && (expanded.Length <= 8 ||

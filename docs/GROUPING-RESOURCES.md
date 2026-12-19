@@ -10,6 +10,14 @@ The first review followed [v1.0.4](https://github.com/mandrewslol/stardew-compan
 
 **How good are the inputs?** Walking between areas uses estimates. Two objectives on the same map can be far apart, destinations can move, and the physical door and the quest can have different conditions. Comparing plans on those same estimates measures the search. Checking real arrival times measures the estimates. These are different sources of error.
 
+## Competing entrances for 1.2.59
+
+[EntryBlocks](../Core/EntryBlocks.cs) merges the inclusive times of earlier eligible keys in asset order. The first clear entry after 10:50 is 11:00. A scene can itself lose one time slot and still take priority over a later key for the remainder of its original window. Do not replace its window with the first clear slot. Identical IDs and distinct verified Ridgeside landing tiles are exceptions.
+
+Both [day planning](../Core/DayPlan.cs) and [individual trips](../Core/RouteTravel.cs) check the arrival clock and the intermediate maps on the estimated path. A faster prefix can intersect a scene that a slower one misses. While entries remain, preserve different arrival times within the search limit. The group search handles overflow. A shorter wait can make room for a nearby errand.
+
+For mail, only an entry that runs the send condition competes with a scene. Shared letters must all be reachable at the same arrival. For a purchased movie ticket, the lobby crossing is one tick after the purchase. A ticket in storage adds its own pickup route. [Journal checks](../Tests/JournalEntryChecks.cs) cover the quest that owns the visit when the duplicate event card is suppressed.
+
 ## Follow-ups and farming for 1.2.58
 
 The [Expanded visit rules](../Core/ExpandedFollowUp.cs) use eight distinct keys across eleven patches. The schedule requires a free slot at entry. Route search puts it first, excludes pickups and limits the remaining stops to simple conversations and handoffs. A last-day report after a hunt uses the observed recipient's window and subtracts both travel and handoff time. A confirmed donation while inside a room with uncertain re-entry must come before leaving.

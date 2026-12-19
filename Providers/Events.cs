@@ -9,6 +9,7 @@ internal sealed partial class Scanner
     private MarlonSupplies? guildTally;
     private IEnumerable<int> Events()
     {
+        if (!full && journalEntries == null) yield break;
         // A repaired minecart or boat doesn't grant access to every map in that region.
         bool Visited(string map) => p.locationsVisited.Contains(map) || Game1.currentLocation?.Name == map;
         bool sve = Mod("FlashShifter.StardewValleyExpandedCP");
@@ -62,8 +63,9 @@ internal sealed partial class Scanner
             StockSummary = id => stock.Summary(id),
             EventLabel = id => EventName(id, sve, rsv, age).Name
         };
-        var routes = new Dictionary<string, List<Route>>(512, StringComparer.Ordinal);
-        var letters=new Dictionary<string,bool>(StringComparer.Ordinal);
+        var routes = new Dictionary<string, List<Route>>(full ? 512 : 0, StringComparer.Ordinal);
+        var letters = new Dictionary<string, (bool Ready, EntryBlocks? Blocks)>(StringComparer.Ordinal);
+        string sceneOrigin = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
         // Two entries for one event can have entirely different prerequisites.
         // Preserve the exact trigger selected by Best, including the NPC names
         // on presence clauses (the displayed person may be someone else).
@@ -89,7 +91,9 @@ internal sealed partial class Scanner
             if (!access(r.Map)) body.Append(" Access unconfirmed.");
             if (r.Description.Length > 0) body.Append('\n').Append(r.Description);
         }
-        foreach (string map in firstLocation.Keys)
+        var requests = journalEntries?.Values.ToLookup(request => request.Map, StringComparer.Ordinal);
+        IEnumerable<string> maps = full ? firstLocation.Keys : requests!.Select(group => group.Key).Where(firstLocation.ContainsKey);
+        foreach (string map in maps)
         {
             if (!StoryCache.ValidId(map)) continue;
             try
@@ -104,6 +108,10 @@ internal sealed partial class Scanner
             }
             catch (Exception ex) { Error("event assets", ex); }
             if (!eventCache.TryGetValue(map, out var keys) || keys.Length == 0) { yield return 0; continue; }
+            var pending = requests != null && requests.Contains(map)
+                ? requests[map].Select(request => (Request: request, Index: request.Position(keys))).ToArray() : null;
+            int last = full ? keys.Length : pending!.Max(match => match.Index);
+            if (last < 0) continue;
             bool? rain = null, green = null;
             try { (rain, green, _) = LocalWeather(map); }
             catch (Exception ex) { Error("event weather", ex); }
@@ -115,11 +123,13 @@ internal sealed partial class Scanner
                 if (string.IsNullOrEmpty(id) || sve && entry.Placeholder || rsv && entry.Script) return;
                 if (map is "Farm" or "FarmHouse" && StoryLetter.TryGet("event:"+id,out var letter))
                 {
+                    if (!full) return;
+                    if (!full) return;
                     // A letter never occupies the scene slot itself. An earlier
                     // eligible scene can prevent the mail condition being reached.
-                    bool ready=map==letter.Place && key==letter.Key && !queue.Occupied(time) &&
+                    bool ready=map==letter.Place && key==letter.Key &&
                         !Game1.eventsSeenSinceLastLocationChange.Contains(id);
-                    if (!letters.TryAdd(id,ready)) letters[id]=false;
+                    if (!letters.TryAdd(id, (ready, ready ? queue.Blocks(id) : null))) letters[id] = default;
                     return;
                 }
                 // The base scene checks the exact landing coordinates. Only
@@ -230,23 +240,51 @@ internal sealed partial class Scanner
                         route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
                     if (Game1.eventsSeenSinceLastLocationChange.Contains(id) && route.State is State.Now or State.Today)
                         route = EventEntry.Check(route, "Leave the area before checking this scene again.");
-                    else route = queue.Consider(id, route, time);
+                    else
+                    {
+                        if (!full)
+                        {
+                            queue.Observe(id, route);
+                            return;
+                        }
+                        route = queue.Consider(id, route, time, id == Cinema.Scene && admission?.Stop == Cinema.Buy);
+                        if (route.EntryBlocks is { } blocks)
+                        {
+                            var special = id == Volcano.Scene ? summit : id == Cinema.Scene ? admission?.Stop : null;
+                            if (route.RequiresPresence)
+                                special = GroupHints.Scene(route, entry.Conditions, SceneWindow, facts.Carried, out _);
+                            var access = ReadTravelAccess();
+                            int ready = id == Cinema.Scene && admission?.Bring is { Collect: > 0 } ticket
+                                ? blocks.AfterPickup(new(sceneOrigin, time, day, stock, funds, Partial: Partial, Access: access),
+                                    Cinema.Entry(Cinema.Admit, ticket)) : 0;
+                            route = route.RequiresPresence && special == null
+                                ? EventEntry.Check(route, "Check who is present at the entrance.")
+                                : blocks.Arrival(route, time, sceneOrigin, access, viaFarm, special, ready);
+                        }
+                    }
                     if (route.State is State.Now or State.Today)
                         triggers[route] = viaFarm || entry.HasRouteGate || route.RequiresPresence
                             ? entry.Conditions : Array.Empty<StoryCache.Clause>();
                 }
+                if (!full) return;
                 if (!routes.TryGetValue(id, out var variants)) routes[id] = variants = new(1);
                 variants.Add(route);
             }
-            int n = 0;
-            foreach (string key in keys)
+            bool reliable = true;
+            for (int n = 0; n < keys.Length; n++)
             {
-                try { ReadEntry(key); }
-                catch (Exception ex) { Error("event conditions", ex); }
-                if (++n % 10 == 0) yield return 0;
+                if (reliable && pending != null)
+                    foreach (var match in pending)
+                        if (match.Index == n) match.Request.Capture(queue);
+                // A compact scan needs only predecessors of the final requested key.
+                if (n == last) break;
+                try { ReadEntry(keys[n]); }
+                catch (Exception ex) { reliable = false; Error("event conditions", ex); }
+                if ((n + 1) % 10 == 0) yield return 0;
             }
             yield return 0;
         }
+        if (!full) yield break;
         void Publish(string id, List<Route> variants)
         {
             bool seen = p.eventsSeen.Contains(id);
@@ -566,7 +604,7 @@ internal sealed partial class Scanner
                 seasonal: EventRules.Seasonal(variants, best, (int)Game1.season, day),
                 guideOnly: !task, relationships: best.Relationships,
                 uncertain: best.Uncertain, locked: best.Locked,
-                pack: pack, catalogue: scene?.Script != true);
+                pack: pack, catalogue: scene?.Script != true, entryBlocks: best.EntryBlocks);
         }
         int i = 0;
         var reported=new HashSet<string>(StringComparer.Ordinal);

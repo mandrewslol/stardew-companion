@@ -102,13 +102,14 @@ internal sealed partial class Scanner
         SeasonWindow? seasonal = null, bool priorCompletion = false, long remaining = 0,
         int yieldCount = 1, Supply? supply = null, int? distance = null, bool guideOnly = false,
         string[]? relationships = null, string uncertain = "", string locked = "", bool recipeAccess = true,
-        string pack = "", int? current = null, int? target = null, int? weight = null, bool catalogue = false)
+        string pack = "", int? current = null, int? target = null, int? weight = null, bool catalogue = false,
+        EntryBlocks? entryBlocks = null)
     {
         if (string.IsNullOrWhiteSpace(title)) return;
         Pages.Add(new(id, subject, Clean(title), Clean(body), state, history, place, source ?? Origin(id.Split(':', 2).Last()),
             hidden, links, item, action, hint, days, steps, needs, options, seasonal, priorCompletion, remaining,
             yieldCount, supply, distance, guideOnly, relationships, uncertain, locked, recipeAccess,
-            pack, current, target, weight, catalogue));
+            pack, current, target, weight, catalogue) { EntryBlocks = entryBlocks });
     }
     public TravelState Travel(string origin)
     {
@@ -124,6 +125,7 @@ internal sealed partial class Scanner
         if (earlyOffer != null) { yield return earlyOffer; yield break; }
         foreach (var page in Pages)
         {
+            if (journalEntries?.ContainsKey(page.Id) == true) continue;
             if (page.Trip?.Choice == FestivalBoard.Choice) yield return page;
             else if (offerIds.Contains(page.Id))
             {
@@ -172,10 +174,20 @@ internal sealed partial class Scanner
             if (prefs.Walkthrough)
                 foreach (int step in Routes()) yield return step;
         }
+        IEnumerable<int> ResolveEntries()
+        {
+            if (journalEntries == null) yield break;
+            string origin = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+            var travel = new TravelState(origin, time, day, stock, funds, Partial: Partial,
+                Access: journalEntries.Values.Any(entry => entry.Constrained) ? ReadTravelAccess() : default);
+            for (int i = 0; i < Pages.Count; i++)
+                if (journalEntries.TryGetValue(Pages[i].Id, out var entry))
+                    Pages[i] = entry.Resolve(Pages[i], travel);
+        }
         var providers = full
             ? new Func<IEnumerable<int>>[] { World, Journal, Calendar, People, Bundles, Buildings, Collections, Recipes,
-                Events, Progress, ExpansionSecrets, Secrets, StoryCatalogue, PackGoals, Walnuts, WorldGoals, Perfection, TravelingCart, ApplySeasons, FieldVisits, SeedVisits, CavernVisits, Routes }
-            : new Func<IEnumerable<int>>[] { World, Journal, Bundles, PanelUnlocks, Collections, Recipes, TravelingCart, ApplySeasons, FieldVisits, SeedVisits, CavernVisits, PanelRoutes };
+                Events, ResolveEntries, Progress, ExpansionSecrets, Secrets, StoryCatalogue, PackGoals, Walnuts, WorldGoals, Perfection, TravelingCart, ApplySeasons, FieldVisits, SeedVisits, CavernVisits, Routes }
+            : new Func<IEnumerable<int>>[] { World, Journal, Bundles, PanelUnlocks, Collections, Recipes, Events, ResolveEntries, TravelingCart, ApplySeasons, FieldVisits, SeedVisits, CavernVisits, PanelRoutes };
         foreach (var provider in providers)
         {
             IEnumerator<int> work;

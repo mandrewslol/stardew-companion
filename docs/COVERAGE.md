@@ -1,4 +1,4 @@
-# Coverage of 1.2.58
+# Coverage of 1.2.59
 
 The candidate reads the current player, team and loaded world. It uses live definitions when available. Its conclusions are limited to what those records establish. The owner's installed combination still needs in-game testing.
 
@@ -8,7 +8,9 @@ The optional [walkthrough](ROUTES.md) uses currently enabled actions. It can gro
 
 The guide can set aside a stalled step and resume after new evidence or **Retry** beside Routes in **F8**. It checks selected first-visit scenes in Adventurer’s Guild Expanded, the host’s greenhouse access in Ridgeside Village and the expanded Blacksmith door hours. Each visit still needs its own prerequisites and enabled categories. [Whole-day scheduling](ROUTES.md#implementation-and-verification) can look beyond ten jobs when several share a destination and hours. It cannot guarantee the fastest run across future days or all possible story branches.
 
-Eligible journal milestones can suggest the next mine elevator checkpoint. A descent is an attempt, with no assumption that a player will find ladders in time. The Skull Key visit needs the permanent door and a player already at its entrance. With Secrets enabled, eligible Field Office work can join a trip from elsewhere on Ginger Island after the bridge, rescue and previous visits are confirmed. Scenes use the final allowed entry time subject to door and character limits. A split window with an excluded interval stays out of timed groups.
+Eligible journal milestones can suggest the next mine elevator checkpoint. A descent is an attempt, with no assumption that a player will find ladders in time. The Skull Key visit needs the permanent door and a player already at its entrance. With Secrets enabled, eligible Field Office work can join a trip from elsewhere on Ginger Island after the bridge, rescue and previous visits are confirmed.
+
+[Entry timing](ROUTES.md#when-to-enter) uses eligible earlier keys in the loaded map order. This covers ordinary scenes, supported journal and Community visits, and letters triggered by entering a map. The planner can use gaps between earlier scenes. A negated time clause in the target key itself still prevents a timed group. Random triggers, unrecognized conditions, custom scripts and future changes to the player’s inventory or relationships can change the outcome.
 
 Fishing checks compare reachable time windows using observed transport. If the early window is too short to get there and fish, a later window may still work. Weather checks follow loaded parent locations. Missing context or a parent cycle leaves weather unknown. Entry scenes require access to the door even when the player is already inside. Fish pond deliveries require a full pond and a matching open request.
 

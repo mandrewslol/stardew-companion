@@ -122,8 +122,17 @@ internal sealed partial class TaskBoard
     // fill some of an opening wait, but never supplies a promised delivery.
     private string? WhileWaiting(RoutePlan trip, int index)
     {
-        if (travel == null || RoutePlanner.IdleBefore(trip, travel, index) < 30) return null;
-        string map = trip.Path.Order[index].Trip!.Map;
+        if (travel == null) return null;
+        int spare = RoutePlanner.IdleBefore(trip, travel, index);
+        var stop = trip.Path.Order[index].Trip!;
+        if (stop.Entry)
+        {
+            if (spare <= 0) return null;
+            string action = stop == Cinema.Buy ? "Buy your ticket" : "Enter";
+            return $"Wait outside. {action} around {Rules.Time(trip.Path.Arrival[index])}.";
+        }
+        if (spare < 30) return null;
+        string map = stop.Map;
         var items = VisibleTasks.Where(p => Preparatory(p) && Eligible(p) && !skipped.Contains(p.Id) &&
                 !progress.Deferred(p.Id))
             .SelectMany(p => ForageNeeds(p, map)).Select(n => n.Label)

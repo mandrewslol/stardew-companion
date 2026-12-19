@@ -6,6 +6,8 @@ Reviewed on 2026-12-17 against `v1.2.57` (`de5346c`). The baseline is `v1.2.11` 
 
 The [1.2.58 verification record](STATUS.md) supersedes the ten findings and the six missing visit checks below. It also covers the separate guide reveal and panel filters for new suggestions. The original examples remain here for regression testing.
 
+The [1.2.59 arrival checks](TESTS.md#1259-arrival-aware-routing) cover the separate scene-priority risk below. The example describes behavior in the reviewed build.
+
 ## First fixes
 
 ### 1. An expiring donation can still recommend spending rare ingredients after closing

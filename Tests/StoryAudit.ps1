@@ -457,6 +457,23 @@ foreach ($recipient in 'Kent','Gus','Sandy','George','Wizard','Willy') {
 }
 Assert-Story ($baseObjects['870'].Type -ceq 'Quest') 'last trade'
 $townScenes = $cm.Load[System.Collections.Generic.Dictionary[string,string]]('Data/Events/Town')
+$timedKeys = @($townScenes.Keys -cmatch '^(831125|2481135)/')
+Assert-Story ($timedKeys.Count -eq 2 -and $timedKeys[0] -cmatch '^831125/.*/t 1000 1600($|/)' -and
+    $timedKeys[1] -cmatch '^2481135/.*/t 900 1600($|/)') "Town event priority and entry times ($timedKeys)"
+Assert-Story ($townScenes.ContainsKey('611439/j 4/t 800 1300/w sunny/a 0 54/H') -and
+    @($townScenes.Keys -cmatch '^(191393|502261)/').Count -eq 2) 'Community opening, landing and ceremonies'
+$journalDoors = @{
+    WizardHouse = @('112/n seenJunimoNote')
+    AnimalShop = @('92/e 91/i 78/t 900 1700')
+    SamHouse = @('95/e 93/k 94/t 1800 1950/i 136/y 2','94/e 93/k 95/t 1800 1950/i 136/y 1')
+    Beach = @('739330/t 600 1710/*n spring_2_1')
+}
+foreach ($place in $journalDoors.Keys) {
+    $localScenes = $cm.Load[System.Collections.Generic.Dictionary[string,string]]("Data/Events/$place")
+    foreach ($key in $journalDoors[$place]) {
+        Assert-Story ($localScenes.ContainsKey($key)) "Journal visit at $place"
+    }
+}
 $beds=$cm.Load[Collections.Generic.Dictionary[string,string]]('Data/Furniture')
 Assert-Story (($beds.Values -cmatch '/bed double/').Count -gt 0 -and ($beds.Values -cmatch '/bed child/').Count -gt 0) 'furniture definitions'
 $tour=$cm.Load[Collections.Generic.List[StardewValley.GameData.TriggerActionData]]('Data/TriggerActions') |

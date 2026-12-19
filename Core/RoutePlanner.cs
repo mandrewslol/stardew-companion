@@ -21,10 +21,10 @@ internal sealed record RoutePlan(Journey Path, string[] Packing, string Origin, 
         var trip = Path.Order[i].Trip!;
         if (trip.Landing is { } landing)
             return RouteTravel.WalkFrom(from,landing.Via,Summit,Access);
-        if (trip.FarmApproach)
+        if (trip.Via is { } via)
         {
-            string back = RouteTravel.WalkFrom(from, "Farm", Summit, Access);
-            return back.Length > 0 ? back + " > " + TownVisit.Approach : TownVisit.Approach;
+            string back = RouteTravel.WalkFrom(from, via, Summit, Access);
+            return back.Length > 0 ? back + " > " + trip.Note : trip.Note;
         }
         if (from == trip.Map && trip.Entry)
             return RidgeErrand.At(from) is { Search: false }

@@ -95,5 +95,23 @@ internal static class CinemaChecks
             RoutePlanner.Plan(noTicket,[errand with { Trip=new("Town",Cost:1) },bought])==null &&
             RoutePlanner.Plan(noTicket,[bought,errand],true)==null &&
             RoutePlanner.Plan(noTicket,[page])==null,"one physical ticket or one purchase, theater last");
+        var line = new EventQueue();
+        var lobby = Read(visit);
+        line.Consider("other", lobby with { Opens=1000, Closes=1050 }, 930);
+        var sale = line.Consider(Scene, lobby, 930, buyingTicket:true);
+        var blocked = bought with { EntryBlocks=sale.EntryBlocks };
+        var town = noTicket with { Time=930 };
+        check(sale.EntryBlocks!.Arrival(sale,930,"Town",new(),specialty:Buy).Window.Contains("Buy your ticket at 10:50 am") &&
+            RoutePlanner.Plan(town,[blocked])?.Path.Arrival is [1050] &&
+            RoutePlanner.Search(town,[blocked])?.Path.Arrival is [1050] &&
+            RoutePlanner.Plan(town with { Time=920 },[blocked])?.Path.Arrival is [940] &&
+            RoutePlanner.Plan(state with { Time=930 },[page with { EntryBlocks=line.Blocks(Scene) }])?.Path.Arrival is [950],
+            "buy at 10:50 to reach a clear lobby at 11, carried tickets enter immediately");
+        var last = new EventQueue();
+        last.Consider("late",lobby with { Opens=2100,Closes=2100 },2030);
+        var end = last.Consider(Scene,lobby,2030,buyingTicket:true);
+        check(end.EntryBlocks!.Arrival(end,2030,"Town",new(),specialty:Buy).State==State.Check &&
+            RoutePlanner.Plan(town with { Time=2030 },[bought with { EntryBlocks=end.EntryBlocks }])==null,
+            "an earlier event at 9 pm blocks the final 8:50 pm purchase");
     }
 }

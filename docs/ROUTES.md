@@ -7,13 +7,19 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 1. With Routes on, the checklist shows one adaptive **Active** list. At startup an independent first action may appear while the route is being calculated.
 2. Open the first numbered task for your budget and backpack list. Open each stop in turn for pickup directions. If a door is about to close, you might visit it before returning for supplies.
 3. Play normally. Companion updates the remaining stops when the game reports progress. When you’re finished, the next group appears in Active. If there’s only one useful stop, the guide can pick that too.
+4. Click the minus beside a stop to skip it for the rest of today or until you reload. If you skip a Help Wanted posting and then accept the job yourself, the new assignment can still appear. Turn Routes off to see your manual tasks in their original order.
+
+### When to enter
+
+Two scenes can use the same entrance. Companion checks which one has priority at your estimated arrival, including stops and supply pickups along the way. If the entrance clears at 11 am, you may see **Wait outside** or an errand that fits before 11. A filtered scene can affect the time without revealing its name.
+
+If a detour takes you through the scene too early, Routes can change the order or leave a stop for another trip. When no clear time remains, check again after the competing scene plays. Times are estimates. A different path, a change in someone’s schedule or another mod can change which scene plays.
 
 If a Ridgeside visit lists a particular doorway, leave through that door during the indicated window. Walking to the same spot from elsewhere can miss the scene. Routes can put a delivery inside the house just before you leave.
 
 On a first trip to Ridgeside, Routes can pair a Bus Stop visit with a ride up to the village. Some later scenes have a waiting period that depends on your Ridgeside settings. The guide shows how many days remain. Check the other requirements again when that date arrives.
 
 For a scene that needs someone present, check the planned arrival before taking a detour. Routes shortens the visit window if that person has a scheduled departure. An errand on the same map can follow the scene.
-4. Click the minus beside a stop to skip it for the rest of today or until you reload. If you skip a Help Wanted posting and then accept the job yourself, the new assignment can still appear. Turn Routes off to see your manual tasks in their original order.
 
 In Stardew Valley Expanded, a short boat trip can share a group with a task at the dock. A long trip through the cavern ends the itinerary so you have time to get back. With Secrets enabled, the steps tell you when bringing an item on the first visit can save a second crossing.
 

@@ -447,23 +447,45 @@ internal sealed class EventQueue
 {
     private readonly List<(string Id, Route Route)> prior = new();
 
-    internal bool Occupied(int time) => prior.Any(x=>x.Route.Opens<=time && time<=x.Route.Closes);
+    // Snapshot the rows before this key only. The queue is built anew for
+    // each location, in asset order, before user filters or route selection.
+    internal EntryBlocks? Blocks(string id, Route? route = null, int lead = 0)
+    {
+        List<(int Start, int Until)>? intervals = null;
+        foreach (var (key, earlier) in prior)
+        {
+            if (key == id || route != null && (earlier.Map != route.Map ||
+                RouteFacts.Minutes(earlier.Opens) > RouteFacts.Minutes(route.Closes) + lead ||
+                earlier.Landing != null && route.Landing != null && earlier.Landing != route.Landing)) continue;
+            int start = RouteFacts.Minutes(earlier.Opens);
+            int until = Math.Min(26 * 60, (RouteFacts.Minutes(earlier.Closes) / 10 + 1) * 10);
+            if (start < until) (intervals ??= new()).Add((start - lead, until - lead));
+        }
+        return intervals == null ? null : new EntryBlocks(intervals);
+    }
 
-    public Route Consider(string id, Route route, int time)
+    // The compact journal scan needs the queue but no per-scene forecasts.
+    internal void Observe(string id, Route route)
+    {
+        if (route.State is State.Now or State.Today) prior.Add((id, route));
+    }
+
+    public Route Consider(string id, Route route, int time, bool buyingTicket = false)
     {
         if (route.State is not (State.Now or State.Today)) return route;
-        int arrival = Math.Max(route.Opens, time);
-        // A scene blocked at its first possible arrival can still take
-        // precedence over another scene later in its own window.
-        bool conflict = false;
-        foreach (var entry in prior)
-            if (entry.Id != id && entry.Route.Opens <= arrival && arrival <= entry.Route.Closes &&
-                (entry.Route.Landing==null || route.Landing==null || entry.Route.Landing==route.Landing))
-            {
-                conflict = true;
-                break;
-            }
-        prior.Add((id, route));
-        return conflict ? EventEntry.Check(route, "Another scene may play first. Recheck after leaving.") : route;
+        // A box-office stop starts one tick before entering the lobby.
+        // Only the purchasing player's appointment uses that earlier clock.
+        int lead = buyingTicket ? Cinema.Buy.Minutes - Cinema.Admit.Minutes : 0;
+        var blocks = Blocks(id, route, lead);
+        // Even when this row loses to an earlier one it can still take
+        // priority over later entries. Always retain its full original span.
+        Observe(id, buyingTicket ? route with { Closes = 2100 } : route);
+        if (blocks == null) return route;
+        int earliest = RouteFacts.Minutes(Math.Max(time, route.Opens));
+        int next = blocks.Next(earliest);
+        if (next > RouteFacts.Minutes(route.Closes) || next + RouteFacts.SceneMinutes + lead >= 26 * 60 ||
+            next > earliest && route.RequiresPresence)
+            return EventEntry.Check(route, EntryBlocks.Conflict);
+        return route with { EntryBlocks = blocks, State = next > earliest ? State.Today : route.State };
     }
 }

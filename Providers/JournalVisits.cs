@@ -5,6 +5,14 @@ namespace StardewCompanion;
 
 internal sealed partial class Scanner
 {
+    private Dictionary<string, JournalEntry>? journalEntries;
+
+    private void JournalHint(string page, string scene, Trip visit, string? key = null)
+    {
+        RouteHint(page, visit);
+        (journalEntries ??= new(StringComparer.Ordinal))[page] = new(scene, visit, key);
+    }
+
     private bool WoodsEntrance() =>
         JournalVisited("Forest") && (Game1.currentLocation?.Name == "Woods" || WoodsAxe()) &&
         PlayerWarp("Forest", "Woods") && PlayerWarp("Woods", "Forest");
@@ -151,8 +159,8 @@ internal sealed partial class Scanner
             int end = RouteFacts.SceneDeadline(route.Closes);
             if (route.RequiresPresence) end = PersonWindow(route.Person ?? "", map, end);
             if (end > route.Opens)
-                RouteHint("quest:" + id, new(map, route.Opens, end, RouteFacts.SceneMinutes, "event:" + map,
-                    Note: route.RequiresPresence ? RouteFacts.Moving : RouteFacts.Scene));
+                JournalHint("quest:" + id, scene.Event, new(map, route.Opens, end, RouteFacts.SceneMinutes, "event:" + map,
+                    Note: route.RequiresPresence ? RouteFacts.Moving : RouteFacts.Scene), scene.Key);
         }
         Add("quest:" + id, scene.Puzzle ? Subject.Secrets : Subject.Journal, title, body, locked != "" ? State.Blocked :
             check != "" ? State.Check : next is { Missing: > 0 } ? State.Blocked :

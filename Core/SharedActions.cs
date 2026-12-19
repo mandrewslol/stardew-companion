@@ -91,6 +91,7 @@ internal sealed class SharedActions
     // or elevator checkpoint. Never infer a destination from display text.
     internal Page[]? Attach(Page lead, int arrival, IEnumerable<Page> visible, Func<Page, bool> eligible)
     {
+        if (!lead.EntryAvailable(arrival)) return null;
         var visit = lead.Trip!;
         bool volcano=visit.Choice is Volcano.Climb or LolaOrder.Hunt;
         List<Page>? matches = null;
@@ -99,7 +100,7 @@ internal sealed class SharedActions
             // A single bus ticket gets the player to both sides of the board.
             int? reserved = visit.Choice == FestivalBoard.Choice && p.Trip == visit ? visit.Cost : null;
             if (p.Id == lead.Id || p.Trip is not { } t || !volcano && t.Choice != visit.Choice || t.Map != visit.Map ||
-                t.Open > arrival ||
+                t.Open > arrival || !p.EntryAvailable(arrival) ||
                 !RouteFacts.Fits(t, arrival, reserved) || !Supported(p) || !eligible(p)) continue;
             if (volcano)
             {

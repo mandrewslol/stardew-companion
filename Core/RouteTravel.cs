@@ -349,6 +349,44 @@ internal static class RouteTravel
             ? For(access).Cost[here.Index][goal.Index] : Unreachable;
     }
 
+    // A leg to a different stop can still pass through a pending scene's
+    // map. Follow the same path as WalkFrom, including its tie-breaks.
+    // Endpoints and explicit waypoints have their own entry checks.
+    internal static bool CrossesBlock(string from, string to, string? via, TravelAccess access,
+        int clock, int pending, IReadOnlyList<Page> pages)
+    {
+        if (!Stops.TryGetValue(from, out var origin) || !Stops.TryGetValue(to, out var target)) return false;
+        var paths = For(access);
+        int first = origin.Index, last = target.Index;
+        int mid = via != null && Stops.TryGetValue(via, out var stop) ? stop.Index : last;
+        for (; pending != 0; pending &= pending - 1)
+        {
+            var page = pages[System.Numerics.BitOperations.TrailingZeroCount((uint)pending)];
+            if (!Stops.TryGetValue(page.Trip!.Map, out var scene)) continue;
+            if (Blocked(first, mid, clock, scene.Index, page) ||
+                mid != last && Blocked(mid, last, clock + paths.Cost[first][mid], scene.Index, page)) return true;
+        }
+        return false;
+
+        bool Blocked(int start, int end, int time, int map, Page page)
+        {
+            if (start == map || end == map || paths.Cost[start][end] >= Unreachable ||
+                paths.Cost[start][map] + paths.Cost[map][end] != paths.Cost[start][end]) return false;
+            int crossing = time + paths.Cost[start][map];
+            var trip = page.Trip!;
+            bool competing = page.EntryStart(crossing) != crossing;
+            if (!competing && (crossing < Minutes(trip.Open) || crossing + trip.Minutes > Minutes(trip.Close))) return false;
+            int node = start;
+            for (int i = 0; node != end && i < Names.Length; i++)
+            {
+                int next = paths.First[node, end];
+                if (next == map) return competing || trip.Via == null || trip.Via == Maps[node];
+                node = next;
+            }
+            return false;
+        }
+    }
+
     public static string WalkFrom(string from, string to, bool summit = true, TravelAccess access = default)
     {
         if (from == to || !Stops.TryGetValue(from, out var here) || !Stops.TryGetValue(to, out var goal)) return "";
@@ -532,7 +570,7 @@ internal static class RouteTravel
             int via=-1;
             if (trip.Via is { } through && (!Locate(through,out via) || via<0)) return null;
             visits[i] = new(map, open, close, trip.Minutes, trip.Entry, via);
-            int earliest = Math.Max(now + Walk(home,map), open) + trip.Minutes;
+            int earliest = pages[i].EntryStart(Math.Max(now + Walk(home,map), open)) + trip.Minutes;
             if (open < 0 || earliest > close || earliest >= 26 * 60) return null;
             if (visits[i].Entry) entries |= 1 << i;
             service += trip.Minutes;
@@ -577,14 +615,15 @@ internal static class RouteTravel
         int bestWalk = Unreachable, bestFinish = Unreachable;
         int chosen = 0;
         // A handoff or a pickup cannot precede a scene on the same
-        // crossing. An earlier visit outside its window is independent.
+        // crossing. Even before it opens, another scene may already fire.
         bool Triggers(int target, int arrival, int used)
         {
             for (int remaining = entries & ~used; remaining != 0; remaining &= remaining - 1)
             {
-                var scene = visits[System.Numerics.BitOperations.TrailingZeroCount((uint)remaining)];
-                if (scene.Map == target && arrival >= scene.Open && arrival + scene.Duration <= scene.Close)
-                    return true;
+                int i = System.Numerics.BitOperations.TrailingZeroCount((uint)remaining);
+                var scene = visits[i];
+                if (scene.Map == target && (arrival >= scene.Open && arrival + scene.Duration <= scene.Close ||
+                    pages[i].EntryStart(arrival) != arrival)) return true;
             }
             return false;
         }
@@ -613,19 +652,22 @@ internal static class RouteTravel
             if (beforeFirst < 0) { position--; blocked |= firstNeeds; }
             if (beforeSecond < 0) { position--; blocked |= secondNeeds; }
             int shift = position * 3;
+            int pending = entries & ~used;
             // A chest accessible only because we're inside must be collected
             // before leaving. A same-room errand may still be more urgent.
             if (beforeFirst < 0)
             {
                 int leg = Walk(from, firstNode);
-                if (entries == 0 || leg == 0 || !Triggers(firstNode, clock + leg, used))
+                if (pending == 0 || leg == 0 || !Triggers(firstNode, clock + leg, used) &&
+                    !CrossesBlock(Maps[from], first!, null, access, clock, pending, pages))
                     Visit(depth, used, firstNode, clock + leg + PickupMinutes, walked + leg,
                         remaining - PickupMinutes, used, beforeSecond, order | (n << shift));
             }
             if (beforeSecond < 0 && !stay)
             {
                 int leg = Walk(from, secondNode);
-                if (entries == 0 || leg == 0 || !Triggers(secondNode, clock + leg, used))
+                if (pending == 0 || leg == 0 || !Triggers(secondNode, clock + leg, used) &&
+                    !CrossesBlock(Maps[from], second!, null, access, clock, pending, pages))
                     Visit(depth, used, secondNode, clock + leg + PickupMinutes, walked + leg,
                         remaining - PickupMinutes, beforeFirst, used, order | ((n + 1) << shift));
             }
@@ -641,12 +683,15 @@ internal static class RouteTravel
                 if ((pond & (1 << i)) != 0 && Pondwood.Crosses(Maps[from], Maps[stop.Map], local || (pond & used) != 0,
                     ~used, station, village)) continue;
                 int leg = ApproachStop(from, stop);
+                int crossing = stop.Via >= 0 ? pending : pending & ~(1 << i);
+                if (crossing != 0 && leg > 0 && from >= 0 &&
+                    CrossesBlock(Maps[from], Maps[stop.Map], pages[i].Trip!.Via, access, clock, crossing, pages)) continue;
                 if (stop.Via>=0 && from!=stop.Via &&
                     Triggers(stop.Via,clock+Walk(from,stop.Via),used)) continue;
                 if (entries != 0 && !stop.Entry && leg > 0 && Triggers(stop.Map, clock + leg, used)) continue;
                 if (entries != 0 && leg > 0 && pages[i].Trip!.Map == SwampRoute.Clearing &&
                     Triggers(Stops[SwampRoute.Maze].Index, SwampRoute.Crossing(Maps[from], clock, clock + leg), used)) continue;
-                int finish = Math.Max(clock + leg, stop.Open) + stop.Duration;
+                int finish = pages[i].EntryStart(Math.Max(clock + leg, stop.Open)) + stop.Duration;
                 if (finish > stop.Close || finish >= 26 * 60) continue;
                 Visit(depth + 1, used | (1 << i), stop.Map, finish, walked + leg, remaining - stop.Duration,
                     beforeFirst, beforeSecond, order | (i << shift));
@@ -680,7 +725,7 @@ internal static class RouteTravel
                 cursor += PickupMinutes;
                 continue;
             }
-            cursor = Math.Max(cursor, visits[index].Open);
+            cursor = pages[index].EntryStart(Math.Max(cursor, visits[index].Open));
             ordered[done] = pages[index];
             times[done++] = Clock(cursor);
             cursor += visits[index].Duration;

@@ -1,0 +1,57 @@
+namespace StardewCompanion;
+
+// The journal or Community checklist owns these visits. Resolve the queue
+// before their key even if the event itself still needs a chest pickup.
+internal sealed class JournalEntry
+{
+    private readonly string scene;
+    private readonly string? exactKey;
+    private readonly Trip visit;
+    private EntryBlocks? blocks;
+    private bool observed;
+    internal string Map => visit.Map;
+    internal bool Constrained => blocks != null;
+
+    internal JournalEntry(string scene, Trip visit, string? exactKey = null)
+    {
+        this.scene = scene;
+        this.visit = visit;
+        this.exactKey = exactKey;
+    }
+
+    internal int Position(string[] keys)
+    {
+        if (exactKey != null) return Array.IndexOf(keys, exactKey);
+        string prefix = scene + "/";
+        return Array.FindIndex(keys, key => key == scene || key.StartsWith(prefix, StringComparison.Ordinal));
+    }
+
+    internal void Capture(EventQueue queue)
+    {
+        blocks = queue.Blocks(scene);
+        observed = true;
+    }
+
+    internal Page Resolve(Page page, TravelState state)
+    {
+        if (!page.Active || page.GuideOnly || page.History == History.Complete) return page;
+        if (!observed) return page with { State = State.Check, Uncertain = "Confirm this visit's entry conditions." };
+        if (blocks == null) return page;
+        var route = new Route(Map, page.State, "", Array.Empty<string>(), null, false)
+        {
+            Opens = visit.Open, Closes = visit.Close, RequiresPresence = visit.Note == RouteFacts.Moving
+        };
+        int ready = page.Needs?.Any(item => item.Collect > 0) == true
+            ? blocks.AfterPickup(state, page with { Trip = visit }) : 0;
+        var arrival = blocks.Arrival(route, state.Time, state.Origin, state.Access, specialty: visit, afterPickup: ready);
+        if (arrival.State == State.Check)
+            return page with { State = State.Check, Uncertain = arrival.Uncertain, Body = page.Body + "\n" + arrival.Uncertain };
+        page = page with { EntryBlocks = blocks, State = arrival.State };
+        if (arrival.Window == "") return page;
+        return page with
+        {
+            Body = page.Body + "\n" + arrival.Window,
+            Steps = (page.Steps ?? Array.Empty<string>()).Prepend(arrival.Window).ToArray()
+        };
+    }
+}

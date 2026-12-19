@@ -133,8 +133,10 @@ internal static class EventEligibilityChecks
         var overlapping = new EventQueue();
         var nine = morning with { Time = 900 };
         check(overlapping.Consider("a", Apply("Town", "e prior/t 900 1200", nine), 900).State == State.Now &&
-            overlapping.Consider("b", Apply("Town", "e prior/t 1000 1600", nine), 900).State == State.Check &&
-            overlapping.Consider("c", Apply("Town", "e prior/t 1400 1700", nine), 900).State == State.Check &&
+            overlapping.Consider("b", Apply("Town", "e prior/t 1000 1600", nine), 900)
+                is { State: State.Today, EntryBlocks: { } b } && b.Next(600) == 730 &&
+            overlapping.Consider("c", Apply("Town", "e prior/t 1400 1700", nine), 900)
+                is { State: State.Today, EntryBlocks: { } c } && c.Next(840) == 970 &&
             overlapping.Consider("d", Apply("Town", "e prior/t 1710 1800", nine), 900).State == State.Today,
             "A delayed scene still has priority over later entries in its own window");
         bag.Add("446");

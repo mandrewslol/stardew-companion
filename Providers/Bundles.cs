@@ -33,13 +33,18 @@ internal sealed partial class Scanner
         string key = step is CommunityStep.Celebration or CommunityStep.JojaCelebration or CommunityStep.Store
             ? "community:" + step : "community:next";
         if (state is State.Now or State.Today)
-            RouteHint(key, step switch
+        {
+            Trip visit = step switch
             {
-                CommunityStep.Introduction => new("Town", 800, 1300, 20, "event:Town", Note: "Enter town from the Bus Stop."),
+                CommunityStep.Introduction => CommunityProgress.Introduction,
                 CommunityStep.Celebration or CommunityStep.JojaCelebration =>
                     new("Town", Minutes: 20, Choice: "event:Town", Note: RouteFacts.Scene),
+                CommunityStep.Wizard => CommunityProgress.Wizard,
                 _ => new(place)
-            });
+            };
+            if (visit.Entry) JournalHint(key, step == CommunityStep.Wizard ? "112" : link[6..], visit);
+            else RouteHint(key, visit);
+        }
         Add(key, Subject.Bundles, action, directions, state, History.Incomplete, place,
             links: link == "" ? null : new[] { link }, action: action, hint: hint, days: waiting ? 1 : null,
             steps: directions.Split('\n'), guideOnly: state == State.Blocked);

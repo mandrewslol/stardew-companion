@@ -4,6 +4,12 @@ internal enum CommunityStep { None, Introduction, Tablet, MailTomorrow, Mailbox,
 
 internal static class CommunityProgress
 {
+    internal const string FromBusStop = "Enter town from the Bus Stop.";
+    internal static readonly Trip Introduction = new("Town", 800, RouteFacts.SceneDeadline(1300),
+        RouteFacts.SceneMinutes, "event:Town", Note: FromBusStop);
+    internal static readonly Trip Wizard = new("WizardHouse", 600, RouteFacts.SceneDeadline(2250),
+        RouteFacts.SceneMinutes, "event:WizardHouse", Note: RouteFacts.Scene);
+
     // The door and completed rooms belong to the farm. Reading the note and
     // learning its language are individual player milestones.
     public static CommunityStep Next(bool joja, bool membershipPending, bool projectsDone, bool restored,

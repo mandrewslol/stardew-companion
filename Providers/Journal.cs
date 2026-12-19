@@ -522,19 +522,19 @@ internal sealed partial class Scanner
                     RouteFacts.Moving));
             }
             else if (id == "21" && p.eventsSeen.Contains("91") && !p.eventsSeen.Contains("92"))
-                RouteHint(key, new("AnimalShop", 900, RouteFacts.SceneDeadline(1700), RouteFacts.SceneMinutes,
+                JournalHint(key, "92", new("AnimalShop", 900, RouteFacts.SceneDeadline(1700), RouteFacts.SceneMinutes,
                     "event:AnimalShop", Note: RouteFacts.Scene));
             else if (id == "22" && p.eventsSeen.Contains("93") && !p.eventsSeen.Contains("94") && !p.eventsSeen.Contains("95"))
-                RouteHint(key, new("SamHouse", 1800, RouteFacts.SceneDeadline(1950), RouteFacts.SceneMinutes,
+                JournalHint(key, Game1.year == 1 ? "94" : "95", new("SamHouse", 1800, RouteFacts.SceneDeadline(1950), RouteFacts.SceneMinutes,
                     "event:SamHouse", Note: RouteFacts.Scene));
             else if (id == "13" && !p.eventsSeen.Contains("739330"))
-                RouteHint(key, new("Beach", 600, RouteFacts.SceneDeadline(1700), RouteFacts.SceneMinutes,
+                JournalHint(key, "739330", new("Beach", 600, RouteFacts.SceneDeadline(1710), RouteFacts.SceneMinutes,
                     "event:Beach", Note: RouteFacts.Scene));
             else if (id == "134" && need != null) RouteHint(key, new("Forest", Minutes: 20));
             else if (id == "19" && place == "SkullCave")
                 RouteHint(key, new(place, Note: "Use the Skull Key on the locked door."));
             else if (q is GoSomewhereQuest && id == "1" && place == "WizardHouse")
-                RouteHint(key, new(place, Minutes: 20, Choice: "event:WizardHouse", Note: RouteFacts.Scene));
+                JournalHint(key, "112", CommunityProgress.Wizard);
             else if (errand != null) RouteHint(key, errand.Visit());
             else if (q is GoSomewhereQuest && place != "")
                 RouteHint(key, new(place, Minutes: 10, Note: "Check the journal on arrival."));

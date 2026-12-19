@@ -9,6 +9,9 @@ internal sealed record Cinema(Trip? Stop,Requirement? Bring,string Reason,bool C
     internal const int Price=1000;
     internal static readonly Trip Admit=new(Map,900,2120,20,"event:"+Map,Note:RouteFacts.Scene);
     internal static readonly Trip Buy=Admit with { Minutes=30,Cost=Price };
+    internal static Page Entry(Trip visit, Requirement? item) =>
+        new(Id,Subject.Events,"Visit the theater","",State.Today,History.Unknown,Map,
+            Hidden:true,Action:"Enter the lobby",Trip:visit,Needs:item==null?null:new[]{item});
     internal static bool Door(bool joja,Func<string,int,int,bool,string?> tile,bool office)
     {
         int x=joja?52:95,y=joja?19:50;
@@ -33,10 +36,7 @@ internal sealed record Cinema(Trip? Stop,Requirement? Bring,string Reason,bool C
         if (state.Origin==Map) return new(null,null,"You are already inside. Check the scene after leaving.");
         if (state.Partial || !state.Items.Complete || !door) return new(null,null,"Confirm the theater entrance in Town.",true);
         if (slots<1 && state.Items.Bag(Ticket)==0) return new(null,null,"Make room for a Movie Ticket.");
-        var entry=new Page(Id,Subject.Events,"Visit the theater","",State.Today,History.Unknown,Map,
-            Hidden:true,Action:"Enter the lobby");
-        bool Fits(Trip visit,Requirement? item) => RoutePlanner.Plan(state,new[]{
-            entry with { Trip=visit,Needs=item==null?null:new[]{item} } })!=null;
+        bool Fits(Trip visit,Requirement? item) => RoutePlanner.Plan(state,new[]{Entry(visit,item)})!=null;
         if (state.Items.Count(Ticket)>0)
         {
             var need=Acquisition.FromStock(state.Items,Ticket,"Movie Ticket",1);

@@ -77,13 +77,28 @@ internal static class LetterChecks
                 Missing("8080801",f=>f with {Year=year,Season=season,Day=day})!=(year==1 && day==28),
                 "seasonal notices "+year+" "+season+" "+day);
         var queue=new EventQueue();
-        queue.Consider("1",new Route("Farm",State.Today,"",[],null,false){Opens=1000,Closes=1200},800);
-        check(!queue.Occupied(950) && queue.Occupied(1000) && queue.Occupied(1200) && !queue.Occupied(1210),
-            "an earlier scene can prevent a later mail trigger");
-        var visit=Visit("1337335");
-        var other=Visit("1337336");
+        var visit=Visit("1337335") with {EntryBlocks=queue.Blocks("1337335")};
+        var scene=new Route("Farm",State.Today,"",[],null,false){Opens=1000,Closes=1200};
+        queue.Consider("1",scene,800);
+        var other=Visit("1337336") with {EntryBlocks=queue.Blocks("1337336")};
+        queue.Consider("2",scene with {Opens=1210,Closes=2440},800);
+        var late=Visit("7144868") with {EntryBlocks=queue.Blocks("7144868")};
         var claim=Box("1337335");
         var second=Box("1337336");
+        check(visit.EntryAvailable(1000) && other.EntryAvailable(950) && !other.EntryAvailable(1000) &&
+            !other.EntryAvailable(1200) && other.EntryAvailable(1210) && !late.EntryAvailable(1210),
+            "each mail trigger sees only earlier scenes in asset order");
+        var leaving=origin with {Time=910};
+        check(RoutePlanner.Plan(leaving,[visit])?.Path.Arrival.Single()==1000 &&
+            RoutePlanner.Plan(leaving,[other])?.Path.Arrival.Single()==1210 &&
+            RoutePlanner.Plan(leaving,[late])==null && RoutePlanner.Plan(leaving,[second])?.Path.Arrival.Single()==1000,
+            "travel into a scene delays later mail only when the full visit still fits, never mailbox reads");
+        var share=new SharedActions();
+        check(share.Attach(visit,1000,[other,late],_=>true)==null && !share.Covered(other.Id) &&
+            share.Attach(visit,1200,[other],_=>true)==null && share.Attach(other,1200,[visit],_=>true)==null &&
+            share.Attach(visit,1210,[other,late],_=>true)?.Single()==other && !share.Covered(late.Id) &&
+            share.Attach(claim,1000,[second],_=>true)?.Single()==second,
+            "only share letters reachable at the planned entry tick");
         var queuePages=new[]{other,visit,Visit("1105729"),claim,second};
         check(new SharedActions().Attach(visit,900,queuePages,_=>true)?.Single()==other &&
             new SharedActions().Attach(claim,900,queuePages,_=>true)?.Single()==second &&

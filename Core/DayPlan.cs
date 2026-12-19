@@ -28,7 +28,9 @@ internal static partial class RoutePlanner
             }
             else if (lead.Subject==Subject.Events && StoryLetter.Valid(lead))
             {
-                if (other.Id==lead.Id || other.Trip!=lead.Trip || !StoryLetter.Valid(other)) continue;
+                // The score is cached before the crossing time is known.
+                // Don't promise an extra letter with its own entry window.
+                if (other.Id==lead.Id || other.Trip!=lead.Trip || other.EntryBlocks!=null || !StoryLetter.Valid(other)) continue;
             }
             else if (Volcano.Run(lead))
             {
@@ -55,7 +57,8 @@ internal static partial class RoutePlanner
     {
         var t = p.Trip!;
         return new(t.Map, t.Open, t.Close, t.Minutes, t.Cost, t.Choice,
-            t.BeforeLeaving || ExpandedFollowUp.ReservesSlot(p.Id) ? p.Id : t.Via ?? p.Harvest?.Building ?? p.Mine?.Key ??
+            p.EntryBlocks != null || t.BeforeLeaving || ExpandedFollowUp.ReservesSlot(p.Id) ? p.Id :
+            t.Via ?? p.Harvest?.Building ?? p.Mine?.Key ??
             (t.Choice == "mine:descent" ? t.Note : null),
             Due(p), Advances(p), GoalStep(p, linked));
     }
@@ -101,19 +104,23 @@ internal static partial class RoutePlanner
         private int clock, walked;
         private List<(int Clock, int Walk)>? others;
 
-        public bool Admit(int end, int travel)
+        public bool Admit(int end, int travel, bool exactClock)
         {
-            if (clock != 0 && clock <= end && walked <= travel) return false;
+            // Waiting outside a destination is safe. A different leg may
+            // cross a blocked entrance en route, where we cannot assume a
+            // wait. In that case only compare walks reaching the same tick.
+            bool Covers(int a, int b) => a == b || !exactClock && a < b;
+            if (clock != 0 && Covers(clock, end) && walked <= travel) return false;
             if (others != null)
             {
                 for (int i = others.Count - 1; i >= 0; i--)
                 {
                     var entry = others[i];
-                    if (entry.Clock <= end && entry.Walk <= travel) return false;
-                    if (end <= entry.Clock && travel <= entry.Walk) others.RemoveAt(i);
+                    if (Covers(entry.Clock, end) && entry.Walk <= travel) return false;
+                    if (Covers(end, entry.Clock) && travel <= entry.Walk) others.RemoveAt(i);
                 }
             }
-            if (clock != 0 && (clock < end || walked < travel))
+            if (clock != 0 && (!Covers(end, clock) || walked < travel))
                 (others ??= new()).Add((clock, walked));
             clock = end;
             walked = travel;
@@ -123,8 +130,8 @@ internal static partial class RoutePlanner
 
     // Keep the panel at five stops but consider what can still be reached
     // after those stops. Each state fixes the remaining wallet and the set
-    // of mutually exclusive choices. A later, longer path to that same state
-    // cannot improve a continuation. A later *shorter* path remains useful.
+    // of mutually exclusive choices. Without competing entrances a later,
+    // longer path to that same state cannot improve a continuation.
     private static RoutePlan? DayPlan(TravelState state, Page[] pool, HashSet<string>? linked)
     {
         if (pool.Length == 0) return null;
@@ -258,6 +265,9 @@ internal static partial class RoutePlanner
         var taken = new int[n];
         var order = new Page[Math.Min(5, total)];
         var prefix = new Page[order.Length];
+        // Bound the extra arrival times just like the main state table.
+        // A saturated search falls back to the ordinary group planner.
+        int arrivalBudget = MaxCells;
         var best = (Due: 0, Steps: 0, Goals: 0, Shared: 0, Count: 0, Finish: int.MaxValue, Travel: int.MaxValue);
         bool Triggers(string map, int arrival, int mask)
         {
@@ -265,14 +275,15 @@ internal static partial class RoutePlanner
             {
                 int i = System.Numerics.BitOperations.TrailingZeroCount((uint)pending);
                 var scene = pool[i].Trip!;
-                if (scene.Map == map && arrival >= open[i] && arrival + scene.Minutes <= close[i]) return true;
+                if (scene.Map == map && (arrival >= open[i] && arrival + scene.Minutes <= close[i] ||
+                    pool[i].EntryStart(arrival) != arrival)) return true;
             }
             return false;
         }
         void Visit(int code, int mask, int from, int count, int clock, int travel, int funds, int urgent, int progress, int linkedSteps,
             int combined = 0)
         {
-            for (int i = 0; i < n; i++)
+            for (int i = 0; i < n && arrivalBudget > 0; i++)
             {
                 var trip = pool[i].Trip!;
                 if (taken[i] == capacity[i] || (incompatible[i] & mask) != 0) continue;
@@ -300,13 +311,19 @@ internal static partial class RoutePlanner
                         clock, clock + leg), mask)) continue;
                 if (trip.Choice == HighlandKey.Choice && trip.Minutes < HighlandKey.Minutes &&
                     (count != 0 || state.Origin != Highlands.Field)) continue;
-                int end = Math.Max(clock + leg, open[i]) + trip.Minutes;
+                int end = pool[i].EntryStart(Math.Max(clock + leg, open[i])) + trip.Minutes;
                 if (end > close[i] || end >= 26 * 60) continue;
                 int next = mask | (1 << i);
+                int crossing = entries & ~(trip.Via == null ? next : mask);
+                if (crossing != 0 && leg > 0 && RouteTravel.CrossesBlock(
+                    from == n ? state.Origin : pool[from].Trip!.Map, trip.Map, trip.Via, state.Access,
+                    clock, crossing, pool)) continue;
                 int walked = travel + leg;
                 int block = stride[i] * (capacity[i] + 1);
                 int slot = code - code / block * stride[i];
-                if (!FitsBag(next) || !seen[i][slot].Admit(end, walked)) continue;
+                bool exactClock = (entries & ~next) != 0;
+                if (!FitsBag(next) || !seen[i][slot].Admit(end, walked, exactClock)) continue;
+                if (exactClock && --arrivalBudget == 0) return;
                 if (count < order.Length) order[count] = batches?[i][taken[i]] ?? pool[i];
                 // A short hunt may precede another stop. Preserve its
                 // sharing benefit through the rest of the itinerary.
@@ -325,7 +342,7 @@ internal static partial class RoutePlanner
             }
         }
         Visit(0, 0, n, 0, Minutes(state.Time), 0, Math.Max(0, state.Gold.GetValueOrDefault()), 0, 0, 0);
-        if (best.Count == 0) return null;
+        if (arrivalBudget == 0 || best.Count == 0) return null;
         if (-best.Count < prefix.Length) Array.Resize(ref prefix, -best.Count);
         // Consider *all* appointments together before dropping a distant
         // tail. Two jobs may each still fit at noon, but not back to back.
@@ -335,8 +352,9 @@ internal static partial class RoutePlanner
             var stop = prefix[i].Trip!;
             int arrival = cursor + RouteTravel.Approach(i == 0 ? state.Origin : prefix[i-1].Trip!.Map,
                 stop, state.Access);
-            if (i > 0 && Minutes(stop.Open) - arrival > 120) { keep = i; break; }
-            cursor = Math.Max(arrival, Minutes(stop.Open)) + stop.Minutes;
+            int start = prefix[i].EntryStart(Math.Max(arrival, Minutes(stop.Open)));
+            if (i > 0 && start - arrival > 120) { keep = i; break; }
+            cursor = start + stop.Minutes;
         }
         if (keep < prefix.Length) Array.Resize(ref prefix, keep);
         return Plan(state, prefix, preserveOrder: -best.Count > keep);

@@ -23,7 +23,8 @@ internal sealed record Trip(string Map, int Open = 600, int Close = 2600, int Mi
         Choice.StartsWith("errand:", StringComparison.Ordinal) && RidgeErrand.At(Map) is { Search: false } trail && trail.Choice == Choice;
     internal bool FarmApproach => Map == "BusStop" && Choice == "event:BusStop" && Note == TownVisit.Approach;
     internal RidgeLanding? Landing { get; init; }
-    internal string? Via => Landing?.Via ?? (FarmApproach ? "Farm" : null);
+    internal string? Via => Landing?.Via ?? (FarmApproach ? "Farm" :
+        Map == "Town" && Choice == "event:Town" && Note == CommunityProgress.FromBusStop ? "BusStop" : null);
     internal bool LastStop => Choice is MineRun.Cavern or MineRun.Mountain;
     internal bool ValidDuration => Choice == SeedRun.Choice
         ? Minutes >= (Map==Highlands.Cave ? 10 : 30) && Minutes<=1080 && Minutes%10==0

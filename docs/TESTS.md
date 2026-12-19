@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.2.59 Arrival-aware routing
+
+- [Priority](../Tests/EntryPriorityChecks.cs) checks the Town conflict from the P34 review, unseen and filtered competitors, alternate keys, protected NPC windows, landing tiles, task instructions and replanning. [Installed data](../Tests/StoryAudit.ps1) checks the Town key order and the journal entrances.
+- [Arrival checks](../Tests/ArrivalChecks.cs) compare exact and automatic plans against 432 independent clock cases. Exercise pickup order, crossing a map en route to a different job, re-entry, a single open tick, a full day and the last possible visit before sleep.
+- [Journal checks](../Tests/JournalEntryChecks.cs) exercise compact and full queues, Community access via the Bus Stop, each dinner year, missing keys and a required pickup. [Letters](../Tests/LetterChecks.cs) and [theater tickets](../Tests/CinemaChecks.cs) distinguish the time an item is obtained from the time a scene can play.
+- **Pending owner test** on a disposable copy. Compare manual instructions and Routes with a competing visit hidden. Approach before and during its window, add a chest detour, then leave after a scene plays. Confirm the new estimate and that no hidden name appears.
+
 ## 1.2.58 Route corrections and growing spaces
 
 - [Lola](../Tests/LolaChecks.cs), [hunts](../Tests/HuntChecks.cs) and [geodes](../Tests/MineralChecks.cs) check closing times, actual ingredients, room to carry them, access after leaving, expired trips, shared descents and required handoffs. Test a completed collection with a missing donation and a ready machine.

@@ -2,14 +2,26 @@
 
 | Field | Current value |
 | --- | --- |
-| Mode | **Planning only**. P34 verification and changes for 1.2.58 are complete. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
+| Mode | **Planning only**. The P34 authorization ends with the 1.2.59 release. Keep the continuous goal stopped. The [file-based rule](../AGENTS.md) applies to every agent. Installation and live testing remain owner-controlled. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.2.58 (`dist/StardewCompanion-1.2.58-AB044802.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `AB044802A465B48663EFF2348A1BD28F0BB76C42BDFD1E2C64547114A96F1A38` |
-| Next action | Await owner testing or a new request. Keep the continuous goal stopped. |
+| Release | Stardew Companion 1.2.59 (`dist/StardewCompanion-1.2.59-A2091C38.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `A2091C38B447049EFBD7E7C83F4C40D8F549F3E6D72D8EEC2EC75043A803BB71` |
+| Next action | Await owner direction. A possible next P34 review is conflicting mail state and friendship keys in older expansion letters. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.2.59 • Arrival-aware routing
+
+The owner authorized this P34 patch, verification and push. The [event reader](../Providers/Events.cs) keeps anonymous time intervals for earlier eligible scenes. [Routes](ROUTES.md#when-to-enter) checks these at the estimated entry after travel, pickups, re-entry and preceding stops. It can wait for a later opening or reject an order that would cross a trigger early. The [journal](../Core/JournalEntry.cs) and Community checklist use the same ordered keys, including when the compact panel skips unrelated maps. Letter triggers, shared stops, ticket purchases and exact landing tiles have separate checks.
+
+The original Town example now rejects a 10:40 arrival from the farm while still allowing 9:50. The Community introduction includes the Bus Stop crossing and allows entry at 1 pm. The installed data also confirmed distinct dinner keys by year and a 5:10 pm beach entry limit.
+
+`pwsh -NoProfile -File Build.ps1 -Package` passed without compiler warnings or errors after correcting two C# 10 syntax incompatibilities. [Checks](TESTS.md#1259-arrival-aware-routing) passed 129,658 assertions including 432 independent clock cases, 287 lifecycle assertions including 22 interrupted scans, 641 event cases, 1,953 paths and all three installed expansion inputs. The [safety audit](SAFETY.md) retained 235 roots, 362 bodies or signatures and 50 review points. Isolated preference checks, both `Tests/Preview.ps1 -Verify` modes and the two-file ZIP verification passed.
+
+`Tests/CompareLoading.ps1 -Baseline v1.2.58 -Rounds 13` with both journal reports matched task IDs, order, first and final update counts, 1,116 journal records, 76 target slots, 66 harvest inputs and 845 grouped or linked examples. Median final times in milliseconds were 78.425 to 79.148 for the panel, 112.920 to 113.173 for the guide and 126.087 to 125.554 for all categories. The benchmark substitutes its own scanner. It does not measure the new compact map reads or farm visibility.
+
+No game launch, real save access or Vortex deployment. Live movement, runtime patch order, custom conditions, simultaneous multiplayer changes and cutscene behavior remain unverified. The planner checks known eligible keys in observed map order and estimates travel. Seven script hooks still lack a matching quest or order definition. The other [conditional review findings](P34-REVIEW.md#existing-behavior-and-conditional-risks) remain open.
 
 ## 1.2.58 • Route corrections and year-round crops
 
