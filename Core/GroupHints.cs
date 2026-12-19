@@ -50,7 +50,7 @@ internal static class GroupHints
                     if (!id.StartsWith("(O)", StringComparison.Ordinal) || id.Length == 3 || carried(id) <= 0) return null;
                     (bring ??= new(StringComparer.Ordinal)).Add(id);
                     break;
-                // The verified Lance and Apples visits require exactly one
+                // The verified Lance, Apples and Sophia visits require one
                 // observed free slot and must lead a trip without pickups.
                 case "c" when route.ReserveSlot && !slot && !clause.Negated &&
                     clause.Arguments.Length == 1 && clause.Arguments[0] == "1":

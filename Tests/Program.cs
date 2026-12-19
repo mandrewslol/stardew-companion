@@ -206,6 +206,8 @@ ApplesSlotChecks.Run(Check);
 ApplesQueueChecks.Run(Check);
 VictorChecks.Run(Check);
 VictorQueueChecks.Run(Check);
+FirstYearChecks.Run(Check);
+FirstYearPriorityChecks.Run(Check);
 LinkedFishChecks.Run(Check);
 SpiritChecks.Run(Check);
 KartChecks.Run(Check);

@@ -74,6 +74,8 @@ $directOrders = New-StringSet
 . "$PSScriptRoot\ApplesEvidence.ps1"
 . "$PSScriptRoot\VictorEvidence.ps1"
 . "$PSScriptRoot\BridgeEvidence.ps1"
+. "$PSScriptRoot\FirstYearEvidence.ps1"
+. "$PSScriptRoot\FirstVineyardEvidence.ps1"
 # Preserve exact case and leading zeros. Patches can reuse an ID across
 # multiple maps or replace a base row, so collect their evidence together.
 $records = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -313,6 +315,22 @@ try {
     Assert-MethodEvidence $preconditions 'DaysPlayed' @('call StardewValley.Game1::get_stats','callvirt StardewValley.Stats::get_DaysPlayed')
     $dayOps=($preconditions.Methods | Where-Object Name -ceq 'DaysPlayed').Body.Instructions
     Assert-Story (($dayOps -join ' ') -match '::get_DaysPlayed.{0,110}: cgt IL_....: ret') 'strict day threshold'
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Game1')) 'get_stats' @(
+        'call StardewValley.Game1::get_player','ldfld StardewValley.Farmer::stats')
+    Assert-MethodEvidence $preconditions 'DayOfMonth' @('ldsfld StardewValley.Game1::dayOfMonth')
+    Assert-MethodEvidence $preconditions 'Weather' @('ldstr sunny','callvirt StardewValley.GameLocation::IsRainingHere')
+    Assert-MethodEvidence $preconditions 'FreeInventorySlots' @('callvirt StardewValley.Farmer::freeSpotsInInventory')
+    $yearOps=($preconditions.Methods | Where-Object Name -ceq 'Year').Body.Instructions
+    Assert-Story (($yearOps -join ' ') -match '::year IL_....: ldc.i4.1 IL_....: ceq IL_....: ret') 'first-year equality'
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Event/DefaultCommands')) 'Mail' @(
+        'callvirt StardewValley.Farmer::hasOrWillReceiveMail','call StardewValley.Game1::addMailForTomorrow')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Dialogue')) 'prepareCurrentDialogueForDisplay' @(
+        'call StardewValley.ItemRegistry::GetData','call StardewValley.ItemRegistry::Create',
+        'callvirt StardewValley.Farmer::addItemToInventoryBool','callvirt StardewValley.Farmer::addItemByMenuIfNecessary')
+    $festivalOps=($game.MainModule.GetType('StardewValley.GameLocation').Methods | Where-Object Name -ceq 'AreStoresClosedForFestival').Body.Instructions
+    Assert-Story (($festivalOps -join ' ') -match '::getStartTimeOfFestival.{0,28}ldc.i4 1900 IL_....: clt') 'only early festivals close shops'
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Event')) 'tryToLoadFestival' @(
+        'callvirt StardewValley.GameLocation::get_Name','ldsfld StardewValley.Game1::timeOfDay')
     Assert-MethodEvidence $preconditions 'NpcVisible' @('call StardewValley.Game1::getCharacterFromName','call StardewValley.NPC::get_IsInvisible')
     Assert-MethodEvidence $preconditions 'MissingPet' @('callvirt StardewValley.Farmer::hasPet','ldfld StardewValley.Farmer::whichPetType',
         'call StardewValley.Extensions.StringExtensions::EqualsIgnoreCase')
@@ -572,7 +590,7 @@ $journalDoors = @{
     WizardHouse = @('112/n seenJunimoNote')
     AnimalShop = @('92/e 91/i 78/t 900 1700')
     SamHouse = @('95/e 93/k 94/t 1800 1950/i 136/y 2','94/e 93/k 95/t 1800 1950/i 136/y 1')
-    Beach = @('739330/t 600 1710/*n spring_2_1')
+    Beach = @('739330/t 600 1710/*n spring_2_1','733330/f Sam 750/w sunny/t 700 1500/z winter/y 1')
 }
 foreach ($place in $journalDoors.Keys) {
     $localScenes = $cm.Load[System.Collections.Generic.Dictionary[string,string]]("Data/Events/$place")
@@ -803,6 +821,11 @@ if ($known['SVE']) {
     Assert-Apples $known['SVE']
     Assert-Victor $known['SVE']
     Assert-Bridge $known['SVE'] $GamePath
+    Assert-FirstYear $known['SVE']
+    Assert-FirstVineyard $known['SVE'] $GamePath
+    $summerEnd = $cm.Load[Collections.Generic.Dictionary[string,string]]('Data/Festivals/summer28')
+    Assert-Story ($summerEnd['conditions'] -ceq 'Beach/2200 2400' -and $baseObjects['621'].Name -ceq 'Quality Sprinkler' -and
+        $baseObjects['745'].Name -ceq 'Strawberry Seeds') 'night festival and first-year reward identities'
 }
 Assert-RidgeForageEvidence $known['RSV'] $baseObjects
 if ($known['RSV']) { Assert-RidgeWalks $known['RSV'] }

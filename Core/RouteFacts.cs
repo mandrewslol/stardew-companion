@@ -148,9 +148,11 @@ internal static class RouteFacts
             (!expanded || festival || !restrictedAccess || map != Emporium.Map ||
              (scene || id == "event:" + ExpandedFish.Store) &&
              (!scene || id != "event:" + ExpandedFish.Store || trip.Minutes != SceneMinutes || trip.Cost != 0))) return null;
-        if (id is "event:"+Townhouse.Start or "event:"+Vineyard.Start && scene &&
+        if (id is "event:"+Townhouse.Start or "event:"+Vineyard.Start or "event:"+FirstYear.Claire && scene &&
             (map!="JojaMart" || !expanded || !restrictedAccess || festival))
             return null;
+        if (id == "event:"+FirstYear.Sophia && (!expanded || !restrictedAccess || festival ||
+            !scene || map != ExpandedFish.River || trip.Minutes != SceneMinutes || trip.Cost != 0)) return null;
         if (trip.Choice==MonsterPlanting.Choice)
         {
             if (!expanded || !restrictedAccess || !MonsterPlanting.Visit(trip,id) ||

@@ -39,6 +39,7 @@ internal sealed record EventFacts(int Year, string Season, int Day, int Time, ui
     public bool AtPondwood { get; init; }
     public bool? WednesdayShopping { get; init; }
     internal int JojaClose { get; init; } = 2200;
+    internal bool EveningJellies { get; init; }
     public string? HotelGuest { get; init; }
 }
 internal sealed record Route(string Map, State State, string Description, string[] Links, string? Person, bool Safe)
@@ -48,6 +49,7 @@ internal sealed record Route(string Map, State State, string Description, string
     internal RidgeLanding? Landing { get; init; }
     internal EntryBlocks? EntryBlocks { get; init; }
     internal bool ReserveSlot { get; init; }
+    internal bool YearOne { get; init; }
     public int Opens { get; init; } = 600;
     public int Closes { get; init; } = 2600;
     public bool RequiresPresence { get; init; }
@@ -249,7 +251,9 @@ internal static class EventRules
                 if (season < 0 || facts.FestivalOn?.Invoke(Seasons[(season + offset / 28) % 4], offset % 28 + 1) != false)
                     return false;
             }
-            else if (facts.Festival != false) return false;
+            else if (facts.Festival != false && !(route.YearOne && facts.EveningJellies &&
+                id is FirstYear.Sophia or FirstYear.Claire && facts.Year == 1 && facts.Season == "summer" && facts.Day == 28))
+                return false;
         }
 
         // The Community Center and development guide owns these specific steps.

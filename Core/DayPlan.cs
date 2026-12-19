@@ -4,17 +4,24 @@ namespace StardewCompanion;
 
 internal static partial class RoutePlanner
 {
-    // Zero sometimes means "available today", including a normal talk or a
-    // repeatable scene window. It isn't evidence that a quest expires tonight.
-    internal static bool Due(Page p) => p.Days == 0 &&
-        p.Subject is Subject.Journal or Subject.Calendar or Subject.Secrets &&
-        !ReviewOnly(p) && p.CartFor == "";
+    // Days describes availability. Only a verified personal scene can use
+    // its separate calendar cutoff as a deadline. Optional visits can have
+    // unknown history even when their live entry has been confirmed.
+    private static bool FirstYearVisit(Page p) => p.Subject == Subject.Events && p.Days == 0 &&
+        p.Active && !p.Excluded && p.Trip is { Entry: true } && p.Id.StartsWith("event:", StringComparison.Ordinal) &&
+        FirstYear.Known(p.Id[6..]) && RouteFacts.Candidate(p);
+
+    internal static bool Due(Page p) => p.Subject == Subject.Events
+        ? p.DueIn == 0 && FirstYearVisit(p)
+        : p.Days == 0 && p.Subject is Subject.Journal or Subject.Calendar or Subject.Secrets &&
+            !ReviewOnly(p) && p.CartFor == "";
     private static bool ReviewOnly(Page p) => p.Trip?.Choice.StartsWith("board:", StringComparison.Ordinal) == true;
     private static bool Advances(Page p) => !ReviewOnly(p) && p.CartFor == "" &&
         !(p.Subject == Subject.Calendar && p.History == History.Unknown);
     internal static int GoalScore(Page p, HashSet<string>? linked) =>
         !Advances(p) ? 0 : (p.Catalogue && p.History == History.Incomplete || linked?.Contains(p.Id) == true ? 1 : 0) +
-            Math.Clamp(p.RouteValue, 0, 32);
+            Math.Clamp(p.RouteValue, 0, 32) +
+            (p.DueIn is >= 1 and <= 3 && FirstYearVisit(p) ? 1 : 0);
 
     private const int IndividualLimit = 10;
     private const int KindLimit = 11;
@@ -160,6 +167,7 @@ internal static partial class RoutePlanner
         var rewards = sharing == null ? null : new SharedGoals.Stop?[n];
         int timed = 0, closing = 0;
         int materials = 0, entries = 0, schedule = 0, afterSchedule = 0, terminal = 0;
+        int vineyard = 0, shop = 0;
         int pond = 0, station = 0, village = 0;
         bool local = Pondwood.Local(state.Origin);
         bool storage = false;
@@ -179,7 +187,12 @@ internal static partial class RoutePlanner
             }
             open[i] = Minutes(trip.Open);
             if (trip.Entry) entries |= 1 << i;
-            if (ExpandedFollowUp.ReservesSlot(page.Id)) schedule |= 1 << i;
+            if (ExpandedFollowUp.ReservesSlot(page.Id))
+            {
+                schedule |= 1 << i;
+                if (page.Id == "event:" + FirstYear.Sophia) vineyard |= 1 << i;
+            }
+            else if (FirstYear.ShopAfterVineyard(page)) shop |= 1 << i;
             if (Pondwood.Local(trip.Map))
             {
                 if (trip.Cost != (local ? 0 : Pondwood.Fare) || !local && (!trip.Entry || !state.Access.PondwoodTrain)) return null;
@@ -297,7 +310,8 @@ internal static partial class RoutePlanner
                 if (taken[i] == capacity[i] || (incompatible[i] & mask) != 0) continue;
                 if (trip.BeforeLeaving && (count != 0 || trip.Map != state.Origin)) continue;
                 if (schedule != 0 && (count > 0 && (schedule & (1 << i)) != 0 ||
-                    (mask & schedule) != 0 && (afterSchedule & (1 << i)) == 0)) continue;
+                    (mask & schedule) != 0 && (afterSchedule & (1 << i)) == 0 &&
+                        ((mask & vineyard) == 0 || (shop & (1 << i)) == 0))) continue;
                 if (pool[i].Hunt is { } hunt && (hunt.Local && count!=0 ||
                     !FieldHunt.From(from==n ? state.Origin : pool[from].Trip!.Map,trip.Map))) continue;
                 if (pool[i].Seeds is { } run && (run.Local && count!=0 ||

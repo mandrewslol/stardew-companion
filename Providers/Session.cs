@@ -254,6 +254,7 @@ internal sealed class Session : IDisposable
         stamp.Add(player.mailReceived.Contains("Island_Resort"));
         foreach (string id in ApplesStory.PersonalVisits) stamp.Add(player.eventsSeen.Contains(id));
         foreach (string id in VictorStory.Personal) stamp.Add(player.eventsSeen.Contains(id));
+        foreach (string id in FirstYear.All) stamp.Add(player.eventsSeen.Contains(id));
         stamp.Add(player.eventsSeen.Contains("2000008"));
         stamp.Add(player.eventsSeen.Contains("2000009"));
         void StarfruitHistory(Farmer farmer)
@@ -589,7 +590,8 @@ internal sealed class Session : IDisposable
         if (Stale() || revision != visibilityRevision) yield break;
         if (scanner.HarvestChanged() || scanner.GuildChanged() || scanner.RidgePathsChanged() ||
             scanner.EmporiumChanged() || scanner.VineyardChanged() || scanner.StoreChanged() || scanner.LedgerChanged() ||
-            scanner.StarfruitChanged() || scanner.ApplesChanged() || scanner.VictorChanged())
+            scanner.StarfruitChanged() || scanner.ApplesChanged() || scanner.VictorChanged() ||
+            scanner.FirstYearChanged() || scanner.FirstVineyardChanged())
         {
             dirty = true;
             yield break;

@@ -667,7 +667,8 @@ internal static partial class RouteTravel
 
         if (firstStop >= 0 && ExpandedFollowUp.ReservesSlot(pages[firstStop].Id))
             for (int i = 0; i < n; i++)
-                if (i != firstStop && !AfterSchedule(pages[i])) return null;
+                if (i != firstStop && !AfterSchedule(pages[i]) &&
+                    !(pages[firstStop].Id == "event:" + FirstYear.Sophia && FirstYear.ShopAfterVineyard(pages[i]))) return null;
         string? first = null, second = null;
         foreach (var map in pickupMaps)
         {

@@ -11,6 +11,10 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 
 ### One stop, several goals
 
+To follow first-year visits, enable Events and Relationships and select the people you want in F8. Expanded visits also require Secrets. A visit can show its last date and get priority as that day approaches. The guide can point you to an earlier visit or a friendship requirement while there’s still time. You can skip these optional scenes and still reach Perfection.
+
+Two visits at the same entrance may need separate trips. Check the updated list after the first scene. For a visit that needs an empty backpack slot, leave room until you arrive. A shop visit can follow on the same afternoon if the door will still be open.
+
 If you opt into a character’s hidden visits, Routes can delay a trip through Town to preserve a scene you could lose. Read the first step before taking a minecart or leaving a building. A warning can still apply when the visit itself is out of season. Skipping a stop for today keeps that protection. To give up the visit, dismiss it in the guide. Turn Routes off to choose the order yourself.
 
 Some Expanded friendship stories start independently. Enable Secrets, Events and Relationships and select the character in F8 to follow them. If an earlier event plays first, leave and re-enter when the checklist updates. When the first stop needs backpack space, do it before collecting supplies. If the character offers a choice with a friendship cost, check the steps before entering.

@@ -38,6 +38,12 @@ try {
     Assert-PlayerWarps ArchaeologyHouse '3 15 Town 101 90'
     Assert-TileAction Mine 23 9 'Mine'
     Assert-PlayerWarps Mountain '54 4 Mine 18 13'
+    Assert-PlayerWarps Town '54 110 Beach 38 0','81 -1 Mountain 15 40','-1 90 Forest 118 25'
+    Assert-PlayerWarps Beach '38 -1 Town 54 108'
+    Assert-PlayerWarps Mountain '15 41 Town 81 0','-1 13 Backwoods 49 14'
+    Assert-PlayerWarps Backwoods '50 13 Mountain 0 13'
+    Assert-PlayerWarps Farm '41 65 Forest 68 0'
+    Assert-PlayerWarps Forest '120 25 Town 0 90','68 -1 Farm 41 64'
     Assert-PlayerWarps Mine '18 14 Mountain 54 5'
     Assert-TileAction Beach 30 33 'LockedDoorWarp 5 9 FishShop 900 1700'
     Assert-TileAction FishShop 4 3 'WarpBoatTunnel'
@@ -52,6 +58,13 @@ try {
         [xml]$beach=[IO.File]::ReadAllText((Join-Path $maps 'Beach.tmx'))
         [xml]$summit=[IO.File]::ReadAllText((Join-Path $maps '../NewLocations/AdventurerSummit.tmx'))
         [xml]$mountain=[IO.File]::ReadAllText((Join-Path $maps 'Mountain.tmx'))
+        [xml]$forest=[IO.File]::ReadAllText((Join-Path $maps 'Forest.tmx'))
+        $forestExits = $forest.SelectSingleNode('/map/properties/property[@name="Warp"]').value
+        if ($beach.SelectSingleNode('/map/properties/property[@name="Warp"]').value -cnotmatch '\b38 -1 Town 58 115\b' -or
+            $forestExits -cnotmatch '\b120 25 Town 0 90\b' -or $forestExits -cnotmatch '\b68 -1 Farm 41 64\b' -or
+            $mountain.SelectSingleNode('/map/properties/property[@name="Warp"]').value -cnotmatch '(?:^| )-1 13 Backwoods 49 14\b') {
+            throw 'Review Expanded return paths on public first visits.'
+        }
         $edits=[IO.File]::ReadAllText((Join-Path $maps '../../../code/Locations/MapPatches.json'))
         if ($mountain.SelectSingleNode('/map/properties/property[@name="Warp"]').value -cnotmatch '\b79 -1 Custom_AdventurerSummit 32 41\b' -or
             $summit.SelectSingleNode('/map/properties/property[@name="Warp"]').value -cnotmatch '\b32 43 Mountain 79 1\b.*\b19 14 Mine 18 13\b' -or
@@ -75,6 +88,9 @@ try {
         }
         foreach ($file in 'Town.tmx','Town_Joja.tmx') {
             [xml]$town = [IO.File]::ReadAllText((Join-Path $maps $file))
+            $outdoors = $town.SelectSingleNode('/map/properties/property[@name="Warp"]').value
+            if ($outdoors -cnotmatch '\b58 116 Beach 38 0\b' -or $outdoors -cnotmatch '\b81 -1 Mountain 15 40\b' -or
+                $outdoors -cnotmatch '(?:^| )-1 90 Forest 118 25\b') { throw "Review first visits in $file" }
             $door = $town.SelectSingleNode('//object[@x="720" and @y="1120"]/properties/property[@name="Action"]')
             if ($door.value -cne 'LockedDoorWarp 14 24 Saloon 1200 2400') { throw "Review Saloon entrance in $file" }
             $path = '//object[@x="1616" and @y="1424"]/properties/property[@name="Action"]'

@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.22 (`dist/StardewCompanion-1.3.22-EF338D9E.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `EF338D9E9A1D2244F87A77BB5DCF4FFDEF731397BCC7EF4CAADF20B8FF9648AD` |
-| Next action | Continue P34 with 1.3.23. Check the first-year windows for Sam and the six Expanded visits in docs/research/EXPANDED.md. Reproduce the missing Lewis Farm 1000036 suggestion, overlap with Andy 1111101 and stale year-two seasonal reminders. Verify the exact installed keys, live queue, personal eligibility and optional status. |
+| Release | Stardew Companion 1.3.23 (`dist/StardewCompanion-1.3.23-334648F5.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `334648F58EE60A9969B41E215BDD56FB377AB706A4A9E5266A2758693C38A00B` |
+| Next action | Continue P34 with 1.3.24. Verify three remaining first-year Expanded Town opportunities for Leah and Morris, personal versus shared branch conditions, queues and the later conversation reward. Check the downstream JojaMart visit independently. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.23 • First-year visits
+
+Reproduced a missing late-spring Farm visit and a Summer 28 trip that lost a final vineyard entry. [Seven visits](../Core/FirstYear.cs) now use the [installed conditions](research/EXPANDED.md#first-year-visits), personal history, entrance order and individual deadlines. The [scanner](../Providers/FirstYear.cs) rechecks points, days, slots, festival and map access. [Day planning](../Core/DayPlan.cs) can visit the vineyard before the shop on the same afternoon. Optional visits expire without counting as complete. Follow can suggest a confirmed earlier step while there is time.
+
+[Verification](TESTS.md#1323-first-year-visits) passed 162,780 offline checks, 703 lifecycle assertions including 22 interrupted scans, 664 event cases, 1,953 paths, installed script and map checks, the read-only audit (237 roots and 364 bodies), previews and packaging. Preserved 1,116 records, phases and postings, 430 earlier-scene references and 845 grouped or linked examples. Seven pairs per profile matched 1.3.22 on benchmark task IDs and order. Median panel, guide and full times were 81.16 → 81.76, 121.74 → 122.32 and 135.01 → 135.51 ms using the substitute scanner.
+
+No game launch, save test or deployment. Live co-op, patch order, dialogue rewards, exits and travel times need owner testing. Routes cannot forecast rain and avoids recommending a friendship detour on the last day. Independent research found three more first-year Town opportunities and a possible later conversation reward.
 
 ## 1.3.22 • Missable friendship visits
 

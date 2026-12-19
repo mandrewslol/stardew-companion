@@ -39,6 +39,7 @@ internal sealed record ExpandedFollowUp(string Id, string Map, string Title, str
     {
         "event:" + Schedule or "event:" + Wand => "Farm",
         "event:" + ApplesStory.Meeting => ForestVisits.West,
+        "event:" + FirstYear.Sophia => ExpandedFish.River,
         _ => null
     };
 

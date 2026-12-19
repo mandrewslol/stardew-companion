@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.23 First-year visits
+
+- Verify the [event keys and reward evidence](../Tests/FirstYearEvidence.ps1), [vineyard layouts](../Tests/FirstVineyardEvidence.ps1), public exits and Summer 28 festival conditions against local files. Check the year, personal stats, item and shop behavior from assembly metadata without invoking game logic.
+- Sweep [all 112 dates and final-day departures](../Tests/FirstYearChecks.cs) for seven visits. Include a farmer without friendship data, a competing Farm entry, weather, skipped days, multiple keys, an unreadable event, an expired pin and a stale session.
+- Compare [both visit orders](../Tests/FirstYearPriorityChecks.cs) from Town at 14:00 on Summer 28. Check the vineyard first, shop hours, a full inventory, a late start, and the same events without an imminent deadline. Leave unrelated one-slot stops protected.
+- Pending owner check on a disposable farm. Verify personal gates with a guest, two separate Farm entries, the vineyard return location and the live door on the festival afternoon. Repeat after changing filters, then verify expiration on a later date.
+
 ## 1.3.22 Missable friendship visits
 
 - Compare the [installed scripts](../Tests/VictorEvidence.ps1), dialogue branches and 1.6.15 fork handling. Check [both Town layouts](../Tests/BridgeEvidence.ps1), construction, conditional exits and the ordinary house door. Inspect the effective queue on a farmer with different history from the host.

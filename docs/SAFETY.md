@@ -1,4 +1,6 @@
-# Save safety and mod compatibility for 1.3.22
+# Save safety and mod compatibility for 1.3.23
+
+First-year advice reads the current farmer’s days played, seen events, friendship and free backpack space. It checks loaded entrances and the evening festival record again before publishing. It never runs a festival, dialogue, mail command or reward action. In particular, displaying a line of game dialogue can consume randomness and give items. The guide uses its own descriptions and treats current stock separately from event history.
 
 Town crossing advice uses the farmer’s existing event records, friendship points, loaded map layers, tile properties and warp definitions. The scanner rechecks observed access and points before publishing. No door action, warp, event check or dialogue is invoked. Waiting changes the proposed itinerary only. It cannot prevent a player from entering an area.
 

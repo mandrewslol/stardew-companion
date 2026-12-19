@@ -85,6 +85,9 @@ internal sealed partial class Scanner
                 hidden: true, links: links.ToArray(), source: scene.Pack, guideOnly: true, pack: scene.Pack,
                 catalogue: true, optionalGoal: lostStart, hint: fishing, goalSteps: fishing.Length > 0 &&
                     id == ExpandedFish.Town ? ExpandedFish.Earlier(p.eventsSeen.Contains) : null);
+            if (FirstYear.OffDay(id, day, unreadableClaire || Partial) && ExpandedRoutesInstalled())
+                Pages[^1] = FirstYear.Guide(Pages[^1], id, Game1.year, season, day, time, JojaClose(),
+                    p.eventsSeen.Contains, who => p.friendshipData.TryGetValue(who, out var friend) ? friend.Points : null, dormant: true);
             if (++count % 20 == 0) yield return 0;
         }
         yield return 0;
