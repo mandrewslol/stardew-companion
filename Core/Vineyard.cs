@@ -114,7 +114,7 @@ internal static class Vineyard
         host && !dismissed && seen(ExpandedFollowUp.Deed) && mail(Repair) && !seen(Night) && !seen(Inside) &&
         verified;
 
-    internal static bool Reference(Page p) => p.GuideOnly && p.Id is "event:746153082" or "event:746153083" or
+    internal static bool Reference(Page p) => p.GuideOnly && p.Id is "event:7776011" or "event:746153082" or "event:746153083" or
         "event:746153086" or "event:908090" && (p.GoalSteps is { Length: > 0 } || p.Locked == NoChoice);
 
     internal static Page Guide(Page page, CommunityBranch branch, bool host, Func<string, bool> seen,
@@ -141,7 +141,7 @@ internal static class Vineyard
             case Choice:
                 Prior("908075");
                 Prior("7776010");
-                tip = "After both personal visits, enter the farm on a dry day. Restoring the vineyard changes where Apples lives. The choice is yours.";
+                tip = "After both personal visits, enter the farm on a dry day. Restoring the vineyard can replace the original entrance for everyone. Check for unfinished visits first. The choice is yours.";
                 break;
             case Restore:
                 links.Add("event:" + Choice);

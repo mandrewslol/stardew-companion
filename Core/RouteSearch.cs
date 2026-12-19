@@ -289,6 +289,7 @@ internal static partial class RoutePlanner
     private static int Earliest(TravelState state, Page page)
     {
         var trip = page.Trip!;
+        if (state.FreeSlots <= 0 && ExpandedFollowUp.ReservesSlot(page.Id)) return int.MaxValue;
         if (!RouteFacts.Fits(trip, state.Time, state.Gold) || !RidgeLanding.Allowed(state,page)) return int.MaxValue;
         int walk = RouteTravel.Approach(state.Origin, trip, state.Access);
         int start = page.EntryStart(StartMinute(trip, state.Time, walk));

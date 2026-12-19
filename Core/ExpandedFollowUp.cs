@@ -33,7 +33,16 @@ internal sealed record ExpandedFollowUp(string Id, string Map, string Title, str
                 "order-guide:MorrisTod3", "event:746153085")
         };
 
-    internal static bool ReservesSlot(string pageId) => pageId is "event:" + Schedule or "event:" + Wand;
+    // Only the verified entry map may use the reserved slot. Apples needs
+    // space to trigger the meeting even though the scene awards no item.
+    internal static string? SlotMap(string pageId) => pageId switch
+    {
+        "event:" + Schedule or "event:" + Wand => "Farm",
+        "event:" + ApplesStory.Meeting => ForestVisits.West,
+        _ => null
+    };
+
+    internal static bool ReservesSlot(string pageId) => SlotMap(pageId) != null;
 
     // A missing patch can leave only the catalogue visible. Explain both
     // unlock paths there without lengthening the steps of an eligible trip.

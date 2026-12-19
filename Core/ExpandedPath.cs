@@ -68,7 +68,7 @@ internal readonly record struct ExpandedPath(bool Community, bool Joja, bool Per
         return matching ? page : Exclude(page, OtherPath);
     }
 
-    private static Page Exclude(Page page, string reason)
+    internal static Page Exclude(Page page, string reason)
     {
         if (page.History == History.Complete) return page with { OptionalGoal = true };
         return page with

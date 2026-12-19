@@ -71,6 +71,7 @@ $directOrders = New-StringSet
 . "$PSScriptRoot\VineyardEvidence.ps1"
 . "$PSScriptRoot\JojaDayEvidence.ps1"
 . "$PSScriptRoot\StarfruitEvidence.ps1"
+. "$PSScriptRoot\ApplesEvidence.ps1"
 # Preserve exact case and leading zeros. Patches can reuse an ID across
 # multiple maps or replace a base row, so collect their evidence together.
 $records = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
@@ -433,6 +434,15 @@ try {
         'ldstr 31','callvirt StardewValley.Farmer::set_hasMagnifyingGlass','callvirt StardewValley.Farmer::removeQuest')
     Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Preconditions')) 'Tile' @(
         'ldsfld StardewValley.Game1::xLocationAfterWarp','ldsfld StardewValley.Game1::yLocationAfterWarp')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.GameLocation')) 'startEvent' @(
+        'call StardewValley.GameLocation::get_NameOrUniqueName','call StardewValley.Game1::getLocationRequest',
+        'stfld StardewValley.Event::exitLocation')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Game1')) 'eventFinished' @(
+        'ldfld StardewValley.Event::exitLocation','call StardewValley.Game1::warpFarmer')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Event')) 'endBehaviors' @(
+        'ldstr dialogue','call StardewValley.Event::exitEvent')
+    Assert-MethodEvidence ($game.MainModule.GetType('StardewValley.Event')) 'changeLocation' @(
+        'call StardewValley.Game1::getLocationRequest','call StardewValley.Game1::warpFarmer')
     $person = $game.MainModule.GetType('StardewValley.NPC')
     $donate = $game.MainModule.GetType('StardewValley.SpecialOrders.Objectives.DonateObjective')
     Assert-MethodEvidence $donate 'GetAcceptCount' @(
@@ -783,6 +793,7 @@ if ($known['SVE']) {
     Assert-Vineyard $known['SVE']
     Assert-JojaDay $known['SVE']
     Assert-Starfruit $known['SVE']
+    Assert-Apples $known['SVE']
 }
 Assert-RidgeForageEvidence $known['RSV'] $baseObjects
 if ($known['RSV']) { Assert-RidgeWalks $known['RSV'] }

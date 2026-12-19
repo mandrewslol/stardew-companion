@@ -226,6 +226,13 @@ Also compare player control and panel timing separately. Try F8 → Hidden at no
 
 A normal game save changes file contents. Never interpret a hash mismatch after normal saving as proof of a companion write, or a matching hash as a universal guarantee.
 
+## 1.3.21 Independent friendship stories
+
+- Run the [personal and network checks](../Tests/ApplesChecks.cs) against all eleven visits. Vary the prior scene, relationship threshold, weather, map, branch and access. Check both portal keys and verify the scoped F8 path with secrets and focused people toggled. A shared benefit must leave another farmer's personal steps intact.
+- Check [entrance conflicts](../Tests/ApplesQueueChecks.cs) and [backpack space](../Tests/ApplesSlotChecks.cs). Compare 17:00 and 17:10, a changed bag, a stored delivery, a carried delivery and a competing farm visit. A temporary conflict must never turn into a permanent prerequisite.
+- The [installed data checks](../Tests/ApplesEvidence.ps1) complement [the later vineyard keys](../Tests/VineyardEvidence.ps1). Check dialogue effects, portal alternatives, personal schedule changes, the shared power and base price, and the separate item listing. The lifecycle fixture replaces personal records without changing their count and invalidates an unpublished route when the observation changes.
+- Pending live check on a disposable farm. Compare a guest and host, an entrance before and after the next content refresh, and leaving a scene with an ordinary dialogue ending. Check the return map, the first remaining job and both players' F8 entries. Keep the choice under player control.
+
 ## 1.3.20 Shared vineyard donations
 
 - [Story and guide](../Tests/StoryOrderChecks.cs) cover both Forest alternatives, the host's personal prerequisites, the separate reward flag, a missing follow-up, closed history, F8 scope and spoiler settings. The [installed map checks](../Tests/StarfruitEvidence.ps1) verify five overlays, both landings and the path to the real plaque.

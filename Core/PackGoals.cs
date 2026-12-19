@@ -28,6 +28,23 @@ internal static class PackGoals
             History: status, Place: place, Source: pack, Hidden: true, Links: links.Distinct().ToArray(),
             GuideOnly: true, Pack: pack, Current: current, Target: target, Catalogue: true);
 
+    // Shared benefit, personal story. A later letter or the decision to
+    // change the vineyard is never required to unlock the price change.
+    internal static Page? StarfruitMastery(CommunityBranch branch, ApplesStory.Progress progress)
+    {
+        if (branch != CommunityBranch.Open || !progress.Unlocked || !progress.Loaded) return null;
+        const string visit = "event:" + ApplesStory.Mastery;
+        bool done = progress.SharedMastery;
+        var page = Guide("SVE", "starfruit", "Starfruit Mastery", Vineyard.Original, new[]
+        {
+            done ? "A farmer has already seen the qualifying vineyard scene." :
+                "Any farmer can unlock this. Start the eight-heart story with Apples in Forest West, then continue through ten hearts.",
+            "After the return from Junimo Woods, ordinary Starfruit has a base price of 825g once the change applies.",
+            "The farmhouse news, the roommate item and vineyard restoration are separate. None is needed for the price change."
+        }, done ? History.Complete : History.Incomplete, done ? 1 : 0, 1, new[] { visit });
+        return Via(page with { OptionalGoal = true }, "Check your friendship with Apples and the original vineyard entrance.", visit);
+    }
+
     // RSV 2.5.17. The retrieval flags reset on the first day of a season.
     // Only matching pedestals and the host's opened-portal flag prove progress.
     internal sealed record Offering(int X, int Y, string Item, string Flag, string How);

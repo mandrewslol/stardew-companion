@@ -84,6 +84,9 @@ internal static partial class RoutePlanner
             for (int j = 0; j < i; j++)
                 if (pages[j].Id == page.Id) return null;
             if (page.Trip is not { } trip || trip.Cost < 0) return null;
+            // The scene parser already required a free slot. A later
+            // backpack observation can invalidate that earlier proof.
+            if (state.FreeSlots <= 0 && ExpandedFollowUp.ReservesSlot(page.Id)) return null;
             if (!RidgeLanding.Allowed(state,page)) return null;
             if (Volcano.Attempt(page) && (state.Partial || !state.Items.Complete ||
                 !Volcano.Allowed(page,state.Origin,state.Access))) return null;

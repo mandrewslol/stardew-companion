@@ -8,12 +8,33 @@ internal sealed partial class Scanner
 {
     private MarlonSupplies? guildTally;
     private bool singleTroutVisit;
+    private ApplesStory.Progress? applesScan;
+
+    private ApplesStory.Progress ReadApples()
+    {
+        p.friendshipData.TryGetValue("Apples", out var friend);
+        bool unlocked = p.eventsSeen.Contains(StarfruitStory.Unlock) || Game1.MasterPlayer.eventsSeen.Contains(StarfruitStory.Unlock);
+        bool active = unlocked && Game1.characterData.ContainsKey("Apples");
+        bool slot = active && p.eventsSeen.Contains("7776001") && !p.eventsSeen.Contains(ApplesStory.Meeting) &&
+            p.MaxItems > p.Items.Count(item => item != null);
+        return new(unlocked, active, friend?.Points, friend?.Status == FriendshipStatus.Friendly,
+            slot ? 1 : 0, active && Utility.HasAnyPlayerSeenEvent(ApplesStory.Mastery));
+    }
+
+    internal bool ApplesChanged()
+    {
+        if (applesScan is not { } before) return false;
+        try { return before != ReadApples(); }
+        catch (Exception ex) { Error("friendship visits", ex); return true; }
+    }
+
     private IEnumerable<int> Events()
     {
         if (!full && journalEntries == null) yield break;
         // A repaired minecart or boat doesn't grant access to every map in that region.
         bool Visited(string map) => p.locationsVisited.Contains(map) || Game1.currentLocation?.Name == map;
         bool sve = Mod("FlashShifter.StardewValleyExpandedCP");
+        if (full && sve && ExpandedRoutesInstalled()) applesScan = ReadApples();
         bool rsv = Mod("Rafseazz.RSVCP");
         if (rsv && p.mailReceived.Contains(RidgeVisits.Booked))
         {
@@ -290,6 +311,9 @@ internal sealed partial class Scanner
                     if (sve && StarfruitStory.Known(id))
                         route = StarfruitStory.Arrival(route, facts, id, key, StarfruitStoryInstalled(),
                             communityBranch, sceneOrigin, ReadTravelAccess());
+                    if (sve && ApplesStory.Known(id))
+                        route = ApplesStory.Arrival(route, facts, id, key, applesScan.HasValue,
+                            communityBranch, applesScan.GetValueOrDefault(), sceneOrigin, ReadTravelAccess());
                     if (route.State is State.Now or State.Today)
                         triggers[route] = viaFarm || entry.HasRouteGate || route.RequiresPresence
                             ? entry.Conditions : Array.Empty<StoryCache.Clause>();
@@ -354,6 +378,8 @@ internal sealed partial class Scanner
                 best = Vineyard.Verify(best, id, variants, unparsed?.Contains(id) == true);
             if (!seen && sve && StarfruitStory.Known(id))
                 best = StarfruitStory.Verify(best, id, variants, unparsed?.Contains(id) == true);
+            if (!seen && sve && ApplesStory.Known(id))
+                best = ApplesStory.Verify(best, id, variants, unparsed?.Contains(id) == true, access(best.Map));
             if (sve && id == ExpandedFish.Beach)
                 singleTroutVisit = variants.Count == 1 && best.Map == "Beach" && unparsed?.Contains(id) != true;
             // The pack's town token lives outside the key. Check the same
@@ -836,6 +862,7 @@ internal sealed partial class Scanner
         if (!sve) return (null, null);
         if (Vineyard.Title(id) is { } vineyard) return (vineyard, "SVE");
         if (StarfruitStory.Title(id) is { } apples) return (apples, "SVE");
+        if (ApplesStory.Title(id) is { } friendship) return (friendship, "SVE");
         if (id == ExpandedFish.Farm) return ("Willy's fishing visit", "SVE");
         if (id == ExpandedFish.Town) return ("A fishing discovery", "SVE");
         if (ExpandedFollowUp.Visits.TryGetValue(id, out var visitData)) return (visitData.Title, "SVE");
@@ -870,7 +897,6 @@ internal sealed partial class Scanner
             "908072" => "Grove entrance",
             "908073" => "Guild connection",
             "908074" => "Farm connection",
-            "908075" => "Vineyard connection",
             Badlands.Unlock => "Open the northeast portal",
             LegendaryTrio.Invite => "Marlon's invitation",
             LegendaryTrio.Meeting => "Late Guild meeting",
@@ -890,7 +916,6 @@ internal sealed partial class Scanner
             ForestVisits.FirstSpring => "Record a first visit",
             "908076" or "908077" => "Grove connection",
             "1000007" => "Abigail's visit",
-            "7776008" => "Visit with Apples",
             Pondwood.Unlock => "Open the Pondwood train",
             Pondwood.Arrival => "Record a train arrival",
             "3691374" or "3691375" or "3691376" or "SVE.Scarlett.10heart.p2" or "SVE.Scarlett.14heart.p2" => "Visit with Scarlett",

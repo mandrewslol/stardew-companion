@@ -61,8 +61,8 @@ The [Junimo Woods guide](https://stardewvalleyexpanded.wiki.gg/wiki/Junimo_Woods
 | Start | `OtherEvents/SpecialOrder.json` lines 1068–1090 require the host, 191393, 1000037 and **more than 138 days played** for farmhouse scene 77759254 between 06:00 and midnight. Compare days played 138 and 139 directly. The [FAQ](https://stardewvalleyexpanded.wiki.gg/wiki/Frequently_Asked_Questions) and [quest list](https://stardewvalleyexpanded.wiki.gg/wiki/Quests) give approximate timing. The installed key and `Core/EventRules.cs` determine the boundary. |
 | Order | The host visits the vineyard for 77759294, then the Forest for 7775926. The two Forest variants cover both seen and unseen 908078. Requiring the Badlands first would create a circular dependency. The order requests 200 ordinary Starfruit at the vineyard deposit tile. Check existing stock, indoor planting and the actual counter. See lines 1014–1043. |
 | Unlock | After the ApplesNowHappy flag, the host advances through farmhouse 7775925 and vineyard 7775927, lines 1101–1134. The pack root `content.json` lines 448–449 defines ApplesHere as **current player or host** having 7775927. `NPCs/Apples.json` lines 4–31 conditionally adds the character. A merged character key alone cannot prove this unlock or another farmer's cutscene. |
-| Friendship | `NPCs/Apples.json` lines 369–455 split the arc. 7776001 → 7776002 → 7776003, the 1,500-point 7776004 → 7776005, and the 2,000-point 7776006 → 7776007 are distinct entry requirements. The 2,500-point Forest scene 77760017 needs 7776007 and closes after 7776008. The Woods scene 7776008 then leads to 7776009 and 7776010. Numeric ordering would put 77760017 in the wrong place. |
-| Choice | Lines 542–602 require both 908075 and 7776010 for the dry-day farm decision 7776011. Only the repair choice supplies PlayerWantsAuroraVineyard for 7776012. Never require that ending to finish the ordinary farm route. |
+| Friendship | The [personal branches](#apples-friendship-and-shared-rewards) start independently at 500, 1,500 and 2,000 points. The ten-heart visits continue the 2,000-point branch. |
+| Choice | `NPCs/Apples.json` lines 542–602 require both 908075 and 7776010 for the dry-day farm decision 7776011. Only the repair choice supplies PlayerWantsAuroraVineyard for 7776012. Never require that ending to finish the ordinary farm route. |
 
 ### Joja
 
@@ -93,6 +93,22 @@ Reviewed December 19 for 1.3.20 against Expanded 1.15.11 and Stardew Valley 1.6.
 **What counts.** The installed [game method checks](../../Tests/StoryAudit.ps1) cover the tag test, acceptance limit, donation recount and confirmation. Partial deposits can count. Use the order's current count out of 200. A filled counter, team completion, the host's received reward flag and the follow-up scene are separate observations. The host's farmhouse scene requires the outer flag and a live entry. A guest who helped fill the box cannot trigger it.
 
 **Growing the balance.** The [base crop calendar](https://stardewvalleywiki.com/Starfruit) agrees with the installed crop data for seed 486. Summer 15 allows 13 growing nights through Summer 28. Check the merged crop rules and accessible year-round sites. Offset planned sowing by one unit per viable plant. Keep the full outstanding order for inventory and cart comparisons. Never use a forecast as a delivery or reward.
+
+### Apples friendship and shared rewards
+
+Reviewed December 19 for 1.3.21. The installed [friendship checks](../../Tests/ApplesEvidence.ps1) and [vineyard checks](../../Tests/VineyardEvidence.ps1) cover Expanded 1.15.11. Once Apples is available, the character counts toward friendship Perfection and cannot be romanced (`NPCs/Apples.json` lines 4–31). Each visit below checks the individual farmer.
+
+| Branch | Entry requirements in `NPCs/Apples.json` |
+| --- | --- |
+| Two and four hearts, lines 365–387 | Forest West 7776001 records a silent visit at 500 points. After that record, 7776002 needs a new sunny entry from 06:00 to 17:00 and one free slot. The script awards 50 friendship. Forest West 7776003 needs 7776002, 1,000 points and the same sunny hours. Agreeing to play adds 30 points. Declining costs 125. |
+| Six hearts, lines 390–401 | Sunny farm visit 7776004 requires 1,500 points. It opens 7776005 in the original vineyard. |
+| Eight and ten hearts, lines 423–455 and 538–545 | Forest West 7776006 requires 2,000 points and opens vineyard 7776007. Cindersap Forest 77760017 requires 7776007 and 2,500 points. Junimo Woods 7776008 checks 77760017 and 2,500 points, then closes 77760017. Vineyard 7776009 follows the Woods visit. Farmhouse 7776010 requires personal 7776009. |
+
+**Where the visit ends.** In the [published scene definitions](https://github.com/FlashShifter/StardewValleyExpanded/blob/master/Stardew%20Valley%20Expanded/%5BCP%5D%20Stardew%20Valley%20Expanded/code/NPCs/Apples.json#L367-L545), the story sometimes moves between rooms. For the installed meeting 7776002, the entry is Forest West. Stardew Valley 1.6.15 `GameLocation.startEvent` initializes an unset exit to the starting location (IL 001e–003c). `Event.changeLocation` moves the scene without replacing that exit. The ordinary dialogue ending in `Event.endBehaviors` reaches `exitEvent`, and `Game1.eventFinished` reads the exit and warps the farmer. See the [installed method checks](../../Tests/StoryAudit.ps1). Special exits and skipping a scene need separate evidence.
+
+**Shared rewards.** Any farmer's 7776009 sets ordinary Starfruit's base price to 825g, unlocks Starfruit Mastery when Apples is available and enables one 80,000g Super Starfruit listing at the purple Junimo shop. The farmhouse notice is a separate event. The listing cannot confirm current stock. The roommate item is excluded from shipping. See `NPCs/Apples.json` lines 458–470, `Items/Powers.json` lines 139–156, `Shops/SVE/PurpleJunimoVendor.json` lines 39–46 and `Items/Objects.json` lines 1741–1758.
+
+**Portal and schedules.** Original vineyard scene 908075 requires personal 908072 and either the Friendly relationship patch or 10 friendship **points**. Another farmer can already have opened the portal (`OtherEvents/EnchantedGrove.json` lines 554–568 and 623–642). Pack-root `content.json` line 1508 includes three schedules under `Assets/CharacterFiles/Schedules/Apples/`. Their opening conditions use ApplesHere and personal scenes 7776006 and 7776012. The Junimo Woods home follows personal 7776012, while the tree there uses any farmer's 7776012 (`NPCs/Apples.json` lines 645–692). A map edit alone cannot establish a farmer's progress or Apples's current position.
 
 ### Store hours, ledger stock and handoffs
 

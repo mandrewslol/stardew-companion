@@ -252,7 +252,7 @@ internal sealed class Session : IDisposable
         stamp.Add(player.eventsSeen.Contains(Townhouse.Update));
         stamp.Add(player.mailReceived.Contains(Townhouse.Theater));
         stamp.Add(player.mailReceived.Contains("Island_Resort"));
-        stamp.Add(player.eventsSeen.Contains("908075"));
+        foreach (string id in ApplesStory.PersonalVisits) stamp.Add(player.eventsSeen.Contains(id));
         void StarfruitHistory(Farmer farmer)
         {
             stamp.Add(farmer.eventsSeen.Contains("1000037"));
@@ -267,7 +267,6 @@ internal sealed class Session : IDisposable
         StarfruitHistory(player);
         if (!ReferenceEquals(player, Game1.MasterPlayer)) StarfruitHistory(Game1.MasterPlayer);
         stamp.Add(player.team.completedSpecialOrders.Contains(StarfruitOrder.Key));
-        stamp.Add(player.eventsSeen.Contains("7776010"));
         stamp.Add(player.eventsSeen.Contains(Vineyard.Choice));
         stamp.Add(player.eventsSeen.Contains(Vineyard.Restore));
         stamp.Add(player.eventsSeen.Contains(Vineyard.Town));
@@ -585,7 +584,7 @@ internal sealed class Session : IDisposable
         if (Stale() || revision != visibilityRevision) yield break;
         if (scanner.HarvestChanged() || scanner.GuildChanged() || scanner.RidgePathsChanged() ||
             scanner.EmporiumChanged() || scanner.VineyardChanged() || scanner.StoreChanged() || scanner.LedgerChanged() ||
-            scanner.StarfruitChanged())
+            scanner.StarfruitChanged() || scanner.ApplesChanged())
         {
             dirty = true;
             yield break;

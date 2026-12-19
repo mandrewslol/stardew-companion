@@ -220,6 +220,8 @@ internal sealed partial class Scanner
                     var page = Emporium.Guide(path.Review(Pages[i]), communityBranch, !path.Farmhand,
                         layoutUnlocked, path.PersonalJoja, seen);
                     page = Vineyard.Guide(page, communityBranch, !path.Farmhand, seen, mail, protect, vineyardOrder);
+                    if (applesScan is { } apples)
+                        page = ApplesStory.Guide(page, communityBranch, apples, seen);
                     Pages[i] = starfruit ? StarfruitStory.Guide(page, communityBranch, !path.Farmhand, seen,
                         applesReward, applesOrder, applesDone) : page;
                 }

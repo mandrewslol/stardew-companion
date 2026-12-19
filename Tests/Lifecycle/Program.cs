@@ -410,6 +410,7 @@ foreach (bool seen in new[] { false, true })
 foreach (string gate in new[] { "69069247", "1056732", "75160260", "75160264", "6665290", "6665291",
     "6665292", "6665293", "6665294", "6665295", "6665296", "6665297", "5553210", "5553213", "5553214",
     "746153081", "908091", "8050109", "908072", "6663408", "Island_Resort", "ccMovieTheaterJoja", "191393",
+    "7776001", "7776002", "7776003", "7776004", "7776005", "7776006", "7776007", "77760017", "7776008", "7776009",
     "908075", "7776010", "7776011", "7776012", "746153082", "746153083", "746153084", "746153085",
     "746153086", "746153087", "908090", "PlayerWantsAuroraVineyard", "PlayerWillBuyAuroraVineyard",
     "AuroraVineyardDeedOfLand", "VineyardIsBeingFixedTomorrow",
@@ -439,7 +440,7 @@ foreach (bool seen in new[] { false, true })
     Check(session.RouteReady && session.Board.HasTrip && store.Writes == 0,
         $"stable personal evidence restores routing ({gate}, previously seen {seen})");
 }
-foreach (string door in new[] { "path", "store", "ledger", "emporium", "vineyard", "plaque" })
+foreach (string door in new[] { "path", "store", "ledger", "emporium", "vineyard", "plaque", "apples" })
 {
     var store = Reset();
     store.Value = new() { Walkthrough = true };
@@ -834,6 +835,7 @@ namespace StardewCompanion
         public bool StoreChanged() => StaleAccess == "store";
         public bool LedgerChanged() => StaleAccess == "ledger";
         public bool StarfruitChanged() => StaleAccess == "plaque";
+        public bool ApplesChanged() => StaleAccess == "apples";
         public static bool StaleDoor;
         public static bool StaleMeeting;
         public bool ReviewMeetings(Page[] snapshot)

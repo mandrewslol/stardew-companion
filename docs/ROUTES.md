@@ -11,6 +11,8 @@ Click **Routes** at the bottom of the task panel, even while a task is expanded.
 
 ### One stop, several goals
 
+Some Expanded friendship stories start independently. Enable Secrets, Events and Relationships and select the character in F8 to follow them. If an earlier event plays first, leave and re-enter when the checklist updates. When the first stop needs backpack space, do it before collecting supplies. If the character offers a choice with a friendship cost, check the steps before entering.
+
 You can make a partial delivery for a large crop request in Expanded. For example, with three fruit left to donate, two in your bag and one in a chest, Routes can suggest bringing all three. If you need the last backpack slot for a second stop, it can suggest donating two instead. The next trip starts from the journal’s updated count. The cart still checks the whole shortage.
 
 When the crop is still growing, check the planting instructions for the quantity left after allowing for viable plants. A ripe pickup can include a reminder to sow the rest before the season changes. The estimate assumes one fruit per plant. Check watering, spare space and actual yields.

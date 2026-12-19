@@ -492,8 +492,8 @@ internal static class RouteTravel
 
     private readonly record struct VisitInfo(int Map, int Open, int Close, int Duration, bool Entry, int Via);
 
-    // A farm handoff gives an item. Preserve the observed slot through
-    // entry, then allow only conversations and handoffs using carried items.
+    // Preserve the observed slot through entry, then allow only conversations
+    // and handoffs using carried items. The Apples scene returns to Forest West.
     internal static bool AfterSchedule(Page page) =>
         page.Subject is Subject.People or Subject.Journal &&
         page.Trip is { Entry:false, Cost:0, ReturnBox:"" } trip &&
@@ -535,11 +535,12 @@ internal static class RouteTravel
         {
             var trip = pages[i].Trip;
             if (trip == null || !trip.ValidDuration || !Locate(trip.Map, out int map)) return null;
-            if (trip.BeforeLeaving || ExpandedFollowUp.ReservesSlot(pages[i].Id))
+            string? slotMap = ExpandedFollowUp.SlotMap(pages[i].Id);
+            if (trip.BeforeLeaving || slotMap != null)
             {
-                if (firstStop >= 0 || pickupMaps.Length != 0 && ExpandedFollowUp.ReservesSlot(pages[i].Id)) return null;
+                if (firstStop >= 0) return null;
                 if (trip.BeforeLeaving && (trip.Map != origin || trip.Entry)) return null;
-                if (ExpandedFollowUp.ReservesSlot(pages[i].Id) && (!trip.Entry || trip.Map != "Farm")) return null;
+                if (slotMap != null && (pickupMaps.Length != 0 || !trip.Entry || trip.Map != slotMap)) return null;
                 firstStop = i;
             }
             if (Pondwood.Local(trip.Map))

@@ -5,11 +5,19 @@
 | Mode | **P34 continuous route improvement authorized** after 1.3.5. Repeat investigation, regression tests, fixes, comparison, packaging and tagged pushes for significant improvements. Stop on owner request, usage limits or when supported improvements are exhausted. The owner handles installation and live testing. The [file-based rule](../AGENTS.md) applies to every agent. |
 | Versioning | Increment the patch number by one for each subsequent update until the owner changes direction. |
 | Checkpoint | Maintenance series. [Routes](ROUTES.md), [completion and cart](COMPLETION.md), [controls](../README.md#first-use), [coverage](COVERAGE.md) and [safety](SAFETY.md). |
-| Release | Stardew Companion 1.3.20 (`dist/StardewCompanion-1.3.20-C937FCB5.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
-| SHA-256 | `C937FCB5F60D661A59DBEEB2704921E75D942BA3EB224429DC0A029B28EEB131` |
-| Next action | Continue P34 with 1.3.21. Verify the independent Expanded friendship branches after the shared order. Prioritize the hidden eight and ten heart path, per-person opt-in, actual scene costs and the separate portal conditions. Preserve both choices. Check the public 1.3.20 release before moving on. |
+| Release | Stardew Companion 1.3.21 (`dist/StardewCompanion-1.3.21-9DAC315B.zip`) for Stardew Valley 1.6.15 and SMAPI 4.5.2. Local source snapshot with the same stem. No deployment. |
+| SHA-256 | `9DAC315B0CC014B5F4B39113A4608C18DB36512D1E55CC44BC659D6B58AE934C` |
+| Next action | Continue P34 with 1.3.22. Verify the missable Victor bridge visit 2000050 before Town 2000004. Confirm both approaches, earliest arrival, winter, weather, town layouts, friendship choices and guide filters. Do not assume crossing Town is safe before a bridge visit. |
 
 **Test one build at a time** with a disposable copy and independent backup. Unknown prerequisites, private scripts, custom shops, patched behavior and incomplete history still limit conclusions.
+
+## 1.3.21 • Independent friendship stories
+
+Reproduced a missing vineyard decision in a scoped F8 view. The [Expanded review](research/EXPANDED.md#apples-friendship-and-shared-rewards) found three independent branches, two portal conditions, a backpack check before an ordinary dialogue ending and a shared reward before the personal notice. The [guide](../Core/ApplesStory.cs) follows only the required visits. [Travel](../Core/RouteTravel.cs) preserves a free slot through the entry. [Pack goals](../Core/PackGoals.cs) track the optional farm benefit separately. The [scanner](../Providers/Events.cs) checks the character, personal progress and loaded conditions before publication. Review also caught an empty explanation for a closed visit and a focus requirement before the person could be selected.
+
+Final [verification](TESTS.md#1321-independent-friendship-stories) passed 160,966 offline checks, 633 lifecycle assertions, 664 event checks, 1,953 paths, the read-only audit (237 roots and 364 bodies), installed evidence, both previews and packaging. Preserved 1,116 records, phases and postings, 430 earlier-scene references and 845 grouped or linked examples. Seven pairs per profile matched 1.3.20 on benchmark task IDs and order. Median panel, guide and full times were 81.94 → 81.72, 120.80 → 121.41 and 135.14 → 135.32 ms. The standalone audit's helper lacked a writable .NET home. Both full runs used the project build environment and passed.
+
+No game launch, save test or deployment. Check patch refreshes, dialogue exits and host/guest timing in play. The benchmark substitutes a scanner and cannot measure actual loading. Next investigate the installed Victor keys. The later Town visit can close an earlier bridge scene, and the two locations have different hours.
 
 ## 1.3.20 • A shared order and five host visits
 

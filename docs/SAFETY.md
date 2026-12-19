@@ -1,4 +1,6 @@
-# Save safety and mod compatibility for 1.3.20
+# Save safety and mod compatibility for 1.3.21
+
+For friendship visits the scanner checks personal event records, the host’s unlock, the loaded character definition, current friendship and backpack space. It checks a shared reward separately. It never runs event scripts, chooses dialogue, adds points, changes a price or reserves a real inventory slot. Co-op changes can invalidate advice between scans.
 
 For the vineyard donation, Companion reads the journal’s counter, the action text on the loaded map and the existing donation lock. It never requests that lock, opens a box, runs an item acceptance check or writes to a counter. Backpack slots and proposed item allocations exist only in the route calculation. A changed plaque, lock, free slot count or order can invalidate a pending suggestion. Other players can still change the situation after the scan.
 

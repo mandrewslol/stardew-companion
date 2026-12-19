@@ -28,7 +28,7 @@ internal static class GroupHints
             route.Days > 0) return null;
         int end = RouteFacts.SceneDeadline(route.Closes);
         if (end == 0 || route.Opens > route.Closes) return null;
-        bool presence = false;
+        bool presence = false, slot = false;
         HashSet<string>? bring = null;
         foreach (var clause in conditions)
         {
@@ -50,10 +50,11 @@ internal static class GroupHints
                     if (!id.StartsWith("(O)", StringComparison.Ordinal) || id.Length == 3 || carried(id) <= 0) return null;
                     (bring ??= new(StringComparer.Ordinal)).Add(id);
                     break;
-                // The two verified Lance handoffs each reserve one observed
-                // backpack slot and must lead a trip without supply pickups.
-                case "c" when route.ReserveSlot && !clause.Negated &&
+                // The verified Lance and Apples visits require exactly one
+                // observed free slot and must lead a trip without pickups.
+                case "c" when route.ReserveSlot && !slot && !clause.Negated &&
                     clause.Arguments.Length == 1 && clause.Arguments[0] == "1":
+                    slot = true;
                     break;
                 // A threshold isn't a purchase. The ordinary packing budget
                 // can't yet guarantee a balance, absence or spare slot on arrival.
@@ -61,7 +62,7 @@ internal static class GroupHints
                     return null;
             }
         }
-        if (route.RequiresPresence && !presence) return null;
+        if (route.RequiresPresence && !presence || route.ReserveSlot != slot) return null;
         if (bring != null) items = bring.ToArray();
         return new(route.Map, route.Opens, end, RouteFacts.SceneMinutes, "event:" + route.Map,
             Note: presence ? RouteFacts.Moving : RouteFacts.Scene);
