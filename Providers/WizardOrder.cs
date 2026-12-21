@@ -61,7 +61,7 @@ internal sealed partial class Scanner
             "Check your team's supplies and the quest item before continuing.");
         string map = RecipientMap("Wizard");
         int until = PersonWindow("Wizard", map);
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         var permit = AccessChecks(here, false);
         Trip? meet = map == "" || until <= time ? null :
             permit(new Trip(map, Close: until, Note: RouteFacts.Moving), record.Id);
@@ -72,7 +72,7 @@ internal sealed partial class Scanner
             var ready = record with { State = State.Today, Place = map, Needs = new[] { item }, GuideOnly = false,
                 Action = "Take " + job.Name + " to the Wizard", Hint = EventPlace(map) };
             var delivery = new OrderHandIn(map, "Wizard", "", meet.Close, "", ready.Needs);
-            var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess(), Partial: Partial);
+            var state = VisitState(here, ReadTravelAccess(), Partial);
             if (OrderVisits.Choose(ready, new[] { delivery }, state, t => permit(t, record.Id),
                 observe: TrackedMeeting) is not { } stop)
                 return Check("Confirm the Wizard's location and time to pick up the item.");

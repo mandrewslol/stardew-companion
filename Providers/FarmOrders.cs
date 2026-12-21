@@ -9,9 +9,8 @@ internal sealed partial class Scanner
 {
     private bool FarmDefinition(FarmOrder farm, SpecialOrderData? data)
     {
-        if (!farm.Layout(Game1.whichFarm, Game1.whichModFarm?.Id) || !ExpandedRoutesInstalled() ||
-            helper.ModRegistry.Get("FlashShifter.SVECode")?.Manifest.Version.ToString() != "1.15.11" ||
-            helper.ModRegistry.Get("flashshifter." + farm.Module)?.Manifest.Version.ToString() != "1.15.11" ||
+        if (!farm.Layout(Game1.whichFarm, Game1.whichModFarm?.Id) || !ExpandedStoryInstalled() ||
+            ModVersion("flashshifter." + farm.Module) != ExpandedVersion ||
             data is not { OrderType: MonsterCrops.Type, Repeatable: false, Objectives: { } parts } ||
             data.Requester != farm.Requester || data.RequiredTags != farm.Tags ||
             data.Duration.ToString() != "Month" || !string.IsNullOrEmpty(data.SpecialRule) ||

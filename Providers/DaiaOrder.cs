@@ -58,12 +58,12 @@ internal sealed partial class Scanner
     private MineRun? TryForestHunt(Hunt hunt, Trip? cave)
     {
         if (Partial || !ShrineInstalled()) return null;
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         var access = ForestAccess(here, UniqueLocation(DaiaOrder.Ridge) && JournalVisited(DaiaOrder.Ridge), false, true);
         if (!access.ForestOpen || ForestHunt.Nearest(ForestSightings(firstLocation[DaiaOrder.Forest], combatOnly: true),
             here, access) is not { } sight) return null;
         var permit = AccessChecks(here, false);
-        return MineRun.ForForest(hunt, sight, new(here, time, day, stock, funds, Access: ReadTravelAccess()),
+        return MineRun.ForForest(hunt, sight, VisitState(here, ReadTravelAccess()),
             access, t => permit(t, hunt.Id), cave);
     }
 
@@ -78,8 +78,7 @@ internal sealed partial class Scanner
                 if (index >= 0 && StillPresent(spot)) yield return new(index, spot.X, spot.Y, spot);
             }
         }
-        bool pack = helper.ModRegistry.Get("Rafseazz.RSVFTM")?.Manifest.Version.ToString() == "2.5.17" &&
-            helper.ModRegistry.Get("Esca.FarmTypeManager")?.Manifest.Version.ToString() == "1.26.1";
+        bool pack = ModVersion("Rafseazz.RSVFTM") == RidgeVersion && FarmTypeManagerInstalled();
         if (combatOnly && !pack) yield break;
         foreach (var actor in forest.characters)
         {
@@ -107,12 +106,12 @@ internal sealed partial class Scanner
     private Page ReadDaia(Page record, SpecialOrder order, SpecialOrderData? data)
     {
         if (!DaiaTerms(order, data, out int flowers, out int mask)) return record;
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         bool ridge = UniqueLocation(DaiaOrder.Ridge) && JournalVisited(DaiaOrder.Ridge);
         bool box = mask != DaiaOrder.All && UniqueLocation(DaiaOrder.Map) && JournalVisited(DaiaOrder.Map) &&
             (here == DaiaOrder.Map || ridge) && FirstBoxOwner(order, DaiaOrder.Box) &&
             DaiaOrder.BoxGate(here == DaiaOrder.Map, InteriorTile, ExactPlayerWarp);
-        var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess(), Partial: Partial);
+        var state = VisitState(here, ReadTravelAccess(), Partial);
         var access = ForestAccess(here, ridge, box, Armed());
         var permit = AccessChecks(here, false);
         var result = DaiaOrder.Plan(record, flowers, mask, state, access,

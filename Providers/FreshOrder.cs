@@ -60,7 +60,7 @@ internal sealed partial class Scanner
     {
         var order = Pages[index];
         if (FreshOrder.Gap(order, stock) == 0) yield break;
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         bool island = GroupStops.Island(here);
         if (island ? !HasIslandBin() : !HasFarmBin())
         {
@@ -69,7 +69,7 @@ internal sealed partial class Scanner
                 : "\nCheck for a shipping bin on the farm. Robin can build one.") };
             yield break;
         }
-        var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess());
+        var state = VisitState(here, ReadTravelAccess());
         var permit = AccessChecks(here, false);
         Trip? Visit(Trip trip) => permit(trip, order.Id);
         foreach (var load in FreshOrder.Shipment(order, state, Visit))

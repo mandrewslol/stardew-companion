@@ -37,10 +37,14 @@ internal static class ChecklistChecks
 
         board = Start();
         var due = Visit("deadline", "Beach") with { Days = 0 };
-        Show(town, forest, due);
-        check(Group(due), "a separate expiring quest takes precedence over ready hand-ins");
+        Show(town, forest);
+        var blocked = talk with { Uncertain = "Check access" };
+        Show(town, forest, due, blocked);
+        check(Group(due) && board.Candidates.Length == 2 && board.Candidates.Contains(town) &&
+            board.Candidates.Contains(forest), "a new deadline returns both original hand-ins to the eligible list once");
         Show(town, forest, due with { History = History.Complete });
-        check(Group(town, forest), "the hand-ins return after the expiring quest is finished");
+        check(Group(town, forest) && board.Candidates.Length == 0,
+            "the hand-ins return after the expiring quest is finished without duplicating the active tasks");
         var rival = town with { Id = "other" };
         Show(town, rival, talk);
         check(board.Rows.Count(r => r.Id == town.Id || r.Id == rival.Id) == 1 && stock.Count("(O)Leaf") == 1,

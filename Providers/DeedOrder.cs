@@ -12,7 +12,7 @@ internal sealed partial class Scanner
     private string? deedAttempt;
 
     private bool MatchesDeed(SpecialOrder order, SpecialOrderData? data) =>
-        ExpandedRoutesInstalled() && helper.ModRegistry.Get("FlashShifter.SVECode")?.Manifest.Version.ToString() == "1.15.11" &&
+        ExpandedStoryInstalled() &&
         order.orderType.Value == MonsterCrops.Type && string.IsNullOrEmpty(order.specialRule.Value) &&
         data is { OrderType: MonsterCrops.Type, Repeatable: false, Requester: DeedOrder.Recipient,
             Objectives.Count: 1, Rewards.Count: 1 } && data.Duration.ToString() == "Month" &&

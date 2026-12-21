@@ -14,7 +14,7 @@ internal sealed partial class Scanner
         var definitions=DataLoader.Mail(Game1.content);
         bool reachable=UniqueLocation("Farm") && JournalVisited("Farm") && !JournalFestival &&
             RouteFacts.Fits(StoryLetter.Box,time,funds,RouteTravel.Approach(
-                RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),StoryLetter.Box,ReadTravelAccess()));
+                CurrentOrigin, StoryLetter.Box, ReadTravelAccess()));
         foreach (var item in DayLetter.All)
         {
             if (item.Pack=="SVE" && !expanded || item.Pack=="RSV" && !ridge ||
@@ -31,7 +31,7 @@ internal sealed partial class Scanner
     private void StoryLetters(EventFacts facts,Dictionary<string,(bool Ready,EntryBlocks? Blocks)> keys,HashSet<string> reported)
     {
         bool sve=ExpandedRoutesInstalled();
-        bool age=helper.ModRegistry.Get("supert.adventureguildexpanded")?.Manifest.Version.ToString()=="2.3.2";
+        bool age = GuildInstalled();
         if (!sve && !age) return;
         bool home=p.homeLocation.Value=="FarmHouse" && UniqueLocation("FarmHouse");
         bool farm=UniqueLocation("Farm") && JournalVisited("Farm");
@@ -52,7 +52,7 @@ internal sealed partial class Scanner
             {
                 // Earlier scenes can interrupt a send condition, never a mailbox read.
                 if (trip.Entry && key.Blocks!=null) page=page with {EntryBlocks=key.Blocks};
-                int walk=RouteTravel.Approach(RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),trip,ReadTravelAccess());
+                int walk = RouteTravel.Approach(CurrentOrigin, trip, ReadTravelAccess());
                 int arrival=RouteFacts.StartMinute(trip,time,walk);
                 int start=page.EntryStart(arrival);
                 if (!farm || !RouteFacts.Fits(trip,time,funds,walk) || start>RouteFacts.Minutes(trip.Close)-trip.Minutes)

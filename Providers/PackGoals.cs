@@ -11,13 +11,12 @@ internal sealed partial class Scanner
         var farmers = Game1.getAllFarmers().ToArray();
         bool AnySeen(string id) => farmers.Any(f => f.eventsSeen.Contains(id));
         bool AnyMail(string id) => farmers.Any(f => f.mailReceived.Contains(id));
-        bool Version(string id, string version) => helper.ModRegistry.Get(id)?.Manifest.Version.ToString() == version;
         bool Active(string id) => p.questLog.Any(q => q != null && !q.destroy.Value && !q.completed.Value &&
             !q.dailyQuest.Value && q.id.Value == id);
         var player = new Goals.Personal(p.eventsSeen.Contains, Has, Active,
             Badlands.FallbackDate(day, Game1.year), p.spouse == "Zinnia");
 
-        if (Version("FlashShifter.StardewValleyExpandedCP", "1.15.11"))
+        if (ExpandedRoutesInstalled())
         {
             Pages.Add(Goals.Nexus(communityBranch, AnyMail(CommunityProgress.Membership), AnySeen, player));
             if (applesScan is { } apples && Goals.StarfruitMastery(communityBranch, apples) is { } mastery)
@@ -25,7 +24,7 @@ internal sealed partial class Scanner
         }
         yield return 0;
 
-        if (Version("Rafseazz.RidgesideVillage", "2.5.17") && Version("Rafseazz.RSVCP", "2.5.17"))
+        if (ShrineInstalled())
         {
             var host = Game1.MasterPlayer;
             var ridge = new Goals.Ridge(Game1.IsMasterGame, host.eventsSeen.Contains,
@@ -58,7 +57,7 @@ internal sealed partial class Scanner
             }
         }
 
-        if (!Version("supert.adventureguildexpanded", "2.3.2") ||
+        if (!GuildInstalled() ||
             !DataLoader.Shops(Game1.content).TryGetValue("SeedShop", out var shop) || shop.Items == null)
             yield break;
         var handled = new HashSet<string>();

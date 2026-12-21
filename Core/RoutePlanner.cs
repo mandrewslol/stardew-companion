@@ -70,7 +70,7 @@ internal sealed record RoutePlan(Journey Path, string[] Packing, string Origin, 
 }
 
 // Plan using the filtered tasks and the published snapshot only.
-internal static partial class RoutePlanner
+internal sealed partial class RoutePlanner
 {
     public static bool Candidate(Page page) => page.Trip is { Map.Length: > 0 } && RouteFacts.Candidate(page);
     public static RoutePlan? Plan(TravelState state, IReadOnlyList<Page> pages, bool preserveOrder = false,

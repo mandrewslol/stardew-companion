@@ -155,7 +155,7 @@ internal sealed partial class Scanner
         bool stumpFixed = Game1.worldStateIDs.Contains("forestStumpFixed");
         bool ridge = rsv && ShrineInstalled();
         bool hostVillage = ridge && Game1.IsMasterGame;
-        bool guild = age && helper.ModRegistry.Get("supert.adventureguildexpanded")?.Manifest.Version.ToString() == "2.3.2";
+        bool guild = age && GuildInstalled();
         bool expanded = sve && ExpandedStoryInstalled();
 
         // A live journal handoff owns its scene. The catalogue index alone

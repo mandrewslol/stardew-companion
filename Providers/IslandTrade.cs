@@ -55,14 +55,14 @@ internal sealed partial class Scanner
             duplicateLocations?.Contains(map) == true || !firstLocation.TryGetValue(map, out var location) ||
             !npcs.TryGetValue(step.Person, out var npc) || !(npc.GetType() == typeof(NPC)) ||
             location.characters.Count(c => c?.Name == step.Person) != 1 || npc.controller != null) return;
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         bool west = Game1.MasterPlayer.mailReceived.Contains("Island_Turtle") && JournalVisited(IslandTrade.West);
         if (step.Island && (map != IslandTrade.West || !GroupStops.Island(here) || here != map && !west)) return;
         if (GroupStops.Desert(map) && DesertFestivalWindow() || map == "Beach" && Replacements().Market) return;
         int close = step.Island ? PassageWindow(step.Person, map, false) : PersonWindow(step.Person, map);
         if (close <= time || RouteTravel.TravelMinutes(here, map, ReadTravelAccess()) >= RouteTravel.Unreachable) return;
         var permit = AccessChecks(here, Carried<Axe>());
-        var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess());
+        var state = VisitState(here, ReadTravelAccess());
         Pages[index] = step.Plan(guide, state, map, close, step.Island ? LocalWeather(map).Rain : null, west,
             TradeInteraction(step), JournalFestival, t => permit(t, guide.Id), step.Stage == 0 ? "" : Name(step.Item));
     }

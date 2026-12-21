@@ -58,8 +58,8 @@ internal sealed partial class Scanner
                 rule?.Matches(lot, row.ContextTags, row.Category, row.Type) == true;
         }
         if (job.Exact) record = record with { Links = ItemLinks(job.Counter) };
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
-        var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess(), Partial: Partial);
+        string here = CurrentOrigin;
+        var state = VisitState(here, ReadTravelAccess(), Partial);
         var permit = AccessChecks(here, false);
         bool upgraded = job.Key == "Pam" && Game1.MasterPlayer.mailReceived.Contains("pamHouseUpgrade");
         var progress = new CollectionOrder.Progress(order.generationSeed.Value, collect.currentCount.Value,

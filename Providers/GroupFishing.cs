@@ -64,7 +64,7 @@ internal sealed partial class Scanner
         if (source == null && !casts.ContainsKey(need.Id) || Partial || !stock.Complete ||
             readyOutputs.GetValueOrDefault(need.Id) >= need.Missing ||
             GroupStops.SupplyStep(goal, need) is not { } step) return null;
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         Trip? Permit(Trip t) => (fieldAccess ??= AccessChecks(here, Carried<Axe>()))(t, step.Id);
         if (source != null) return MineSearch(step, need, source.Category, Permit);
         var cast = GroupStops.CastChoices(step, RequestedCasts(goal, need.Id), Permit, here, time, ReadTravelAccess());

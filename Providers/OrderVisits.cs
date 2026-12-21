@@ -32,7 +32,7 @@ internal sealed partial class Scanner
     private Requirement? Donation(string tag, int count)
     {
         if (DonationRule.Parse(tag) is not { } rule) return null;
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         bool Match(Lot lot)
         {
             if (!RouteBudget.Usable(lot, here, "")) return false;
@@ -69,9 +69,9 @@ internal sealed partial class Scanner
     private Page NextOrderVisit(Page page, OpenOrder parts)
     {
         page = Orders.CollectFirst(page);
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         var access = AccessChecks(here, Carried<Axe>());
-        var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess(), Partial: Partial);
+        var state = VisitState(here, ReadTravelAccess(), Partial);
         Trip? Permit(Trip t) => access(t, page.Id);
         IEnumerable<Trip> Find(Requirement n) => GroupStops.PermittedCasts(RequestedCasts(page, n.Id), Permit);
         if (parts.Shipment is { } shipment && page.Needs is { Length: 1 } needs && needs[0] == shipment)

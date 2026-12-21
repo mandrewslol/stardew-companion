@@ -61,9 +61,9 @@ internal sealed partial class Scanner
         var proof = StarfruitAccess(starfruitAttempt);
         observedFruit = proof;
         if (proof.Closed) return Check(StarfruitOrder.Pending);
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         int slots = proof.Slots;
-        var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess()) { FreeSlots = slots };
+        var state = VisitState(here, ReadTravelAccess(), freeSlots: slots);
         var access = AccessChecks(here, false);
         var visit = proof.Box && !JournalFestival ? StarfruitOrder.Load(page, state, trip => access(trip, page.Id)) : null;
         if (visit != null && (visit.Needs![0].Quantity == need.Quantity || here == Vineyard.Original)) return visit;

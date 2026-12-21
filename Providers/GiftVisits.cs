@@ -39,8 +39,8 @@ internal sealed partial class Scanner
     private void PublishGifts()
     {
         if (giftRecipients == null) return;
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
-        var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess());
+        string here = CurrentOrigin;
+        var state = VisitState(here, ReadTravelAccess());
         var permit = AccessChecks(here, Carried<Axe>());
         var people = new List<GiftRecipient>();
         foreach (var person in giftRecipients)

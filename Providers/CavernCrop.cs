@@ -18,7 +18,7 @@ internal sealed partial class Scanner
     private bool FriendlyShadows() => Mod("FlashShifter.SVECode") && CavernCrop.Friendly(TruceSeen(),ShrineActive());
 
     private bool CavernAccess() => cavernNeeds.Root && !JournalFestival &&
-        FieldSpawns() && helper.ModRegistry.Get("FlashShifter.SVECode")?.Manifest.Version.ToString()=="1.15.11" &&
+        FieldSpawns() && ModVersion("FlashShifter.SVECode") == ExpandedVersion &&
         JournalVisited(Highlands.Cave) && InteriorAccess(Highlands.Cave) && Armed();
 
     private static bool Root(StardewValley.Object obj) => IsPlainObject(obj) && !obj.bigCraftable.Value &&
@@ -55,7 +55,7 @@ internal sealed partial class Scanner
     {
         if (Partial || !stock.Complete || !CavernAccess()) yield break;
         int slots=p.MaxItems-p.Items.Count(item=>item!=null);
-        string here=RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         if (slots<1 || !FieldHunt.From(here,Highlands.Cave)) yield break;
         var cave=firstLocation[Highlands.Cave];
         bool local=here==Highlands.Cave;
@@ -97,7 +97,7 @@ internal sealed partial class Scanner
             if (path.Best is not { } loop || !loop.Path.All(c=>clear(c.X,c.Y))) continue;
             var run=new SeedRun(loop,local,slots,1,deadline,sources[loop.Stops[0].Tile]);
             var permit=AccessChecks(here,false);
-            if (!CavernTarget(run) || run.Plan(new(here,time,day,stock,funds,Access:access),
+            if (!CavernTarget(run) || run.Plan(VisitState(here, access),
                 t=>permit(t,CavernCrop.Id)) is not { } page) continue;
             cavernRun=run;
             Pages.Add(page);

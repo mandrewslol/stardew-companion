@@ -1,7 +1,7 @@
 {
   "Name": "Stardew Companion",
   "Author": "Stardew Companion",
-  "Version": "2.0.0",
+  "Version": "2.1.0",
   "Description": "See up to three tasks you can do together. The checklist updates automatically as you play. Single-player only. Co-op is unsupported.",
   "UniqueID": "Local.StardewCompanion",
   "EntryDll": "StardewCompanion.dll",

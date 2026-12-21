@@ -18,11 +18,22 @@ internal sealed class TaskEffort
     private ILookup<string, Page> Recipes() => recipes ??= index.Ordered
         .Where(AcquisitionChoices.Learned).ToLookup(p => p.Item, StringComparer.Ordinal);
 
+    internal Page[] Rank(IEnumerable<Page> tasks, bool cartFirst = true) => tasks
+        .OrderByDescending(p => cartFirst && p.Id.StartsWith("cart:", StringComparison.Ordinal))
+        .ThenBy(p => Estimate(p).Key)
+        .ThenBy(p => p.Title, StringComparer.OrdinalIgnoreCase)
+        .ThenBy(p => p.Id, StringComparer.Ordinal).ToArray();
+
     public EffortEstimate Estimate(Page page)
     {
-        if (page.Subject == Subject.Bundles && page.Needs is { Length: > 1 } options)
-            return options.Select(option => Plan(page, new[] { option })).MinBy(e => e.Key);
-        return Plan(page, page.Needs);
+        if (page.Subject != Subject.Bundles || page.Needs is not { Length: > 1 } options) return Plan(page);
+        var best = Plan(page, options[0]);
+        for (int i = 1; i < options.Length; i++)
+        {
+            var choice = Plan(page, options[i]);
+            if (choice.Key.CompareTo(best.Key) < 0) best = choice;
+        }
+        return best;
     }
 
     // Coarse workload bands are estimates, not drop rates or guaranteed yields.
@@ -33,7 +44,7 @@ internal sealed class TaskEffort
         <= 250 => 6, <= 500 => 7, <= 1000 => 8, _ => 9
     };
 
-    private EffortEstimate Plan(Page page, Requirement[]? needs)
+    private EffortEstimate Plan(Page page, Requirement? option = null)
     {
         long missing = 0, work = Band(page.Mine is { IsCavern: true, Combat: null } run ? run.Goal : page.Remaining), batches = 0;
         int difficulty = 0, visited = 0;
@@ -123,8 +134,9 @@ internal sealed class TaskEffort
             difficulty = Math.Max(difficulty, route);
         }
 
-        if (needs != null)
-            foreach (var need in needs) Need(need, 1, 0);
+        if (option != null) Need(option, 1, 0);
+        else if (page.Needs != null)
+            foreach (var need in page.Needs) Need(need, 1, 0);
         int days = page.Seasonal?.Finish ?? (!page.Active && page.Days is > 0 ? page.Days.Value : 0);
         int tier = days > 0 ? 4 : page.State == State.Reference && page.Days != 0 ? 6 :
             missing > 0 ? 5 :

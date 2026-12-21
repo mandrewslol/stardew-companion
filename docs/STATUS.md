@@ -1,6 +1,6 @@
 # Start here
 
-**2.0.0** is the last published release. Progression, grouping and supply changes are local. Discuss new gameplay choices with the owner before changing recommendation rules. See [AGENTS.md](../AGENTS.md).
+**2.1.0** includes progression, grouping and supply changes. Discuss new gameplay choices with the owner before changing recommendation rules. See [AGENTS.md](../AGENTS.md).
 
 ## One player goal at a time
 
@@ -12,9 +12,9 @@ Keep a valid group of one to three objectives through ordinary movement and near
 
 ## Implementation
 
-- [Session](../Providers/Session.cs) initializes per-farm preferences and publishes observations. Progress uses a smaller provider set unless selected people require more evidence. Keep game mechanics in providers.
+- [Session](../Providers/Session.cs) initializes per-farm preferences and publishes observations. [Scanner](../Providers/Scanner.cs) shares installed version checks within a scan. Read changing game facts at the point of use. Progress uses a smaller provider set unless selected people require more evidence.
 - [RouteTravel](../Core/RouteTravel.cs) assigns each map an area and region. Doors inherit an area, trails start another. [Outing](../Core/Outing.cs) checks every pair for overlapping hours and a shared area, immediate entrance, or regional hand-in or fishing trip. [RouteSearch](../Core/RouteSearch.cs) selects up to three and checks access, stock, money and timing. Travel estimates still affect feasibility. Ordinary casts and item searches take one clock tick in the plan.
-- [Walkthrough](../Core/Walkthrough.cs) rechecks the current group against the new scan. No elapsed-time deferral or retry button remains. Explicit skips still last the day.
+- [TaskBoard](../Core/TaskBoard.cs) filters the scan once. [Walkthrough](../Core/Walkthrough.cs) rechecks the current group and returns displaced tasks to the eligible list. Explicit skips last the day.
 - [Seasons](../Providers/Seasons.cs) and [SupplySteps](../Core/CropSteps.cs) split direct requests into the next verified action. Count stock and growing crops once. Only verified ordinary Pierre listings support seed purchases. Keep mixed orders and uncertain quality with the material resolver. Compare optional bundle choices by standard unit value at the minimum required quality. A possible catch or drop never counts as stock.
 - [GuideCategoryChecks](../Tests/GuideCategoryChecks.cs), [ChecklistChecks](../Tests/ChecklistChecks.cs) and [SearchAttemptChecks](../Tests/SearchAttemptChecks.cs) exercise the player-facing rules. Legacy preference fields support upgrades. Mixed-subject fixtures and prerequisite tracing live in the tests.
 

@@ -289,6 +289,4 @@ internal sealed partial class Scanner
     }
 
     private bool UniqueLocation(string map) => firstLocation.ContainsKey(map) && duplicateLocations?.Contains(map) != true;
-    private bool ExpandedRoutesInstalled() =>
-        helper.ModRegistry.Get("FlashShifter.StardewValleyExpandedCP")?.Manifest.Version.ToString() == "1.15.11";
 }

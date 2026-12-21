@@ -175,7 +175,7 @@ internal sealed partial class Scanner
 
     private IEnumerable<int> Routes()
     {
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         bool hoe = Carried<Hoe>(), axe = Carried<Axe>(), pick = Carried<Pickaxe>();
         var host = Game1.MasterPlayer;
         bool bridge = host.mailReceived.Contains("Island_UpgradeBridge");

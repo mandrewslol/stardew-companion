@@ -29,7 +29,7 @@ internal sealed partial class Scanner
         int mask = SpiritPath.Mask(tile => realm.modData.ContainsKey($"cleansed {tile % 100} {tile / 100}"));
         if (!SpiritRoute.Ready(Context.IsMainPlayer, true, p.eventsSeen.Contains("75160256"),
             p.mailReceived.Contains("RSV.Opened_Portal"), p.eventsSeen.Contains("75160263"), count, mask)) return;
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         SpiritPath.Step[]? path = null;
         if (here == SpiritRoute.Map)
         {
@@ -48,7 +48,7 @@ internal sealed partial class Scanner
         else if (!ShrineApproach()) return;
         var permit = AccessChecks(here, false);
         var visit = SpiritRoute.Visit(guide, here, SpiritEntrance(), path, t => permit(t, guide.Id));
-        if (!visit.GuideOnly && RoutePlanner.Plan(new(here, time, day, stock, funds, Access: ReadTravelAccess()),
+        if (!visit.GuideOnly && RoutePlanner.Plan(VisitState(here, ReadTravelAccess()),
             new[] { visit }) != null) Pages[index] = visit;
     }
 }

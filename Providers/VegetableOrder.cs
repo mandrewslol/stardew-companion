@@ -57,9 +57,9 @@ internal sealed partial class Scanner
             !string.IsNullOrEmpty(order.orderType.Value) || !string.IsNullOrEmpty(order.specialRule.Value) ||
             !VegetableLines(order, out int collected, out int given))
             return record with { Body = record.Body + "\nConfirm the active vegetable counters and deadline in the journal." };
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         var box = given == 25 ? null : Donation(VegetableOrder.Tag, 25 - given);
-        var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess(), Partial: Partial);
+        var state = VisitState(here, ReadTravelAccess(), Partial);
         var permit = AccessChecks(here, false);
         var steps = crops.Where(k => Vegetable(Rules.ObjectId(k.Key)))
             .SelectMany(k => k.Value.Where(plot => plot.YieldDays > 0 && plot.YieldDays < days)

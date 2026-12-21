@@ -46,8 +46,7 @@ internal sealed partial class Scanner
             text+="\nNeeded   "+Need(line.Product,1);
         }
         if (needs.Count==0) return record with { Body=text+"\nCheck the journal for completion.",Current=4,Target=4 };
-        if (full && JournalVisited(Highlands.Field) &&
-            helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString()=="1.15.11")
+        if (full && JournalVisited(Highlands.Field) && ExpandedForageInstalled())
         {
             // Keep enemy and shadow storyline details with the seed sources.
             var sources=MonsterCrops.Lines.Where(l=>needs.Any(n=>n.Id==l.Product && n.Missing>0) &&
@@ -99,7 +98,7 @@ internal sealed partial class Scanner
         foreach (var line in MonsterCrops.Lines.Where(l=>page.Needs!.Any(n=>n.Id==l.Product && n.Missing>0))
             .OrderByDescending(l=>l.Fits(seasonNumber,day)).ThenBy(l=>l.LastDay))
             page=page with { Body=page.Body+"\n\n"+MonsterCropGuide(line,false) };
-        string here=RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         string where=RecipientMap(MonsterCrops.Key);
         if (where is Highlands.Field or Highlands.Post)
         {
@@ -110,7 +109,7 @@ internal sealed partial class Scanner
         }
         int until=PersonWindow(MonsterCrops.Key,where);
         int slots=Math.Max(0,p.MaxItems-p.Items.Count(item=>item!=null));
-        var state=new TravelState(here,time,day,stock,funds,Access:ReadTravelAccess(),Partial:Partial);
+        var state = VisitState(here, ReadTravelAccess(), Partial);
         var permit=AccessChecks(here,false);
         var chosen=MonsterCrops.Next(page,state,slots,where,until,
             observations.Keys.Where(s=>s.Kind==HarvestKind.Grab && MonsterCrops.Lines.Any(l=>l.Product==s.Item) && StillPresent(s)),

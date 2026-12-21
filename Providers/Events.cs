@@ -106,7 +106,7 @@ internal sealed partial class Scanner
         };
         var routes = new Dictionary<string, List<Route>>(stories ? 512 : 0, StringComparer.Ordinal);
         bool tightBag = expandedVisits && facts.FreeSlots is > 0 and <= SlotRewards.Limit;
-        bool guildRewards = tightBag && age && helper.ModRegistry.Get("supert.adventureguildexpanded")?.Manifest.Version.ToString() == "2.3.2";
+        bool guildRewards = tightBag && age && GuildInstalled();
         bool ridgeRewards = tightBag && rsv && ShrineInstalled();
         List<SlotRewards>? rewards = null;
         // Only bounded live keys reach this scan. Retain the affected ID
@@ -123,7 +123,7 @@ internal sealed partial class Scanner
             (unparsed ??= new(StringComparer.Ordinal)).Add(id);
         }
         var letters = new Dictionary<string, (bool Ready, EntryBlocks? Blocks)>(StringComparer.Ordinal);
-        string sceneOrigin = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string sceneOrigin = CurrentOrigin;
         // Two entries for one event can have entirely different prerequisites.
         // Preserve the exact trigger selected by Best, including the NPC names
         // on presence clauses (the displayed person may be someone else).
@@ -254,7 +254,7 @@ internal sealed partial class Scanner
                         {
                             if (!ReefAccess(map))
                                 route=EventEntry.Check(route,"Check the rune and doors. Resolve any pending reef visit first.");
-                            else route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
+                            else route = EventEntry.Window(route, CurrentOrigin, time, ReadTravelAccess());
                         }
                     }
                     if (sve && (id == Townhouse.Visit || map == Townhouse.Map && !MorrisProjects.Known(id)))
@@ -262,7 +262,7 @@ internal sealed partial class Scanner
                         if (!ExpandedRoutesInstalled() || !Townhouse.Matches(map,key))
                             route=EventEntry.Check(route with { Safe=false },"Confirm the townhouse story and its entrance.");
                         else if (route.State is State.Now or State.Today)
-                            route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
+                            route = EventEntry.Window(route, CurrentOrigin, time, ReadTravelAccess());
                     }
                     if (sve && id is LegendaryTrio.Invite or LegendaryTrio.Meeting or LegendaryTrio.Return)
                     {
@@ -270,7 +270,7 @@ internal sealed partial class Scanner
                             id==LegendaryTrio.Meeting && !TrioDoor())
                             route=EventEntry.Check(route with { Safe=false },"Confirm the Guild visit and its entrance.");
                         else if (id==LegendaryTrio.Meeting)
-                            route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
+                            route = EventEntry.Window(route, CurrentOrigin, time, ReadTravelAccess());
                     }
                     if (sve && (Highlands.Place(id) != null || id is Highlands.Intro or Highlands.Reward) &&
                         (!ExpandedRoutesInstalled() || !Highlands.Matches(map,key)))
@@ -291,7 +291,7 @@ internal sealed partial class Scanner
                     else if (sve && (Pondwood.Local(map) || ForestVisits.Parent(map) != null ||
                         map is Badlands.Rail or Badlands.Cave or Highlands.Field or Highlands.Prison) &&
                         route.State is State.Now or State.Today)
-                        route = EventEntry.Window(route, RouteFacts.Origin(Game1.currentLocation?.Name ?? ""), time, ReadTravelAccess());
+                        route = EventEntry.Window(route, CurrentOrigin, time, ReadTravelAccess());
                     if (rsv && (RidgeVisits.Scene(map) != null || RidgeVisits.Directions(id) != null) &&
                         (!ShrineInstalled() || !RidgeVisits.Matches(map, id, key)))
                         route = EventEntry.Check(route with { Safe = false }, "Confirm the changed Ridgeside event and entrance.");
@@ -307,7 +307,7 @@ internal sealed partial class Scanner
                         route = route with { FarmVisit = farm, Safe = false, HasProgressGate = true };
                     if ((route.Landing!=null || homeVisit!=null || opening!=null || followUp!=null && !route.ReserveSlot || route.FarmVisit!=null ||
                         rsv && RidgeCalendar.Visits.ContainsKey(id)) && route.State is State.Now or State.Today)
-                        route=EventEntry.Window(route,RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),time,ReadTravelAccess());
+                        route = EventEntry.Window(route, CurrentOrigin, time, ReadTravelAccess());
                     if (Game1.eventsSeenSinceLastLocationChange.Contains(id) && route.State is State.Now or State.Today)
                         route = EventEntry.Check(route, "Leave the area before checking this scene again.");
                     else
@@ -327,7 +327,7 @@ internal sealed partial class Scanner
                                 special = GroupHints.Scene(route, entry.Conditions, SceneWindow, facts.Carried, out _);
                             var access = ReadTravelAccess();
                             int ready = id == Cinema.Scene && admission?.Bring is { Collect: > 0 } ticket
-                                ? blocks.AfterPickup(new(sceneOrigin, time, day, stock, funds, Partial: Partial, Access: access),
+                                ? blocks.AfterPickup(VisitState(sceneOrigin, access, Partial),
                                     Cinema.Entry(Cinema.Admit, ticket)) : 0;
                             route = route.RequiresPresence && special == null
                                 ? EventEntry.Check(route, "Check who is present at the entrance.")

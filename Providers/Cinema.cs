@@ -32,7 +32,7 @@ internal sealed partial class Scanner
     private Cinema TheaterVisit() => ticketVisit ??= ReadTheater();
     private Cinema ReadTheater()
     {
-        string here=RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         bool joja=HostProjectReady(Townhouse.Theater);
         bool built=HostProjectReady(Cinema.Built);
         bool entrance=built && communityBranch is CommunityBranch.Open or CommunityBranch.Joja &&
@@ -43,7 +43,7 @@ internal sealed partial class Scanner
             DataLoader.Movies(Game1.content).Any(movie => !string.IsNullOrWhiteSpace(movie?.Id)) &&
             Game1.objectData.TryGetValue("809",out var ticket) && ticket is { Name:"Movie Ticket",Price:500,Type:"Basic",Category:0 } &&
             DataLoader.Shops(Game1.content).TryGetValue("BoxOffice",out var office) && NormalOffice(office);
-        return Cinema.Choose(new(here,time,day,stock,funds,Access:ReadTravelAccess(),Partial:Partial),
+        return Cinema.Choose(VisitState(here, ReadTravelAccess(), Partial),
             built,entrance,p.team.movieMutex.IsLocked(),JournalFestival,WorldDate.GetDaysPlayed(Game1.year,Game1.season,day),
             p.lastSeenMovieWeek.Value,p.MaxItems-p.Items.Count(item=>item!=null),Offer);
     }

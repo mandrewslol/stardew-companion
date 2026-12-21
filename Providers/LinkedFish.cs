@@ -83,7 +83,7 @@ internal sealed partial class Scanner
         if (linkedAttempt == null || !CurrentTeamOrder(linkedAttempt) || !LinkedCounters(linkedAttempt) ||
             !linkedAttempt.participants.ContainsKey(p.UniqueMultiplayerID) ||
             p.team.completedSpecialOrders.Contains(RidgePond.Order) || JournalFestival) return LinkedFish.Wait(page);
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         int slots = p.MaxItems - p.Items.Count(i => i != null);
         var access = AccessChecks(here, false);
         Trip? Permit(Trip trip) => access(trip, page.Id);
@@ -101,7 +101,7 @@ internal sealed partial class Scanner
             }
         }
         linkedBox = LinkedDeposit(linkedAttempt);
-        var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess(), Partial: Partial);
+        var state = VisitState(here, ReadTravelAccess(), Partial);
         return LinkedFish.Next(page, state, linkedBox.Value, slots, Permit, Find);
     }
 }

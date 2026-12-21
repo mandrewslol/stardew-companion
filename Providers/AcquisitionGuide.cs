@@ -102,8 +102,8 @@ internal sealed partial class Scanner
 
     private IEnumerable<int> AdditionalSources()
     {
-        rsvForage = helper.ModRegistry.Get("Rafseazz.RSVFTM")?.Manifest.Version.ToString() == "2.5.17";
-        sveForage = helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString() == "1.15.11";
+        rsvForage = ModVersion("Rafseazz.RSVFTM") == RidgeVersion;
+        sveForage = ExpandedForageInstalled();
         Try("recipe mail", RecipeMail);
         yield return 0;
         if (Mod("supert.adventureguildexpanded"))
@@ -111,8 +111,7 @@ internal sealed partial class Scanner
             {
                 bool Active(string id) => p.questLog.Any(q => q != null && !q.destroy.Value && !q.completed.Value &&
                     !q.dailyQuest.Value && q.id.Value == id);
-                guildRecipes = GuildRecipes.Start(helper.ModRegistry.Get("supert.adventureguildexpanded")?.Manifest.Version.ToString(),
-                    Game1.year, communityBranch,
+                guildRecipes = GuildRecipes.Start(GuildVersion, Game1.year, communityBranch,
                     Game1.MasterPlayer.hasCompletedCommunityCenter() || Utility.HasAnyPlayerSeenEvent("191393"),
                     Utility.hasFinishedJojaRoute(), new(p.eventsSeen.Contains, Has, Active, MarriedToZinnia: p.spouse == "Zinnia"));
             });

@@ -29,14 +29,14 @@ internal sealed partial class Scanner
     private Arcade? chosenKart;
     private Page PlanKart(Page journal, int best, int days)
     {
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         var choices = new List<Arcade>();
         if (placedKarts != null)
             foreach (var site in placedKarts)
                 if (!choices.Any(c => c.Map == site.Map) && Cabinet(site)) choices.Add(site);
         if (Cabinet(KartOrder.Saloon)) choices.Add(KartOrder.Saloon);
         var permit = AccessChecks(here, false);
-        var page = KartOrder.Plan(journal, best, days, new(here, time, day, stock, funds, Access: ReadTravelAccess()),
+        var page = KartOrder.Plan(journal, best, days, VisitState(here, ReadTravelAccess()),
             choices, p.hasSkullKey, trip => permit(trip, journal.Id));
         if (page.Trip != null) chosenKart = choices.First(site => site.Map == page.Trip.Map);
         return page;

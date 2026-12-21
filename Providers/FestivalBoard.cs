@@ -20,8 +20,8 @@ internal sealed partial class Scanner
 
     private Trip? MarlonVisit()
     {
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
-        var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess());
+        string here = CurrentOrigin;
+        var state = VisitState(here, ReadTravelAccess());
         int? ticket = null;
         int until = 0;
         if (!GroupStops.Desert(here))

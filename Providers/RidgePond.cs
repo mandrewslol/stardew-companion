@@ -51,6 +51,6 @@ internal sealed partial class Scanner
 
     private bool RidgeWater(string map, bool hiddenPage) =>
         UniqueLocation(map) && ShrineInstalled() && !JournalFestival &&
-        RidgePond.Fishing(RouteFacts.Origin(Game1.currentLocation?.Name ?? ""), map, ReadTravelAccess(),
+        RidgePond.Fishing(CurrentOrigin, map, ReadTravelAccess(),
             Familiar(map), hiddenPage, linkedFishOrder);
 }

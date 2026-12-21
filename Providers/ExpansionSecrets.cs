@@ -26,7 +26,7 @@ internal sealed partial class Scanner
             // These tile coordinates come from this installed SMAPI component,
             // not from the Content Patcher pack or the game's ordinary dig rules.
             if (!shrineAccepted && !p.eventsSeen.Contains("75160256") && !Has("RSV.Opened_Portal") &&
-                helper.ModRegistry.Get("Rafseazz.RidgesideVillage")?.Manifest.Version.ToString() == "2.5.17")
+                ModVersion("Rafseazz.RidgesideVillage") == RidgeVersion)
                 Pages.AddRange(ExpansionSecretRules.BuriedTreasures(p.eventsSeen.Contains("75160259"),
                     toolLevels.Keys.Any(k => k.EndsWith("Hoe", StringComparison.Ordinal)),
                     p.locationsVisited.Contains, Has, Game1.objectData.ContainsKey,
@@ -44,7 +44,7 @@ internal sealed partial class Scanner
             Try("Highlands key",ReadHighlandKey);
             yield return 0;
         }
-        if (!ExpandedRoutesInstalled() || helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString() != "1.15.11" ||
+        if (!ExpandedRoutesInstalled() || !ExpandedForageInstalled() ||
             !UniqueLocation(Badlands.Post) || Game1.currentLocation?.Name != Badlands.Post && !InteriorAccess(Badlands.Post)) yield break;
         var outpost = firstLocation[Badlands.Post];
         int slots = p.MaxItems - p.Items.Count(item => item != null);
@@ -73,7 +73,7 @@ internal sealed partial class Scanner
             !prison.Contains(Highlands.Free+"/e "+Highlands.Marker+
                 (p.eventsSeen.Contains(Highlands.Meet)?"/e ":"/k ")+Highlands.Meet+"/i "+Highlands.Key+"/n HasDwarvishTranslationGuide") ||
             !Game1.objectData.TryGetValue(Highlands.Key,out var key) || key?.Name!="Golden Key") return;
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         int owned = stock.Count(Highlands.Key);
         int slots = p.MaxItems - p.Items.Count(item=>item!=null);
         var permit = AccessChecks(here,false);
@@ -86,8 +86,7 @@ internal sealed partial class Scanner
                 permit(HighlandKey.Home,HighlandKey.Register)==HighlandKey.Home;
             page = HighlandKey.RegisterKey(p.eventsSeen.Contains(Highlands.Marker),enter,slots>0,ForTask(Highlands.Key,1));
         }
-        else if (helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString()=="1.15.11" &&
-            helper.ModRegistry.Get("Esca.FarmTypeManager")?.Manifest.Version.ToString()=="1.26.1" &&
+        else if (FieldSpawns() &&
             HighlandKey.Possible(stock.Complete,JournalVisited(Highlands.Field),Has("HasDwarvishTranslationGuide"),
                 Utility.HasAnyPlayerSeenEvent(Highlands.Free),owned,slots,Armed()) && InteriorAccess(Highlands.Field))
         {
@@ -111,7 +110,7 @@ internal sealed partial class Scanner
                 local?(int)player.X:-1,local?(int)player.Y:-1);
             if (progress<0) return;
             if (progress>=440 && player.X is >=43 and <53 && player.Y is >=8 and <16) progress=450;
-            page = HighlandKey.Find(new(here,time,day,stock,funds,Access:ReadTravelAccess()),target.Value.X,target.Value.Y,
+            page = HighlandKey.Find(VisitState(here, ReadTravelAccess()), target.Value.X, target.Value.Y,
                 progress,t=>permit(t,HighlandKey.Id));
         }
         if (page==null) return;

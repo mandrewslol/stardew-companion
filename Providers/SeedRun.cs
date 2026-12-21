@@ -38,7 +38,7 @@ internal sealed partial class Scanner
         if (seedMask==0 || Partial || !stock.Complete || JournalFestival ||
             !FieldSpawns() || !HuntingAccess(1)) yield break;
         int slots=p.MaxItems-p.Items.Count(item=>item!=null);
-        string here=RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         if (slots<1 || !FieldHunt.From(here,Highlands.Field)) yield break;
         var access=ReadTravelAccess();
         int deadline=FieldHunt.Deadline(Highlands.Field,access);
@@ -56,7 +56,7 @@ internal sealed partial class Scanner
         if (search.Best is not { } loop || !loop.Path.All(c=>clear(c.X,c.Y))) yield break;
         var seedRun=new SeedRun(loop,local,slots,seedMask,deadline);
         var permit=AccessChecks(here,false);
-        if (!SeedTargets(seedRun) || seedRun.Plan(new(here,time,day,stock,funds,Access:access),
+        if (!SeedTargets(seedRun) || seedRun.Plan(VisitState(here, access),
             t=>permit(t,SeedRun.Id)) is not { } page) yield break;
         chosenRun=seedRun;
         Pages.Add(page);

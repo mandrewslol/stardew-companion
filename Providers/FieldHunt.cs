@@ -8,9 +8,6 @@ namespace StardewCompanion;
 internal sealed partial class Scanner
 {
     private FieldHunt? selectedHunt;
-    private bool FieldSpawns() =>
-        helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString()=="1.15.11" &&
-        helper.ModRegistry.Get("Esca.FarmTypeManager")?.Manifest.Version.ToString()=="1.26.1";
 
     private Cell? Standing()
     {
@@ -82,9 +79,9 @@ internal sealed partial class Scanner
         int row=Pages.FindIndex(p=>p.Id==trioOrder);
         if (row<0 || !Pages[row].GuideOnly) yield break;
         var order=Pages[row];
-        string here=RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         var access=ReadTravelAccess();
-        var state=new TravelState(here,time,day,stock,funds,Access:access);
+        var state = VisitState(here, access);
         var permit=AccessChecks(here,false);
         var options=new List<(Page Page,int Finish,int Walk)>(3);
         for (int i=0;i<3;i++)

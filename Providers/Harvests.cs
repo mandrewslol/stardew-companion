@@ -297,7 +297,7 @@ internal sealed partial class Scanner
         var relevant = observations.Keys.Where(s => counters.Any(s.Matches)).ToArray();
         var all = relevant;
         if (relevant.Length == 0 && !potOrder && !machineOrder) return null;
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         if (relevant.Length > 1 && counters.Count == 1 && relevant.All(s => s.LocalWalk))
         {
             // Read the backing vector only. Character.TilePoint polls network events.
@@ -315,7 +315,7 @@ internal sealed partial class Scanner
             var allowed = access(t, page.Id);
             return limit == null || allowed == null ? allowed : limit(allowed);
         }
-        var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess());
+        var state = VisitState(here, ReadTravelAccess());
         var choice = HarvestRoute.Choose(eligible, counters, relevant.Where(StillPresent), state,
             ScytheCarried(), Carried<Hoe>(), Permit);
         if (choice == null && !ReferenceEquals(all, relevant))

@@ -131,7 +131,7 @@ internal sealed partial class Scanner
         {
             // JojaMart refuses every project until the current order clears.
             int close = Mod("FlashShifter.StardewValleyExpandedCP") ? JojaClose() : 2200;
-            int walk = RouteTravel.Approach(RouteFacts.Origin(Game1.currentLocation?.Name ?? ""),
+            int walk = RouteTravel.Approach(CurrentOrigin,
                 CommunityProgress.Order(0), ReadTravelAccess());
             foreach (var (flag, name, price, link) in projects)
             {

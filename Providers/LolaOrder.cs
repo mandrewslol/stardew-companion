@@ -46,8 +46,8 @@ internal sealed partial class Scanner
             if (p.craftingRecipes.ContainsKey(name) && LolaOrder.Recipe(i, recipes.GetValueOrDefault(name))) known |= 1 << i;
             if (Wearing(p.leftRing.Value, id) || Wearing(p.rightRing.Value, id)) worn |= 1 << i;
         }
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
-        var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess(), Partial: Partial);
+        string here = CurrentOrigin;
+        var state = VisitState(here, ReadTravelAccess(), Partial);
         var permit = AccessChecks(here, false);
         bool open = FirstBoxOwner(order, LolaOrder.Box) && LolaAccess(here) &&
             permit(new(LolaOrder.Shed), record.Id) != null;

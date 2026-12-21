@@ -157,18 +157,18 @@ internal sealed partial class TaskBoard
         var rows = candidates.Where(p => ScanScope.Early(p) && Enabled(p.Subject)).ToArray();
         if (rows.Length == 0) return false;
         book = new Index(rows, dayOfMonth: day, here: here);
-        var effort = new TaskEffort(book);
-        Candidates = book.Pages.Values.Where(p => !Contains(p.Id)).OrderBy(p => effort.Estimate(p).Key)
-            .ThenBy(p => p.Title, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id, StringComparer.Ordinal).ToArray();
+        Candidates = new TaskEffort(book).Rank(book.Pages.Values.Where(p => !Contains(p.Id)), cartFirst: false);
         firstView = true;
-        guided = Candidates.Where(p => !skipped.Contains(p.Id)).Take(1).Select(Suggestion.From).ToArray();
+        guided = FirstSuggestion();
         Revision++;
         return true;
     }
 
-    public void Sync(Index next) => Sync(next, null);
+    private Suggestion[] FirstSuggestion() =>
+        Candidates.FirstOrDefault(p => !skipped.Contains(p.Id)) is { } page
+            ? new[] { Suggestion.From(page) } : Array.Empty<Suggestion>();
 
-    private void Sync(Index next, RoutePlan? justPlanned)
+    public void Sync(Index next)
     {
         if (!ReferenceEquals(next, book))
         {
@@ -193,21 +193,16 @@ internal sealed partial class TaskBoard
         completionSteps = null;
         Reconcile();
         UpdateImpact();
-        var effort = new TaskEffort(next);
-        Candidates = next.Ordered.Where(p => Allowed(p) && IsCandidate(p) && !Contains(p.Id) &&
-                p.Uncertain == "")
-            .OrderByDescending(p => p.Id.StartsWith("cart:", StringComparison.Ordinal))
-            .ThenBy(p => effort.Estimate(p).Key)
-            .ThenBy(p => p.Title, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(p => p.Id, StringComparer.Ordinal).ToArray();
-        LoadActive(justPlanned);
+        Candidates = new TaskEffort(next).Rank(next.Ordered.Where(p => IsCandidate(p) && !Contains(p.Id)));
+        LoadActive();
     }
 
     private bool IsCandidate(Page p)
     {
         // Reference rows explain prerequisites but never become tasks.
-        if (p.Excluded || p.Locked != "" || p.GuideOnly || p.History == History.Complete || p.PriorCompletion || p.Subject is Subject.Items or Subject.Storage ||
-            p.Id == "calendar:today" || p.Id.StartsWith("total:") || PerfectionRules.AwardPending(p)) return false;
+        if (p.Excluded || p.Locked != "" || p.Uncertain != "" || p.GuideOnly || p.History == History.Complete ||
+            p.PriorCompletion || p.Subject is Subject.Items or Subject.Storage || p.Id == "calendar:today" ||
+            p.Id.StartsWith("total:") || !Allowed(p) || PerfectionRules.AwardPending(p)) return false;
         if (p.Id is Cinema.Award or Cinema.Id ||
             p.Subject == Subject.Achievements && p.Id.StartsWith("slay:", StringComparison.Ordinal))
             return travel is { Partial: false } && RouteFacts.Candidate(p) &&
@@ -221,7 +216,6 @@ internal sealed partial class TaskBoard
         if (p.Days > 28 - book!.DayOfMonth && book.DayOfMonth < 29 - SeasonWindow.PreviewDays) return false;
         if (p.Days >= 0) return p.Days <= prefs.ForecastDays;
         if (p.Active) return true;
-        if (p.Uncertain != "") return p.Action.Length > 0;
         // Don't turn a missing collection entry, an expired date or every locked event into advice.
         return p.Subject switch
         {
@@ -239,14 +233,12 @@ internal sealed partial class TaskBoard
     private void LoadActive(RoutePlan? justPlanned = null)
     {
         if (book == null) return;
-        Active = GuidePaused ? Array.Empty<Suggestion>() : routeIds.Where(id => book.Pages.ContainsKey(id) &&
-            Allowed(book.Pages[id]) &&
-            !book.Pages[id].Excluded && book.Pages[id] is not { Hidden: true, GuideOnly: true }).Select(id =>
+        Active = GuidePaused ? Array.Empty<Suggestion>() : routeIds.Select(id => book.Pages.GetValueOrDefault(id))
+            .OfType<Page>().Where(page => !page.Excluded && page is not { Hidden: true, GuideOnly: true } && Allowed(page))
+            .Select(page =>
             {
-                var page = book.Pages[id];
                 if (page.Needs is not { Length: > 0 }) return Suggestion.From(page);
-                var steps = ProgressPaths.Steps(book, page);
-                return Suggestion.From(page with { Steps = steps.ToArray() });
+                return Suggestion.From(page with { Steps = ProgressPaths.Steps(book, page).ToArray() });
             }).ToArray();
         if (travel != null)
         {
@@ -254,7 +246,7 @@ internal sealed partial class TaskBoard
             if (future != null || travel.FutureStock != null) travel = travel with { FutureStock = future };
         }
         UpdateTrip(justPlanned);
-        guided = firstView ? Candidates.Where(p => !skipped.Contains(p.Id)).Take(1).Select(Suggestion.From).ToArray()
+        guided = firstView ? FirstSuggestion()
             : Active.Take(CurrentTrip?.Path.Order.Length ?? CurrentPrep?.Order.Length ?? 0).ToArray();
         ShowOutlook();
         if (Expanded != null) Expanded = Rows.FirstOrDefault(t => t.Id == Expanded.Id);

@@ -30,8 +30,7 @@ internal sealed partial class Scanner
     }
     private bool JournalVisited(string map) => Game1.currentLocation?.Name == map || p.locationsVisited.Contains(map);
     private string? MazeForage(IEnumerable<Requirement> needs) =>
-        helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString() == "1.15.11"
-            ? SwampRoute.Forage(needs) : null;
+        ExpandedForageInstalled() ? SwampRoute.Forage(needs) : null;
     private bool PickaxeObserved => toolLevels.Keys.Any(key => key.EndsWith("Pickaxe", StringComparison.Ordinal));
     private bool? journalFestival;
     private bool JournalFestival => journalFestival ??= Strings("Festivals/FestivalDates").ContainsKey(season + day) ||
@@ -488,7 +487,7 @@ internal sealed partial class Scanner
             {
                 need = need with { OneStack = true };
                 if (!board && need.Missing == 0 && !OrderVisits.HasStack(need, stock,
-                    RouteFacts.Origin(Game1.currentLocation?.Name ?? ""), ReadTravelAccess()))
+                    CurrentOrigin, ReadTravelAccess()))
                     uncertain = "Check that one accessible stack holds the full amount before delivering.";
             }
             int bag = stock.Bag(item);

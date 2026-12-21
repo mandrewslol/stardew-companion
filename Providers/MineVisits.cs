@@ -88,8 +88,8 @@ internal sealed partial class Scanner
         string map = RecipientMap(person);
         int until = PersonWindow(person, map);
         if (until <= time || duplicateLocations?.Contains(map) == true || npcs[person].controller != null) return null;
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
-        var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess(), Partial: Partial);
+        string here = CurrentOrigin;
+        var state = VisitState(here, ReadTravelAccess(), Partial);
         if (AccessChecks(here, false)(run.Visit, run.Key) != run.Visit) return null;
         // Being inside the recipient's building now doesn't establish
         // permission to enter it on the return journey.

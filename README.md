@@ -38,9 +38,11 @@ Built for Stardew Valley 1.6.15 and SMAPI 4.5.2 on Windows. The mod also recogni
 2. In Vortex, use **Install From File**, enable the mod and deploy. For manual installation, put the extracted `StardewCompanion` folder in the game's `Mods` folder.
 3. Launch through SMAPI and load a single-player farm. The checklist starts automatically. It stays off in co-op and split-screen.
 
-### Upgrading from 1.x
+### Upgrading to 2.1
 
-Keep one copy of the mod. Back up the old mod folder and retain its `preferences` directory to keep your panel layout and chosen people. Previous filters that fit one goal carry over. Mixed or empty selections start in Progress. Saving settings clears old manual selections, pins and dismissals from the mod’s preferences.
+Keep one copy of the mod. Back up the old mod folder and retain its `preferences` directory to keep your panel layout, chosen people and goal. You can continue your existing save. In 2.1 the guide keeps valid tasks on screen until something changes, so the F8 retry button is gone. You can still skip a task for the day.
+
+If you're upgrading from 1.x, previous filters that fit one goal carry over. Mixed or empty selections start in Progress. Saving settings clears old manual selections, pins and dismissals from the mod’s preferences.
 
 ## Use the checklist
 

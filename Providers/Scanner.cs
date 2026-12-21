@@ -53,10 +53,30 @@ internal sealed partial class Scanner
     private T Data<T>(string key) where T : notnull => helper.GameContent.Load<T>("Data/" + key);
     private Dictionary<string, string> Strings(string key) => Data<Dictionary<string, string>>(key);
     private bool Has(string mail) => p.mailReceived.Contains(mail);
-    private bool ExpandedStoryInstalled() => ExpandedRoutesInstalled() &&
-        helper.ModRegistry.Get("FlashShifter.SVECode")?.Manifest.Version.ToString() == "1.15.11";
     private string Balance => funds is int gold ? $"{gold:N0}g" : "unknown funds";
     private bool Mod(string id) => helper.ModRegistry.IsLoaded(id);
+
+    // A scanner lasts one scan. Remember missing components too, without
+    // treating a loaded mod as proof of a supported content version.
+    private readonly Dictionary<string, string?> modVersions = new(StringComparer.Ordinal);
+    private string? ModVersion(string id)
+    {
+        if (!modVersions.TryGetValue(id, out var version))
+            modVersions[id] = version = helper.ModRegistry.Get(id)?.Manifest.Version.ToString();
+        return version;
+    }
+
+    private const string ExpandedVersion = "1.15.11", RidgeVersion = "2.5.17";
+    private bool ExpandedRoutesInstalled() => ModVersion("FlashShifter.StardewValleyExpandedCP") == ExpandedVersion;
+    private bool ExpandedStoryInstalled() => ExpandedRoutesInstalled() && ModVersion("FlashShifter.SVECode") == ExpandedVersion;
+    private bool ShrineInstalled() => ModVersion("Rafseazz.RidgesideVillage") == RidgeVersion &&
+        ModVersion("Rafseazz.RSVCP") == RidgeVersion;
+    private string? GuildVersion => ModVersion("supert.adventureguildexpanded");
+    private bool GuildInstalled() => GuildVersion == "2.3.2";
+    private bool FarmTypeManagerInstalled() => ModVersion("Esca.FarmTypeManager") == "1.26.1";
+    private bool ExpandedForageInstalled() => ModVersion("FlashShifter.SVE-FTM") == ExpandedVersion;
+    private bool FieldSpawns() => ExpandedForageInstalled() && FarmTypeManagerInstalled();
+
     private static string Label(string? text, string fallback)
     {
         try { return DisplayText.Read(text, fallback, key => Game1.content.LoadString(key)); }
@@ -117,6 +137,13 @@ internal sealed partial class Scanner
             Unlocks = unlocks, StartsProcess = startsProcess, InProgress = inProgress
         });
     }
+
+    // Read the player's location when each provider needs it. Only the
+    // final publication in Travel detaches stock from the scanner.
+    private static string CurrentOrigin => RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+    private TravelState VisitState(string here, TravelAccess access, bool partial = false, int? freeSlots = null) =>
+        new(here, time, day, stock, funds, Access: access, Partial: partial) { FreeSlots = freeSlots };
+
     public TravelState Travel(string origin)
     {
         stock.Detach();
@@ -174,9 +201,8 @@ internal sealed partial class Scanner
         IEnumerable<int> ResolveEntries()
         {
             if (journalEntries == null) yield break;
-            string origin = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
-            var travel = new TravelState(origin, time, day, stock, funds, Partial: Partial,
-                Access: journalEntries.Values.Any(entry => entry.Constrained) ? ReadTravelAccess() : default);
+            var travel = VisitState(CurrentOrigin, partial: Partial,
+                access: journalEntries.Values.Any(entry => entry.Constrained) ? ReadTravelAccess() : default);
             for (int i = 0; i < Pages.Count; i++)
                 if (journalEntries.TryGetValue(Pages[i].Id, out var entry))
                     Pages[i] = entry.Resolve(Pages[i], travel);

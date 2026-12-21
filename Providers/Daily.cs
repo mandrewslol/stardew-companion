@@ -93,7 +93,7 @@ internal sealed partial class Scanner
                 else
                 {
                     visit = visit with { Close = close };
-                    int walk = RouteTravel.Approach(RouteFacts.Origin(Game1.currentLocation?.Name ?? ""), visit, ReadTravelAccess());
+                    int walk = RouteTravel.Approach(CurrentOrigin, visit, ReadTravelAccess());
                     if (!RouteFacts.Fits(visit, time, funds, walk)) conditional = true;
                 }
             }

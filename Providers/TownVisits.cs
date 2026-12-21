@@ -52,7 +52,7 @@ internal sealed partial class Scanner
     private void ReadArchaeology(string title, string detail, string description)
     {
         const string key = "quest:24", map = TownVisit.Museum;
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
+        string here = CurrentOrigin;
         bool Eligible(string id) => !donated.Contains(id) && Game1.objectData.TryGetValue(id[3..], out var data) &&
             TownVisit.Donatable(data.Type, data.ContextTags);
         string? item = TownVisit.Choose(stock, here, ReadTravelAccess(), Eligible);

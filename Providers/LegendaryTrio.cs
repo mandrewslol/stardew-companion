@@ -55,8 +55,7 @@ internal sealed partial class Scanner
             if (need.Missing>0) text+="\n"+line.Hunt;
         }
         if (needs.Count==0) return record with { Body=text+"\nCheck the journal for completion.",Current=3,Target=3 };
-        if (needs.Any(n=>n.Missing>0) &&
-            helper.ModRegistry.Get("FlashShifter.SVE-FTM")?.Manifest.Version.ToString()=="1.15.11")
+        if (needs.Any(n=>n.Missing>0) && ExpandedForageInstalled())
             text+="\n\nAfter the meeting, each region has one scheduled spawn at 6 am. Check again tomorrow if absent. Bring a weapon, healing food and an escape option.";
         trioOrder=record.Id;
         return record with { Body=text, State=State.Today, Action=record.Title, GuideOnly=false,
@@ -74,8 +73,8 @@ internal sealed partial class Scanner
             var tile=npcs[name].position.Field.Value/Game1.tileSize;
             if (LegendaryTrio.At(where,(int)tile.X,(int)tile.Y))
             {
-                string here=RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
-                var state=new TravelState(here,time,day,stock,funds,Access:ReadTravelAccess(),Partial:Partial);
+                string here = CurrentOrigin;
+                var state = VisitState(here, ReadTravelAccess(), Partial);
                 var permit=AccessChecks(here,false);
                 int slots=Math.Max(0,p.MaxItems-p.Items.Count(i=>i!=null));
                 if (LegendaryTrio.Handoff(page,state,slots,where,(int)tile.X,(int)tile.Y,end,

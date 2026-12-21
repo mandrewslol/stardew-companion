@@ -25,8 +25,7 @@ internal sealed partial class TaskBoard
     private bool Timed(Page p) => RoutePlanner.Candidate(p) && !BetterCartAlternative(p);
     private bool Consider(Page p) => Eligible(p) && !skipped.Contains(p.Id) && !sharedActions.Held(p);
     private bool Eligible(Page p) => p.Days is not > 0 && p.Seasonal is not { Wait: > 0 } && GuideAccess(p);
-    private bool GuideAccess(Page p) => IsCandidate(p) && Allowed(p) && p.Action.Length > 0 && p.Uncertain == "" &&
-        !completed.Contains(p.Id);
+    private bool GuideAccess(Page p) => p.Action.Length > 0 && !completed.Contains(p.Id) && IsCandidate(p);
 
     // Resolve through the filtered book. Active contains display-only copies
     // with route instructions, which must never leak into a subsequent group.
@@ -182,12 +181,6 @@ internal sealed partial class TaskBoard
         changedPath = false;
     }
 
-    private void AdvanceGuide()
-    {
-        if (travel == null || travel.Partial || book == null) return;
-        ChooseNext();
-    }
-
     private StepPriority PreparationPriority(Page page, string item)
     {
         var priority = Outing.Priority(page, travel!);
@@ -205,17 +198,17 @@ internal sealed partial class TaskBoard
         if (current == null || changedPath) return false;
         if (current.Any(Outing.Expiring)) return true;
         bool planting = current.Any(StartsToday);
-        foreach (var p in VisibleTasks)
+        foreach (var p in Candidates)
         {
-            if (routeIds.Contains(p.Id) || !(RoutePlanner.Due(p) || !planting && StartsToday(p))) continue;
+            if (!(RoutePlanner.Due(p) || !planting && StartsToday(p))) continue;
             if (Consider(p) && (Timed(p) || Preparatory(p))) return false;
         }
         return true;
     }
 
-    private void ChooseNext()
+    private void AdvanceGuide()
     {
-        if (travel == null || book == null || KeepGroup()) return;
+        if (travel == null || travel.Partial || book == null || KeepGroup()) return;
         var pool = NextActions().ToArray();
         var plan = RoutePlanner.Search(travel, pool.Where(Timed), GoalLinks());
         if (plan != null) plan = SharedActions.CombineShipments(travel, plan, pool);
@@ -244,28 +237,19 @@ internal sealed partial class TaskBoard
                 current.Path.PickupBefore.SequenceEqual(plan.Path.PickupBefore) &&
                 current.Path.Order.Select(p => (p.HandoffIndex, p.CastIndex))
                     .SequenceEqual(plan.Path.Order.Select(p => (p.HandoffIndex, p.CastIndex))))) return;
-        if (ids.Length == 0)
-        {
-            if (!HasTrip) return;
-            ClearGroup();
-            Sync(book);
-            return;
-        }
-        bool firstGroup = !HasTrip;
+        if (ids.Length == 0 && !HasTrip) return;
+        // Sync has already filtered this scan. Only rank again when a
+        // displaced task needs to rejoin the remaining candidates.
+        if (routeIds.Exists(id => !ids.Contains(id)))
+            Candidates = new TaskEffort(book).Rank(VisibleTasks.Where(p => !ids.Contains(p.Id)));
+        else if (ids.Length > routeIds.Count)
+            Candidates = Candidates.Where(p => !ids.Contains(p.Id)).ToArray();
         ClearGroup();
         preparing = prep != null;
         preserveOrder = plan?.PreserveOrder == true;
         routeIds.AddRange(ids);
-        // The automatic search just used this exact filtered book and
-        // inventory. No pins changed. Avoid sorting every task again and
-        // solving the same packing and travel problem a second time.
-        if (firstGroup)
-        {
-            Candidates = Candidates.Where(row => !routeIds.Contains(row.Id)).ToArray();
-            LoadActive(plan);
-        }
-        else Sync(book, plan);
-        GuideSequence++;
+        LoadActive(plan);
+        if (ids.Length > 0) GuideSequence++;
     }
 
     private void ClearGroup()
@@ -330,7 +314,7 @@ internal sealed partial class TaskBoard
         // either lost points or a higher cap. Ignore conflicting readings.
         if (p.History == History.Complete && points >= target) cappedFriends.Add(id);
         if (p.History != History.Incomplete || points >= target || !cappedFriends.Contains(id) ||
-            !Allowed(p) || !IsCandidate(p) || !Timed(p) || skipped.Contains(id) ||
+            !IsCandidate(p) || !Timed(p) || skipped.Contains(id) ||
             !resumedFriends.Add((id, points, target))) return false;
         // Don't loop if two snapshots keep alternating during this day.
         return cappedFriends.Remove(id);
@@ -347,7 +331,7 @@ internal sealed partial class TaskBoard
         if (travel == null || !HasTrip || GuidePaused) return;
         if (preparing)
         {
-            CurrentPrep = Prepare(Active.Where(s => routeIds.Contains(s.Id) && Eligible(s.Page)).Select(s => s.Page));
+            CurrentPrep = Prepare(Active.Select(s => s.Page).Where(Eligible));
             if (CurrentPrep == null) return;
             // A lost method (e.g. ingredients spent elsewhere) may leave a
             // different way to obtain the same item under the original ID.
@@ -357,8 +341,7 @@ internal sealed partial class TaskBoard
             Active = rows.Concat(Active.Where(s => !rows.Any(row => row.Id == s.Id))).ToArray();
             return;
         }
-        var remaining = routeIds.Select(id => Active.FirstOrDefault(s => s.Id == id)?.Page)
-            .OfType<Page>().Where(p => Eligible(p) && Timed(p)).ToArray();
+        var remaining = Active.Select(s => s.Page).Where(p => Eligible(p) && Timed(p)).ToArray();
         if (remaining.Length > 0)
         {
             changedPath |= prior?.Path.Order.Any(p => RoutePlanner.Due(p) && !routeIds.Contains(p.Id)) == true;
@@ -439,7 +422,7 @@ internal sealed partial class TaskBoard
             if (SharedActions.Supported(page))
             {
                 var peers = page.Trip!.Choice.StartsWith("cast:", StringComparison.Ordinal)
-                    ? VisibleTasks.Where(p => p.Trip != null && !routeIds.Contains(p.Id) &&
+                    ? Candidates.Where(p => p.Trip != null &&
                         (p.Casts != null || p.Trip.Choice == page.Trip.Choice) && Timed(p) && Consider(p))
                         .SelectMany(p => CastSet.Matching(p, page.Trip))
                     : VisibleTasks.Where(p => p.Trip?.Choice == page.Trip.Choice ||
@@ -465,7 +448,7 @@ internal sealed partial class TaskBoard
                 // other location and the player's actual counter intact.
                 var counters = VisibleTasks.Where(p => (page.Id==HighlandKey.Id ? HighlandKey.Counter(p) :
                     CavernCrop.Counter(p)) && Consider(p) && Timed(p) &&
-                    !trip.Ids.Contains(p.Id)).ToArray();
+                    !trip.Path.Order.Any(stop => stop.Id == p.Id)).ToArray();
                 if (counters.Length > 0)
                 {
                     others = counters;

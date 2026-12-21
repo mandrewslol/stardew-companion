@@ -9,8 +9,6 @@ namespace StardewCompanion;
 internal sealed partial class Scanner
 {
     private bool shrineAccepted;
-    private bool ShrineInstalled() => helper.ModRegistry.Get("Rafseazz.RidgesideVillage")?.Manifest.Version.ToString() == "2.5.17" &&
-        helper.ModRegistry.Get("Rafseazz.RSVCP")?.Manifest.Version.ToString() == "2.5.17";
 
     private bool ShrineBridge()
     {
@@ -103,8 +101,8 @@ internal sealed partial class Scanner
         int index = Pages.Count;
         Pages.Add(guide);
         if (slots == null || JournalFestival || slots.All(s => s.Match)) return;
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
-        var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess());
+        string here = CurrentOrigin;
+        var state = VisitState(here, ReadTravelAccess());
         var permit = AccessChecks(here, Carried<Axe>());
         if ((here == RidgeShrine.Falls || ShrineBridge()) && RidgeShrine.Footbridges(ShrineCrossing) &&
             helper.GameContent.Load<Dictionary<string, string>>("Data/Events/" + RidgeShrine.Falls)

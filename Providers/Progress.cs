@@ -118,9 +118,7 @@ internal sealed partial class Scanner
         yield return 0;
         // Numeric IDs can overlap other packs. Unverified records are optional.
         var notes = DataLoader.SecretNotes(Game1.content);
-        bool guildBook = ExpansionSecretRules.GuildBook(
-            helper.ModRegistry.Get("supert.adventureguildexpanded")?.Manifest.Version.ToString(),
-            id => Utility.HasAnyPlayerSeenEvent(id), notes.ContainsKey);
+        bool guildBook = ExpansionSecretRules.GuildBook(GuildVersion, id => Utility.HasAnyPlayerSeenEvent(id), notes.ContainsKey);
         foreach (var (id, note) in notes)
         {
             bool read = p.secretNotesSeen.Contains(id);

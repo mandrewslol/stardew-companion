@@ -61,8 +61,8 @@ internal sealed partial class Scanner
     {
         if (MineralTerms(order, data, days) is not { } job || job.Id != record.Id)
             return record with { Body = record.Body + "\nConfirm both active requirements in the journal." };
-        string here = RouteFacts.Origin(Game1.currentLocation?.Name ?? "");
-        var state = new TravelState(here, time, day, stock, funds, Access: ReadTravelAccess(), Partial: Partial);
+        string here = CurrentOrigin;
+        var state = VisitState(here, ReadTravelAccess(), Partial);
         var permit = AccessChecks(here, false);
         bool open = MineralBox(order, job, here);
         // A statue or mine visit requires coming back through the lab door.

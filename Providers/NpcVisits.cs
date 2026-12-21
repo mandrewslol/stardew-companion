@@ -82,7 +82,7 @@ internal sealed partial class Scanner
             var page = snapshot[i];
             if (page.Handoffs != null || page.Trip is { DonationStop: true } or { Deliveries: not null })
             {
-                access ??= AccessChecks(RouteFacts.Origin(Game1.currentLocation?.Name ?? ""), Carried<StardewValley.Tools.Axe>());
+                access ??= AccessChecks(CurrentOrigin, Carried<StardewValley.Tools.Axe>());
                 snapshot[i] = HandoffSet.ReviewDeliveries(page, Through, option => access(option, page.Id));
                 changed |= !ReferenceEquals(snapshot[i], page);
                 continue;
